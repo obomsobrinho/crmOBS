@@ -9,7 +9,8 @@ import {
   type AgenteDaCampanha,
   type FatosDoTurno,
 } from "../lib/agente-do-turno";
-import { mudancaDoAgente, nomeDaCopia, nomeDoAgente } from "../lib/agentes";
+import { agenteNoAviso, mudancaDoAgente, nomeDaCopia, nomeDoAgente } from "../lib/agentes";
+import { textoDoAviso, textoDoAvisoDeLeadDaCampanha } from "../lib/avisos";
 
 // QUEM ATENDE O TURNO (27/11/2026, docs/adr/2026-11-27-turn-agent-resolver.md) e o
 // TONY IDÊNTICO (docs/adr/2026-11-27-agent-as-entity-default-stays-in-clients.md).
@@ -187,5 +188,28 @@ test.describe("Ações da lista de agentes (lib/agentes.ts)", () => {
     expect(mudancaDoAgente(linha({ padrao: true, nome: "Tony" }), "renomear", { ...o, nome: "Tony 2" })).toEqual({ ok: true, mudar: { nome: "Tony 2" } });
     expect(mudancaDoAgente(linha({ ativo: true }), "arquivar", o)).toEqual({ ok: true, mudar: { arquivado_em: AGORA, ativo: false } });
     expect(mudancaDoAgente(linha({ arquivado_em: AGORA }), "renomear", { ...o, nome: "z" })).toMatchObject({ ok: false });
+  });
+});
+
+test.describe("O agente nos avisos (D7)", () => {
+  const PADRAO_ = { id: "p", nome: "Tony", padrao: true, arquivado_em: null };
+  const CHALE = { id: "a-chales", nome: "Sites para chalés", padrao: false, arquivado_em: null };
+
+  test("empresa só com o padrão não vê mudança; com extra, o nome de quem atendia", () => {
+    expect(agenteNoAviso([PADRAO_], null)).toBeNull();
+    expect(agenteNoAviso([PADRAO_, { ...CHALE, arquivado_em: "2026-11-27T00:00:00Z" }], null)).toBeNull();
+    expect(agenteNoAviso([PADRAO_, CHALE], null)).toBe("Tony");
+    expect(agenteNoAviso([PADRAO_, CHALE], "a-chales")).toBe("Sites para chalés");
+  });
+
+  test("os dois textos de aviso levam a linha só quando há nome", () => {
+    const base = { nome: "Ana", phone: "5511912345678", resumo: "Quer o valor", abrir: null };
+    expect(textoDoAviso({ ...base, agente: "Sites para chalés" })).toContain("*Agente:* Sites para chalés");
+    expect(textoDoAviso(base)).not.toContain("Agente");
+    const lead = { empresa: "Chalés da Toscana", phone: "5532999990000", mensagem: "Oi", abrir: null };
+    expect(textoDoAvisoDeLeadDaCampanha({ ...lead, agente: "Sites para chalés" })).toBe(
+      'Lead da campanha respondeu: Chalés da Toscana. Agente: Sites para chalés. Mensagem: "Oi".',
+    );
+    expect(textoDoAvisoDeLeadDaCampanha(lead)).toBe('Lead da campanha respondeu: Chalés da Toscana. Mensagem: "Oi".');
   });
 });

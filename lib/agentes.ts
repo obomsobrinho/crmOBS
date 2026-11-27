@@ -64,6 +64,21 @@ export function mudancaDoAgente(
   }
 }
 
+/**
+ * O nome do agente nos avisos (D7, 27/11/2026): só numa empresa com algum agente extra
+ * não arquivado (empresa com só o padrão não vê mudança nenhuma); o extra que atendia
+ * pelo id, senão o padrão.
+ */
+export function agenteNoAviso(
+  agentes: { id: string; nome: string; padrao: boolean; arquivado_em: string | null }[],
+  agenteId: string | null
+): string | null {
+  const vivos = agentes.filter((a) => !a.arquivado_em);
+  if (!vivos.some((a) => !a.padrao)) return null;
+  const quem = (agenteId && agentes.find((a) => a.id === agenteId)) || vivos.find((a) => a.padrao);
+  return quem?.nome ?? null;
+}
+
 /** Nome sugerido para a cópia de um agente ("Tony (cópia)"), dentro do limite. */
 export function nomeDaCopia(nome: string): string {
   const sufixo = " (cópia)";

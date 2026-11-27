@@ -10,6 +10,7 @@ import {
   type AgenteDaCampanha,
   type AgenteEscolhido,
 } from "@/lib/agente-do-turno";
+import { agenteNoAviso } from "@/lib/agentes";
 import { horarioCadastrado } from "@/lib/horarios";
 import { motivoDoPedido, rotuloDoMotivo } from "@/lib/motivos";
 import { atualizacaoDoPedido, entraNaFila } from "@/lib/fila-de-pedidos";
@@ -656,16 +657,21 @@ export async function processTurn(
   // DDD 00 (`avisarLeadDaCampanha`).
   let avisoLeadAgendado = false;
   if (primeiraAoEnvio && origem) {
+    const empresaDoLead = origem.empresa ?? null;
     avisoLeadAgendado = avisarLeadDaCampanha({
+      clientId,
+      agenteId: agenteDoTurno.id,
       phone,
       instancia: (client.evolution_instance as string | null) ?? null,
       destino: avisos,
-      texto: textoDoAvisoDeLeadDaCampanha({
-        empresa: origem.empresa ?? null,
-        phone,
-        mensagem: message,
-        abrir: linkDaConversa(phone),
-      }),
+      texto: (agente) =>
+        textoDoAvisoDeLeadDaCampanha({
+          empresa: empresaDoLead,
+          phone,
+          mensagem: message,
+          abrir: linkDaConversa(phone),
+          agente,
+        }),
     });
   }
 
@@ -968,6 +974,7 @@ export async function processTurn(
             motivo,
             instancia: (client.evolution_instance as string | null) ?? null,
             destino: avisos,
+            agenteId: agenteDoTurno.id,
           });
         }
         if (!handoffAt) {
@@ -1158,13 +1165,38 @@ function mensagemDoErro(e: unknown): string {
  * teste (DDD 00) nunca avisa ninguém. Remetente único deste aviso. Devolve se agendou
  * (o diagnóstico `avisoLeadDaCampanha` diz isso, não só que era a primeira resposta).
  */
-function avisarLeadDaCampanha(a: { phone: string; instancia: string | null; destino: string | null; texto: string }): boolean {
+/**
+ * O nome do agente nos avisos (D7, 27/11/2026, `agenteNoAviso`): uma leitura curta dos
+ * agentes da empresa, DENTRO do `after` (nunca atrasa a resposta). Falhar tira a linha.
+ */
+async function agenteDoAviso(clientId: string, agenteId: string | null): Promise<string | null> {
+  try {
+    const { data } = await createServiceClient()
+      .from("agentes")
+      .select("id, nome, padrao, arquivado_em")
+      .eq("client_id", clientId)
+      .limit(50);
+    return agenteNoAviso(data ?? [], agenteId);
+  } catch {
+    return null;
+  }
+}
+
+function avisarLeadDaCampanha(a: {
+  clientId: string;
+  agenteId: string | null;
+  phone: string;
+  instancia: string | null;
+  destino: string | null;
+  texto: (agente: string | null) => string;
+}): boolean {
   if (!a.instancia || !a.destino) return false;
   if (telefoneImpossivel(a.phone)) return false;
-  const { instancia, destino, texto } = a;
+  const { instancia, destino } = a;
   try {
     after(async () => {
       try {
+        const texto = a.texto(await agenteDoAviso(a.clientId, a.agenteId));
         const ok = await sendText(instancia, destino, texto);
         if (!ok) console.error("aviso de lead da campanha recusado pela Evolution");
       } catch (e) {
@@ -1195,6 +1227,8 @@ function agendarAviso(a: {
   motivo: string | null;
   instancia: string | null;
   destino: string | null;
+  /** O agente extra que atendia (null = o padrão). */
+  agenteId: string | null;
 }): boolean {
   if (!a.instancia || !a.destino) return false;
   // A conversa de teste da suíte (DDD 00) nunca avisa ninguém (ver
@@ -1205,12 +1239,15 @@ function agendarAviso(a: {
     after(async () => {
       try {
         const svc = createServiceClient();
-        const { data: contato } = await svc
-          .from("dados_cliente")
-          .select("display_name, nomewpp")
-          .eq("client_id", a.clientId)
-          .eq("telefone", a.phone)
-          .maybeSingle();
+        const [{ data: contato }, agente] = await Promise.all([
+          svc
+            .from("dados_cliente")
+            .select("display_name, nomewpp")
+            .eq("client_id", a.clientId)
+            .eq("telefone", a.phone)
+            .maybeSingle(),
+          agenteDoAviso(a.clientId, a.agenteId),
+        ]);
         const nome = nomeDoContato(contato);
         const ok = await sendText(
           instancia,
@@ -1221,6 +1258,7 @@ function agendarAviso(a: {
             resumo: a.resumo,
             motivo: a.motivo ? rotuloDoMotivo(a.motivo) : null,
             abrir: linkDoPedido(a.pedidoId),
+            agente,
           })
         );
         if (!ok) console.error("aviso de pedido de ajuda recusado pela Evolution");

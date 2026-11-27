@@ -131,11 +131,14 @@ export function textoDoAviso(a: {
    *  módulo não importa nada. null/ausente = a linha some. */
   motivo?: string | null;
   abrir: string | null;
+  /** Quem atendia (27/11/2026, D7): só numa empresa com mais de um agente; null = a linha some. */
+  agente?: string | null;
 }): string {
   const digitos = a.phone.replace(/\D/g, "");
   const blocos = [
     "🙋 *A IA pediu sua ajuda*",
     [`*Cliente:* ${a.nome ?? formatarNumero(digitos)}`, `wa.me/${digitos}`].join("\n"),
+    ...(a.agente?.trim() ? [`*Agente:* ${a.agente.trim()}`] : []),
     // O motivo vem antes do pedido: é o que o time lê primeiro para decidir se
     // abre agora (06/10/2026, P1 item 4).
     ...(a.motivo?.trim() ? [`*Motivo:* ${a.motivo.trim()}`] : []),
@@ -159,11 +162,14 @@ export function textoDoAvisoDeLeadDaCampanha(a: {
   phone: string;
   mensagem: string;
   abrir: string | null;
+  /** Quem atende o lead (27/11/2026, D7): só numa empresa com mais de um agente. */
+  agente?: string | null;
 }): string {
   const empresa = a.empresa?.trim() || formatarNumero(a.phone.replace(/\D/g, ""));
   const texto = a.mensagem.trim();
   const curta = texto.length > MENSAGEM_NO_AVISO_DE_CAMPANHA ? `${texto.slice(0, MENSAGEM_NO_AVISO_DE_CAMPANHA).trimEnd()}...` : texto;
-  const partes = [`Lead da campanha respondeu: ${empresa}.`, `Mensagem: "${curta}".`];
+  const agente = a.agente?.trim() ? [`Agente: ${a.agente.trim()}.`] : [];
+  const partes = [`Lead da campanha respondeu: ${empresa}.`, ...agente, `Mensagem: "${curta}".`];
   if (a.abrir) partes.push(`Abrir: ${a.abrir}`);
   return partes.join(" ");
 }
