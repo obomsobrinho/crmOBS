@@ -39,6 +39,11 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 27/11/2026: VÁRIOS AGENTES NO MESMO NÚMERO E CAMPANHA GENÉRICA (PLANO, SEM CÓDIGO)
+- Plano e decisões D1 a D8 do dono em `docs/plano-agentes-por-campanha.md`; ADRs `2026-11-27-agent-as-entity-default-stays-in-clients`, `2026-11-27-turn-agent-resolver` (os dois Proposed até a entrega 1) e `2026-11-27-campaign-exit-line-removed` (vale a partir da entrega 3). Desenho aprovado pelo dono no canvas privado `https://claude.ai/artifact/8KYvgaCHnjnzGbBZfgBVTt`.
+- Spec aprovada pelo dono em 27/11 (madrugada): execução das entregas 1 a 4 sozinha, no branch `claude/agentes-por-campanha`.
+- Combinado para a execução sozinha (dono, 27/11): trabalhar num branch com commits, sem merge na main nem deploy (ele aprova as telas antes); migrações aprovadas na spec podem ser aplicadas em produção na madrugada (fora do horário de atendimento); as baterias pagas `test:e2e:ia` e `test:e2e:n8n` estão liberadas. n8n de produção (entrega 4): o dono LIBEROU alterar e ativar na madrugada de 27/11 (`validateOnly` antes, exportar com a skill `exportar-n8n` depois). Consumo: acompanhar o limite de 5 horas; se chegar a 95% bem antes do reset das 04h10, desligar a máquina (pedido dele). Terminado tudo (relatório escrito), desligar a máquina também.
+
 ### 25/11/2026: PESO E COR DO LOGIN NO APP (variante C, aprovada pelo dono, no ar: c5a731d)
 - O claro ganhou o peso do login: título de página `text-pagina` 28/700 sem ícone, canvas `#ebebeb`, borda 12%, `--ink-3` `#525252`. Cor por massa: manchete do Painel no roxo do login, indicadores azul, ciano e rosa, "Precisa de você" em âmbar quando há fila, motivos e etiquetas coloridos, cabeçalho do funil na cor do estágio, aba ativa lilás. Menu igual. Tudo em docs/adr/2026-11-24-light-weight-and-color-from-the-login.md.
 - Orçamento B8: Campanhas estava em 480,42 kB e a entrega somou 90 bytes (481 arredondado, acima do teto). As classes do `Stat` tingido foram para `app/globals.css` (`stat-tinto`) e o `Medidor` ficou com um tom só de paleta (`--medidor-cor`): Campanhas 480,46 kB. Continua a uns 40 bytes do teto; qualquer peça nova da camada base estoura.
