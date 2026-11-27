@@ -120,7 +120,9 @@ test.describe("Campanhas no preview", () => {
     await expect(page.locator('[data-secao="quem"]')).toContainText(/\d+ leads?, \d+ dias?/);
     await page.locator('[data-slot="assistente-continuar"]').click();
     const variante = page.getByRole("textbox", { name: "Texto da variante 1" });
-    await expect(page.getByText("Se não fizer sentido pra vocês, é só me avisar que eu não mando mais.").first()).toBeVisible();
+    // Sem linha de saída automática (27/11/2026, docs/adr/2026-11-27-campaign-exit-line-removed.md).
+    await expect(variante).toBeVisible();
+    await expect(page.getByText("é só me avisar que eu não mando mais")).toHaveCount(0);
     await variante.fill("Oi, tudo bem? Posso te mostrar uma coisa?");
     await expect(page.getByText("Falta {empresa} no texto.")).toBeVisible();
     await expect(page.locator('[data-slot="assistente-continuar"]')).toBeDisabled();

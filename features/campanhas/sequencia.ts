@@ -1,0 +1,159 @@
+import { CAMPOS_CONHECIDOS, CAMPO_EMPRESA, textoParaLead } from "./regras";
+
+// A SEQUÊNCIA DE UMA CAMPANHA (27/11/2026, entrega 3 de docs/plano-agentes-por-campanha.md,
+// seções 4.3 e 6). Regras puras: as partes de uma variante (texto, áudio, imagem, vídeo,
+// documento) na ordem, os campos da lista (`{destaque}`, `{pdf}`: as colunas da planilha
+// daquele lead), o que deixa um lead fora da fila, o link do Google Drive que vira download
+// direto e o texto gravado no envio (com uma marca por arquivo). Quem baixa e manda é o cron.
+
+export const TIPOS_DE_PARTE = ["texto", "audio", "imagem", "video", "documento"] as const;
+export type TipoDeParte = (typeof TIPOS_DE_PARTE)[number];
+
+/** O teto de um arquivo baixado ou enviado (o da Evolution para mídia). */
+export const MAXIMO_DO_ARQUIVO = 16 * 1024 * 1024;
+
+/** Uma parte como fica em `prospeccao_partes`. */
+export interface ParteDaSequencia {
+  tipo: TipoDeParte;
+  texto?: string | null;
+  origem?: "link" | "arquivo" | null;
+  link?: string | null;
+  arquivo_path?: string | null;
+  mime?: string | null;
+  nome_arquivo?: string | null;
+}
+
+/** Uma campanha sem partes manda o texto da variante como uma parte só (nada migra). */
+export function partesDaVariante(partes: ParteDaSequencia[], textoDaVariante: string | null | undefined): ParteDaSequencia[] {
+  if (partes.length > 0) return partes;
+  return textoDaVariante && textoDaVariante.trim() ? [{ tipo: "texto", texto: textoDaVariante }] : [];
+}
+
+/** O cabeçalho da planilha como chave de campo: "Destaque do site" vira `destaque_do_site`. */
+export function chaveDoCabecalho(cabecalho: string): string {
+  return cabecalho
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+const CAMPO = /\{(\w+)\}/g;
+const camposDe = (s: string | null | undefined): string[] => (s ? [...s.matchAll(CAMPO)].map((m) => m[1]) : []);
+
+/** Os campos da LISTA que a sequência usa (sem `{empresa}` e `{saudacao}`, que são do código). */
+export function camposDaSequencia(partes: ParteDaSequencia[]): string[] {
+  const usados = new Set<string>();
+  for (const p of partes) {
+    const onde = p.tipo === "texto" ? [p.texto] : [p.origem === "link" ? p.link : null, p.nome_arquivo];
+    for (const s of onde) for (const c of camposDe(s)) if (!CAMPOS_CONHECIDOS.has(c)) usados.add(c);
+  }
+  return [...usados];
+}
+
+/** Os campos que a sequência usa e o lead não tem (vazios): com algum, o lead fica fora da fila. */
+export function faltasDoLead(partes: ParteDaSequencia[], campos: Record<string, unknown>): string[] {
+  return camposDaSequencia(partes).filter((c) => typeof campos[c] !== "string" || !(campos[c] as string).trim());
+}
+
+/** Problemas da sequência antes de iniciar (o editor e o servidor dizem a mesma frase). */
+export function problemasDaSequencia(partes: ParteDaSequencia[], camposDaLista: string[]): string[] {
+  if (partes.length === 0) return ["A sequência está vazia"];
+  const p: string[] = [];
+  const textos = partes.filter((x) => x.tipo === "texto");
+  if (textos.some((x) => !x.texto?.trim())) p.push("Há uma mensagem de texto vazia");
+  // A mesma regra da mensagem única: sem o nome da empresa parece disparo.
+  if (!textos.some((x) => x.texto?.includes(CAMPO_EMPRESA))) p.push("Falta {empresa} em algum texto");
+  for (const x of partes) {
+    if (x.tipo === "texto") continue;
+    if (x.origem === "link" && !x.link?.trim()) p.push("Há um arquivo sem link");
+    if (x.origem === "arquivo" && !x.arquivo_path) p.push("Há um arquivo não enviado");
+    if (x.origem === "arquivo" && camposDe(x.arquivo_path).length > 0) p.push("Arquivo enviado não aceita campos");
+  }
+  const desconhecido = camposDaSequencia(partes).find((c) => !camposDaLista.includes(c));
+  if (desconhecido) p.push(`Campo desconhecido: {${desconhecido}}`);
+  return [...new Set(p)];
+}
+
+/**
+ * O link que o cron baixa: o de compartilhar do Google Drive (`/file/d/<id>/...` ou
+ * `open?id=<id>`) vira o download direto; qualquer outro link segue igual. Só http(s).
+ */
+export function linkParaBaixar(link: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(link.trim());
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+  if (u.hostname === "drive.google.com") {
+    const id = u.pathname.match(/\/file\/d\/([\w-]+)/)?.[1] ?? u.searchParams.get("id");
+    if (id) return `https://drive.google.com/uc?export=download&id=${id}`;
+  }
+  return u.toString();
+}
+
+/** Troca os campos da lista num link ou nome de arquivo (sem `{empresa}`/`{saudacao}`). */
+function comCampos(s: string, campos: Record<string, string>): string {
+  return s.replace(CAMPO, (todo, c: string) => (c in campos && !CAMPOS_CONHECIDOS.has(c) ? campos[c].trim() : todo));
+}
+
+/** Uma parte pronta para um lead: o texto final, ou o arquivo a baixar com o nome que aparece. */
+export type ParteDoLead =
+  | { tipo: "texto"; texto: string }
+  | { tipo: Exclude<TipoDeParte, "texto">; link: string | null; arquivoPath: string | null; mime: string | null; nome: string | null };
+
+/** As partes de uma variante prontas para um lead, no instante `em` do envio. */
+export function partesParaLead(
+  partes: ParteDaSequencia[],
+  lead: { empresa: string; cidade?: string | null; campos: Record<string, string> },
+  em: number
+): ParteDoLead[] {
+  return partes.map((p): ParteDoLead => {
+    if (p.tipo === "texto") return { tipo: "texto", texto: textoParaLead(p.texto ?? "", lead.empresa, { em, cidade: lead.cidade, campos: lead.campos }) };
+    return {
+      tipo: p.tipo,
+      link: p.origem === "link" && p.link ? linkParaBaixar(comCampos(p.link, lead.campos)) : null,
+      arquivoPath: p.origem === "arquivo" ? (p.arquivo_path ?? null) : null,
+      mime: p.mime ?? null,
+      nome: p.nome_arquivo ? comCampos(p.nome_arquivo, lead.campos).trim() || null : null,
+    };
+  });
+}
+
+const ROTULO_DO_TIPO: Record<Exclude<TipoDeParte, "texto">, string> = {
+  audio: "áudio",
+  imagem: "imagem",
+  video: "vídeo",
+  documento: "documento",
+};
+
+/**
+ * O texto gravado no envio (`prospeccao_campanha_leads.texto`), para a seção ORIGEM e o
+ * histórico: os textos na ordem e uma marca por arquivo (`[documento: Prévia.pdf]`).
+ * Num envio que falhou no meio, só as partes que saíram.
+ */
+export function textoGravado(partes: ParteDoLead[]): string {
+  return partes
+    .map((p) => (p.tipo === "texto" ? p.texto : `[${ROTULO_DO_TIPO[p.tipo]}${p.nome ? `: ${p.nome}` : ""}]`))
+    .join("\n\n");
+}
+
+/** O `mediatype` da Evolution (`sendMedia`) de cada tipo; áudio vai por `sendWhatsAppAudio`. */
+export const MEDIATYPE_DA_EVOLUTION: Record<Exclude<TipoDeParte, "texto" | "audio">, "image" | "video" | "document"> = {
+  imagem: "image",
+  video: "video",
+  documento: "document",
+};
+
+/** O tipo do arquivo baixado confere com a parte? (o cron recusa o que não confere). */
+export function mimeConfere(tipo: Exclude<TipoDeParte, "texto">, mime: string | null | undefined): boolean {
+  const m = (mime ?? "").toLowerCase().split(";")[0].trim();
+  if (!m) return false;
+  if (tipo === "imagem") return m.startsWith("image/");
+  if (tipo === "video") return m.startsWith("video/");
+  if (tipo === "audio") return m.startsWith("audio/");
+  return m !== "text/html";
+}

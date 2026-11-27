@@ -1195,14 +1195,17 @@ export type Database = {
       prospeccao_busca_leads: {
         Row: {
           busca_id: string
+          campos: Json
           lead_id: string
         }
         Insert: {
           busca_id: string
+          campos?: Json
           lead_id: string
         }
         Update: {
           busca_id?: string
+          campos?: Json
           lead_id?: string
         }
         Relationships: [
@@ -1496,6 +1499,53 @@ export type Database = {
             columns: ["busca_id"]
             isOneToOne: false
             referencedRelation: "prospeccao_buscas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prospeccao_partes: {
+        Row: {
+          arquivo_path: string | null
+          campanha_id: string
+          link: string | null
+          mime: string | null
+          nome_arquivo: string | null
+          ordem: number
+          origem: string | null
+          texto: string | null
+          tipo: string
+          variante: number
+        }
+        Insert: {
+          arquivo_path?: string | null
+          campanha_id: string
+          link?: string | null
+          mime?: string | null
+          nome_arquivo?: string | null
+          ordem: number
+          origem?: string | null
+          texto?: string | null
+          tipo: string
+          variante: number
+        }
+        Update: {
+          arquivo_path?: string | null
+          campanha_id?: string
+          link?: string | null
+          mime?: string | null
+          nome_arquivo?: string | null
+          ordem?: number
+          origem?: string | null
+          texto?: string | null
+          tipo?: string
+          variante?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prospeccao_partes_campanha_id_fkey"
+            columns: ["campanha_id"]
+            isOneToOne: false
+            referencedRelation: "prospeccao_campanhas"
             referencedColumns: ["id"]
           },
         ]

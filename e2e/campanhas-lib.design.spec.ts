@@ -13,7 +13,6 @@ import {
   problemasDaBusca,
   textosDosGanchos,
   JANELA,
-  LINHA_DE_SAIDA,
   OPCOES_PADRAO,
   PAUSA_MINUTOS,
   TETO_DIARIO,
@@ -229,8 +228,7 @@ test.describe("Pedido para parar e quem pode entrar", () => {
     }
   });
 
-  test("a linha de saída (11/11/2026) pede um aviso, e as respostas naturais a ela param o envio", () => {
-    expect(LINHA_DE_SAIDA).toBe("Se não fizer sentido pra vocês, é só me avisar que eu não mando mais.");
+  test("sem linha de saída automática (27/11/2026), quem diz que não quer segue parando o envio", () => {
     for (const s of ["Não faz sentido", "não mande mais", "Sair"]) expect(ehPedidoParaParar(s), s).toBe(true);
   });
 
@@ -262,11 +260,18 @@ test.describe("A mensagem", () => {
   const MANHA = Date.parse("2026-11-12T14:59:00Z");
   const TARDE = Date.parse("2026-11-12T15:00:00Z");
 
-  test("textoParaLead troca {empresa} pelo nome limpo e põe a linha de saída no fim, sempre", () => {
+  test("textoParaLead troca {empresa} pelo nome limpo e manda só o que o dono escreveu (sem linha de saída, 27/11/2026)", () => {
     const t = textoParaLead("Oi, aqui é da OBS. Vi a {empresa} no Google.   ", "  Clínica Bela ", { em: MANHA });
-    expect(t).toBe(`Oi, aqui é da OBS. Vi a Clínica Bela no Google.\n\n${LINHA_DE_SAIDA}`);
-    expect(t.endsWith(LINHA_DE_SAIDA)).toBe(true);
-    expect(textoParaLead("Oi, {empresa}!", "Ótica Focus Lajinha", { em: MANHA, cidade: "Lajinha" })).toBe(`Oi, Ótica Focus!\n\n${LINHA_DE_SAIDA}`);
+    expect(t).toBe("Oi, aqui é da OBS. Vi a Clínica Bela no Google.");
+    expect(t).not.toContain("não mando mais");
+    expect(textoParaLead("Oi, {empresa}!", "Ótica Focus Lajinha", { em: MANHA, cidade: "Lajinha" })).toBe("Oi, Ótica Focus!");
+  });
+
+  test("textoParaLead troca os campos da lista; {empresa} e {saudacao} são sempre do código", () => {
+    const campos = { destaque: " a vista para a Pedra Menina ", cidade: "Alto Caparaó", empresa: "não usar" };
+    expect(textoParaLead("{saudacao}, {empresa}! Vi {destaque} em {cidade}.", "Chalés da Toscana", { em: MANHA, campos })).toBe(
+      "Bom dia, Chalés da Toscana! Vi a vista para a Pedra Menina em Alto Caparaó.",
+    );
   });
 
   test("{saudacao}: Bom dia até 11:59 e Boa tarde a partir do meio-dia, em São Paulo", () => {
@@ -275,7 +280,7 @@ test.describe("A mensagem", () => {
     expect(saudacaoDaHora(Date.parse("2026-11-12T11:00:00Z"))).toBe("Bom dia"); // 08:00
     expect(saudacaoDaHora(Date.parse("2026-11-12T20:59:00Z"))).toBe("Boa tarde"); // 17:59
     expect(textoParaLead(VARIANTES_SUGERIDAS[2], "Ótica Focus", { em: MANHA })).toBe(
-      `Bom dia, Ótica Focus! Tudo bem? Sou o Tony, da OBS. Hoje, quando alguém pergunta preço ou horário pelo WhatsApp, vocês conseguem responder na hora?\n\n${LINHA_DE_SAIDA}`,
+      "Bom dia, Ótica Focus! Tudo bem? Sou o Tony, da OBS. Hoje, quando alguém pergunta preço ou horário pelo WhatsApp, vocês conseguem responder na hora?",
     );
     expect(textoParaLead(VARIANTES_SUGERIDAS[1], "Ótica Focus", { em: TARDE }).startsWith("Boa tarde, Ótica Focus, tudo bem?")).toBe(true);
   });

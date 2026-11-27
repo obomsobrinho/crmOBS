@@ -29,7 +29,7 @@ import { envDoServidor } from "@/lib/env";
 //    quem entrou há 12 meses e nunca respondeu;
 // 2. fecha as buscas que o webhook da fonte não fechou;
 // 3. manda UMA mensagem por campanha que está na vez (`proximo_envio_em`), pelo
-//    `enviarMensagemAtiva`, com o nome limpo, a saudação da hora e a linha de saída
+//    `enviarMensagemAtiva`, com o nome limpo e a saudação da hora (sem linha de saída desde 27/11/2026)
 //    postos pelo código (`textoParaLead`), grava o texto que saiu e marca o próximo
 //    envio (`proximoEnvioEm`);
 // 4. lê `chat_messages` (SÓ leitura) atrás das respostas e dos pedidos para parar,

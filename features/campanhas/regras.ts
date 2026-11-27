@@ -12,7 +12,7 @@ import { dataLongaSP, diaIsoSP, inicioDoDiaSP, somarDias } from "@/lib/fuso";
 // para parar e os números do resultado. Tela, rota e cron usam as MESMAS funções.
 //
 // Decisões do dono de 29/10/2026 (plano, seção 12): dias de envio de segunda a
-// sábado (D2), a linha de saída no fim de toda mensagem (D4), amostra mínima de
+// sábado (D2), a linha de saída no fim de toda mensagem (D4; saiu em 27/11/2026), amostra mínima de
 // 30 (D5), pausa sozinha com mais de 2 pedidos para parar no dia (D6) e 12 meses
 // de guarda de quem nunca respondeu (D8). ⚠️ Os pesos da pontuação e os
 // segmentos do ICP seguem PROVISÓRIOS (D9). Nada aqui é número medido.
@@ -390,17 +390,16 @@ export const CAMPO_EMPRESA = "{empresa}";
 /** "Bom dia" ou "Boa tarde", na hora do envio (dono, 11/11/2026). Opcional. */
 export const CAMPO_SAUDACAO = "{saudacao}";
 
-const CAMPOS_CONHECIDOS = new Set(["empresa", "saudacao"]);
+/** Os campos que o código preenche; os outros vêm da lista (colunas da planilha). */
+export const CAMPOS_CONHECIDOS = new Set(["empresa", "saudacao"]);
 
 /** Até 3 variantes, que se revezam. */
 export const MAXIMO_DE_VARIANTES = 3;
 
-/**
- * A linha de saída (D4, dono, 29/10/2026; texto de 11/11/2026): vai no fim de TODA
- * mensagem, posta pelo código, e o dono não tira editando a variante. Quem responde
- * "não faz sentido", "não mande mais" ou SAIR sai da lista (`FRASES_DE_PARADA`).
- */
-export const LINHA_DE_SAIDA = "Se não fizer sentido pra vocês, é só me avisar que eu não mando mais.";
+// A linha de saída automática SAIU (dono, 27/11/2026,
+// docs/adr/2026-11-27-campaign-exit-line-removed.md): a campanha manda exatamente o que
+// o dono escreveu; uma saída, quando ele quiser, vai no texto. Quem responde "não faz
+// sentido", "não mande mais" ou SAIR continua saindo da lista (`FRASES_DE_PARADA`).
 
 /** A saudação do envio no instante `t`, no horário de São Paulo: "Bom dia" antes do meio-dia, "Boa tarde" depois (a janela fecha às 18h). */
 export function saudacaoDaHora(t: number): string {
@@ -409,14 +408,24 @@ export function saudacaoDaHora(t: number): string {
 
 /**
  * O texto pronto para um lead no instante `em` do envio: `{empresa}` vira o nome
- * limpo (`nomeParaMensagem`), `{saudacao}` a saudação da hora e a linha de saída
- * vai no fim. É exatamente o que sai e o que fica gravado no envio.
+ * limpo (`nomeParaMensagem`), `{saudacao}` a saudação da hora e cada campo da lista
+ * (`campos`, as colunas da planilha daquele lead, 27/11/2026) o seu valor. É
+ * exatamente o que sai e o que fica gravado no envio. Campo vazio nunca chega aqui:
+ * o lead fica fora da fila antes (`faltasDoLead`, features/campanhas/sequencia.ts).
  */
-export function textoParaLead(modelo: string, empresa: string, envio: { em: number; cidade?: string | null }): string {
-  const texto = modelo
+export function textoParaLead(
+  modelo: string,
+  empresa: string,
+  envio: { em: number; cidade?: string | null; campos?: Record<string, string> }
+): string {
+  let texto = modelo
     .replaceAll(CAMPO_EMPRESA, nomeParaMensagem(empresa, envio.cidade))
     .replaceAll(CAMPO_SAUDACAO, saudacaoDaHora(envio.em));
-  return `${texto.trimEnd()}\n\n${LINHA_DE_SAIDA}`;
+  for (const [chave, valor] of Object.entries(envio.campos ?? {})) {
+    if (CAMPOS_CONHECIDOS.has(chave)) continue;
+    texto = texto.replaceAll(`{${chave}}`, valor.trim());
+  }
+  return texto.trimEnd();
 }
 
 /**
