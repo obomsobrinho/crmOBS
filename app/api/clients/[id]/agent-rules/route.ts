@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { erroDaRota, lerCorpo, sessaoDaRota } from "@/lib/rota";
-import { ehAdminPeloAmbiente } from "@/lib/admin-acesso";
+import { lerCorpo, sessaoDaRota } from "@/lib/rota";
+import { agenteExtraDaRota } from "@/lib/agentes-servidor";
 import { corpoDasRegras } from "@/lib/agent-schemas";
 import { createServiceClient } from "@/lib/supabase/service";
 import { compilarDoTenant, LIMITS, mudarRegras, normalizarRegras } from "@/lib/agent-prompt";
@@ -85,14 +85,9 @@ async function mudar(req: NextRequest, ctx: Rota, op: Op) {
   // da linha dele em `agentes` (só empresas do dono do produto, 404 para os outros).
   // A troca condicional ali usa `atualizado_em` como marca: outro save no meio muda a
   // marca e a troca falha, como `trocar_regras_salvas` faz em `clients`.
-  let extraId: string | null = null;
-  if (body.agenteId) {
-    if (!ehAdminPeloAmbiente(mine.userId)) return erroDaRota(404, "não encontrado");
-    const { data: ag } = await svc.from("agentes").select("id, padrao, arquivado_em").eq("id", body.agenteId).eq("client_id", id).maybeSingle();
-    if (!ag) return erroDaRota(404, "Esse agente não existe nesta empresa.");
-    if (ag.arquivado_em) return erroDaRota(409, "Esse agente está arquivado.");
-    if (!ag.padrao) extraId = ag.id;
-  }
+  const alvo = await agenteExtraDaRota(svc, { userId: mine.userId, clientId: id, agenteId: body.agenteId });
+  if ("erro" in alvo) return alvo.erro;
+  const { extraId } = alvo;
 
   for (let tentativa = 1; tentativa <= TENTATIVAS; tentativa++) {
     const { data: atual, error: readErr } = extraId

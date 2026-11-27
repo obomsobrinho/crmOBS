@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { erroDaRota, lerCorpo, sessaoDaRota } from "@/lib/rota";
-import { ehAdminPeloAmbiente } from "@/lib/admin-acesso";
+import { lerCorpo, sessaoDaRota } from "@/lib/rota";
+import { agenteExtraDaRota } from "@/lib/agentes-servidor";
 import { corpoDaConfigDoAgente } from "@/lib/agent-schemas";
 import { createServiceClient } from "@/lib/supabase/service";
 import type { Json, TablesUpdate } from "@/lib/database.types";
@@ -40,14 +40,13 @@ export async function PUT(
   // agente que não é o padrão, o prompt lido e gravado é o da linha dele em `agentes`.
   // Só empresas do dono do produto (D5); para os outros a opção não existe (404). Sem
   // `agenteId`, com o id do padrão, ou no horário (dado da empresa): `clients`, como sempre.
-  let extraId: string | null = null;
-  if (body.agenteId && body.mode !== "horario") {
-    if (!ehAdminPeloAmbiente(mine.userId)) return erroDaRota(404, "não encontrado");
-    const { data: ag } = await svc.from("agentes").select("id, padrao, arquivado_em").eq("id", body.agenteId).eq("client_id", id).maybeSingle();
-    if (!ag) return erroDaRota(404, "Esse agente não existe nesta empresa.");
-    if (ag.arquivado_em) return erroDaRota(409, "Esse agente está arquivado.");
-    if (!ag.padrao) extraId = ag.id;
-  }
+  const alvo = await agenteExtraDaRota(svc, {
+    userId: mine.userId,
+    clientId: id,
+    agenteId: body.mode === "horario" ? undefined : body.agenteId,
+  });
+  if ("erro" in alvo) return alvo.erro;
+  const { extraId } = alvo;
 
   // Estado atual (para a guarda anti-destruição do prompt manual).
   const { data: current, error: readErr } = extraId
