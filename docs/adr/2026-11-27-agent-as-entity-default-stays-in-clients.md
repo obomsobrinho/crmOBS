@@ -1,6 +1,6 @@
 # Agent as an entity: several agents per company, the default keeps its prompt in `clients`
 
-Status: Proposed (owner approved the plan on 27/11/2026; becomes Accepted when delivery 1 of `docs/plano-agentes-por-campanha.md` lands)
+Status: Accepted (delivery 1 of `docs/plano-agentes-por-campanha.md`, 27/11/2026, branch `claude/agentes-por-campanha`, not merged yet)
 Area: agent-ai, data
 
 ## Context
@@ -31,3 +31,6 @@ DeskcommCRM (MIT, read on 26/11/2026) models the agent as a table (`ai_agents` w
 
 - `compilarDoTenant(row, regrasOverride?, agendaAtiva)` takes `{persona, agent_config, prompt_mode, regras_salvas}` (`lib/agent-prompt.ts:973`), called by `personaDoTenant` (`lib/agent-turn.ts:235`) and `agent-rules`.
 - No snapshot of the assembled prompt exists in `e2e/` (only `toContain` in `regras-salvas.design.spec.ts` and `agenda-lib.design.spec.ts`). Delivery 1 adds the pure equality test and the logged md5 comparison against the real OBS row; the md5 is recorded here when it runs.
+- Run on 27/11/2026, before any code change (main `c5a731d` code) and after delivery 1, against the real OBS row (advanced mode, agenda on, 15,797 chars): md5 `f17170059efc04c0825ebacdee572f15` with the agenda contract (the real turn) and `0788d9179562aa2df00aaf35020aabbd` without it, identical on both paths (`scripts/conferir-tony.mjs`, `e2e/tony-identico.auth.spec.ts`; pure twin `e2e/agente-do-turno.design.spec.ts`, 4 row shapes x 2 agenda states).
+- Migration `supabase/migrations/20261127035052_agentes.sql` applied in production on 27/11/2026 at 00h50 (São Paulo): 12 companies, 12 default rows (OBS named "Tony" from `agentName`).
+- Implementation choice: `agent_turns.agente_id` and `handoffs.agente_id` are null for the default (as `agent_publications`), so the turn reads nothing new to know the default id; `agente_motivo` says why.

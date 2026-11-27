@@ -1,6 +1,6 @@
 # Turn agent resolver: the campaign that gave birth to the contact picks the agent, the default otherwise, never silence
 
-Status: Proposed (owner approved the plan on 27/11/2026; becomes Accepted when delivery 1 of `docs/plano-agentes-por-campanha.md` lands)
+Status: Accepted (delivery 1 of `docs/plano-agentes-por-campanha.md`, 27/11/2026, branch `claude/agentes-por-campanha`, not merged yet)
 Area: agent-ai, data
 
 ## Context
@@ -31,3 +31,4 @@ Our conversations have no link to a campaign (the send is not a `chat_messages` 
 
 - `lib/agent-turn.ts`: persona at :488-497, `origemDaCampanha` at :574 inside the history `Promise.all` (main `72644cf`).
 - DeskcommCRM: campaign query by `campaign_recipients.conversation_id`, `comTeto` at 500 ms, `loadPublishedAgentConfigById` without a `paused_at` filter and `inbound-turn.ts` returning on `pausedAt` (silence); `'campanha'` outcomes not written to `ai_router_decisions`.
+- Delivery 1 (27/11/2026): `lib/agente-do-turno.ts` (`escolherAgente`, `personaDoAgente`, `TETO_DA_ORIGEM_MS`), `origemDaCampanha` returns `nascimento` (embed `agentes!prospeccao_campanhas_agente_fkey`, first message read in parallel with the send read, a second send read only when the latest send came after the first message), checked against the real schema by `scripts/conferir-origem.mjs` (`nascimentoLido: true`). The origin read now starts before the gates, so a turn silenced by account, notices number or subscription also pays that read (one indexed read for a non lead).

@@ -1,6 +1,7 @@
 import "server-only";
 import { createServiceClient } from "@/lib/supabase/service";
-import { buildFallbackPersona, compilarDoTenant, type BusinessHours } from "@/lib/agent-prompt";
+import { type BusinessHours } from "@/lib/agent-prompt";
+import { agenteCompila, agentePodeAgendar, escolherAgente, personaDoAgente, TETO_DA_ORIGEM_MS } from "@/lib/agente-do-turno";
 import { horarioCadastrado } from "@/lib/horarios";
 import { motivoDoPedido, rotuloDoMotivo } from "@/lib/motivos";
 import { atualizacaoDoPedido, entraNaFila } from "@/lib/fila-de-pedidos";
@@ -215,55 +216,24 @@ export interface ProcessTurnParams {
 const texto = (v: unknown): string | null =>
   typeof v === "string" && v.trim() ? v : null;
 
-// Monta a persona A CADA TURNO, a partir da configuração do tenant (decisão de
-// 17/09/2026). Antes o texto vinha pronto de `clients.persona`, grudado no
-// momento do Salvar, e a consequência era que melhoria na base do prompt só
-// chegava em quem salvasse de novo: quem publicou em agosto seguia com a base de
-// agosto para sempre. Montar na leitura é o padrão em produto multi-tenant, e
-// não custa o cache de prompt, porque a string sai idêntica enquanto a
-// configuração e a base não mudarem (a ordem do prefixo é a de `lib/agent.ts`).
-//
-// ⚠️ `clients.persona` NÃO deixou de existir nem de ser gravada: ela é o
-// registro do que foi publicado (é o que `agent_publications` guarda, e o que
-// responde "o que o agente estava dizendo na terça") e é a QUEDA daqui. Se a
-// montagem falhar, por configuração incompleta ou qualquer outro motivo, o pior
-// caso vira o comportamento antigo, nunca um agente mudo.
-//
+// A persona é MONTADA A CADA TURNO a partir da configuração (17/09/2026), pelo
+// agente escolhido: `personaDoAgente` (lib/agente-do-turno.ts) guarda o caminho de
+// sempre do padrão (`clients.persona` é registro e QUEDA) e o do agente extra.
 // ⚠️ O preço da decisão, que é real: mudança na base entra em produção para
 // todos os tenants na mensagem seguinte, sem revisão. O portão combinado com o
 // dono é `npm run test:e2e:ia` verde antes de subir deploy que mexa na base.
-function personaDoTenant(client: {
-  persona?: unknown;
-  agent_config?: unknown;
-  prompt_mode?: unknown;
-  regras_salvas?: unknown;
-  name?: unknown;
-}, agendaAtiva = false): { persona: string; origem: PersonaOrigem } {
-  const salva = texto(client.persona);
-  // Sem normalizar para "a empresa" aqui: `buildFallbackPersona` já faz esse
-  // default. Duas cópias do mesmo literal é uma para esquecer de mudar.
-  const empresa = texto(client.name) ?? "";
+
+/** Espera a promessa até `ms`; depois disso, "lento" (a promessa segue valendo para quem aguardar depois). */
+async function comTeto<T>(p: Promise<T>, ms: number): Promise<T | "lento"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const teto = new Promise<"lento">((ok) => {
+    timer = setTimeout(() => ok("lento"), ms);
+  });
   try {
-    // O MESMO despacho da rota das regras (`compilarDoTenant`), com as regras
-    // salvas pelo time (`clients.regras_salvas`) nos dois modos.
-    const r = compilarDoTenant({
-      persona: salva,
-      agent_config: client.agent_config,
-      prompt_mode: client.prompt_mode,
-      regras_salvas: client.regras_salvas,
-    }, undefined, agendaAtiva);
-    if (r.ok) return { persona: r.persona, origem: "montada" };
-    // ⚠️ "longo" NÃO cai para a salva: quem salva recusa acima do limite, mas no
-    // atendimento trocar o prompt de hoje por um de meses atrás é pior que servir
-    // um prompt comprido. Vai montado, e a origem registra que passou do limite.
-    if (r.motivo === "longo")
-      return { persona: r.persona, origem: "montada_longa" };
-  } catch {
-    // Montagem de texto nunca derruba atendimento.
+    return await Promise.race([p, teto]);
+  } finally {
+    clearTimeout(timer);
   }
-  return salva
-    ? { persona: salva, origem: "salva" }
-    : { persona: buildFallbackPersona(empresa), origem: "fallback" };
 }
 
 export async function processTurn(
@@ -284,6 +254,20 @@ export async function processTurn(
   // checagem do teto não acrescenta ida e volta ao turno. O mês é o de São
   // Paulo, pelo relógio de verdade (nunca `agoraTeste`).
   const mes = mesSP(Date.now());
+  // A ORIGEM DE CAMPANHA começa JUNTO com o tenant (27/11/2026): ela decide quem
+  // atende (`escolherAgente`, lib/agente-do-turno.ts) antes da chave do agente, e é
+  // a mesma promessa que a trava do robô e a seção ORIGEM aguardam lá embaixo, como
+  // antes. Best-effort: falhar só tira a seção e deixa o padrão atendendo. No dryRun
+  // a origem vem do chamador.
+  const origemP: Promise<{ o: OrigemDaCampanha | null; erro: string | null }> | null = dryRun
+    ? null
+    : origemDaCampanha(svc, clientId, phone).then(
+        (o) => ({ o, erro: null }),
+        (e: unknown) => {
+          console.error("falha ao ler a origem de campanha:", e);
+          return { o: null, erro: mensagemDoErro(e) };
+        }
+      );
   const [{ data: client, error: clientErr }, doMes] = await Promise.all([
     svc
       .from("clients")
@@ -380,14 +364,31 @@ export async function processTurn(
     });
     return t;
   }
+  // QUEM ATENDE (27/11/2026, docs/adr/2026-11-27-turn-agent-resolver.md): o agente da
+  // campanha que fez o contato nascer, senão o padrão. A leitura da origem tem teto
+  // (`TETO_DA_ORIGEM_MS`): lenta ou falha, o padrão atende este turno; a mesma
+  // promessa segue valendo para a trava e a ORIGEM lá embaixo.
+  const lida = origemP ? await comTeto(origemP, TETO_DA_ORIGEM_MS) : null;
+  const leitura = lida === "lento" ? null : lida;
+  const escolhido = escolherAgente({
+    clientId,
+    origem: leitura?.o ?? null,
+    lento: lida === "lento",
+    erro: !!leitura?.erro,
+    compila: agenteCompila,
+  });
+  const agenteDoTurno = { id: escolhido.extra?.id ?? null, motivo: escolhido.motivo };
+
   // Duas condições, um silêncio: nunca foi ao ar (`agent_published_at` nulo) ou
-  // está desligado na chave (`agent_enabled` false). São colunas separadas de
-  // propósito: a primeira é o marco do onboarding e nunca é limpa, a segunda é o
-  // switch da tela. `!== false` porque a coluna é NOT NULL default true, e na
-  // dúvida atender é melhor que emudecer quem já estava no ar.
-  const desligado = !client.agent_published_at || client.agent_enabled === false;
+  // está desligado na chave. São colunas separadas de propósito: a primeira é o
+  // marco do onboarding e nunca é limpa, a segunda é o switch da tela. `!== false`
+  // porque a coluna é NOT NULL default true, e na dúvida atender é melhor que
+  // emudecer quem já estava no ar. A chave é a do agente ESCOLHIDO (dono, D8): o
+  // padrão usa `clients.agent_enabled`; um extra só é escolhido ligado
+  // (`escolherAgente`), então desligar o padrão silencia só quem cai nele.
+  const desligado = !client.agent_published_at || (!escolhido.extra && client.agent_enabled === false);
   if (!dryRun && desligado) {
-    const t = silentTurn(t0, { notPublished: true });
+    const t = silentTurn(t0, { notPublished: true, agente: agenteDoTurno });
     await logTurn(svc, {
       clientId,
       phone,
@@ -410,7 +411,7 @@ export async function processTurn(
   // passar do teto por um turno.
   const limite = limiteDaEmpresa(client.ia_limite_tokens, client.billing_plan);
   if (doMes && estadoDoConsumo(tokensUsados(doMes), limite) === "parado") {
-    const t = silentTurn(t0, { limiteIa: true });
+    const t = silentTurn(t0, { limiteIa: true, agente: agenteDoTurno });
     await logTurn(svc, {
       clientId,
       phone,
@@ -471,8 +472,11 @@ export async function processTurn(
   // dryRun, para conversar com a agenda ligada sem mexer na de um tenant real.
   const agendaTeste = dryRun ? params.agendaOverride : undefined;
   const horasDaAgendaTeste = agendaTeste ? horarioDaAgenda(agendaTeste.config, horasDoTurno) : null;
-  const agenda =
-    agendaTeste && horasDaAgendaTeste && agendaTeste.servicos.length > 0
+  // Um agente extra sem "Pode marcar na agenda" segue o caminho de hoje de uma
+  // empresa sem agenda (nem leitura): sem contrato `### AGENDA`, sem `agendar`.
+  const agenda = !agentePodeAgendar(escolhido.extra)
+    ? null
+    : agendaTeste && horasDaAgendaTeste && agendaTeste.servicos.length > 0
       ? { ...agendaTeste, daPessoa: [], hours: horasDaAgendaTeste, atendimento: horasDoTurno }
       : await agendaDoTurno({
           svc,
@@ -492,7 +496,9 @@ export async function processTurn(
   // volta para a persona salva seria invisível. "salva" em produção é ALARME.
   // A agenda ligada (e valendo para este turno) muda o prompt: o objetivo
   // "Agendar" antigo saiu (decisão do dono, 28/10/2026).
-  const doTenant = emEdicao ? null : personaDoTenant(client, agenda !== null);
+  // O padrão monta da linha de `clients` pelo código de antes (Tony idêntico); o
+  // extra, da linha dele em `agentes` (`personaDoAgente`, lib/agente-do-turno.ts).
+  const doTenant = emEdicao ? null : personaDoAgente({ padrao: client, extra: escolhido.extra }, agenda !== null);
   const persona = emEdicao ?? doTenant!.persona;
   const personaOrigem: PersonaOrigem = emEdicao ? "override" : doTenant!.origem;
 
@@ -571,13 +577,8 @@ export async function processTurn(
         .eq("phone", phone)
         .is("closed_at", null)
         .order("opened_at", { ascending: true }),
-      origemDaCampanha(svc, clientId, phone).then(
-        (o) => ({ o, erro: null }),
-        (e: unknown) => {
-          console.error("falha ao ler a origem de campanha:", e);
-          return { o: null, erro: mensagemDoErro(e) };
-        }
-      ),
+      // A MESMA leitura que escolheu o agente (começou junto com o tenant).
+      origemP ?? Promise.resolve({ o: null, erro: null }),
     ]);
     if (histErr) throw new TurnError(500, "falha ao carregar o histórico");
     origem = daCampanha.o;
@@ -615,7 +616,7 @@ export async function processTurn(
   // regra para não contar o robô como "respondeu". Uma mensagem que não bate com
   // a regra volta ao atendimento normal.
   if (robo !== "atender") {
-    const t = silentTurn(t0, { respostaAutomatica: robo });
+    const t = silentTurn(t0, { respostaAutomatica: robo, agente: agenteDoTurno });
     await logTurn(svc, {
       clientId,
       phone,
@@ -932,7 +933,7 @@ export async function processTurn(
         // O id volta porque o link do aviso abre ESTE pedido na página.
         const { data: novoPedido, error: rErr } = await svc
           .from("handoffs")
-          .insert({ client_id: clientId, phone, opened_at: abertoEm, summary: output.summary, motivo })
+          .insert({ client_id: clientId, phone, opened_at: abertoEm, summary: output.summary, motivo, agente_id: agenteDoTurno.id })
           .select("id")
           .maybeSingle();
         if (rErr) console.error("falha ao registrar o handoff:", rErr.message);
@@ -996,6 +997,7 @@ export async function processTurn(
     ...(diagAgenda ? { agenda: diagAgenda } : {}),
     ...(origemErro ? { origemErro } : {}),
     ...(avisoLeadAgendado ? { avisoLeadDaCampanha: true } : {}),
+    agente: agenteDoTurno,
   };
 
   // Registro do turno. Inclui o dryRun (o token foi gasto de verdade), marcado
@@ -1298,6 +1300,8 @@ async function registrarTurno(
       // A leitura da origem de campanha falhou (24/11/2026): sem a coluna ela falhou 16
       // dias só no console. Vai só quando há erro (a mensagem, nunca dado do contato).
       ...(t.diagnostics.origemErro ? { origem_erro: t.diagnostics.origemErro.slice(0, 500) } : {}),
+      // Quem atendeu (27/11/2026): null = o padrão; sem motivo = silenciado antes da escolha.
+      ...(t.diagnostics.agente ? { agente_id: t.diagnostics.agente.id, agente_motivo: t.diagnostics.agente.motivo } : {}),
     });
     if (error) console.error("falha ao registrar o turno:", error.message);
   } catch (e) {
@@ -1317,6 +1321,7 @@ function silentTurn(
     limiteIa?: boolean;
     contaDesativada?: boolean;
     respostaAutomatica?: TurnDiagnostics["respostaAutomatica"];
+    agente?: TurnDiagnostics["agente"];
   }
 ): { output: AgentOutput; diagnostics: TurnDiagnostics } {
   return {

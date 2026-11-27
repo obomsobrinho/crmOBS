@@ -4,6 +4,7 @@
 // resposta. É aditivo ao contrato do n8n (que só lê `output`).
 
 import type { DecisaoDoRobo } from "./resposta-automatica";
+import type { MotivoDoAgente } from "./agente-do-turno";
 
 // Um trecho recuperado da base de conhecimento (RAG), com sua similaridade.
 export interface RagMatchDiag {
@@ -84,6 +85,10 @@ export interface TurnDiagnostics {
   // mensagem do erro, sem dado do contato. Sem origem não há trava nem seção ORIGEM.
   // De 07 a 23/11/2026 ela falhou em todo turno só no console (23/11/2026).
   origemErro?: string;
+  // Quem atendeu o turno (27/11/2026, `escolherAgente`, lib/agente-do-turno.ts): o
+  // agente extra (`id`, null = o padrão da empresa) e o motivo, gravados em
+  // `agent_turns.agente_id`/`agente_motivo`. Ausente = turno silenciado antes da escolha.
+  agente?: { id: string | null; motivo: MotivoDoAgente };
   // true = primeira resposta de uma pessoa a um envio de campanha: o aviso ao
   // destino de avisos foi AGENDADO (`after`); se saiu mesmo, só o log diz.
   avisoLeadDaCampanha?: boolean;

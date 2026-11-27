@@ -20,5 +20,5 @@ test("origemDaCampanha devolve a origem do envio de campanha mais recente", () =
     throw new Error(`a origem não veio: ${out}`);
   }
   const r = JSON.parse(saida.trim().split("\n").pop() ?? "{}");
-  expect(r).toMatchObject({ ok: true, temEnvio: true, origem: true, mesmoEnvio: true });
+  expect(r).toMatchObject({ ok: true, temEnvio: true, origem: true, mesmoEnvio: true, nascimentoLido: true });
 });

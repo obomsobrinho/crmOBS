@@ -263,6 +263,7 @@ export type Database = {
       }
       agent_publications: {
         Row: {
+          agente_id: string | null
           client_id: string
           config: Json | null
           id: number
@@ -272,6 +273,7 @@ export type Database = {
           published_by: string | null
         }
         Insert: {
+          agente_id?: string | null
           client_id: string
           config?: Json | null
           id?: number
@@ -281,6 +283,7 @@ export type Database = {
           published_by?: string | null
         }
         Update: {
+          agente_id?: string | null
           client_id?: string
           config?: Json | null
           id?: number
@@ -290,6 +293,13 @@ export type Database = {
           published_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "agent_publications_agente_id_fkey"
+            columns: ["agente_id"]
+            isOneToOne: false
+            referencedRelation: "agentes"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "agent_publications_client_id_fkey"
             columns: ["client_id"]
@@ -302,6 +312,8 @@ export type Database = {
       agent_turns: {
         Row: {
           action: string
+          agente_id: string | null
+          agente_motivo: string | null
           cached_input_tokens: number | null
           client_id: string
           created_at: string
@@ -323,6 +335,8 @@ export type Database = {
         }
         Insert: {
           action: string
+          agente_id?: string | null
+          agente_motivo?: string | null
           cached_input_tokens?: number | null
           client_id: string
           created_at?: string
@@ -344,6 +358,8 @@ export type Database = {
         }
         Update: {
           action?: string
+          agente_id?: string | null
+          agente_motivo?: string | null
           cached_input_tokens?: number | null
           client_id?: string
           created_at?: string
@@ -365,7 +381,73 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "agent_turns_agente_id_fkey"
+            columns: ["agente_id"]
+            isOneToOne: false
+            referencedRelation: "agentes"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "agent_turns_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agentes: {
+        Row: {
+          agent_config: Json | null
+          arquivado_em: string | null
+          ativo: boolean
+          atualizado_em: string
+          client_id: string
+          criado_em: string
+          id: string
+          nome: string
+          padrao: boolean
+          persona: string | null
+          pode_agendar: boolean
+          prompt_mode: string | null
+          publicado_em: string | null
+          regras_salvas: Json
+        }
+        Insert: {
+          agent_config?: Json | null
+          arquivado_em?: string | null
+          ativo?: boolean
+          atualizado_em?: string
+          client_id: string
+          criado_em?: string
+          id?: string
+          nome: string
+          padrao?: boolean
+          persona?: string | null
+          pode_agendar?: boolean
+          prompt_mode?: string | null
+          publicado_em?: string | null
+          regras_salvas?: Json
+        }
+        Update: {
+          agent_config?: Json | null
+          arquivado_em?: string | null
+          ativo?: boolean
+          atualizado_em?: string
+          client_id?: string
+          criado_em?: string
+          id?: string
+          nome?: string
+          padrao?: boolean
+          persona?: string | null
+          pode_agendar?: boolean
+          prompt_mode?: string | null
+          publicado_em?: string | null
+          regras_salvas?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agentes_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
@@ -901,6 +983,7 @@ export type Database = {
       }
       handoffs: {
         Row: {
+          agente_id: string | null
           atualizado_em: string | null
           client_id: string
           closed_at: string | null
@@ -915,6 +998,7 @@ export type Database = {
           summary: string | null
         }
         Insert: {
+          agente_id?: string | null
           atualizado_em?: string | null
           client_id: string
           closed_at?: string | null
@@ -929,6 +1013,7 @@ export type Database = {
           summary?: string | null
         }
         Update: {
+          agente_id?: string | null
           atualizado_em?: string | null
           client_id?: string
           closed_at?: string | null
@@ -943,6 +1028,13 @@ export type Database = {
           summary?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "handoffs_agente_id_fkey"
+            columns: ["agente_id"]
+            isOneToOne: false
+            referencedRelation: "agentes"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "handoffs_client_id_fkey"
             columns: ["client_id"]
@@ -1238,6 +1330,7 @@ export type Database = {
       prospeccao_campanhas: {
         Row: {
           agendada_para: string | null
+          agente_id: string | null
           apagada_em: string | null
           client_id: string | null
           concluida_em: string | null
@@ -1256,6 +1349,7 @@ export type Database = {
         }
         Insert: {
           agendada_para?: string | null
+          agente_id?: string | null
           apagada_em?: string | null
           client_id?: string | null
           concluida_em?: string | null
@@ -1274,6 +1368,7 @@ export type Database = {
         }
         Update: {
           agendada_para?: string | null
+          agente_id?: string | null
           apagada_em?: string | null
           client_id?: string | null
           concluida_em?: string | null
@@ -1291,6 +1386,13 @@ export type Database = {
           teto_diario?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "prospeccao_campanhas_agente_fkey"
+            columns: ["client_id", "agente_id"]
+            isOneToOne: false
+            referencedRelation: "agentes"
+            referencedColumns: ["client_id", "id"]
+          },
           {
             foreignKeyName: "prospeccao_campanhas_client_id_fkey"
             columns: ["client_id"]

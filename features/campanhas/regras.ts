@@ -1,4 +1,5 @@
 import { chaveTelefone } from "@/lib/avisos";
+import type { NascimentoDaCampanha } from "@/lib/agente-do-turno";
 import { normalizar } from "@/lib/clientes";
 import { respostasAutomaticas } from "@/lib/resposta-automatica";
 import { formatTime } from "@/lib/format";
@@ -550,6 +551,13 @@ export interface OrigemDaCampanha {
    * a IA não inventa).
    */
   deOnde: OrigemDoContato | null;
+  /**
+   * O envio que fez o contato nascer (27/11/2026, `escolherAgente`, lib/agente-do-turno.ts):
+   * o mais recente desta empresa ANTES da primeira mensagem do contato, com o agente da
+   * campanha. null = o contato falou com a empresa antes de qualquer envio (reativação).
+   * Ausente na bancada sem campanha de verdade.
+   */
+  nascimento?: NascimentoDaCampanha | null;
 }
 
 /** De onde veio o contato de um lead de campanha. */

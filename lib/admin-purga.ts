@@ -42,6 +42,9 @@ export const TABELAS_DO_CLIENTE = [
   "agent_publications",
   // Mídias do agente (04/11/2026, lib/midias.ts); os arquivos saem com o resto do bucket whatsapp-media.
   "agent_midias",
+  // Agentes da empresa (27/11/2026): depois de quem aponta para eles (turnos, pedidos,
+  // publicações, campanhas, todos com set null).
+  "agentes",
   "consumo_ia_mensal",
   "quick_replies",
   "feedback",

@@ -12,6 +12,10 @@ export interface ConferenciaDaOrigem {
   origem: boolean;
   mesmoEnvio: boolean;
   deOnde: string | null;
+  /** O nascimento (quem atende, 27/11/2026) veio lido: um envio ou null (reativação), nunca ausente. */
+  nascimentoLido?: boolean;
+  /** A campanha do nascimento escolheu um agente extra. */
+  agenteDaCampanha?: boolean;
   erro?: string;
 }
 
@@ -31,7 +35,8 @@ export async function conferirOrigem(): Promise<ConferenciaDaOrigem> {
     // O mesmo telefone pode ter recebido um envio mais novo de outra empresa: a hora
     // só precisa bater quando a origem veio da mesma empresa, que é o caso aqui.
     const mesmoEnvio = !!o && Date.parse(o.enviadoEm) === Date.parse(envio.enviado_em);
-    return { ok: !!o && mesmoEnvio, temEnvio: true, origem: !!o, mesmoEnvio, deOnde: o?.deOnde ?? null };
+    const nascimentoLido = !!o && o.nascimento !== undefined;
+    return { ok: !!o && mesmoEnvio && nascimentoLido, temEnvio: true, origem: !!o, mesmoEnvio, deOnde: o?.deOnde ?? null, nascimentoLido, agenteDaCampanha: !!o?.nascimento?.agente };
   } catch (e) {
     const erro = e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String(e.message) : String(e);
     return { ok: false, temEnvio: true, origem: false, mesmoEnvio: false, deOnde: null, erro };
