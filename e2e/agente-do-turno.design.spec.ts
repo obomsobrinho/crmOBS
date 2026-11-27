@@ -9,6 +9,7 @@ import {
   type AgenteDaCampanha,
   type FatosDoTurno,
 } from "../lib/agente-do-turno";
+import { mudancaDoAgente, nomeDaCopia, nomeDoAgente } from "../lib/agentes";
 
 // QUEM ATENDE O TURNO (27/11/2026, docs/adr/2026-11-27-turn-agent-resolver.md) e o
 // TONY IDÊNTICO (docs/adr/2026-11-27-agent-as-entity-default-stays-in-clients.md).
@@ -158,5 +159,33 @@ test.describe("Persona e agenda do agente extra", () => {
     expect(agentePodeAgendar(agente({ pode_agendar: false }))).toBe(false);
     expect(agentePodeAgendar(agente({ pode_agendar: true }))).toBe(true);
     expect(agentePodeAgendar(null)).toBe(true);
+  });
+});
+
+test.describe("Ações da lista de agentes (lib/agentes.ts)", () => {
+  const AGORA = "2026-11-27T05:00:00.000Z";
+  const linha = (p: Partial<AgenteDaCampanha & { publicado_em: string | null }> = {}) => ({ ...agente({ ativo: false }), publicado_em: null, ...p });
+  const o = { agora: AGORA, empresaNoAr: true };
+
+  test("nome: aparado, obrigatório, no máximo 60", () => {
+    expect(nomeDoAgente("  Sites   para chalés ")).toEqual({ ok: true, nome: "Sites para chalés" });
+    expect(nomeDoAgente("  ").ok).toBe(false);
+    expect(nomeDoAgente("x".repeat(61)).ok).toBe(false);
+    expect(nomeDaCopia("Tony")).toBe("Tony (cópia)");
+    expect(nomeDaCopia("y".repeat(60)).length).toBeLessThanOrEqual(60);
+  });
+  test("ligar: só com a empresa no ar e o prompt compilando; a primeira vez marca publicado_em", () => {
+    expect(mudancaDoAgente(linha(), "ligar", o)).toEqual({ ok: true, mudar: { ativo: true, publicado_em: AGORA } });
+    expect(mudancaDoAgente(linha({ publicado_em: "2026-11-01T00:00:00Z" }), "ligar", o)).toEqual({ ok: true, mudar: { ativo: true } });
+    expect(mudancaDoAgente(linha(), "ligar", { ...o, empresaNoAr: false })).toMatchObject({ ok: false, status: 409 });
+    expect(mudancaDoAgente(linha({ agent_config: { companyName: "" } }), "ligar", o)).toMatchObject({ ok: false, status: 409 });
+    expect(mudancaDoAgente(linha({ ativo: true }), "ligar", o)).toEqual({ ok: true, mudar: null });
+  });
+  test("o padrão só renomeia; arquivar desliga; arquivado não muda mais", () => {
+    expect(mudancaDoAgente(linha({ padrao: true }), "arquivar", o)).toMatchObject({ ok: false, status: 409 });
+    expect(mudancaDoAgente(linha({ padrao: true }), "desligar", o)).toMatchObject({ ok: false });
+    expect(mudancaDoAgente(linha({ padrao: true, nome: "Tony" }), "renomear", { ...o, nome: "Tony 2" })).toEqual({ ok: true, mudar: { nome: "Tony 2" } });
+    expect(mudancaDoAgente(linha({ ativo: true }), "arquivar", o)).toEqual({ ok: true, mudar: { arquivado_em: AGORA, ativo: false } });
+    expect(mudancaDoAgente(linha({ arquivado_em: AGORA }), "renomear", { ...o, nome: "z" })).toMatchObject({ ok: false });
   });
 });

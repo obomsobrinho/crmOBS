@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ChatTurn } from "./agent";
 import { campo, corpoJson } from "./esquema";
+import { ACOES_DO_AGENTE } from "./agentes";
 
 // OS CORPOS DAS ROTAS DO AGENTE, DA BASE DE CONHECIMENTO E DA BANCADA
 // (docs/plano-dados-e-estado.md, 2.9; varredura do passo 5). Cada rota responde as frases
@@ -22,12 +23,41 @@ export const corpoDaConfigDoAgente = corpoJson(
     confirmOverwrite: campo<boolean>(),
     /** Só no mode "horario". */
     hours: campo<unknown>(),
+    /** O agente extra editado (27/11/2026); ausente = o padrão, como sempre. O horário é da empresa e ignora. */
+    agenteId: z.uuid({ error: "Agente inválido." }).optional(),
   },
   SEM_JSON,
 ).transform((c) => ({ ...c, mode: c.mode as "guiado" | "avancado" | "horario" }));
 
 /** `POST`/`DELETE /api/clients/[id]/agent-rules`: o texto é conferido por `mudarRegras`. */
-export const corpoDasRegras = corpoJson({ texto: campo<unknown>(), pedidoId: campo<unknown>() }, SEM_JSON);
+export const corpoDasRegras = corpoJson(
+  {
+    texto: campo<unknown>(),
+    pedidoId: campo<unknown>(),
+    /** O agente extra dono das regras (27/11/2026); ausente = o padrão (`clients.regras_salvas`). */
+    agenteId: z.uuid({ error: "Agente inválido." }).optional(),
+  },
+  SEM_JSON,
+);
+
+/** `POST /api/clients/[id]/agentes`: nome conferido no handler (`nomeDoAgente`); `duplicarDe` = id de um agente ou "padrao". */
+export const corpoDoNovoAgente = corpoJson(
+  {
+    nome: campo<unknown>(),
+    duplicarDe: z.union([z.uuid(), z.literal("padrao")], { error: "Agente para duplicar inválido." }).optional(),
+  },
+  SEM_JSON,
+);
+
+/** `PATCH /api/clients/[id]/agentes`. */
+export const corpoDaAcaoDoAgente = corpoJson(
+  {
+    agenteId: z.uuid({ error: "Agente inválido." }),
+    acao: z.enum(ACOES_DO_AGENTE, { error: "Ação inválida." }),
+    nome: campo<unknown>(),
+  },
+  SEM_JSON,
+);
 
 /** `PUT /api/clients/[id]/publish`. */
 export const corpoDoPublicar = corpoJson(
@@ -59,6 +89,8 @@ export const corpoDoEnvioDeArquivo = corpoJson(
 /** `POST /api/playground`: a bancada testa a configuração EM EDIÇÃO (o servidor compila). */
 export const corpoDaBancada = corpoJson(
   {
+    /** O agente extra testado (27/11/2026); ausente = o padrão, como sempre. */
+    agenteId: z.uuid({ error: "Agente inválido." }).optional(),
     message: campo<string>(),
     history: campo<ChatTurn[]>(),
     currentStage: campo<string | null>(),

@@ -14,7 +14,7 @@ import type { TablesInsert } from "@/lib/database.types";
  */
 export async function registrarPublicacao(
   svc: ReturnType<typeof createServiceClient>,
-  linha: Pick<TablesInsert<"agent_publications">, "client_id" | "config" | "persona" | "prompt_mode" | "published_by">
+  linha: Pick<TablesInsert<"agent_publications">, "client_id" | "config" | "persona" | "prompt_mode" | "published_by" | "agente_id">
 ): Promise<void> {
   try {
     const { error } = await svc.from("agent_publications").insert(linha);

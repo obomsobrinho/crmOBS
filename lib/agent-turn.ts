@@ -1,7 +1,15 @@
 import "server-only";
 import { createServiceClient } from "@/lib/supabase/service";
 import { type BusinessHours } from "@/lib/agent-prompt";
-import { agenteCompila, agentePodeAgendar, escolherAgente, personaDoAgente, TETO_DA_ORIGEM_MS } from "@/lib/agente-do-turno";
+import {
+  agenteCompila,
+  agentePodeAgendar,
+  escolherAgente,
+  personaDoAgente,
+  TETO_DA_ORIGEM_MS,
+  type AgenteDaCampanha,
+  type AgenteEscolhido,
+} from "@/lib/agente-do-turno";
 import { horarioCadastrado } from "@/lib/horarios";
 import { motivoDoPedido, rotuloDoMotivo } from "@/lib/motivos";
 import { atualizacaoDoPedido, entraNaFila } from "@/lib/fila-de-pedidos";
@@ -206,6 +214,12 @@ export interface ProcessTurnParams {
    * resposta (120 s) e da janela rápida.
    */
   intervaloDaRespostaMs?: number;
+  /**
+   * Só no dryRun (bancada, 27/11/2026): o agente extra em teste, no lugar do resolvedor.
+   * O prompt dele (sem configuração em edição), as regras e "Pode marcar na agenda"
+   * valem como num turno de verdade desse agente.
+   */
+  agenteDaBancada?: AgenteDaCampanha | null;
 }
 
 /**
@@ -370,13 +384,17 @@ export async function processTurn(
   // promessa segue valendo para a trava e a ORIGEM lá embaixo.
   const lida = origemP ? await comTeto(origemP, TETO_DA_ORIGEM_MS) : null;
   const leitura = lida === "lento" ? null : lida;
-  const escolhido = escolherAgente({
-    clientId,
-    origem: leitura?.o ?? null,
-    lento: lida === "lento",
-    erro: !!leitura?.erro,
-    compila: agenteCompila,
-  });
+  // Na bancada o dono escolhe o agente testado ("campanha": é como ele atenderia o lead).
+  const escolhido: AgenteEscolhido =
+    dryRun && params.agenteDaBancada
+      ? { extra: params.agenteDaBancada, motivo: "campanha" }
+      : escolherAgente({
+          clientId,
+          origem: leitura?.o ?? null,
+          lento: lida === "lento",
+          erro: !!leitura?.erro,
+          compila: agenteCompila,
+        });
   const agenteDoTurno = { id: escolhido.extra?.id ?? null, motivo: escolhido.motivo };
 
   // Duas condições, um silêncio: nunca foi ao ar (`agent_published_at` nulo) ou

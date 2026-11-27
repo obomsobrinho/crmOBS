@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { lerCorpo, sessaoDaRota } from "@/lib/rota";
+import { erroDaRota, lerCorpo, sessaoDaRota } from "@/lib/rota";
+import { ehAdminPeloAmbiente } from "@/lib/admin-acesso";
+import { agentePodeAgendar, type AgenteDaCampanha } from "@/lib/agente-do-turno";
 import { corpoDaBancada } from "@/lib/agent-schemas";
 import { AgentError } from "@/lib/agent";
 import { processTurn, TurnError } from "@/lib/agent-turn";
@@ -62,10 +64,28 @@ export async function POST(req: NextRequest) {
   // suítes `ia` e `bateria` mandam `[]` para a configuração fixa continuar fixa),
   // senão as do tenant, lidas do banco (só quando há configuração em edição: sem
   // `mode`, o turno já monta tudo do banco).
+  // AGENTE EXTRA EM TESTE (27/11/2026): só empresas do dono do produto (D5), 404 para
+  // os outros. As regras e "Pode marcar na agenda" passam a ser as dele; o padrão (ou
+  // sem `agenteId`) segue o caminho de sempre.
+  let agenteDaBancada: AgenteDaCampanha | null = null;
+  if (body.agenteId) {
+    if (!ehAdminPeloAmbiente(client.userId)) return erroDaRota(404, "não encontrado");
+    const { data: ag } = await createServiceClient()
+      .from("agentes")
+      .select("id, client_id, nome, padrao, ativo, arquivado_em, pode_agendar, persona, agent_config, prompt_mode, regras_salvas")
+      .eq("id", body.agenteId)
+      .eq("client_id", client.id)
+      .is("arquivado_em", null)
+      .maybeSingle();
+    if (!ag) return erroDaRota(404, "Esse agente não existe nesta empresa.");
+    if (!ag.padrao) agenteDaBancada = ag;
+  }
   let regrasSalvas: string[] = [];
   if (body.mode === "guiado" || body.mode === "avancado") {
     if (body.regrasSalvas !== undefined) {
       regrasSalvas = normalizarRegras(body.regrasSalvas);
+    } else if (agenteDaBancada) {
+      regrasSalvas = normalizarRegras(agenteDaBancada.regras_salvas);
     } else {
       const { data } = await createServiceClient()
         .from("clients")
@@ -76,8 +96,9 @@ export async function POST(req: NextRequest) {
     }
   }
   // A bancada monta o prompt como o turno: com a agenda ligada, o texto de agenda (28/10/2026).
-  const agendaOverride = agendaDoCorpo(body.agendaTeste);
-  const agendaAtiva = agendaOverride ? true : await agendaAtivaDoTenant(client.id);
+  // Agente extra sem "Pode marcar na agenda": como empresa sem agenda.
+  const agendaOverride = agentePodeAgendar(agenteDaBancada) ? agendaDoCorpo(body.agendaTeste) : undefined;
+  const agendaAtiva = !agentePodeAgendar(agenteDaBancada) ? false : agendaOverride ? true : await agendaAtivaDoTenant(client.id);
   if (body.mode === "guiado") {
     // Mesma validação do save. Config incompleta não é teste válido: uma persona
     // sem nome de empresa responde outra coisa, e o teste diria pouco. Devolve os
@@ -149,6 +170,7 @@ export async function POST(req: NextRequest) {
       agoraTeste: typeof body.agoraTeste === "string" ? body.agoraTeste : null,
       horarioOverride,
       agendaOverride,
+      agenteDaBancada,
     });
 
     // Marca `onboarding_tested_at` na primeira conversa que der certo.

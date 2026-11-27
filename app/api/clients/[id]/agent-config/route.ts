@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { lerCorpo, sessaoDaRota } from "@/lib/rota";
+import { erroDaRota, lerCorpo, sessaoDaRota } from "@/lib/rota";
+import { ehAdminPeloAmbiente } from "@/lib/admin-acesso";
 import { corpoDaConfigDoAgente } from "@/lib/agent-schemas";
 import { createServiceClient } from "@/lib/supabase/service";
 import type { Json, TablesUpdate } from "@/lib/database.types";
@@ -35,12 +36,23 @@ export async function PUT(
 
   const svc = createServiceClient();
 
+  // AGENTE EXTRA (27/11/2026, docs/plano-agentes-por-campanha.md): com `agenteId` de um
+  // agente que não é o padrão, o prompt lido e gravado é o da linha dele em `agentes`.
+  // Só empresas do dono do produto (D5); para os outros a opção não existe (404). Sem
+  // `agenteId`, com o id do padrão, ou no horário (dado da empresa): `clients`, como sempre.
+  let extraId: string | null = null;
+  if (body.agenteId && body.mode !== "horario") {
+    if (!ehAdminPeloAmbiente(mine.userId)) return erroDaRota(404, "não encontrado");
+    const { data: ag } = await svc.from("agentes").select("id, padrao, arquivado_em").eq("id", body.agenteId).eq("client_id", id).maybeSingle();
+    if (!ag) return erroDaRota(404, "Esse agente não existe nesta empresa.");
+    if (ag.arquivado_em) return erroDaRota(409, "Esse agente está arquivado.");
+    if (!ag.padrao) extraId = ag.id;
+  }
+
   // Estado atual (para a guarda anti-destruição do prompt manual).
-  const { data: current, error: readErr } = await svc
-    .from("clients")
-    .select("persona, agent_config, regras_salvas")
-    .eq("id", id)
-    .maybeSingle();
+  const { data: current, error: readErr } = extraId
+    ? await svc.from("agentes").select("persona, agent_config, regras_salvas").eq("id", extraId).maybeSingle()
+    : await svc.from("clients").select("persona, agent_config, regras_salvas").eq("id", id).maybeSingle();
   if (readErr) {
     return NextResponse.json(
       { error: "falha ao ler a configuração", detail: readErr.message },
@@ -133,11 +145,19 @@ export async function PUT(
     removidos = result.removed ?? [];
   }
 
-  const { data, error } = await svc
-    .from("clients")
-    .update(update)
-    .eq("id", id)
-    .select("id");
+  const { data, error } = extraId
+    ? await svc
+        .from("agentes")
+        .update({
+          ...(update.persona !== undefined ? { persona: update.persona } : {}),
+          ...(update.agent_config !== undefined ? { agent_config: update.agent_config } : {}),
+          ...(update.prompt_mode !== undefined ? { prompt_mode: update.prompt_mode } : {}),
+          atualizado_em: new Date().toISOString(),
+        })
+        .eq("id", extraId)
+        .eq("client_id", id)
+        .select("id")
+    : await svc.from("clients").update(update).eq("id", id).select("id");
   if (error || !data?.length) {
     return NextResponse.json(
       { error: "falha ao salvar a configuração", detail: error?.message },
@@ -167,6 +187,7 @@ export async function PUT(
       persona,
       prompt_mode: update.prompt_mode ?? "guiado",
       published_by: mine.userId,
+      agente_id: extraId,
     });
   }
 

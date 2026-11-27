@@ -1,0 +1,71 @@
+import { agenteCompila, type AgenteDaCampanha } from "@/lib/agente-do-turno";
+
+// AGENTES DE UMA EMPRESA (27/11/2026, entrega 2 de docs/plano-agentes-por-campanha.md).
+// Regras puras da lista: nome, as ações do menu "⋯" e o que cada uma pode fazer. A
+// rota `POST/PATCH /api/clients/[id]/agentes` grava; a tela (lista em `/agente`)
+// mostra. O padrão nunca arquiva e a chave dele é `clients.agent_enabled` (a rota
+// `publish` de sempre), nunca esta.
+
+export const MAX_NOME_DO_AGENTE = 60;
+
+/** As ações do menu de um agente extra. */
+export const ACOES_DO_AGENTE = ["renomear", "ligar", "desligar", "arquivar", "permitir_agenda", "tirar_agenda"] as const;
+export type AcaoDoAgente = (typeof ACOES_DO_AGENTE)[number];
+
+/** O nome aparado, ou a frase do erro. */
+export function nomeDoAgente(v: unknown): { ok: true; nome: string } | { ok: false; error: string } {
+  const nome = typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "";
+  if (!nome) return { ok: false, error: "Dê um nome ao agente." };
+  if (nome.length > MAX_NOME_DO_AGENTE) return { ok: false, error: `O nome passa de ${MAX_NOME_DO_AGENTE} caracteres.` };
+  return { ok: true, nome };
+}
+
+/** A linha de `agentes` que as ações leem. */
+export type LinhaDoAgente = AgenteDaCampanha & { publicado_em: string | null };
+
+export type MudancaDoAgente =
+  | { ok: true; mudar: Partial<Pick<LinhaDoAgente, "nome" | "ativo" | "publicado_em" | "arquivado_em" | "pode_agendar">> | null }
+  | { ok: false; status: number; error: string };
+
+/**
+ * O que uma ação muda numa linha (null = nada a mudar, sucesso). `agora` em ISO.
+ * `empresaNoAr` = a montagem da empresa terminou (`clients.agent_published_at`):
+ * nenhum agente atende antes disso.
+ */
+export function mudancaDoAgente(
+  a: LinhaDoAgente,
+  acao: AcaoDoAgente,
+  o: { nome?: unknown; agora: string; empresaNoAr: boolean }
+): MudancaDoAgente {
+  if (a.padrao && acao !== "renomear")
+    return { ok: false, status: 409, error: "O agente padrão liga e desliga pela chave do agente, e nunca é arquivado." };
+  if (a.arquivado_em) return { ok: false, status: 409, error: "Esse agente está arquivado." };
+  switch (acao) {
+    case "renomear": {
+      const n = nomeDoAgente(o.nome);
+      if (!n.ok) return { ok: false, status: 400, error: n.error };
+      return { ok: true, mudar: n.nome === a.nome ? null : { nome: n.nome } };
+    }
+    case "ligar":
+      if (a.ativo) return { ok: true, mudar: null };
+      if (!o.empresaNoAr) return { ok: false, status: 409, error: "Termine a montagem da empresa antes de ligar um agente." };
+      if (!agenteCompila(a)) return { ok: false, status: 409, error: "Termine de configurar esse agente antes de ligar." };
+      return { ok: true, mudar: { ativo: true, ...(a.publicado_em ? {} : { publicado_em: o.agora }) } };
+    case "desligar":
+      return { ok: true, mudar: a.ativo ? { ativo: false } : null };
+    // "Pode marcar na agenda" (D3): a agenda é da empresa; o padrão segue a empresa.
+    case "permitir_agenda":
+      return { ok: true, mudar: a.pode_agendar ? null : { pode_agendar: true } };
+    case "tirar_agenda":
+      return { ok: true, mudar: a.pode_agendar ? { pode_agendar: false } : null };
+    case "arquivar":
+      // Arquivar desliga junto: arquivado nunca atende (`escolherAgente`).
+      return { ok: true, mudar: { arquivado_em: o.agora, ativo: false } };
+  }
+}
+
+/** Nome sugerido para a cópia de um agente ("Tony (cópia)"), dentro do limite. */
+export function nomeDaCopia(nome: string): string {
+  const sufixo = " (cópia)";
+  return nome.slice(0, MAX_NOME_DO_AGENTE - sufixo.length).trimEnd() + sufixo;
+}
