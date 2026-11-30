@@ -18,6 +18,7 @@ import {
   textoGravado,
   type ParteDaSequencia,
 } from "../features/campanhas/sequencia";
+import { lerLinhas } from "../features/campanhas/planilha-de-leads";
 
 // A SEQUÊNCIA DA CAMPANHA (27/11/2026, entrega 3 de docs/plano-agentes-por-campanha.md).
 // Regras puras: ordem, variante antiga como uma parte, campos da lista no texto, no link e
@@ -118,4 +119,17 @@ test.describe("Sequência da campanha (features/campanhas/sequencia.ts)", () => 
     expect(camposDaLinha(null)).toEqual({});
     expect(camposDaLinha([1])).toEqual({});
   });
+});
+
+test("planilha: toda coluna com cabeçalho vira campo do lead, só as preenchidas", () => {
+  const linhas = [
+    ["(32) 99999-0001", "Chalés da Toscana", "a vista da Pedra Menina", "https://drive.google.com/file/d/ID1/view"],
+    ["(32) 99999-0002", "Pousada Sol", "", "https://x.test/b.pdf"],
+  ];
+  const cab = ["Celular", "Empresa", "Destaque", "PDF da prévia"];
+  const r = lerLinhas(linhas, { telefone: 0, nome: 1 }, 2, cab);
+  expect(r.validas[0].campos).toEqual({ celular: "(32) 99999-0001", empresa: "Chalés da Toscana", destaque: "a vista da Pedra Menina", pdf_da_previa: "https://drive.google.com/file/d/ID1/view" });
+  expect(r.validas[1].campos.destaque).toBeUndefined();
+  // Sem cabeçalho, nenhum campo.
+  expect(lerLinhas(linhas, { telefone: 0 }, 1).validas[0].campos).toEqual({});
 });

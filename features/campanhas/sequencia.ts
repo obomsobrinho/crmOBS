@@ -60,15 +60,8 @@ export function partesDaVariante(partes: ParteDaSequencia[], textoDaVariante: st
   return textoDaVariante && textoDaVariante.trim() ? [{ tipo: "texto", texto: textoDaVariante }] : [];
 }
 
-/** O cabeçalho da planilha como chave de campo: "Destaque do site" vira `destaque_do_site`. */
-export function chaveDoCabecalho(cabecalho: string): string {
-  return cabecalho
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "");
-}
+/** O cabeçalho da planilha como chave de campo (uma regra só, a da importação). */
+export { chaveDoCabecalho } from "./planilha-de-leads";
 
 const CAMPO = /\{(\w+)\}/g;
 const camposDe = (s: string | null | undefined): string[] => (s ? [...s.matchAll(CAMPO)].map((m) => m[1]) : []);

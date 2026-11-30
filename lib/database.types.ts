@@ -2305,6 +2305,10 @@ export type Database = {
           telefone: string
         }[]
       }
+      prospeccao_gravar_campos: {
+        Args: { p_busca: string; p_itens: Json }
+        Returns: number
+      }
       prospeccao_iniciar_campanha: {
         Args: {
           p_agora: string

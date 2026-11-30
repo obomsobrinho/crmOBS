@@ -62,8 +62,8 @@ export async function lerPlanilha(buffer: ArrayBuffer): Promise<LeituraDoArquivo
   const { colunas, temCabecalho } = colunasDaPlanilha(linhas);
   if (colunas.telefone === undefined) return { ok: false, erro: "Não achei a coluna do telefone. Dê a ela o título Telefone, Celular ou WhatsApp." };
   const corpo = temCabecalho ? linhas.slice(1) : linhas;
-  const leitura = lerLinhas(corpo, colunas, temCabecalho ? 2 : 1);
   const cabecalho = linhas[0] ?? [];
+  const leitura = lerLinhas(corpo, colunas, temCabecalho ? 2 : 1, temCabecalho ? cabecalho : []);
   const nomes = Object.fromEntries(
     (Object.entries(colunas) as [ColunaDaPlanilha, number][]).map(([c, i]) => [c, nomeDaColuna(cabecalho, temCabecalho, i)]),
   );
@@ -165,5 +165,14 @@ export async function gravarPlanilha(svc: Supa, a: { admin: string; nome: string
     execucao: id,
   });
   await concluir(svc, id, a.leitura.validas.map((v) => itemParaOBanco(itemDaPlanilha(v))), null);
+  // As colunas da planilha viram campos de cada lead nesta lista (27/11/2026, D1a).
+  const comCampos = a.leitura.validas.filter((v) => Object.keys(v.campos).length > 0);
+  if (comCampos.length > 0) {
+    const { error } = await svc.rpc("prospeccao_gravar_campos", {
+      p_busca: id,
+      p_itens: comCampos.map((v) => ({ telefone: v.telefone, campos: v.campos })),
+    });
+    if (error) throw error;
+  }
   return id;
 }
