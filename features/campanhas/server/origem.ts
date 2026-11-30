@@ -31,6 +31,9 @@ export function origemDoContato(fonte: string | null | undefined): OrigemDoConta
   return null;
 }
 
+/** Uma reserva sem texto mais nova que isto é uma sequência ainda saindo (o tick dura até 120 s). */
+const SEQUENCIA_EM_ANDAMENTO_MS = 3 * 60_000;
+
 /** As colunas do agente da campanha que o turno precisa (prompt incluído: só para lead). */
 const COLUNAS_DO_AGENTE =
   "id, client_id, nome, padrao, ativo, arquivado_em, pode_agendar, persona, agent_config, prompt_mode, regras_salvas";
@@ -104,5 +107,9 @@ export async function origemDaCampanha(svc: Supa, clientId: string, phone: strin
     parouEm: lead.parou_em,
     deOnde: origemDoContato(lead.prospeccao_buscas?.fonte),
     nascimento,
+    // A sequência ainda saindo (27/11/2026): o cron reservou o lead (`enviado_em` da
+    // reserva) e só grava o texto depois da última parte. Um envio sem texto e recente é
+    // isso; os antigos têm texto desde a migração de 11/11/2026.
+    enviando: envio.texto === null && em > Date.now() - SEQUENCIA_EM_ANDAMENTO_MS,
   };
 }

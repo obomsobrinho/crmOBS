@@ -559,6 +559,8 @@ export interface OrigemDaCampanha {
    * Ausente na bancada sem campanha de verdade.
    */
   nascimento?: NascimentoDaCampanha | null;
+  /** A sequência da campanha ainda está saindo para este lead (o turno espera ela acabar). */
+  enviando?: boolean;
 }
 
 /** De onde veio o contato de um lead de campanha. */

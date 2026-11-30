@@ -2,7 +2,21 @@ import "server-only";
 import { grafiasDoTelefone } from "@/lib/clientes";
 import { desistirDaBusca, estadoDoNumero, fecharBusca } from "./campanhas";
 import { NOME_AUSENTE } from "../apify-campos";
-import { enviarMensagemAtiva } from "@/lib/envio-ativo";
+import { enviarParteAtiva } from "@/lib/envio-ativo";
+import type { ArquivoParaEnviar } from "@/lib/evolution";
+import { baixarArquivo } from "./arquivos";
+import {
+  atrasoDaParte,
+  camposDaLinha,
+  faltasDoLead,
+  partesDaVarianteN,
+  partesParaLead,
+  quantasVariantes,
+  tempoMaximoDaSequencia,
+  textoGravado,
+  type LinhaDaParte,
+  type ParteDoLead,
+} from "../sequencia";
 import { fonteApify } from "./apify";
 import { diaIsoSP, inicioDoDiaSP } from "@/lib/fuso";
 import { minutosAgoraSP } from "@/lib/horarios";
@@ -13,7 +27,6 @@ import {
   dentroDaJanela,
   proximoEnvioEm,
   respostasDosEnvios,
-  textoParaLead,
   varianteDaOrdem,
   type EnvioObservado,
   type MensagemRecebida,
@@ -56,6 +69,8 @@ const MENSAGENS_POR_PAGINA = 1000;
 const LEAD_NENHUM = "00000000-0000-0000-0000-000000000000";
 /** Depois disto o tick não começa outra campanha (a rota tem `maxDuration` de 120 s). */
 const ORCAMENTO_DE_ENVIO_MS = 60_000;
+/** Uma sequência só começa se o pior caso dela termina antes disto (folga dos 120 s da rota). */
+const FIM_DO_TICK_MS = 105_000;
 /** Uma busca ainda "buscando" depois disto é dada como perdida (execução sumida na fonte). */
 const BUSCA_PERDIDA_MS = 2 * 60 * 60_000;
 
@@ -96,6 +111,7 @@ export async function tickProspeccao(svc: Supa, agora: number): Promise<ResumoDo
     .limit(CAMPANHAS_POR_EXECUCAO);
   if (error) throw error;
   let enviados = 0;
+  let tentadas = 0;
   let pausadas = 0;
   for (const c of devidas ?? []) {
     // Folga para a rota terminar dentro do `maxDuration`: o resto fica para o próximo tick.
@@ -107,7 +123,13 @@ export async function tickProspeccao(svc: Supa, agora: number): Promise<ResumoDo
         await adiar(svc, c.id, proximoEnvioEm(agora, 0));
         continue;
       }
-      const r = await vezDaCampanha(svc, c.id, agora, inicioDoDia);
+      // A sequência da campanha e a lista dela, ANTES de reservar um lead: uma sequência
+      // que não cabe no resto do tick fica para o próximo, sem tocar em lead nenhum.
+      const seq = await sequenciaDaCampanha(svc, c.id);
+      // A primeira campanha do tick sempre pode começar (senão uma sequência longa nunca sairia).
+      if (tentadas > 0 && Date.now() - comeco + tempoMaximoDaSequencia(seq.partes.length > 0 ? seq.partes : [{ tipo: "texto" }]) > FIM_DO_TICK_MS) break;
+      tentadas++;
+      const r = await vezDaCampanha(svc, c.id, agora, inicioDoDia, seq);
       if (r === "enviado") enviados++;
       if (r === "pausada") pausadas++;
     } catch (e) {
@@ -116,6 +138,29 @@ export async function tickProspeccao(svc: Supa, agora: number): Promise<ResumoDo
     }
   }
   return { campanhas: devidas?.length ?? 0, enviados, pausadas, respostas };
+}
+
+/** As partes da campanha (todas as variantes) e a lista de onde vêm os campos dos leads. */
+interface Sequencia {
+  partes: LinhaDaParte[];
+  buscaId: string | null;
+}
+
+async function sequenciaDaCampanha(svc: Supa, campanhaId: string): Promise<Sequencia> {
+  const [{ data: partes, error: e1 }, { data: campanha, error: e2 }] = await Promise.all([
+    svc
+      .from("prospeccao_partes")
+      .select("variante, ordem, tipo, texto, origem, link, arquivo_path, mime, nome_arquivo")
+      .eq("campanha_id", campanhaId)
+      .order("variante")
+      .order("ordem"),
+    svc.from("prospeccao_campanhas").select("filtro").eq("id", campanhaId).maybeSingle(),
+  ]);
+  if (e1) throw e1;
+  if (e2) throw e2;
+  const filtro = campanha?.filtro && typeof campanha.filtro === "object" && !Array.isArray(campanha.filtro) ? campanha.filtro : {};
+  const buscaId = typeof filtro.buscaId === "string" && filtro.buscaId ? filtro.buscaId : null;
+  return { partes: (partes ?? []) as LinhaDaParte[], buscaId };
 }
 
 /** Só muda a vez da campanha (`adiar` não toca em lead nenhum). */
@@ -172,6 +217,7 @@ async function vezDaCampanha(
   campanhaId: string,
   agora: number,
   inicioDoDia: string,
+  seq: Sequencia,
 ): Promise<"enviado" | "pausada" | "nada"> {
   const { data, error } = await svc.rpc("prospeccao_reivindicar_envio", {
     p_campanha: campanhaId,
@@ -232,29 +278,73 @@ async function vezDaCampanha(
       await registrar("falhou", 0, "Lead sem o nome da empresa", proximoEnvioEm(agora, hoje));
       return "nada";
     }
-    const variantes = vez.variantes ?? [];
-    const variante = varianteDaOrdem(vez.ordem ?? 0, variantes.length);
-    // A cidade do lead sai do fim do nome (`nomeParaMensagem`): uma leitura pela PK.
-    const { data: doLead, error: eLead } = await svc.from("prospeccao_leads").select("cidade").eq("id", lead).maybeSingle();
+    // A SEQUÊNCIA (27/11/2026, docs/plano-agentes-por-campanha.md, seção 6): as partes da
+    // variante do lead, na ordem; campanha antiga sem partes manda o texto como uma parte.
+    const textos = vez.variantes ?? [];
+    const variante = varianteDaOrdem(vez.ordem ?? 0, quantasVariantes(seq.partes, textos));
+    const partes = partesDaVarianteN(seq.partes, variante, textos);
+    // A cidade do lead sai do fim do nome (`nomeParaMensagem`) e os campos vêm da lista dele.
+    const [{ data: doLead, error: eLead }, { data: daLista, error: eLista }] = await Promise.all([
+      svc.from("prospeccao_leads").select("cidade").eq("id", lead).maybeSingle(),
+      seq.buscaId
+        ? svc.from("prospeccao_busca_leads").select("campos").eq("busca_id", seq.buscaId).eq("lead_id", lead).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+    ]);
     if (eLead) throw eLead;
-    const texto = textoParaLead(variantes[variante] ?? "", empresa, { em: agora, cidade: doLead?.cidade });
-    entregueAEvolution = true;
-    const resultado = await enviarMensagemAtiva({
-      instancia: vez.instancia,
-      telefone: vez.telefone,
-      texto,
-      numeroDeAvisos: vez.avisos,
-    });
-    if (resultado === "enviado") {
-      await registrar("enviado", variante, null, proximoEnvioEm(agora, hoje + 1), texto);
-      return "enviado";
+    if (eLista) throw eLista;
+    const campos = camposDaLinha(daLista?.campos);
+    // Campo usado e vazio para este lead: fora da fila, com o motivo (nunca uma mensagem com "{destaque}").
+    const faltas = faltasDoLead(partes, campos);
+    if (partes.length === 0 || faltas.length > 0) {
+      const motivo = partes.length === 0 ? "A campanha não tem mensagem" : `Campo vazio na lista: {${faltas[0]}}`;
+      await registrar("falhou", 0, motivo, proximoEnvioEm(agora, hoje));
+      return "nada";
     }
-    // Sem confirmação da Evolution (recusa, erro ou tempo esgotado: a mensagem pode até
-    // ter saído) ou pulado (número de teste ou o de avisos): o lead sai da fila com o
-    // motivo e nunca é tentado de novo, para nunca receber duas vezes.
-    const erro = resultado === "recusado" ? "O WhatsApp não confirmou o envio" : "Número de teste ou de avisos";
-    await registrar("falhou", 0, erro, proximoEnvioEm(agora, hoje));
-    return "nada";
+    const prontas = partesParaLead(partes, { empresa, cidade: doLead?.cidade, campos }, agora);
+    // Os arquivos são baixados ANTES da primeira parte: um link quebrado nunca deixa a
+    // sequência pela metade. Um link é do lead (campo da lista), então o lead sai da fila.
+    const conteudos: (ArquivoParaEnviar | null)[] = [];
+    for (const p of prontas) {
+      if (p.tipo === "texto") {
+        conteudos.push(null);
+        continue;
+      }
+      const a = await baixarArquivo(svc, p);
+      if (typeof a === "string") {
+        await registrar("falhou", 0, a, proximoEnvioEm(agora, hoje));
+        return "nada";
+      }
+      conteudos.push(a);
+    }
+    entregueAEvolution = true;
+    const saiu: ParteDoLead[] = [];
+    for (let i = 0; i < prontas.length; i++) {
+      const p = prontas[i];
+      const arquivo = conteudos[i];
+      const resultado = await enviarParteAtiva({
+        instancia: vez.instancia,
+        telefone: vez.telefone,
+        numeroDeAvisos: vez.avisos,
+        parte: p.tipo === "texto" ? { tipo: "texto", texto: p.texto } : arquivo!,
+        delayMs: atrasoDaParte(),
+      });
+      if (resultado !== "enviado") {
+        // Sem confirmação da Evolution (a parte pode até ter saído) ou pulado (número de
+        // teste ou o de avisos): o lead sai da fila com o motivo e o que já saiu fica
+        // gravado; nunca é tentado de novo, para nunca receber duas vezes.
+        const erro =
+          resultado === "recusado"
+            ? `O WhatsApp não confirmou o envio${prontas.length > 1 ? ` (parte ${i + 1} de ${prontas.length})` : ""}`
+            : "Número de teste ou de avisos";
+        await registrar("falhou", variante, erro, proximoEnvioEm(agora, hoje), saiu.length > 0 ? textoGravado(saiu) : undefined);
+        return "nada";
+      }
+      saiu.push(p);
+    }
+    // `enviado_em` é gravado AGORA, depois da última parte: a janela da trava do robô e o
+    // aviso "Lead da campanha respondeu" contam dela.
+    await registrar("enviado", variante, null, proximoEnvioEm(agora, hoje + 1), textoGravado(saiu));
+    return "enviado";
   } catch (e) {
     if (!entregueAEvolution) await registrar("devolver", 0, null, agora + RESERVA_MS).catch(() => undefined);
     throw e;

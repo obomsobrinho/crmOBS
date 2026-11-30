@@ -239,6 +239,9 @@ const texto = (v: unknown): string | null =>
 // todos os tenants na mensagem seguinte, sem revisão. O portão combinado com o
 // dono é `npm run test:e2e:ia` verde antes de subir deploy que mexa na base.
 
+/** Quanto o turno espera uma sequência de campanha terminar de sair (a rota tem 60 s). */
+const ESPERA_DA_SEQUENCIA_MS = 40_000;
+
 /** Espera a promessa até `ms`; depois disso, "lento" (a promessa segue valendo para quem aguardar depois). */
 async function comTeto<T>(p: Promise<T>, ms: number): Promise<T | "lento"> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -275,15 +278,15 @@ export async function processTurn(
   // a mesma promessa que a trava do robô e a seção ORIGEM aguardam lá embaixo, como
   // antes. Best-effort: falhar só tira a seção e deixa o padrão atendendo. No dryRun
   // a origem vem do chamador.
-  const origemP: Promise<{ o: OrigemDaCampanha | null; erro: string | null }> | null = dryRun
-    ? null
-    : origemDaCampanha(svc, clientId, phone).then(
-        (o) => ({ o, erro: null }),
-        (e: unknown) => {
-          console.error("falha ao ler a origem de campanha:", e);
-          return { o: null, erro: mensagemDoErro(e) };
-        }
-      );
+  const lerOrigem = () =>
+    origemDaCampanha(svc, clientId, phone).then(
+      (o) => ({ o, erro: null }),
+      (e: unknown) => {
+        console.error("falha ao ler a origem de campanha:", e);
+        return { o: null, erro: mensagemDoErro(e) };
+      }
+    );
+  let origemP: Promise<{ o: OrigemDaCampanha | null; erro: string | null }> | null = dryRun ? null : lerOrigem();
   const [{ data: client, error: clientErr }, doMes] = await Promise.all([
     svc
       .from("clients")
@@ -384,7 +387,15 @@ export async function processTurn(
   // campanha que fez o contato nascer, senão o padrão. A leitura da origem tem teto
   // (`TETO_DA_ORIGEM_MS`): lenta ou falha, o padrão atende este turno; a mesma
   // promessa segue valendo para a trava e a ORIGEM lá embaixo.
-  const lida = origemP ? await comTeto(origemP, TETO_DA_ORIGEM_MS) : null;
+  let lida = origemP ? await comTeto(origemP, TETO_DA_ORIGEM_MS) : null;
+  // A SEQUÊNCIA AINDA SAINDO (27/11/2026, dono): quem responde no meio dela espera a
+  // sequência acabar antes do modelo, relendo a origem, no máximo `ESPERA_DA_SEQUENCIA_MS`
+  // (a rota tem 60 s). Passou disso, atende assim mesmo: nunca silêncio.
+  for (let esperou = 0; lida && lida !== "lento" && lida.o?.enviando && esperou < ESPERA_DA_SEQUENCIA_MS; esperou += 4_000) {
+    await new Promise((ok) => setTimeout(ok, 4_000));
+    origemP = lerOrigem();
+    lida = await origemP;
+  }
   const leitura = lida === "lento" ? null : lida;
   // Na bancada o dono escolhe o agente testado ("campanha": é como ele atenderia o lead).
   const escolhido: AgenteEscolhido =

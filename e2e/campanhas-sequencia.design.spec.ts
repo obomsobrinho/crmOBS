@@ -1,5 +1,12 @@
 import { test, expect } from "@playwright/test";
 import {
+  atrasoDaParte,
+  camposDaLinha,
+  MAXIMO_DE_PARTES,
+  partesDaVarianteN,
+  quantasVariantes,
+  tempoMaximoDaSequencia,
+  type LinhaDaParte,
   camposDaSequencia,
   chaveDoCabecalho,
   faltasDoLead,
@@ -85,5 +92,30 @@ test.describe("Sequência da campanha (features/campanhas/sequencia.ts)", () => 
     expect(mimeConfere("imagem", "image/jpeg")).toBe(true);
     expect(mimeConfere("video", "image/jpeg")).toBe(false);
     expect(mimeConfere("audio", null)).toBe(false);
+  });
+
+  test("variantes, ordem e fallback para o texto antigo, por variante", () => {
+    const linhas: LinhaDaParte[] = [
+      { variante: 1, ordem: 1, tipo: "texto", texto: "B2 {empresa}" },
+      { variante: 0, ordem: 0, tipo: "texto", texto: "A1 {empresa}" },
+      { variante: 1, ordem: 0, tipo: "texto", texto: "B1 {empresa}" },
+    ];
+    expect(quantasVariantes(linhas, ["x", "y", "z"])).toBe(2);
+    expect(quantasVariantes([], ["x", "y", "z"])).toBe(3);
+    expect(partesDaVarianteN(linhas, 1, []).map((p) => p.texto)).toEqual(["B1 {empresa}", "B2 {empresa}"]);
+    expect(partesDaVarianteN([], 1, ["a", "b"])).toEqual([{ tipo: "texto", texto: "b" }]);
+  });
+
+  test("tempo: 3 a 8 s de digitando por parte; a sequência máxima cabe no tick", () => {
+    expect(atrasoDaParte(0)).toBe(3_000);
+    expect(atrasoDaParte(1)).toBe(8_000);
+    const pior: ParteDaSequencia[] = Array.from({ length: MAXIMO_DE_PARTES }, (_, i) => (i % 2 ? { tipo: "documento", origem: "link", link: "x" } : { tipo: "texto", texto: "t" }));
+    expect(tempoMaximoDaSequencia(pior)).toBeLessThanOrEqual(105_000);
+  });
+
+  test("campos da linha: só texto", () => {
+    expect(camposDaLinha({ destaque: "piscina", n: 3, x: null })).toEqual({ destaque: "piscina" });
+    expect(camposDaLinha(null)).toEqual({});
+    expect(camposDaLinha([1])).toEqual({});
   });
 });

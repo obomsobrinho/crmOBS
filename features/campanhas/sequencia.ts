@@ -23,6 +23,37 @@ export interface ParteDaSequencia {
   nome_arquivo?: string | null;
 }
 
+/**
+ * Partes por variante, no máximo. Limite TÉCNICO, não de negócio: a sequência inteira sai
+ * dentro de um tick do cron (120 s) e o turno de quem responde no meio espera ela acabar
+ * dentro dos 60 s da rota do cérebro. Com 3 a 8 s de "digitando" por parte, 6 partes cabem.
+ */
+export const MAXIMO_DE_PARTES = 6;
+
+/** O "digitando..." antes de cada parte: 3 a 8 s, sorteado (plano, seção 6). */
+export function atrasoDaParte(sorteio = Math.random()): number {
+  return Math.round(3_000 + sorteio * 5_000);
+}
+
+/** Quanto uma sequência pode levar: o atraso máximo por parte e 15 s por arquivo (baixar e entregar). */
+export function tempoMaximoDaSequencia(partes: ParteDaSequencia[]): number {
+  return partes.reduce((t, p) => t + 8_000 + (p.tipo === "texto" ? 0 : 15_000), 0);
+}
+
+/** Uma linha de `prospeccao_partes`. */
+export type LinhaDaParte = ParteDaSequencia & { variante: number; ordem: number };
+
+/** Quantas variantes a campanha tem: as da sequência, ou as de texto da campanha antiga. */
+export function quantasVariantes(linhas: LinhaDaParte[], textos: string[]): number {
+  return linhas.length > 0 ? new Set(linhas.map((l) => l.variante)).size : textos.length;
+}
+
+/** As partes de UMA variante, na ordem; sem sequência, o texto antigo dela. */
+export function partesDaVarianteN(linhas: LinhaDaParte[], variante: number, textos: string[]): ParteDaSequencia[] {
+  const daVariante = linhas.filter((l) => l.variante === variante).sort((a, b) => a.ordem - b.ordem);
+  return partesDaVariante(daVariante, textos[variante]);
+}
+
 /** Uma campanha sem partes manda o texto da variante como uma parte só (nada migra). */
 export function partesDaVariante(partes: ParteDaSequencia[], textoDaVariante: string | null | undefined): ParteDaSequencia[] {
   if (partes.length > 0) return partes;
@@ -156,4 +187,10 @@ export function mimeConfere(tipo: Exclude<TipoDeParte, "texto">, mime: string | 
   if (tipo === "video") return m.startsWith("video/");
   if (tipo === "audio") return m.startsWith("audio/");
   return m !== "text/html";
+}
+
+/** Os campos de uma linha de `prospeccao_busca_leads` (jsonb): só os valores de texto. */
+export function camposDaLinha(v: unknown): Record<string, string> {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  return Object.fromEntries(Object.entries(v as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === "string"));
 }
