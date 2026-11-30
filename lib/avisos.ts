@@ -131,20 +131,29 @@ export function textoDoAviso(a: {
    *  módulo não importa nada. null/ausente = a linha some. */
   motivo?: string | null;
   abrir: string | null;
-  /** Quem atendia (27/11/2026, D7): só numa empresa com mais de um agente; null = a linha some. */
-  agente?: string | null;
 }): string {
   const digitos = a.phone.replace(/\D/g, "");
   const blocos = [
     "🙋 *A IA pediu sua ajuda*",
     [`*Cliente:* ${a.nome ?? formatarNumero(digitos)}`, `wa.me/${digitos}`].join("\n"),
-    ...(a.agente?.trim() ? [`*Agente:* ${a.agente.trim()}`] : []),
     // O motivo vem antes do pedido: é o que o time lê primeiro para decidir se
     // abre agora (06/10/2026, P1 item 4).
     ...(a.motivo?.trim() ? [`*Motivo:* ${a.motivo.trim()}`] : []),
     `*Pedido:* ${a.resumo.trim() || "sem resumo"}`,
   ];
   if (a.abrir) blocos.push(`Abrir no CRM:\n${a.abrir}`);
+  return blocos.join("\n\n");
+}
+
+/**
+ * O aviso de pedido de ajuda com quem atendia (27/11/2026, D7): o bloco `*Agente:*` logo
+ * depois do cliente. Função à parte de propósito: `textoDoAviso` vai ao navegador (prévia
+ * dos avisos) e Campanhas está no teto de JS (B8); esta só o servidor usa. Sem nome, igual.
+ */
+export function avisoComAgente(texto: string, agente: string | null | undefined): string {
+  if (!agente?.trim()) return texto;
+  const blocos = texto.split("\n\n");
+  blocos.splice(2, 0, `*Agente:* ${agente.trim()}`);
   return blocos.join("\n\n");
 }
 

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { modoDoAgente } from "./modo-agente";
+import { abrirAgentePadrao, modoDoAgente } from "./modo-agente";
 
 // Testes COM LOGIN (sessão de dono do tenant de teste, reusada de auth.setup.ts;
 // desde 17/09/2026 esse tenant é a OBS, que está em modo avançado).
@@ -32,7 +32,7 @@ test.describe("Bancada de teste dentro do /agente", () => {
       }
     });
 
-    await page.goto("/agente");
+    await abrirAgentePadrao(page);
 
     // ⚠️ O tenant de teste pode estar nos DOIS modos, e o campo que carrega a
     // marca é outro em cada um. Este teste travava o guiado e quebrou quando o
@@ -130,7 +130,7 @@ test.describe("Bancada de teste dentro do /agente", () => {
   test("o prompt enviado ao modelo carrega o rabo invariante da base", async ({
     page,
   }) => {
-    await page.goto("/agente");
+    await abrirAgentePadrao(page);
     // O painel do prompt mostra o texto EXATO que a IA recebe. As quatro seções
     // finais são o contrato: sem elas o teste (e o agente) não valeriam nada, e é
     // o servidor que as recola, inclusive no modo avançado.
@@ -151,7 +151,7 @@ test.describe("Bancada de teste dentro do /agente", () => {
     const res = await page.goto("/playground");
     expect(res?.status()).toBe(404);
     // E o menu não oferece mais o item.
-    await page.goto("/agente");
+    await abrirAgentePadrao(page);
     await expect(page.getByRole("link", { name: "Playground" })).toHaveCount(0);
   });
 });

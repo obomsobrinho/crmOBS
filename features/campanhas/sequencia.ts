@@ -112,7 +112,7 @@ export function partesParaLead(
   em: number
 ): ParteDoLead[] {
   return partes.map((p): ParteDoLead => {
-    if (p.tipo === "texto") return { tipo: "texto", texto: textoParaLead(p.texto ?? "", lead.empresa, { em, cidade: lead.cidade, campos: lead.campos }) };
+    if (p.tipo === "texto") return { tipo: "texto", texto: textoParaLead(comCampos(p.texto ?? "", lead.campos), lead.empresa, { em, cidade: lead.cidade }) };
     return {
       tipo: p.tipo,
       link: p.origem === "link" && p.link ? linkParaBaixar(comCampos(p.link, lead.campos)) : null,

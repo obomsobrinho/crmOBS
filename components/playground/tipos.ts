@@ -37,9 +37,13 @@ export interface PlaygroundTurn {
  */
 // `regrasSalvas`: as regras salvas pelo time que a tela mostra (P1 item 5). Vão
 // cruas no corpo e o servidor normaliza; elas não são campo do formulário.
-export type ConfiguracaoEmEdicao =
+export type ConfiguracaoEmEdicao = (
   | { mode: "guiado"; config: AgentConfig; regrasSalvas?: string[] }
-  | { mode: "avancado"; persona: string; handoffNotice: string; regrasSalvas?: string[] };
+  | { mode: "avancado"; persona: string; handoffNotice: string; regrasSalvas?: string[] }
+) & {
+  /** O agente extra em edição (27/11/2026); ausente = o padrão. A bancada e o Salvar o levam. */
+  agenteId?: string;
+};
 
 export interface ApiResult {
   output: {

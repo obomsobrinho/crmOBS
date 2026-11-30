@@ -267,13 +267,6 @@ test.describe("A mensagem", () => {
     expect(textoParaLead("Oi, {empresa}!", "Ótica Focus Lajinha", { em: MANHA, cidade: "Lajinha" })).toBe("Oi, Ótica Focus!");
   });
 
-  test("textoParaLead troca os campos da lista; {empresa} e {saudacao} são sempre do código", () => {
-    const campos = { destaque: " a vista para a Pedra Menina ", cidade: "Alto Caparaó", empresa: "não usar" };
-    expect(textoParaLead("{saudacao}, {empresa}! Vi {destaque} em {cidade}.", "Chalés da Toscana", { em: MANHA, campos })).toBe(
-      "Bom dia, Chalés da Toscana! Vi a vista para a Pedra Menina em Alto Caparaó.",
-    );
-  });
-
   test("{saudacao}: Bom dia até 11:59 e Boa tarde a partir do meio-dia, em São Paulo", () => {
     expect(saudacaoDaHora(MANHA)).toBe("Bom dia");
     expect(saudacaoDaHora(TARDE)).toBe("Boa tarde");

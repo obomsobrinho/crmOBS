@@ -10,7 +10,7 @@ import {
   type FatosDoTurno,
 } from "../lib/agente-do-turno";
 import { agenteNoAviso, mudancaDoAgente, nomeDaCopia, nomeDoAgente } from "../lib/agentes";
-import { textoDoAviso, textoDoAvisoDeLeadDaCampanha } from "../lib/avisos";
+import { avisoComAgente, textoDoAviso, textoDoAvisoDeLeadDaCampanha } from "../lib/avisos";
 
 // QUEM ATENDE O TURNO (27/11/2026, docs/adr/2026-11-27-turn-agent-resolver.md) e o
 // TONY IDÊNTICO (docs/adr/2026-11-27-agent-as-entity-default-stays-in-clients.md).
@@ -204,7 +204,8 @@ test.describe("O agente nos avisos (D7)", () => {
 
   test("os dois textos de aviso levam a linha só quando há nome", () => {
     const base = { nome: "Ana", phone: "5511912345678", resumo: "Quer o valor", abrir: null };
-    expect(textoDoAviso({ ...base, agente: "Sites para chalés" })).toContain("*Agente:* Sites para chalés");
+    expect(avisoComAgente(textoDoAviso(base), "Sites para chalés")).toContain("wa.me/5511912345678\n\n*Agente:* Sites para chalés\n\n*Pedido:*");
+    expect(avisoComAgente(textoDoAviso(base), null)).toBe(textoDoAviso(base));
     expect(textoDoAviso(base)).not.toContain("Agente");
     const lead = { empresa: "Chalés da Toscana", phone: "5532999990000", mensagem: "Oi", abrir: null };
     expect(textoDoAvisoDeLeadDaCampanha({ ...lead, agente: "Sites para chalés" })).toBe(

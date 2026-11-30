@@ -79,6 +79,39 @@ export function agenteNoAviso(
   return quem?.nome ?? null;
 }
 
+/** Um agente como a lista de `/agente` o recebe (sem prompt). */
+export interface AgenteDaLista {
+  id: string;
+  nome: string;
+  padrao: boolean;
+  /** O padrão: `clients.agent_enabled` com a empresa no ar; o extra: `agentes.ativo`. */
+  ativo: boolean;
+  /** O padrão segue a agenda da empresa (null); o extra diz se marca. */
+  podeAgendar: boolean | null;
+  /** Primeira ativação (o padrão: `clients.agent_published_at`). */
+  publicadoEm: string | null;
+  /** As campanhas não apagadas que escolheram este agente, com a situação já em texto. */
+  campanhas: string[];
+  criadoEm: string;
+}
+
+/** As linhas do cartão de um agente na lista (desenho aprovado em 27/11/2026). */
+export function linhasDoCartao(a: AgenteDaLista, formatarData: (iso: string) => string): { rotulo: string; valor: string }[] {
+  const atende = a.padrao
+    ? "Quem não veio de campanha"
+    : !a.ativo
+      ? "Ninguém (desativado)"
+      : a.campanhas.length > 0
+        ? "Leads das campanhas abaixo"
+        : "Ninguém ainda (nenhuma campanha o escolheu)";
+  return [
+    { rotulo: "Atende", valor: atende },
+    { rotulo: "Campanhas", valor: a.campanhas.length > 0 ? a.campanhas.join(", ") : "Nenhuma" },
+    { rotulo: "Agenda", valor: a.podeAgendar === null ? "A da empresa" : a.podeAgendar ? "Pode marcar" : "Não marca" },
+    { rotulo: "Publicado", valor: a.publicadoEm ? formatarData(a.publicadoEm) : "Nunca" },
+  ];
+}
+
 /** Nome sugerido para a cópia de um agente ("Tony (cópia)"), dentro do limite. */
 export function nomeDaCopia(nome: string): string {
   const sufixo = " (cópia)";

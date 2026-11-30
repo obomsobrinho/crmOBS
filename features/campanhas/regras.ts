@@ -408,24 +408,16 @@ export function saudacaoDaHora(t: number): string {
 
 /**
  * O texto pronto para um lead no instante `em` do envio: `{empresa}` vira o nome
- * limpo (`nomeParaMensagem`), `{saudacao}` a saudação da hora e cada campo da lista
- * (`campos`, as colunas da planilha daquele lead, 27/11/2026) o seu valor. É
- * exatamente o que sai e o que fica gravado no envio. Campo vazio nunca chega aqui:
- * o lead fica fora da fila antes (`faltasDoLead`, features/campanhas/sequencia.ts).
+ * limpo (`nomeParaMensagem`) e `{saudacao}` a saudação da hora. É exatamente o que sai e
+ * o que fica gravado no envio. Os campos da lista (`{destaque}`, 27/11/2026) entram pela
+ * sequência (`partesParaLead`, features/campanhas/sequencia.ts), só no servidor: este
+ * módulo vai ao navegador de Campanhas, que está no teto de JS (B8).
  */
-export function textoParaLead(
-  modelo: string,
-  empresa: string,
-  envio: { em: number; cidade?: string | null; campos?: Record<string, string> }
-): string {
-  let texto = modelo
+export function textoParaLead(modelo: string, empresa: string, envio: { em: number; cidade?: string | null }): string {
+  return modelo
     .replaceAll(CAMPO_EMPRESA, nomeParaMensagem(empresa, envio.cidade))
-    .replaceAll(CAMPO_SAUDACAO, saudacaoDaHora(envio.em));
-  for (const [chave, valor] of Object.entries(envio.campos ?? {})) {
-    if (CAMPOS_CONHECIDOS.has(chave)) continue;
-    texto = texto.replaceAll(`{${chave}}`, valor.trim());
-  }
-  return texto.trimEnd();
+    .replaceAll(CAMPO_SAUDACAO, saudacaoDaHora(envio.em))
+    .trimEnd();
 }
 
 /**

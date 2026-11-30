@@ -3,6 +3,60 @@ import type { NextResponse } from "next/server";
 import { erroDaRota } from "@/lib/rota";
 import { ehAdminPeloAmbiente } from "@/lib/admin-acesso";
 import type { createServiceClient } from "@/lib/supabase/service";
+import { ROTULO_DA_CAMPANHA, type SituacaoDaCampanha } from "@/features/campanhas/regras";
+import type { AgenteDaLista } from "@/lib/agentes";
+
+/** Quantos agentes por página na lista (`engineering.md`: listas de 10). */
+export const AGENTES_POR_PAGINA = 10;
+
+/**
+ * Uma página da lista de agentes de uma empresa (27/11/2026): os não arquivados por
+ * ordem de criação (o padrão, criado primeiro, abre a lista), keyset `(criado_em, id)`,
+ * mais as campanhas que escolheram cada um (uma leitura, só os ids da página). Lê com
+ * service_role porque `prospeccao_campanhas` é só dele; quem chama já conferiu dono e admin.
+ */
+export async function paginaDeAgentes(
+  svc: ReturnType<typeof createServiceClient>,
+  o: { clientId: string; empresa: { agent_enabled: boolean; agent_published_at: string | null }; depois?: { criadoEm: string; id: string } | null }
+): Promise<{ agentes: AgenteDaLista[]; temMais: boolean }> {
+  let q = svc
+    .from("agentes")
+    .select("id, nome, padrao, ativo, pode_agendar, publicado_em, criado_em")
+    .eq("client_id", o.clientId)
+    .is("arquivado_em", null)
+    .order("criado_em", { ascending: true })
+    .order("id", { ascending: true })
+    .limit(AGENTES_POR_PAGINA + 1);
+  if (o.depois) q = q.or(`criado_em.gt.${o.depois.criadoEm},and(criado_em.eq.${o.depois.criadoEm},id.gt.${o.depois.id})`);
+  const { data, error } = await q;
+  if (error) throw error;
+  const linhas = (data ?? []).slice(0, AGENTES_POR_PAGINA);
+  const padrao = linhas.find((a) => a.padrao);
+  const { data: campanhas } = await svc
+    .from("prospeccao_campanhas")
+    .select("nome, status, agente_id")
+    .eq("client_id", o.clientId)
+    .is("apagada_em", null)
+    .in("agente_id", linhas.map((a) => a.id))
+    .limit(50);
+  const daCampanha = (id: string) =>
+    (campanhas ?? [])
+      .filter((c) => c.agente_id === id)
+      .map((c) => `${c.nome} (${(ROTULO_DA_CAMPANHA[c.status as SituacaoDaCampanha] ?? c.status).toLowerCase()})`);
+  return {
+    temMais: (data ?? []).length > AGENTES_POR_PAGINA,
+    agentes: linhas.map((a) => ({
+      id: a.id,
+      nome: a.nome,
+      padrao: a.padrao,
+      ativo: a.padrao ? !!o.empresa.agent_published_at && o.empresa.agent_enabled : a.ativo,
+      podeAgendar: a.padrao ? null : a.pode_agendar,
+      publicadoEm: a.padrao ? o.empresa.agent_published_at : a.publicado_em,
+      campanhas: daCampanha(a.id),
+      criadoEm: a.criado_em,
+    })).sort((x, y) => (x.id === padrao?.id ? -1 : y.id === padrao?.id ? 1 : 0)),
+  };
+}
 
 /**
  * O `agenteId` opcional das rotas do agente (`agent-config`, `agent-rules`, a bancada),

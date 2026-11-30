@@ -27,3 +27,18 @@ export async function modoDoAgente(page: Page): Promise<"guiado" | "avancado"> {
   await expect(paraGuiado.or(botaoParaAvancado(page))).toBeVisible();
   return (await paraGuiado.isVisible()) ? "avancado" : "guiado";
 }
+
+/**
+ * Abre o formulário do agente PADRÃO (27/11/2026). Nas empresas do dono do produto
+ * (`ADMIN_USER_IDS`, caso da OBS de teste) `/agente` abre na lista de agentes, e o
+ * formulário de sempre fica no cartão do padrão; nas outras, `/agente` já é o formulário.
+ */
+export async function abrirAgentePadrao(page: Page): Promise<void> {
+  await page.goto("/agente");
+  await page.locator('[data-slot="lista-de-agentes"], [data-slot="agente-mais"]').first().waitFor({ state: "attached" });
+  if ((await page.locator('[data-slot="lista-de-agentes"]').count()) > 0) {
+    await page.locator('[data-slot="cartao-agente"][data-padrao] a').first().click();
+    await page.waitForURL(/\/agente\?agente=/);
+    await page.locator('[data-slot="agente-mais"]').waitFor({ state: "attached" });
+  }
+}

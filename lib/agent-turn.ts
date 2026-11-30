@@ -27,6 +27,7 @@ import { accessState } from "@/lib/billing";
 import { after } from "next/server";
 import { sendText } from "@/lib/evolution";
 import {
+  avisoComAgente,
   ehNumeroDeAvisos,
   telefoneImpossivel,
   textoDoAviso,
@@ -1252,14 +1253,16 @@ function agendarAviso(a: {
         const ok = await sendText(
           instancia,
           destino,
-          textoDoAviso({
-            nome,
-            phone: a.phone,
-            resumo: a.resumo,
-            motivo: a.motivo ? rotuloDoMotivo(a.motivo) : null,
-            abrir: linkDoPedido(a.pedidoId),
-            agente,
-          })
+          avisoComAgente(
+            textoDoAviso({
+              nome,
+              phone: a.phone,
+              resumo: a.resumo,
+              motivo: a.motivo ? rotuloDoMotivo(a.motivo) : null,
+              abrir: linkDoPedido(a.pedidoId),
+            }),
+            agente
+          )
         );
         if (!ok) console.error("aviso de pedido de ajuda recusado pela Evolution");
       } catch (e) {

@@ -49,6 +49,14 @@ export const corpoDoNovoAgente = corpoJson(
   SEM_JSON,
 );
 
+/** `GET /api/clients/[id]/agentes?depois=&id=`: o cursor da próxima página (os dois ou nenhum). */
+export const consultaDosAgentes = z
+  .object({
+    depois: z.iso.datetime({ offset: true, error: "Cursor inválido." }).optional(),
+    id: z.uuid({ error: "Cursor inválido." }).optional(),
+  })
+  .refine((c) => !c.depois === !c.id, "Cursor inválido.");
+
 /** `PATCH /api/clients/[id]/agentes`. */
 export const corpoDaAcaoDoAgente = corpoJson(
   {

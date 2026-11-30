@@ -18,6 +18,7 @@ import { estimarTokens, foraDoCache, type AgentConfig } from "@/lib/agent-prompt
 import type { KnowledgeDoc } from "@/lib/crm";
 import AgentPromptDrawer from "./AgentPromptDrawer";
 import AgentPowerToggle from "./AgentPowerToggle";
+import { ChaveDoAgenteExtra } from "./agente/ChavesDoAgenteExtra";
 import AgentTestDrawer from "./AgentTestDrawer";
 import ConexaoCampo from "./agente/ConexaoCampo";
 import type { EstadoWhatsApp } from "@/lib/whatsapp-estado";
@@ -111,6 +112,8 @@ export default function AgentConfigForm({
   estadoWhatsAppForcado,
   initialRegrasSalvas,
   preview = false,
+  agente,
+  lista,
 }: {
   clientId: string;
   initialMode: Mode;
@@ -144,8 +147,20 @@ export default function AgentConfigForm({
   initialRegrasSalvas?: string[];
   /** /design: desativa o fetch de salvar. */
   preview?: boolean;
+  /**
+   * Um agente EXTRA em edição (27/11/2026, docs/plano-agentes-por-campanha.md): o
+   * Salvar, as regras e a bancada vão para a linha dele; a chave e "Pode marcar na
+   * agenda" são dele; a conexão e os avisos (da empresa) ficam no formulário do padrão.
+   */
+  agente?: { id: string; nome: string; ativo: boolean; podeAgendar: boolean };
+  /**
+   * A empresa tem a lista de agentes (empresas do dono do produto, D5): o título é o
+   * nome do agente, voltar leva à lista e as regras podem ser copiadas para os outros.
+   */
+  lista?: { nome: string; outros: { id: string; nome: string; padrao: boolean }[] };
 }) {
   const form = useAgentConfig({
+    agenteId: agente?.id,
     clientId,
     initialMode,
     initialConfig,
@@ -198,7 +213,7 @@ export default function AgentConfigForm({
         {/* Celular: a barra de abas do app some aqui dentro, e voltar é esta
             seta (para o Painel, a tela inicial do dono). */}
         <Link
-          href="/painel"
+          href={lista ? "/agente" : "/painel"}
           aria-label="Voltar"
           className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-lg text-ink-2 md:hidden"
         >
@@ -206,11 +221,17 @@ export default function AgentConfigForm({
         </Link>
         <div className="min-w-0 max-md:flex-1">
           <div className="flex items-center gap-2">
-            <h1 className="text-pagina max-md:truncate">Agente de IA</h1>
+            <h1 className="text-pagina max-md:truncate">{lista ? lista.nome : "Agente de IA"}</h1>
           </div>
-          <p className="text-apoio text-ink-2 max-md:hidden">
-            Configure como o agente atende no WhatsApp.
-          </p>
+          {lista ? (
+            <Link href="/agente" data-slot="voltar-agentes" className="text-apoio font-medium text-brand-ink max-md:hidden">
+              Todos os agentes
+            </Link>
+          ) : (
+            <p className="text-apoio text-ink-2 max-md:hidden">
+              Configure como o agente atende no WhatsApp.
+            </p>
+          )}
         </div>
 
         {/* O cabeçalho fala só do que está no ar. Salvar mora no rodapé, junto do
@@ -231,11 +252,15 @@ export default function AgentConfigForm({
             aberto={promptAberto}
             onAbertoChange={setPromptAberto}
           />
-          <AgentPowerToggle
-            clientId={clientId}
-            enabled={agentEnabled}
-            blocked={blockers.length > 0}
-          />
+          {agente ? (
+            <ChaveDoAgenteExtra clientId={clientId} agenteId={agente.id} ativo={agente.ativo} />
+          ) : (
+            <AgentPowerToggle
+              clientId={clientId}
+              enabled={agentEnabled}
+              blocked={blockers.length > 0}
+            />
+          )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -297,18 +322,20 @@ export default function AgentConfigForm({
         </SheetContent>
       </Sheet>
 
-      {blockers.length > 0 && !agentEnabled && (
+      {!agente && blockers.length > 0 && !agentEnabled && (
         <Aviso className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <TriangleAlert size={15} className="shrink-0" />
           <span>Antes de ativar o agente, falta: {blockers.join(", ")}.</span>
         </Aviso>
       )}
 
-      <ConexaoCampo
-        clientId={clientId}
-        temInstancia={temInstancia}
-        estadoForcado={estadoWhatsAppForcado}
-      />
+      {!agente && (
+        <ConexaoCampo
+          clientId={clientId}
+          temInstancia={temInstancia}
+          estadoForcado={estadoWhatsAppForcado}
+        />
+      )}
 
       {form.error && (
         <Aviso tom="danger" data-slot="erro-agente" role="alert">
@@ -434,12 +461,15 @@ export default function AgentConfigForm({
               initialNotifyJid={initialNotifyJid}
               preview={preview}
               onDraft={form.onDraft}
+              extra={agente ? { agenteId: agente.id, podeAgendar: agente.podeAgendar } : undefined}
             />
             <RegrasSalvas
               clientId={clientId}
               regras={form.regrasSalvas}
               onRegras={form.setRegrasSalvas}
               preview={preview}
+              agenteId={agente?.id}
+              outrosAgentes={lista?.outros}
             />
           </TabsContent>
         </Tabs>
@@ -494,6 +524,8 @@ export default function AgentConfigForm({
             regras={form.regrasSalvas}
             onRegras={form.setRegrasSalvas}
             preview={preview}
+            agenteId={agente?.id}
+            outrosAgentes={lista?.outros}
           />
 
           <div>

@@ -3,20 +3,73 @@ import { createClient } from "@/lib/supabase/server";
 import { requireActiveTenant } from "@/lib/auth";
 import AgentConfigForm from "@/components/AgentConfigForm";
 import { Card } from "@/components/ui/card";
+import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
 import { normalizarRegras, validateConfig, type AgentConfig } from "@/lib/agent-prompt";
 import { publishBlockers } from "@/lib/onboarding";
 import type { KnowledgeDoc } from "@/lib/crm";
 import { envDoServidor } from "@/lib/env";
+import { ehAdminPeloAmbiente, ehUuid } from "@/lib/admin-acesso";
+import { createServiceClient } from "@/lib/supabase/service";
+import { paginaDeAgentes } from "@/lib/agentes-servidor";
+import ListaDeAgentes from "@/components/agente/ListaDeAgentes";
 
 export const dynamic = "force-dynamic";
 
 type Mode = "guiado" | "avancado";
 
-export default async function AgentePage() {
+export default async function AgentePage({ searchParams }: { searchParams: Promise<{ agente?: string }> }) {
   const client = await requireActiveTenant();
   // Configurar o agente é só do dono. Atendente não vê nem acessa.
   if (!client || client.role !== "dono") redirect("/inbox");
   const supabase = await createClient();
+
+  // VÁRIOS AGENTES (27/11/2026, D5 e D6 de docs/plano-agentes-por-campanha.md): só nas
+  // empresas do dono do produto (`ADMIN_USER_IDS`, decidido aqui no servidor), /agente
+  // abre na lista e `?agente=<id>` abre o formulário daquele agente. As outras empresas
+  // seguem com o formulário de sempre e nunca veem a lista.
+  const comLista = ehAdminPeloAmbiente(client!.userId);
+  const { agente: agenteId } = await searchParams;
+  if (comLista && !agenteId) {
+    const svc = createServiceClient();
+    const pagina = await paginaDeAgentes(svc, {
+      clientId: client!.id,
+      empresa: { agent_enabled: client!.agentEnabled, agent_published_at: client!.agentPublishedAt },
+    });
+    return (
+      <Card variant="pagina" className="flex min-h-0 flex-1 flex-col">
+        <AreaRolavel className="min-h-0 flex-1 px-6 py-6 max-md:px-4 max-md:pt-2">
+          <ListaDeAgentes clientId={client!.id} inicial={pagina.agentes} temMaisInicial={pagina.temMais} />
+        </AreaRolavel>
+      </Card>
+    );
+  }
+  // O agente aberto: o padrão segue o caminho de sempre (prompt em `clients`); um extra
+  // lê a linha dele. Id que não é desta empresa, arquivado ou malformado volta à lista.
+  let extra: { id: string; nome: string; ativo: boolean; pode_agendar: boolean; persona: string | null; agent_config: unknown; prompt_mode: string | null; regras_salvas: unknown } | null = null;
+  let lista: { nome: string; outros: { id: string; nome: string; padrao: boolean }[] } | undefined;
+  if (comLista && agenteId) {
+    if (!ehUuid(agenteId)) redirect("/agente");
+    const { data: todos } = await supabase
+      .from("agentes")
+      .select("id, nome, padrao")
+      .eq("client_id", client!.id)
+      .is("arquivado_em", null)
+      .order("criado_em", { ascending: true })
+      .limit(50);
+    const aberto = (todos ?? []).find((a) => a.id === agenteId);
+    if (!aberto) redirect("/agente");
+    lista = { nome: aberto.nome, outros: (todos ?? []).filter((a) => a.id !== agenteId) };
+    if (!aberto.padrao) {
+      const { data: linha } = await supabase
+        .from("agentes")
+        .select("id, nome, ativo, pode_agendar, persona, agent_config, prompt_mode, regras_salvas")
+        .eq("id", agenteId)
+        .eq("client_id", client!.id)
+        .maybeSingle();
+      if (!linha) redirect("/agente");
+      extra = linha;
+    }
+  }
   // Os estágios vêm junto porque a bancada de teste mora nesta tela agora (era o
   // /playground): eles só rotulam o "estágio que moveria" no diagnóstico.
   //
@@ -57,19 +110,20 @@ export default async function AgentePage() {
     stageNames[s.key] = s.name;
   }
 
-  const persona = data?.persona ?? null;
-  const promptMode = (data?.prompt_mode as Mode | null) ?? "guiado";
+  const fonte = extra ?? data;
+  const persona = fonte?.persona ?? null;
+  const promptMode = (fonte?.prompt_mode as Mode | null) ?? "guiado";
   const notifyGroup = data?.notify_group_jid ?? null;
 
   // Normaliza o agent_config guardado (pode ser null ou de outra versão).
   let initialConfig: AgentConfig | null = null;
-  if (data?.agent_config) {
-    const r = validateConfig(data.agent_config);
+  if (fonte?.agent_config) {
+    const r = validateConfig(fonte.agent_config);
     if (r.ok) initialConfig = r.value;
   }
 
   const hasManualPersona =
-    !data?.agent_config && !!persona && persona.trim().length > 0;
+    !fonte?.agent_config && !!persona && persona.trim().length > 0;
 
   // O cartão é o container de rolagem da tela: uma barra só, do cartão de
   // publicação até o fim do formulário. Antes era overflow-hidden aqui mais uma
@@ -92,8 +146,10 @@ export default async function AgentePage() {
         initialConfig={initialConfig}
         initialPersona={persona}
         // Regras salvas pelo time (clients.regras_salvas), nos dois modos.
-        initialRegrasSalvas={normalizarRegras(data?.regras_salvas)}
+        initialRegrasSalvas={normalizarRegras(fonte?.regras_salvas)}
         prefillCompanyName={initialConfig ? null : client?.name}
+        agente={extra ? { id: extra.id, nome: extra.nome, ativo: extra.ativo, podeAgendar: extra.pode_agendar } : undefined}
+        lista={lista}
         hasManualPersona={hasManualPersona}
         initialNotifyJid={notifyGroup}
         stageNames={stageNames}

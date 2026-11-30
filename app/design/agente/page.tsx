@@ -3,6 +3,18 @@ import AgentConfigForm from "@/components/AgentConfigForm";
 import { Card } from "@/components/ui/card";
 import { EMPTY_CONFIG, type AgentConfig } from "@/lib/agent-prompt";
 import type { KnowledgeDoc } from "@/lib/crm";
+import ListaDeAgentes from "@/components/agente/ListaDeAgentes";
+import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
+import type { AgenteDaLista } from "@/lib/agentes";
+
+// Vários agentes (27/11/2026): `?agentes=lista` mostra a lista de /agente das empresas do
+// dono do produto; `?agentes=extra` o formulário de um agente extra (sem conexão e avisos,
+// com a chave e "Pode marcar na agenda" dele). Dados falsos, nada é gravado.
+const AGENTES: AgenteDaLista[] = [
+  { id: "a-padrao", nome: "Tony", padrao: true, ativo: true, podeAgendar: null, publicadoEm: "2026-11-24T17:12:00.000Z", campanhas: [], criadoEm: "2026-10-17T12:00:00.000Z" },
+  { id: "a-chale", nome: "Site para chalé", padrao: false, ativo: true, podeAgendar: false, publicadoEm: "2026-11-27T19:40:00.000Z", campanhas: ["Chalés do Caparaó (rodando)"], criadoEm: "2026-11-27T12:00:00.000Z" },
+  { id: "a-reativa", nome: "Reativação", padrao: false, ativo: false, podeAgendar: true, publicadoEm: null, campanhas: [], criadoEm: "2026-11-27T13:00:00.000Z" },
+];
 
 // Preview de design do construtor do agente (dev-only, liberado pelo proxy).
 // Renderiza o form real com um AgentConfig mock, sem banco e sem login.
@@ -92,14 +104,27 @@ export default async function DesignAgentePage({
   searchParams,
 }: {
   // Next 16: os parâmetros de busca chegam como Promise.
-  searchParams: Promise<{ estado?: string; modo?: string; regras?: string }>;
+  searchParams: Promise<{ estado?: string; modo?: string; regras?: string; agentes?: string }>;
 }) {
   // `?estado=montagem` mostra a tela para quem AINDA NÃO publicou. Esse estado
   // ficou raro depois que a montagem virou rota própria (só chega aqui quem
   // digita `/agente` antes de ativar, tipicamente para entrar no modo avançado),
   // mas é justamente por ser raro que ele precisa de preview: é o único lugar
   // onde o rodapé promete o contrário do de sempre.
-  const { estado, modo, regras } = await searchParams;
+  const { estado, modo, regras, agentes } = await searchParams;
+  if (agentes === "lista") {
+    return (
+      <div className="flex h-dvh flex-col bg-canvas md:flex-row md:gap-3 md:p-3">
+        <NavRail clientName="OBS" activeHref="/agente" role="dono" />
+        <Card variant="pagina" className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <AreaRolavel className="min-h-0 flex-1 px-6 py-6 max-md:px-4 max-md:pt-2">
+            <ListaDeAgentes clientId="preview" inicial={AGENTES} temMaisInicial={false} preview />
+          </AreaRolavel>
+        </Card>
+      </div>
+    );
+  }
+  const extra = agentes === "extra";
   const avancado = modo === "avancado";
   const jaPublicou = estado !== "montagem";
 
@@ -116,7 +141,7 @@ export default async function DesignAgentePage({
       >
         <AgentConfigForm
           clientId="preview"
-          key={`${modo}-${regras}`}
+          key={`${modo}-${regras}-${agentes}`}
           initialMode={avancado ? "avancado" : "guiado"}
           initialConfig={MOCK}
           initialPersona={avancado ? PROMPT_AVANCADO : null}
@@ -135,6 +160,8 @@ export default async function DesignAgentePage({
           temInstancia
           estadoWhatsAppForcado="open"
           preview
+          agente={extra ? { id: "a-chale", nome: "Site para chalé", ativo: true, podeAgendar: false } : undefined}
+          lista={extra ? { nome: "Site para chalé", outros: [AGENTES[0], AGENTES[2]] } : undefined}
         />
       </Card>
     </div>

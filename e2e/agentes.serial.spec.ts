@@ -68,3 +68,19 @@ test("duplicar o padrão, ligar, agenda, regra só do agente, arquivar", async (
   const recusa = await page.request.patch(`/api/clients/${clientId}/agentes`, { data: { agenteId: padrao!.id, acao: "arquivar" } });
   expect(recusa.status()).toBe(409);
 });
+
+test("/agente da empresa do dono abre na lista; o padrão abre o formulário de sempre", async ({ page }) => {
+  const svc = servico();
+  const { data: padrao } = await svc.from("agentes").select("id, nome").eq("client_id", clientId).eq("padrao", true).single();
+  await page.goto("/agente");
+  await expect(page.getByRole("heading", { name: "Agentes", level: 1 })).toBeVisible();
+  const cartao = page.locator('[data-slot="cartao-agente"][data-padrao]');
+  await expect(cartao).toContainText(padrao!.nome);
+  await expect(cartao).toContainText("Quem não veio de campanha");
+  await page.goto(`/agente?agente=${padrao!.id}`);
+  await expect(page.getByRole("heading", { name: padrao!.nome, level: 1 })).toBeVisible();
+  await expect(page.locator('[data-slot="voltar-agentes"]')).toBeVisible();
+  // Um id que não é desta empresa volta para a lista.
+  await page.goto("/agente?agente=00000000-0000-4000-8000-000000000000");
+  await expect(page).toHaveURL(/\/agente$/);
+});

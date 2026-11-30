@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { erroDaRota, lerCorpo, sessaoDaRota } from "@/lib/rota";
-import { corpoDaAcaoDoAgente, corpoDoNovoAgente } from "@/lib/agent-schemas";
+import { erroDaRota, lerConsulta, lerCorpo, sessaoDaRota } from "@/lib/rota";
+import { consultaDosAgentes, corpoDaAcaoDoAgente, corpoDoNovoAgente } from "@/lib/agent-schemas";
+import { paginaDeAgentes } from "@/lib/agentes-servidor";
 import { createServiceClient } from "@/lib/supabase/service";
 import { ehAdminPeloAmbiente } from "@/lib/admin-acesso";
 import { mudancaDoAgente, nomeDaCopia, nomeDoAgente } from "@/lib/agentes";
@@ -23,11 +24,30 @@ type Rota = RouteContext<"/api/clients/[id]/agentes">;
 /** As colunas devolvidas à tela: sem o prompt (lista, nunca `persona`/`agent_config`). */
 const COLUNAS = "id, nome, padrao, ativo, publicado_em, pode_agendar, criado_em, atualizado_em, arquivado_em";
 
-async function sessao(id: string) {
-  const r = await sessaoDaRota({ id, dono: "só o dono pode mudar os agentes", ativa: true, revalidar: true });
+async function sessao(id: string, escreve = true) {
+  const r = await sessaoDaRota({ id, dono: "só o dono pode mudar os agentes", ativa: escreve, revalidar: escreve });
   if ("erro" in r) return r;
   if (!ehAdminPeloAmbiente(r.mine.userId)) return { erro: erroDaRota(404, "não encontrado") };
   return r;
+}
+
+/** A próxima página da lista (a primeira vem com a página `/agente`). */
+export async function GET(req: NextRequest, ctx: Rota) {
+  const { id } = await ctx.params;
+  const r = await sessao(id, false);
+  if ("erro" in r) return r.erro;
+  const lido = lerConsulta(req, consultaDosAgentes, { motivo: true });
+  if ("erro" in lido) return lido.erro;
+  const { depois, id: ultimo } = lido.dados;
+  const svc = createServiceClient();
+  const { data: empresa } = await svc.from("clients").select("agent_enabled, agent_published_at").eq("id", id).maybeSingle();
+  if (!empresa) return erroDaRota(404, "empresa não encontrada");
+  try {
+    const pagina = await paginaDeAgentes(svc, { clientId: id, empresa, depois: depois && ultimo ? { criadoEm: depois, id: ultimo } : null });
+    return NextResponse.json(pagina);
+  } catch {
+    return erroDaRota(500, "falha ao ler os agentes");
+  }
 }
 
 export async function POST(req: NextRequest, ctx: Rota) {
