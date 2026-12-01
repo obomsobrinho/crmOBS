@@ -1,0 +1,77 @@
+# The cheap checks, on every push and pull request (owner's decision of 01/12/2026,
+# docs/adr/2026-12-01-tests-per-delivery-touched-area.md).
+#
+# NOTHING here touches the production database, Evolution, n8n or a paid model:
+# no `logado`, `atendente`, `logado-serial`, `setup`, `ia`, `n8n`, `bateria`, and no
+# `test:orcamento` (it needs the owner's real session). Those stay manual
+# (`fechar-entrega` skill).
+#
+# The environment below is FAKE and not secret. The build and the `/design` screens
+# only need the two public Supabase variables to exist (lib/supabase/client.ts throws
+# without them); nothing in these steps reaches Supabase. 127.0.0.1:54321 is the
+# Supabase CLI local port, closed on the runner: any accidental call fails fast
+# instead of reaching a real project. `VERCEL_ENV` is unset, so the env check
+# (lib/env-conferir.ts) stays quiet.
+
+name: Checagens
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: checagens-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checagens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-fake-anon-key
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      # The repo pins no Node version (no .nvmrc, no `engines`); 22 is the one used
+      # in local development.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Types (next typegen + tsc)
+        run: npm run typecheck
+
+      - name: Lint
+        run: npx eslint .
+
+      - name: Unit (Vitest)
+        run: npm run test:unit
+
+      - name: Repo checks
+        run: npm run checar
+
+      - name: Build
+        run: npm run build
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E sem-login (/design screens, fake data)
+        run: npm run test:e2e -- --project=sem-login
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
