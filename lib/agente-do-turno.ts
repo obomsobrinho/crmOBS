@@ -1,5 +1,6 @@
 import { buildFallbackPersona, compilarDoTenant, type LinhaDoTenant } from "@/lib/agent-prompt";
 import type { PersonaOrigem } from "@/lib/agent-diagnostics";
+import { mensagemDoErro } from "@/lib/falhas-do-turno";
 
 // QUEM ATENDE ESTE TURNO (27/11/2026, docs/adr/2026-11-27-turn-agent-resolver.md).
 // Regra pura, sem I/O: `processTurn` e a bancada leem os fatos e perguntam aqui.
@@ -90,6 +91,18 @@ export function escolherAgente(f: FatosDoTurno): AgenteEscolhido {
   return { extra: a, motivo: "campanha" };
 }
 
+/**
+ * O prompt montado e de onde veio. `erro` = a montagem do padrão falhou e o turno serve
+ * a queda (`salva`/`fallback`); `erroDoExtra` = o agente da campanha não montou e o
+ * padrão atende. Os dois vão ao diagnóstico do turno (lib/falhas-do-turno.ts).
+ */
+export interface PromptDoAgente {
+  persona: string;
+  origem: PersonaOrigem;
+  erro?: string;
+  erroDoExtra?: string;
+}
+
 const texto = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v : null);
 
 /**
@@ -104,9 +117,10 @@ const texto = (v: unknown): string | null => (typeof v === "string" && v.trim() 
 function personaDoPadrao(
   client: LinhaDoTenant & { name?: unknown },
   agendaAtiva: boolean
-): { persona: string; origem: PersonaOrigem } {
+): PromptDoAgente {
   const salva = texto(client.persona);
   const empresa = texto(client.name) ?? "";
+  let erro: string;
   try {
     const r = compilarDoTenant(
       { persona: salva, agent_config: client.agent_config, prompt_mode: client.prompt_mode, regras_salvas: client.regras_salvas },
@@ -115,26 +129,30 @@ function personaDoPadrao(
     );
     if (r.ok) return { persona: r.persona, origem: "montada" };
     if (r.motivo === "longo") return { persona: r.persona, origem: "montada_longa" };
-  } catch {
-    // Montagem de texto nunca derruba atendimento.
+    erro = `a configuração não compila (${r.motivo})`;
+  } catch (e) {
+    // Montagem de texto nunca derruba atendimento: a queda é de propósito e o erro vai
+    // ao diagnóstico do turno (`falhas`, etapa `persona`).
+    erro = mensagemDoErro(e);
   }
-  return salva ? { persona: salva, origem: "salva" } : { persona: buildFallbackPersona(empresa), origem: "fallback" };
+  return salva ? { persona: salva, origem: "salva", erro } : { persona: buildFallbackPersona(empresa), origem: "fallback", erro };
 }
 
-/** O prompt de um agente extra, ou null quando não compila (o turno cai no padrão). */
-function personaDoExtra(a: AgenteDaCampanha, agendaAtiva: boolean): { persona: string; origem: PersonaOrigem } | null {
+/** O prompt de um agente extra, ou o erro quando não compila (o turno cai no padrão). */
+function personaDoExtra(a: AgenteDaCampanha, agendaAtiva: boolean): PromptDoAgente | { erro: string } {
   try {
     const r = compilarDoTenant(a, undefined, agendaAtiva && a.pode_agendar);
     if (r.ok) return { persona: r.persona, origem: "montada" };
     if (r.motivo === "longo") return { persona: r.persona, origem: "montada_longa" };
-  } catch {
-    // cai no padrão
+    return { erro: `a configuração não compila (${r.motivo})` };
+  } catch (e) {
+    // Cai no padrão de propósito; o erro vai ao diagnóstico (etapa `agente_extra`).
+    return { erro: mensagemDoErro(e) };
   }
-  return null;
 }
 
 /** O agente extra compila? O mesmo despacho do turno (`compilarDoTenant`). */
-export const agenteCompila = (a: AgenteDaCampanha): boolean => personaDoExtra(a, false) !== null;
+export const agenteCompila = (a: AgenteDaCampanha): boolean => "persona" in personaDoExtra(a, false);
 
 /**
  * O prompt do agente escolhido: o extra pela linha dele, o padrão pela linha de
@@ -144,8 +162,12 @@ export const agenteCompila = (a: AgenteDaCampanha): boolean => personaDoExtra(a,
 export function personaDoAgente(
   fonte: { padrao: LinhaDoTenant & { name?: unknown }; extra: AgenteDaCampanha | null },
   agendaAtiva = false
-): { persona: string; origem: PersonaOrigem } {
-  return (fonte.extra && personaDoExtra(fonte.extra, agendaAtiva)) || personaDoPadrao(fonte.padrao, agendaAtiva);
+): PromptDoAgente {
+  if (!fonte.extra) return personaDoPadrao(fonte.padrao, agendaAtiva);
+  const doExtra = personaDoExtra(fonte.extra, agendaAtiva);
+  if ("persona" in doExtra) return doExtra;
+  const padrao = personaDoPadrao(fonte.padrao, agendaAtiva);
+  return { ...padrao, erroDoExtra: doExtra.erro };
 }
 
 /** A agenda vale para este agente? O padrão segue a empresa; o extra precisa de `pode_agendar`. */

@@ -122,6 +122,35 @@ const regrasGerais = [
       "handoffs.closed_how is legacy (dropped after the deploy): read and write handoffs.solucao through lib/solucoes.ts (docs/adr/2026-10-08-help-request-resolution-is-stored.md).",
   },
 ];
+// The agent turn never fails in silence (01/12/2026, agente sólido A): every catch
+// names its error and hands it to the turn's falhas (lib/falhas-do-turno.ts), never
+// only to the console. A real exception gets a disable comment with the reason.
+const regrasDoTurno = [
+  {
+    selector: "CatchClause > BlockStatement[body.length=0]",
+    message:
+      "No empty catch in the agent turn: record the failure with anotar (lib/falhas-do-turno.ts) and say what the turn does instead (docs/adr/2026-12-01-no-silent-failure-in-the-agent-turn.md).",
+  },
+  {
+    selector: "CatchClause[param=null], CallExpression[callee.property.name='catch'] > ArrowFunctionExpression[params.length=0]",
+    message:
+      "A catch in the agent turn names its error and records it with anotar (lib/falhas-do-turno.ts) (docs/adr/2026-12-01-no-silent-failure-in-the-agent-turn.md).",
+  },
+  {
+    selector: "CallExpression[callee.object.name='console']",
+    message:
+      "The agent turn never fails only in the console: record it with anotar or the late recorder (lib/falhas-do-turno.ts), which lands in agent_turns.falhas (docs/adr/2026-12-01-no-silent-failure-in-the-agent-turn.md).",
+  },
+];
+const ARQUIVOS_DO_TURNO = [
+  "lib/agent-turn.ts",
+  "lib/agente-do-turno.ts",
+  "lib/guardrail.ts",
+  "lib/falhas-do-turno.ts",
+  "lib/teto-de-respostas.ts",
+  "lib/resposta-automatica.ts",
+  "lib/agenda-leitura.ts",
+];
 const conjunto = ({ fuso = true, mensagem = true, refresh = true } = {}) => [
   ...projectRules,
   ...regrasGerais,
@@ -197,6 +226,15 @@ const eslintConfig = defineConfig([
         },
       ],
     },
+  },
+  // The agent turn: no silent failure (regrasDoTurno). ERROR: the files are clean.
+  {
+    files: ARQUIVOS_DO_TURNO,
+    rules: { "no-restricted-syntax": ["error", ...conjunto(), ...regrasDoTurno] },
+  },
+  {
+    files: ["features/campanhas/server/origem.ts"],
+    rules: { "no-restricted-syntax": ["error", ...conjunto(), ...regrasDeDados, ...regrasDoTurno] },
   },
   // service_role never enters code that runs in the browser. ERROR, not warning:
   // there are zero occurrences today.

@@ -185,6 +185,8 @@ export async function ensaiar(args: string[]): Promise<void> {
         if (d.guardrail.blocked) linha.push(`guardrail barrou: ${d.guardrail.reason ?? ""}`);
         if (d.limiteIa) linha.push("TURNO SILENCIADO: teto mensal de IA da empresa");
         if (d.respostaAutomatica) linha.push("trava do robô: silêncio, sem modelo");
+        if (d.fraseFixaEmCampanha) linha.push("frase fixa em campanha: silêncio (o modelo ia mandar a frase de não entendi)");
+        if (d.falhas?.length) linha.push(`falhas: ${d.falhas.map((f) => f.etapa).join(", ")}`);
         saida.push("", `\`${linha.join(" · ")}\``, "");
         if (d.ragSearched) {
           saida.push(d.ragMatches.length ? "Trechos da base:" : "Trechos da base: nenhum.");

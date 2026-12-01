@@ -262,3 +262,20 @@ export function ehPrimeiraRespostaAoEnvio(linhas: LinhaDoChat[], envioDaCampanha
     return !!l.bot_message?.trim() && em > envioEm;
   });
 }
+
+/**
+ * A FRASE FIXA DE NÃO ENTENDI nunca sai em conversa de campanha (01/12/2026, agente
+ * sólido B, dono). A base manda responder "Não consegui entender direito, pode
+ * repetir?" para mensagem confusa (`### CASOS LIMITE`, lib/agent-prompt.ts); numa
+ * conversa de campanha a mensagem "confusa" é quase sempre um robô que a trava não
+ * pegou (Lajinha, 12/11/2026: 5 robôs receberam a frase). O turno de campanha que
+ * produziria a frase fica em SILÊNCIO (`silenced = frase_fixa_campanha`). Fora de
+ * campanha nada muda. Sem acento e sem caixa; a família inteira ("não entendi, pode repetir?").
+ */
+const FRASE_DE_NAO_ENTENDI = [/\bnao consegui entender\b/, /\bnao entendi\b/, /\bpode repetir\b/];
+
+/** A mensagem é a frase fixa de não entendi (ou uma variação dela)? */
+export function ehFraseDeNaoEntendi(texto: string): boolean {
+  const t = normalizar(texto);
+  return FRASE_DE_NAO_ENTENDI.some((re) => re.test(t));
+}

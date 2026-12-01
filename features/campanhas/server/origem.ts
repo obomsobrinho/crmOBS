@@ -4,6 +4,7 @@ import { grafiasDeDigitos } from "@/lib/avisos";
 import { FONTE_PLANILHA } from "../planilha-de-leads";
 import { textoParaLead, type OrigemDaCampanha, type OrigemDoContato } from "../regras";
 import type { AgenteDaCampanha, NascimentoDaCampanha } from "@/lib/agente-do-turno";
+import type { AnotarFalha } from "@/lib/falhas-do-turno";
 import type { Supa } from "@/lib/supabase/tipos";
 
 // A ORIGEM DE UM CONTATO para o turno do agente (03/11/2026): se a empresa mandou
@@ -40,8 +41,16 @@ const COLUNAS_DO_AGENTE =
 // ⚠️ O embed pela FK NOMEADA, como o das buscas abaixo: nunca deixar o PostgREST adivinhar.
 const CAMPANHA = `prospeccao_campanhas!inner(id, client_id, prospeccao_variantes(ordem, texto), agentes!prospeccao_campanhas_agente_fkey(${COLUNAS_DO_AGENTE}))`;
 
-/** O envio de campanha mais recente da empresa para este telefone, ou null. */
-export async function origemDaCampanha(svc: Supa, clientId: string, phone: string): Promise<OrigemDaCampanha | null> {
+/**
+ * O envio de campanha mais recente da empresa para este telefone, ou null. Lança o
+ * erro da leitura do envio; a falha da primeira mensagem vai a `anotar` (o turno).
+ */
+export async function origemDaCampanha(
+  svc: Supa,
+  clientId: string,
+  phone: string,
+  anotar?: AnotarFalha
+): Promise<OrigemDaCampanha | null> {
   const { data: leads, error } = await svc
     .from("prospeccao_leads")
     // ⚠️ O embed DESAMBIGUADO pela FK (23/11/2026): existem dois caminhos entre as
@@ -77,7 +86,7 @@ export async function origemDaCampanha(svc: Supa, clientId: string, phone: strin
   if (eErr) throw eErr;
   // A primeira mensagem só serve para escolher o agente: falhar aqui nunca tira a
   // origem (a trava do robô e a seção ORIGEM). Sem ela, o envio mais recente vale.
-  if (pErr) console.error("falha ao ler a primeira mensagem do contato:", pErr.message);
+  if (pErr) anotar?.("primeira_mensagem", pErr);
   const lead = leads.find((l) => l.id === envio?.lead_id);
   const variante = envio?.prospeccao_campanhas.prospeccao_variantes.find((v) => v.ordem === envio.variante);
   if (!envio?.enviado_em || !lead) return null;

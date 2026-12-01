@@ -1,5 +1,6 @@
 import type { Supa } from "@/lib/supabase/tipos";
 import { normalizarConfigDaAgenda, type AgendaConfig, type ServicoDaAgenda } from "@/lib/agenda";
+import type { AnotarFalha } from "@/lib/falhas-do-turno";
 
 export interface AgendaDoTenant {
   config: AgendaConfig;
@@ -12,7 +13,7 @@ export interface AgendaDoTenant {
  * (`agendaDoTenant`, com service_role) e o navegador (a tela da Agenda, pelo RLS:
  * `clients` e `agenda_servicos` têm leitura do tenant), para as duas nunca divergirem.
  */
-export async function lerAgendaDoTenant(supabase: Supa, clientId: string): Promise<AgendaDoTenant | null> {
+export async function lerAgendaDoTenant(supabase: Supa, clientId: string, anotar?: AnotarFalha): Promise<AgendaDoTenant | null> {
   try {
     const [{ data: c, error: cErr }, { data: s, error: sErr }] = await Promise.all([
       supabase.from("clients").select("agenda_config").eq("id", clientId).maybeSingle(),
@@ -25,12 +26,17 @@ export async function lerAgendaDoTenant(supabase: Supa, clientId: string): Promi
         .order("id")
         .limit(50),
     ]);
-    if (cErr || sErr) return null;
+    if (cErr || sErr) {
+      // A falha da leitura volta ao turno do agente (etapa `agenda_leitura`); a tela trata o null.
+      anotar?.("agenda_leitura", cErr ?? sErr);
+      return null;
+    }
     return {
       config: normalizarConfigDaAgenda(c?.agenda_config ?? null),
       servicos: (s ?? []).map((x) => ({ id: x.id, nome: x.nome, duracaoMin: x.duracao_min })),
     };
-  } catch {
+  } catch (e) {
+    anotar?.("agenda_leitura", e);
     return null;
   }
 }

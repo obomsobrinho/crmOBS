@@ -318,6 +318,7 @@ export type Database = {
           client_id: string
           created_at: string
           dry_run: boolean
+          falhas: Json | null
           guardrail_blocked: boolean
           guardrail_reason: string | null
           id: number
@@ -341,6 +342,7 @@ export type Database = {
           client_id: string
           created_at?: string
           dry_run?: boolean
+          falhas?: Json | null
           guardrail_blocked?: boolean
           guardrail_reason?: string | null
           id?: never
@@ -364,6 +366,7 @@ export type Database = {
           client_id?: string
           created_at?: string
           dry_run?: boolean
+          falhas?: Json | null
           guardrail_blocked?: boolean
           guardrail_reason?: string | null
           id?: never

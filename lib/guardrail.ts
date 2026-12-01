@@ -1,6 +1,7 @@
 import type { AgentOutput } from "@/lib/agent";
 import type { GuardrailDiag } from "@/lib/agent-diagnostics";
 import { SAIDA_DA_AGENDA_VAZIA } from "@/lib/agenda";
+import { mensagemDoErro } from "@/lib/falhas-do-turno";
 
 // Guardrail: uma checagem independente da resposta PRONTA do agente, antes de
 // sair. É o reforço do eixo "IA que não inventa": a seção FONTES E HONESTIDADE
@@ -49,14 +50,14 @@ const OVER_PROMISES = [
 export function applyGuardrail(
   output: AgentOutput,
   ctx: { persona: string; knowledge: string[]; instruction?: string | null }
-): { output: AgentOutput; guardrail: GuardrailDiag } {
+): { output: AgentOutput; guardrail: GuardrailDiag; erro?: string } {
   let reason: string | null = null;
   try {
     reason = checkOutput(output, ctx);
   } catch (e) {
-    // Na dúvida, deixa passar: o guardrail nunca pode derrubar o atendimento.
-    console.error("falha no guardrail:", e);
-    reason = null;
+    // Na dúvida, deixa passar: o guardrail nunca pode derrubar o atendimento. A falha
+    // volta em `erro` e o turno a grava (lib/falhas-do-turno.ts, etapa `guardrail`).
+    return { output, guardrail: { blocked: false, reason: null, draft: null }, erro: mensagemDoErro(e) };
   }
 
   if (!reason) {
