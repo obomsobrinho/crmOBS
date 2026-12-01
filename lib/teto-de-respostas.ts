@@ -4,14 +4,14 @@
 // ajuda de sempre e o diagnóstico leva a contagem. Caso real: Sanglard (13/11/2026), o
 // Tony e o robô de um escritório trocando mensagens.
 //
-// DESLIGADO: o número é decisão do dono (`TETO_DE_RESPOSTAS_POR_HORA = null`). A consulta
-// de produção de 01/12/2026 (maior número de respostas da IA numa hora, conversas reais)
-// está no relatório da noite; com null o turno não paga nem a contagem.
+// 30 por hora (dono, 01/12/2026): uma rede alta, só para o laço que a IA e a trava não
+// pegarem; gente de verdade nunca passou de 10 (consulta de produção de 01/12/2026). Quem
+// identifica o robô é a IA (`blocoDoRobo`, lib/resposta-automatica.ts). null = desligado.
 // Puro: sem I/O.
 // (why: docs/adr/2026-12-01-reply-ceiling-per-conversation-off-until-owner-picks.md)
 
 /** Respostas da IA por conversa numa hora; null = desligado (o dono escolhe o número). */
-export const TETO_DE_RESPOSTAS_POR_HORA: number | null = null;
+export const TETO_DE_RESPOSTAS_POR_HORA: number | null = 30;
 
 /** A janela móvel do teto. */
 export const JANELA_DO_TETO_MS = 60 * 60_000;

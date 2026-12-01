@@ -88,6 +88,9 @@ export interface TurnDiagnostics {
   // O teto de respostas por hora (01/12/2026, lib/teto-de-respostas.ts, desligado até o
   // dono escolher): as respostas da IA na última hora quando o turno parou nele.
   tetoDeRespostas?: number;
+  // Diante de um robô em campanha (01/12/2026, dono): pediu uma pessoa (a mensagem única)
+  // ou ficou em silêncio (já tinha pedido). O mesmo de `agent_turns.robo`.
+  robo?: "pediu_pessoa" | "silencio";
   // A leitura da origem de campanha falhou (`origemDaCampanha`, best-effort): a
   // mensagem do erro, sem dado do contato. Sem origem não há trava nem seção ORIGEM.
   // De 07 a 23/11/2026 ela falhou em todo turno só no console (23/11/2026).

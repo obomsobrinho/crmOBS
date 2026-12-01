@@ -52,12 +52,14 @@ export function applyGuardrail(
   ctx: { persona: string; knowledge: string[]; instruction?: string | null }
 ): { output: AgentOutput; guardrail: GuardrailDiag; erro?: string } {
   let reason: string | null = null;
+  let erro: string | undefined;
   try {
     reason = checkOutput(output, ctx);
   } catch (e) {
-    // Na dúvida, deixa passar: o guardrail nunca pode derrubar o atendimento. A falha
-    // volta em `erro` e o turno a grava (lib/falhas-do-turno.ts, etapa `guardrail`).
-    return { output, guardrail: { blocked: false, reason: null, draft: null }, erro: mensagemDoErro(e) };
+    // A checagem quebrou: a resposta NÃO sai sem checar (dono, 01/12/2026). Degrada como
+    // um bloqueio (frase neutra e pedido de ajuda) e o turno grava a falha (`guardrail`).
+    erro = mensagemDoErro(e);
+    reason = "a checagem da resposta falhou";
   }
 
   if (!reason) {
@@ -81,7 +83,7 @@ export function applyGuardrail(
     // Nem manda mídia (`escolherMidia`, lib/midias.ts).
     midia: "",
   };
-  return { output: degraded, guardrail: { blocked: true, reason, draft } };
+  return { output: degraded, guardrail: { blocked: true, reason, draft }, ...(erro ? { erro } : {}) };
 }
 
 // Retorna o motivo (pt-BR) da primeira regra violada, ou null se passou.

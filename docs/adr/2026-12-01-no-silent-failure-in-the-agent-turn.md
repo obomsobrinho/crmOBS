@@ -12,9 +12,9 @@ From 07 to 23/11/2026 the campaign origin read failed on every turn (ambiguous e
 - One list, `ETAPAS_DO_TURNO` (`lib/falhas-do-turno.ts`, pure): every step that may fail without failing the turn, with what the turn does instead (the purposeful degradation). The turn collects `{ etapa, erro }` (error message only, never customer text, 300 chars, 20 per turn).
 - `registrarTurno` writes the list to `agent_turns.falhas` (jsonb, null = nothing failed; migration `20261201033928_agent_turns_falhas.sql`) and returns it in `diagnostics.falhas`. Failures after the reply (the WhatsApp notices, run by `after`) rewrite the column of the turn's row (`anotarTardia`). A failed `agent_turns` insert is itself returned as `registro` in the diagnostics.
 - What fails the turn visibly stays as it was: the tenant read (500), the history read (500) and the model (502). Everything else degrades on purpose and is recorded; the choice per step is the text in `ETAPAS_DO_TURNO`.
-- The guardrail keeps failing open (a crash lets the reply out, as before) but now says so (`guardrail`). Failing closed is the owner's call (report of 01/12/2026).
+- A crashed guardrail HOLDS the reply (owner, 01/12/2026): it degrades exactly like a block (neutral sentence, help request) and records `guardrail`.
 - Lint (`regrasDoTurno`, `eslint.config.mjs`, ERROR in the turn files): no empty catch, no catch without a named error, no `.catch(() => ...)` without a parameter, no `console.*`. A real exception carries a disable comment with the reason (one today: the late write that itself failed).
-- The WhatsApp alert to the OBS group about these failures stays OFF until the owner approves the anti-spam rule proposed in the report.
+- The owner gets ONE daily summary on WhatsApp (owner, 01/12/2026), only on days with failures: `/api/falhas/resumo` (Vercel Cron 11h UTC, `CRON_SECRET`), summed in SQL by `falhas_do_dia` (migration `20261201140000`, to be applied outside attendance hours), text `textoDoResumoDeFalhas`, to `destinosDoDono`. No alert per failure.
 
 ## Consequences
 

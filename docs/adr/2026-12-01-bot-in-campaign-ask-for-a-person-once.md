@@ -1,0 +1,26 @@
+# A bot in a campaign conversation: the AI asks for a person once, then silence
+
+Status: Accepted (owner, 01/12/2026; branch `claude/agente-solido`, not merged yet). Supersedes the "silence always" of `docs/adr/2026-11-24-campaign-origin-embed-and-first-reply-window.md` for bots, and the first version of this file (fixed phrase silenced, 01/12/2026 night).
+Area: agent-ai
+
+## Context
+
+On 12/11/2026 Tony answered five bots of the Lajinha campaign with "Não consegui entender direito, pode repetir?". On 24/11/2026 the lock made every detected bot SILENT. The night of 01/12/2026 silenced the fixed phrase in campaigns. Reading the result, the owner: the AI clearly understood the TEXT, so "não entendi" makes it look dumb; a written bot message must be recognized as a bot, and the right move is to work around it and ask for a person; if the bot keeps answering, stop; if a person comes, the prospecting goes on. "Simples, direto e inteligente."
+
+## Decision
+
+- Campaign conversations only (owner). Two detectors: the code lock (`decisaoDoTurno`, before the model, unchanged) and the model itself: in campaign turns the prompt carries `### RESPOSTA AUTOMÁTICA` (`blocoDoRobo`, `lib/resposta-automatica.ts`) and the output schema gains `resposta_automatica` (absent in every other turn).
+- First bot reply after the send: ONE short message written by the AI asking for a person of the team, never "não entendi", no re-introduction, no sales question (`agent_turns.robo = 'pediu_pessoa'`). Bot again: silence from then on (`robo = 'silencio'`; with the lock it costs no model call). A person afterwards: normal attendance, and the "Lead da campanha respondeu" notice fires (the ask does not count as our reply).
+- The notice is scheduled only after the model, never for a bot.
+- The fixed phrase that still escapes in a campaign is silenced, except when the batch has audio (audio is always a person; owner).
+- Who decided the ask before: `agent_turns` read by phone since the send (`jaPediuPessoaDesde`); a failed read asks again (one extra message beats silencing a person).
+
+## Consequences
+
+- Cost: the block (about 150 words) and one boolean only in campaign turns, about US$ 0.00015 per campaign reply on `gpt-5.4-mini`; it saves the paid loops with bots.
+- The campaign cron still counts "respondeu" by the code lock only: a bot that only the model recognized still shows as "respondeu" in Campanhas (open).
+- The model tends to reuse the example sentence of the block almost verbatim.
+
+## Evidence
+
+Re-run of the 19 real Lajinha cases (01/12/2026, `scripts/ensaio-do-prompt.mjs`, real model, dryRun), real timings and moved 10 minutes later (past the lock window): the 17 bots got exactly one "Oi! Acho que caiu na resposta automática. Consegue me passar para alguém da equipe? É sobre o atendimento de vocês no WhatsApp." (or a close variation) and silence on the bot's next messages; the two people (Belizário by audio, Lolô) were attended. Scenarios in `e2e/falhas-do-turno.design.spec.ts` (first time asks, again silence, a person after the ask is attended and notified, audio keeps the phrase).

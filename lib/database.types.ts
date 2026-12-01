@@ -332,6 +332,7 @@ export type Database = {
           rag_matches: number
           rag_searched: boolean
           rag_top_similarity: number | null
+          robo: string | null
           silenced: string | null
         }
         Insert: {
@@ -356,6 +357,7 @@ export type Database = {
           rag_matches?: number
           rag_searched?: boolean
           rag_top_similarity?: number | null
+          robo?: string | null
           silenced?: string | null
         }
         Update: {
@@ -380,6 +382,7 @@ export type Database = {
           rag_matches?: number
           rag_searched?: boolean
           rag_top_similarity?: number | null
+          robo?: string | null
           silenced?: string | null
         }
         Relationships: [
@@ -1930,6 +1933,14 @@ export type Database = {
           nomewpp: string
           tags: Json
           telefone: string
+        }[]
+      }
+      falhas_do_dia: {
+        Args: { p_desde: string }
+        Returns: {
+          empresa: string
+          etapa: string
+          n: number
         }[]
       }
       inbox_contagens: {

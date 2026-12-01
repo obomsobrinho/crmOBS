@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { spawnSync } from "node:child_process";
 import { SAIDA_DA_AGENDA_VAZIA } from "../lib/agenda";
 import { applyGuardrail } from "../lib/guardrail";
-import { ETAPAS_DO_TURNO, MAXIMO_DE_FALHAS, TAMANHO_DO_ERRO, coletorDeFalhas, falhaDoTurno, mensagemDoErro } from "../lib/falhas-do-turno";
+import { ETAPAS_DO_TURNO, MAXIMO_DE_FALHAS, TAMANHO_DO_ERRO, coletorDeFalhas, falhaDoTurno, mensagemDoErro, textoDoResumoDeFalhas } from "../lib/falhas-do-turno";
 import { ehFraseDeNaoEntendi } from "../lib/resposta-automatica";
 import { chegouAoTeto, resumoDoTeto, TETO_DE_RESPOSTAS_POR_HORA } from "../lib/teto-de-respostas";
 
@@ -22,6 +22,8 @@ type Resultado = {
   silenced?: string | null;
   mensagens?: number;
   fraseFixaEmCampanha?: boolean;
+  robo?: string | null;
+  avisos?: number;
 };
 
 let resultados: Resultado[] = [];
@@ -90,11 +92,19 @@ test.describe("A: cada falha do turno degrada de propósito e fica gravada", () 
     for (const e of ETAPAS_COM_CENARIO) expect(Object.keys(ETAPAS_DO_TURNO)).toContain(e);
   });
 
-  test("guardrail que quebra deixa a resposta passar e devolve o erro", () => {
+  test("guardrail que quebra segura a resposta (pedido de ajuda) e devolve o erro", () => {
     const saida = { messages: ["Custa R$ 50 e o site é www.exemplo.com.br"], action: "none" as const, summary: "", preferencia_horario: "", pedido_novo: false, motivo: "", pedido_aberto: 0, informacao_nova: false, agenda: SAIDA_DA_AGENDA_VAZIA, midia: "" };
     const r = applyGuardrail(saida, { persona: undefined as unknown as string, knowledge: undefined as unknown as string[] });
-    expect(r.guardrail.blocked).toBe(false);
+    expect(r.guardrail.blocked).toBe(true);
+    expect(r.output.action).toBe("pausar");
     expect(r.erro).toBeTruthy();
+  });
+
+  test("o resumo diário: nada em dia sem falha; com falha, a soma e o que o turno fez", () => {
+    expect(textoDoResumoDeFalhas([], "30/11")).toBeNull();
+    const t = textoDoResumoDeFalhas([{ empresa: "OBS", etapa: "origem", n: 12 }, { empresa: "OBS", etapa: "funil", n: 1 }], "30/11")!;
+    expect(t).toContain("13 falhas no atendimento do agente em 30/11.");
+    expect(t).toContain("- OBS: 12x, " + ETAPAS_DO_TURNO.origem);
   });
 
   test("o coletor corta a mensagem e o número de falhas", () => {
@@ -127,10 +137,39 @@ test.describe("B: a frase fixa de não entendi nunca sai em campanha", () => {
   });
 });
 
-test.describe("C: teto de respostas por hora (desligado até o dono escolher)", () => {
-  test("desligado: nunca chega ao teto", () => {
-    expect(TETO_DE_RESPOSTAS_POR_HORA).toBeNull();
-    expect(chegouAoTeto(1000)).toBe(false);
+test.describe("Robô em campanha: pede uma pessoa uma vez, depois silêncio (dono, 01/12/2026)", () => {
+  const r = (nome: string) => resultados.find((x) => x.nome === nome)!;
+  test("primeira vez: sai a mensagem única pedindo uma pessoa, e o dono não é avisado", () => {
+    const x = r("robô em campanha, primeira vez: pede uma pessoa");
+    expect(x.mensagens).toBe(1);
+    expect(x.robo).toBe("pediu_pessoa");
+    expect(x.silenced).toBeNull();
+    expect(x.avisos).toBe(0);
+  });
+  test("o robô responde de novo: silêncio", () => {
+    const x = r("robô em campanha, já pediu: silêncio");
+    expect(x.mensagens).toBe(0);
+    expect(x.robo).toBe("silencio");
+  });
+  test("uma pessoa responde depois do pedido: atendimento normal e o aviso ao dono", () => {
+    const x = r("pessoa em campanha depois do pedido: atende e avisa o dono");
+    expect(x.mensagens).toBe(1);
+    expect(x.robo).toBeNull();
+    expect(x.avisos).toBe(1);
+  });
+  test("áudio em campanha: a frase de não entendi sai (áudio é sempre pessoa)", () => {
+    const x = r("frase fixa para áudio em campanha: sai");
+    expect(x.mensagens).toBe(1);
+    expect(x.silenced).toBeNull();
+  });
+});
+
+test.describe("C: teto de respostas por hora (rede alta de 30, dono, 01/12/2026)", () => {
+  test("30 por hora: gente de verdade (até 10) nunca chega", () => {
+    expect(TETO_DE_RESPOSTAS_POR_HORA).toBe(30);
+    expect(chegouAoTeto(10)).toBe(false);
+    expect(chegouAoTeto(30)).toBe(true);
+    expect(chegouAoTeto(1000, null)).toBe(false);
   });
   test("ligado: para no número escolhido, não antes", () => {
     expect(chegouAoTeto(14, 15)).toBe(false);

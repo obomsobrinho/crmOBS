@@ -131,6 +131,27 @@ const CENARIOS: Cenario[] = [
   },
   { nome: "frase fixa em campanha: silêncio", etapa: null, mensagem: "Oi, quem fala?", saida: { messages: ["Não consegui entender direito, pode repetir?"] }, regra: campanha },
   { nome: "frase fixa fora de campanha: sai", etapa: null, saida: { messages: ["Não consegui entender direito, pode repetir?"] } },
+  { nome: "frase fixa para áudio em campanha: sai", etapa: null, mensagem: "[Áudio enviado. Não foi possível transcrever.]", saida: { messages: ["Não consegui entender direito, pode repetir?"] }, regra: campanha },
+  {
+    nome: "robô em campanha, primeira vez: pede uma pessoa",
+    etapa: null,
+    mensagem: "Olá! Digite 1 para orçamento ou 2 para falar com o financeiro.",
+    saida: { messages: ["Oi! Consegue me passar para alguém da equipe? É sobre o atendimento de vocês no WhatsApp."], resposta_automatica: true },
+    regra: campanha,
+  },
+  {
+    nome: "robô em campanha, já pediu: silêncio",
+    etapa: null,
+    mensagem: "Olá! Digite 1 para orçamento ou 2 para falar com o financeiro.",
+    saida: { messages: ["Oi de novo!"], resposta_automatica: true },
+    regra: (c) => campanha(c) ?? (eh(c, "agent_turns", "select") ? { data: [{ id: 99 }] } : undefined),
+  },
+  {
+    nome: "pessoa em campanha depois do pedido: atende e avisa o dono",
+    etapa: null,
+    mensagem: "Oi, aqui é a Ana, dona da pousada. Pode falar.",
+    regra: (c) => campanha(c) ?? (eh(c, "agent_turns", "select") ? { data: [{ id: 99 }] } : undefined),
+  },
 ];
 
 export async function conferir(): Promise<void> {
@@ -179,6 +200,8 @@ export async function conferir(): Promise<void> {
       silenced: linha?.silenced ?? null,
       mensagens: r.output.messages.length,
       fraseFixaEmCampanha: r.diagnostics.fraseFixaEmCampanha ?? false,
+      robo: linha?.robo ?? null,
+      avisos: envio.enviados,
     });
   }
   globalThis.fetch = fetchDeVerdade;

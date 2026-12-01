@@ -21,13 +21,14 @@ export const ETAPAS_DO_TURNO = {
   midia_assinatura: "a mídia escolhida não foi assinada: as mensagens saem sem a mídia",
   agenda_leitura: "a agenda ligada não foi lida: o turno segue como empresa sem agenda (pede ajuda ao time para marcar)",
   agenda: "a agenda falhou ao consultar ou gravar: a resposta diz que o time vai confirmar o horário",
-  guardrail: "o guardrail falhou ao checar a resposta: a resposta sai sem a checagem",
+  guardrail: "o guardrail falhou ao checar a resposta: a resposta é retida e vira pedido de ajuda",
   orientacao: "a orientação usada não foi limpa: ela pode valer de novo no próximo turno",
   qualificacao: "a qualificação do turno não foi gravada: o resumo da IA não aparece",
   pedido_atualizar: "o pedido em aberto não recebeu a informação nova: o resumo antigo fica",
   pedido_abrir: "o pedido de ajuda não foi gravado: o aviso ao time sai sem o link do pedido",
   handoff_at: "a espera da conversa não foi marcada: a conversa pode não aparecer em Precisa de você",
   funil: "o card não andou no funil",
+  robo: "não deu para saber se já pediu uma pessoa a este robô: pede de novo (uma vez a mais)",
   teto: "as respostas da última hora não foram contadas: o turno atende sem checar o teto por hora",
   consumo_leitura: "o consumo de IA do mês não foi lido: o turno atende sem checar o teto",
   consumo_soma: "o turno não somou no consumo de IA do mês",
@@ -86,4 +87,29 @@ export function coletorDeFalhas(): { anotar: AnotarFalha; lista: () => FalhaDoTu
 /** O que o turno fez no lugar de cada falha, para o diagnóstico e o relatório. */
 export function oQueOTurnoFez(f: FalhaDoTurno): string {
   return ETAPAS_DO_TURNO[f.etapa];
+}
+
+/** Uma linha do resumo diário (`falhas_do_dia`): a empresa, a etapa e quantas vezes. */
+export interface FalhaDoDia {
+  empresa: string;
+  etapa: string;
+  n: number;
+}
+
+/**
+ * O RESUMO DIÁRIO das falhas no WhatsApp do dono (dono, 01/12/2026: "resumo diário", nada
+ * na hora). Só sai em dia com falha (null = nada a mandar). Uma linha por empresa e etapa,
+ * com o que o turno fez no lugar.
+ */
+export function textoDoResumoDeFalhas(linhas: FalhaDoDia[], dia: string): string | null {
+  if (linhas.length === 0) return null;
+  const total = linhas.reduce((s, l) => s + l.n, 0);
+  return [
+    `${total} ${total === 1 ? "falha" : "falhas"} no atendimento do agente em ${dia}.`,
+    "",
+    ...linhas.map((l) => {
+      const oQue = l.etapa in ETAPAS_DO_TURNO ? ETAPAS_DO_TURNO[l.etapa as EtapaDoTurno] : l.etapa;
+      return `- ${l.empresa}: ${l.n}x, ${oQue}`;
+    }),
+  ].join("\n");
 }

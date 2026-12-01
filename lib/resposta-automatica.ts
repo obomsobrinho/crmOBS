@@ -279,3 +279,32 @@ export function ehFraseDeNaoEntendi(texto: string): boolean {
   const t = normalizar(texto);
   return FRASE_DE_NAO_ENTENDI.some((re) => re.test(t));
 }
+
+/**
+ * DIANTE DE UM ROBÔ, PEDIR UMA PESSOA UMA VEZ (01/12/2026, dono): numa conversa de campanha
+ * a IA diz se as mensagens de agora são de um robô (`resposta_automatica`, lib/agent.ts) e,
+ * na primeira vez, responde UMA mensagem curta pedindo para falar com alguém da equipe, nunca
+ * "não entendi" (ela entendeu o texto: é um robô). Se o robô responder de novo, silêncio
+ * daí em diante; se vier uma pessoa, a conversa segue normal. A trava de código continua
+ * antes do modelo: quando ela já pegou o robô, o bloco diz isso (`jaDetectado`).
+ */
+export function blocoDoRobo(jaDetectado: boolean): string {
+  return [
+    "### RESPOSTA AUTOMÁTICA",
+    "Nesta conversa a empresa procurou o contato primeiro, e quem responde pode ser um robô de atendimento (menu numerado, saudação de ausência, mensagem automática, pedido de cadastro, link de cardápio).",
+    "- Marque resposta_automatica = true quando as mensagens que chegaram agora forem de um robô ou atendimento automático. Áudio é sempre uma pessoa.",
+    "- Com resposta_automatica = true: responda UMA mensagem curta (uma ou duas frases) pedindo para falar com uma pessoa da equipe. A primeira mensagem já apresentou a empresa: não se apresente de novo, não explique o que a empresa faz, não faça pergunta de venda. Não escolha opção de menu, não preencha cadastro e nunca diga que não entendeu. action none.",
+    "- Exemplo do tom (adapte, não copie): \"Oi! Acho que caiu na resposta automática. Consegue me passar para alguém da equipe? É sobre o atendimento de vocês no WhatsApp.\"",
+    "- Sinais de robô: menu com números ou opções, saudação de ausência ou de horário de atendimento, \"mensagem automática\", pedido de nome ou cadastro, link de cardápio ou de agendamento, texto genérico que não responde ao que a empresa escreveu.",
+    "- Com uma pessoa: resposta_automatica = false e atenda normalmente.",
+    ...(jaDetectado ? ["O sistema já identificou que as mensagens de agora são automáticas: resposta_automatica = true."] : []),
+  ].join("\n");
+}
+
+/** O que o turno faz com um robô de campanha: pedir uma pessoa (primeira vez) ou silêncio (já pediu). */
+export type DecisaoDiante = "pedir_pessoa" | "silencio";
+
+/** A regra: já pediu uma pessoa depois deste envio? Então silêncio; senão, pede uma vez. */
+export function decisaoDianteDoRobo(jaPediuPessoa: boolean): DecisaoDiante {
+  return jaPediuPessoa ? "silencio" : "pedir_pessoa";
+}

@@ -88,6 +88,8 @@ import type {
 import { blocoDeOrigem, type OrigemDaCampanha } from "@/features/campanhas/regras";
 import { origemDaCampanha } from "@/features/campanhas/server/origem";
 import {
+  blocoDoRobo,
+  decisaoDianteDoRobo,
   decisaoDoTurno,
   ehFraseDeNaoEntendi,
   ehPrimeiraRespostaAoEnvio,
@@ -230,6 +232,11 @@ export interface ProcessTurnParams {
    * resposta (120 s) e da janela rápida.
    */
   intervaloDaRespostaMs?: number;
+  /**
+   * Só no dryRun, com `origemOverride`: o turno já pediu uma pessoa a um robô nesta conversa
+   * de teste (o script de ensaio guarda do lado dele). Em produção sai de `agent_turns.robo`.
+   */
+  roboJaPediuPessoa?: boolean;
   /**
    * Só no dryRun (bancada, 27/11/2026): o agente extra em teste, no lugar do resolvedor.
    * O prompt dele (sem configuração em edição), as regras e "Pode marcar na agenda"
@@ -583,6 +590,10 @@ export async function processTurn(
   let origemErro: string | null = null;
   // A primeira resposta de uma pessoa a um envio de campanha: o aviso ao dono.
   let primeiraAoEnvio = false;
+  // Quantas linhas nossas saíram depois do envio (a pessoa que chega depois do pedido ao robô ainda é a primeira).
+  let nossasDepoisDoEnvio = 0;
+  // O lote de agora tem áudio? (a frase "não entendi" vale para áudio: é sempre pessoa)
+  let audioNoLote = /\[Áudio/.test(message);
   if (dryRun) {
     // O histórico do chamador já traz o envio (o script de ensaio o põe primeiro).
     origem = params.origemOverride ?? null;
@@ -665,7 +676,10 @@ export async function processTurn(
     if (origem && !retomada) {
       robo = decisaoDoTurno(linhas, linhas.length - passado.length, origem.enviadoEm);
       primeiraAoEnvio = robo === "atender" && ehPrimeiraRespostaAoEnvio(linhas, origem.enviadoEm);
+      const envioEm = Date.parse(origem.enviadoEm);
+      nossasDepoisDoEnvio = linhas.filter((l) => !!l.bot_message?.trim() && Date.parse(l.created_at ?? "") > envioEm).length;
     }
+    audioNoLote ||= linhas.slice(0, linhas.length - passado.length).some((l) => "message_type" in l && l.message_type === "audio");
     history = buildHistory(passado, doCatalogo);
     resolvidos = pedidosResolvidos(rows, pedidos);
     abertos = fila ?? [];
@@ -678,24 +692,33 @@ export async function processTurn(
     handoffAt = conv?.handoff_at ?? null;
   }
 
-  // RESPOSTA AUTOMÁTICA (07/11/2026, decisão do dono): a campanha caiu num robô de
-  // menu. ANTES do RAG e do modelo: silêncio (24/11/2026; antes saía uma mensagem
-  // fixa pedindo uma pessoa, que só dava ao robô mais uma para responder). Nunca
-  // abre pedido de ajuda, nunca mexe no card, e o cron da campanha usa a mesma
-  // regra para não contar o robô como "respondeu". Uma mensagem que não bate com
-  // a regra volta ao atendimento normal.
-  if (robo !== "atender") {
-    const t = silentTurn(t0, { respostaAutomatica: robo, agente: agenteDoTurno });
+  // DIANTE DE UM ROBÔ (01/12/2026, dono; de 24/11 a 30/11/2026 era silêncio sempre): numa
+  // conversa de campanha o turno pede uma pessoa UMA vez (a IA escreve, sem "não entendi")
+  // e, se o robô responder de novo, fica em silêncio. Quem diz se é robô: a trava de código
+  // (`decisaoDoTurno`, antes do modelo) ou a própria IA (`resposta_automatica`). Já pediu
+  // depois deste envio = silêncio aqui mesmo, sem gastar modelo. Nunca abre pedido de
+  // ajuda, nunca mexe no card; o cron da campanha segue sem contar o robô como "respondeu".
+  const jaPediuPessoa =
+    origem && !retomada
+      ? dryRun
+        ? params.roboJaPediuPessoa === true
+        : await jaPediuPessoaDesde(svc, clientId, phone, origem.enviadoEm, anotar)
+      : false;
+  // A pessoa que responde depois da mensagem única ao robô é a PRIMEIRA pessoa: o dono é avisado.
+  if (origem && robo === "atender" && jaPediuPessoa && nossasDepoisDoEnvio === 1) primeiraAoEnvio = true;
+  if (robo !== "atender" && decisaoDianteDoRobo(jaPediuPessoa) === "silencio") {
+    const t = silentTurn(t0, { respostaAutomatica: robo, agente: agenteDoTurno, robo: "silencio" });
     await logTurn(svc, {
       reg,
       clientId,
       phone,
       dryRun,
       diagnostics: t.diagnostics,
-      messagesSent: t.output.messages.length,
+      messagesSent: 0,
       silenced: "resposta_automatica",
       model: null,
       usage: null,
+      robo: "silencio",
     });
     return t;
   }
@@ -749,34 +772,6 @@ export async function processTurn(
       });
       return t;
     }
-  }
-
-  // LEAD DA CAMPANHA RESPONDEU (24/11/2026, decisão do dono): a primeira resposta
-  // de uma pessoa a um envio de campanha avisa o destino de avisos da empresa que
-  // enviou, uma vez por lead e envio (`ehPrimeiraRespostaAoEnvio`: depois da
-  // resposta da IA não vale mais). A IA segue atendendo; quem decide entrar é o
-  // dono. Só em produção (o ramo do dryRun nunca liga `primeiraAoEnvio`), nunca
-  // DDD 00 (`avisarLeadDaCampanha`).
-  let avisoLeadAgendado = false;
-  if (primeiraAoEnvio && origem) {
-    const empresaDoLead = origem.empresa ?? null;
-    avisoLeadAgendado = avisarLeadDaCampanha({
-      anotar,
-      tarde,
-      clientId,
-      agenteId: agenteDoTurno.id,
-      phone,
-      instancia: (client.evolution_instance as string | null) ?? null,
-      destino: avisos,
-      texto: (agente) =>
-        textoDoAvisoDeLeadDaCampanha({
-          empresa: empresaDoLead,
-          phone,
-          mensagem: message,
-          abrir: linkDaConversa(phone),
-          agente,
-        }),
-    });
   }
 
   // Retrieval da base de conhecimento (RAG). Best-effort e só leitura, então
@@ -842,6 +837,8 @@ export async function processTurn(
       ? blocoDaAgenda({ agora: agoraMsAgenda, daPessoa: agenda.daPessoa, servicos: agenda.servicos, config: agenda.config, hours: agenda.hours })
       : null,
     origem: origem ? blocoDeOrigem(origem) : null,
+    // Só em campanha: a IA diz se é robô e, se for, pede uma pessoa (`blocoDoRobo`).
+    robo: origem && !retomada ? blocoDoRobo(robo !== "atender") : null,
     // Na retomada a resposta sai pelo "CRM Envio IA", que não manda mídia.
     midias: blocoMidias ? { bloco: blocoMidias, chaves: chavesParaOModelo(disponiveis) } : null,
   });
@@ -858,7 +855,34 @@ export async function processTurn(
   // de campanha, "Não consegui entender direito, pode repetir?" é a IA diante de um robô
   // que a trava não pegou. Silêncio, como a trava: nada sai, nenhum pedido, nenhum card
   // (`ehFraseDeNaoEntendi`, lib/resposta-automatica.ts). O token já foi gasto: soma no mês.
-  if (origem && !retomada && !guardrail.blocked && raw.messages.some(ehFraseDeNaoEntendi)) {
+  // O robô que a trava de código não pegou, a IA pegou (`resposta_automatica`), ou a trava
+  // pegou e ainda não tinha pedido uma pessoa: a mensagem única pedindo alguém da equipe,
+  // sem pedido de ajuda, sem card, sem mídia. Já tinha pedido: silêncio.
+  const ehRobo = !!origem && !retomada && (robo !== "atender" || raw.resposta_automatica === true);
+  if (ehRobo) {
+    const pedir = decisaoDianteDoRobo(jaPediuPessoa) === "pedir_pessoa";
+    const t = silentTurn(t0, { respostaAutomatica: "silenciar", agente: agenteDoTurno, personaOrigem, robo: pedir ? "pediu_pessoa" : "silencio" });
+    if (pedir) t.output = { ...t.output, messages: guarded.output.messages };
+    t.diagnostics.guardrail = guardrail;
+    await logTurn(svc, {
+      reg,
+      clientId,
+      phone,
+      dryRun,
+      diagnostics: t.diagnostics,
+      messagesSent: t.output.messages.length,
+      silenced: pedir ? null : "resposta_automatica",
+      model: run.model,
+      usage: run.usage,
+      mes,
+      robo: pedir ? "pediu_pessoa" : "silencio",
+    });
+    return t;
+  }
+
+  // A frase fixa ainda escapou numa conversa de campanha: silêncio (rede). Áudio fica de
+  // fora (dono, 01/12/2026): áudio é sempre pessoa, e "não entendi" ali faz sentido.
+  if (origem && !retomada && !guardrail.blocked && !audioNoLote && raw.messages.some(ehFraseDeNaoEntendi)) {
     const t = silentTurn(t0, { fraseFixaEmCampanha: true, agente: agenteDoTurno, personaOrigem });
     await logTurn(svc, {
       reg,
@@ -873,6 +897,34 @@ export async function processTurn(
       mes,
     });
     return t;
+  }
+
+  // LEAD DA CAMPANHA RESPONDEU (24/11/2026, decisão do dono): a primeira resposta
+  // de uma pessoa a um envio de campanha avisa o destino de avisos da empresa que
+  // enviou, uma vez por lead e envio (`ehPrimeiraRespostaAoEnvio`: depois da
+  // resposta da IA não vale mais). A IA segue atendendo; quem decide entrar é o
+  // dono. Desde 01/12/2026 só DEPOIS do modelo: um robô que a IA reconheceu não avisa.
+  // Só em produção (o ramo do dryRun nunca liga `primeiraAoEnvio`), nunca DDD 00.
+  let avisoLeadAgendado = false;
+  if (primeiraAoEnvio && origem) {
+    const empresaDoLead = origem.empresa ?? null;
+    avisoLeadAgendado = avisarLeadDaCampanha({
+      anotar,
+      tarde,
+      clientId,
+      agenteId: agenteDoTurno.id,
+      phone,
+      instancia: (client.evolution_instance as string | null) ?? null,
+      destino: avisos,
+      texto: (agente) =>
+        textoDoAvisoDeLeadDaCampanha({
+          empresa: empresaDoLead,
+          phone,
+          mensagem: message,
+          abrir: linkDaConversa(phone),
+          agente,
+        }),
+    });
   }
 
   // Política de handoff (decisão de produto, vale para todos os tenants):
@@ -1450,6 +1502,8 @@ async function logTurn(
       | "frase_fixa_campanha"
       | "teto_por_hora"
       | null;
+    /** Diante de robô em campanha (01/12/2026): o que o turno fez (`agent_turns.robo`). */
+    robo?: "pediu_pessoa" | "silencio";
     model: string | null;
     usage: TurnUsage | null;
     /** Mês de São Paulo do turno (`mesSP`): com `usage`, o turno soma no mês. */
@@ -1491,6 +1545,7 @@ async function registrarTurno(
     diagnostics: TurnDiagnostics;
     messagesSent: number;
     silenced: string | null;
+    robo?: "pediu_pessoa" | "silencio";
     model: string | null;
     usage: TurnUsage | null;
   }
@@ -1531,6 +1586,7 @@ async function registrarTurno(
       ...(t.diagnostics.agente ? { agente_id: t.diagnostics.agente.id, agente_motivo: t.diagnostics.agente.motivo } : {}),
       // As degradações do turno (01/12/2026, lib/falhas-do-turno.ts): null = nenhuma.
       ...(falhas.length > 0 ? { falhas: paraJson(falhas) } : {}),
+      ...(t.robo ? { robo: t.robo } : {}),
     }).select("id").maybeSingle();
     if (error) throw error;
     t.reg.id = data?.id ?? null;
@@ -1583,6 +1639,7 @@ function silentTurn(
     respostaAutomatica?: TurnDiagnostics["respostaAutomatica"];
     fraseFixaEmCampanha?: boolean;
     tetoDeRespostas?: number;
+    robo?: TurnDiagnostics["robo"];
     agente?: TurnDiagnostics["agente"];
     /** O turno que chegou ao modelo diz de onde veio o prompt. */
     personaOrigem?: PersonaOrigem;
@@ -2057,6 +2114,34 @@ async function respostasNaUltimaHora(
     return null;
   }
   return count ?? 0;
+}
+
+/**
+ * O turno já pediu uma pessoa a um robô nesta conversa depois do envio da campanha?
+ * (`agent_turns.robo = 'pediu_pessoa'`, só turnos reais.) Falhar = false: pedir de novo
+ * uma vez é melhor que calar uma pessoa.
+ */
+async function jaPediuPessoaDesde(
+  svc: ReturnType<typeof createServiceClient>,
+  clientId: string,
+  phone: string,
+  desde: string,
+  anotar: AnotarFalha
+): Promise<boolean> {
+  const { data, error } = await svc
+    .from("agent_turns")
+    .select("id")
+    .eq("client_id", clientId)
+    .gte("created_at", desde)
+    .eq("phone", phone)
+    .eq("dry_run", false)
+    .eq("robo", "pediu_pessoa")
+    .limit(1);
+  if (error) {
+    anotar("robo", error);
+    return false;
+  }
+  return (data ?? []).length > 0;
 }
 
 /** O nome do contato (`nomeDoContato`) pelo telefone, para a agenda; null sem nome. */

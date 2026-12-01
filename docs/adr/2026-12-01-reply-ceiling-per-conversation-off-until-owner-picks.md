@@ -1,6 +1,6 @@
 # Ceiling of agent replies per conversation in a rolling hour: built, off until the owner picks the number
 
-Status: Accepted, mechanism OFF (owner, "agente sólido C", 30/11/2026; built 01/12/2026, branch `claude/agente-solido`)
+Status: Accepted, 30 per hour (owner, 01/12/2026: a loose net, the AI recognizes the bot; branch `claude/agente-solido`)
 Area: agent-ai
 
 ## Context
@@ -9,7 +9,7 @@ Sanglard (13/11/2026): Tony and an office bot exchanged four turns. A ceiling of
 
 ## Decision
 
-- `TETO_DE_RESPOSTAS_POR_HORA` (`lib/teto-de-respostas.ts`) is `null`: the turn reads nothing. When set, the turn counts the AI replies of the conversation in the last hour (HEAD count on `chat_messages`, the `respostaDaIa` rule of `lib/mensagem.ts` repeated in the filter), and at the ceiling does not call the model, opens ONE help request (only if none is open) with the count in the summary and the usual notice, and records `silenced = teto_por_hora` and `diagnostics.tetoDeRespostas`. Never in `dryRun` nor in a retomada.
+- `TETO_DE_RESPOSTAS_POR_HORA` (`lib/teto-de-respostas.ts`) is 30 (null turns it off and reads nothing). The turn counts the AI replies of the conversation in the last hour (HEAD count on `chat_messages`, the `respostaDaIa` rule of `lib/mensagem.ts` repeated in the filter), and at the ceiling does not call the model, opens ONE help request (only if none is open) with the count in the summary and the usual notice, and records `silenced = teto_por_hora` and `diagnostics.tetoDeRespostas`. Never in `dryRun` nor in a retomada.
 
 ## Evidence
 
