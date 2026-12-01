@@ -291,7 +291,10 @@ test.describe("Campanhas, ajustes de 04/11/2026 (preview)", () => {
   });
 
   test("o detalhe mostra a ordem e a previsão de quem está na fila, e apaga depois de pausar", async ({ page }) => {
-    await page.goto("/design/campanhas?tela=campanha");
+    // Relógio fixo às 10h (01/12/2026): a campanha de mentira manda 10 por dia entre 8h e 18h, e
+    // depois das 18h ninguém dela fica na fila, a opção "Na fila" some do filtro e o teste caía
+    // toda noite (no GitHub, inclusive).
+    await page.goto(`/design/campanhas?tela=campanha&agora=${encodeURIComponent("2026-12-01T10:00:00-03:00")}`);
     const fila = page.locator('[data-slot="campanha-lead"][data-situacao="na_fila"]').first();
     await page.locator('[data-slot="campanha-filtro"]').click();
     await page.getByRole("menuitem", { name: /Na fila/ }).click();

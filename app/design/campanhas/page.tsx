@@ -10,7 +10,8 @@ import { fonteDeMentira } from "./fonte-de-mentira";
 // nenhuma mensagem enviada. `?tela=` abre direto numa tela:
 // leads | busca | nova-busca | campanhas | campanha | rascunho;
 // `?cenario=vazio` mostra tudo sem dados (os estados vazios); `?cenario=travado`, leituras
-// que nunca voltam (o tempo limite).
+// que nunca voltam (o tempo limite); `?agora=<ISO>`, relógio fixo (a fila da campanha rodando
+// depende da hora do dia, e os testes não podem depender dela).
 export const dynamic = "force-dynamic";
 
 const TELAS: Record<string, Tela> = {
@@ -25,13 +26,14 @@ const TELAS: Record<string, Tela> = {
 export default async function DesignCampanhasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tela?: string; cenario?: string }>;
+  searchParams: Promise<{ tela?: string; cenario?: string; agora?: string }>;
 }) {
-  const { tela, cenario } = await searchParams;
+  const { tela, cenario, agora: agoraFixo } = await searchParams;
   const vazio = cenario === "vazio";
   const travado = cenario === "travado";
   const inicial = (!vazio && tela && TELAS[tela]) || (tela === "leads" ? TELAS.leads : TELAS.campanhas);
-  const agora = agoraMs();
+  const fixo = agoraFixo ? Date.parse(agoraFixo) : NaN;
+  const agora = Number.isFinite(fixo) ? fixo : agoraMs();
   // Como a página de verdade: a primeira tela da aba Leads já vem lida do servidor
   // (aqui, da mesma fonte de mentira). `?cenario=travado` não traz nada e nenhuma
   // leitura volta, para provar o tempo limite ("Tentar de novo", nunca "Carregando" eterno).
