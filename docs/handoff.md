@@ -39,7 +39,9 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
-### 01/12/2026 (tarde): DOCUMENTOS E MÍDIAS POR AGENTE, CADASTRO DE MÍDIA, TESTES DO DIA 1 (branch `claude/midias-por-agente`)
+### 01/12/2026 (tarde): NO AR (`655c85e`, tela aprovada pelo dono): DOCUMENTOS E MÍDIAS POR AGENTE, CADASTRO DE MÍDIA, TESTES DO DIA 1
+- Depois do deploy: o PDF ORIGINAL de planos e valores (`segundo cerebro/clientes/doce-cabana/planos-e-valores.pdf`) cadastrado como `planos_e_valores` (documento, ativo, `agent_midias.id = 4`) SÓ para "Sites para chalés". Bancada (dryRun): o agente de chalés manda o PDF ao "quais os planos e quanto custa?"; o Tony não o tem e segue mandando `como_funciona` (todos os agentes).
+- Falta: suíte com login inteira fora do horário; `test:e2e:ia` para confirmar os 4 "sem agenda"; o teste real do agente de chalés num número que nunca falou com a OBS.
 - Migração `20261201182118_acesso_por_agente` APLICADA às 15h21 com o OK do dono (só acrescenta; nada mudou no atendimento): `todos_os_agentes` em `knowledge_documents` e `agent_midias`, tabelas `knowledge_documento_agentes` e `agent_midia_agentes`, `match_knowledge_chunks_do_agente` (nova; a antiga intacta) e `definir_acesso_por_agente`. Regra em `lib/acesso-do-agente.ts`; ADR `2026-12-01-documents-and-media-per-agent`.
 - Tela (empresas do dono do produto): "Quem pode usar" em cada documento e mídia, bloco "Mídias para enviar" com cadastro por URL assinada (aba "O que ele pode fazer" no guiado; no avançado, documentos e mídias aparecem abaixo do prompt). Prévia `/design/agente?acesso=1`.
 - Provas: Tony idêntico (md5 de sempre), consultas reais (embed e busca nova com os mesmos 5 trechos da antiga), EXPLAIN ANALYZE 1,5 ms antiga contra 3,8 ms nova (11 trechos), `e2e/midias-do-agente.serial.spec.ts` contra o banco (limpa o que cria).
