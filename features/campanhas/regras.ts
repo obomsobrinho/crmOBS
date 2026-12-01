@@ -1477,6 +1477,34 @@ export interface MensagemRecebida {
   partes?: number;
   /** A recebida é áudio (`message_type = 'audio'`; o texto é a transcrição): áudio nunca é robô. */
   audio?: boolean;
+  /**
+   * O turno do agente que respondeu a esta mensagem julgou robô (`agent_turns.robo`, 01/12/2026):
+   * a IA reconheceu o que a trava de código não pegou. Nunca conta como "respondeu".
+   */
+  roboPelaIa?: boolean;
+}
+
+/**
+ * Qual turno do agente respondeu a uma mensagem recebida: o primeiro do mesmo celular feito
+ * depois dela (o n8n grava o lote e chama o cérebro), até `JANELA_DO_TURNO_MS`. Marca
+ * `roboPelaIa` nas mensagens cujo turno julgou robô. Puro.
+ */
+export const JANELA_DO_TURNO_MS = 5 * 60_000;
+export function marcarRoboPelaIa(
+  mensagens: MensagemRecebida[],
+  turnos: { telefone: string; em: number; robo: boolean }[],
+): MensagemRecebida[] {
+  const porFone = new Map<string, { em: number; robo: boolean }[]>();
+  for (const t of turnos) {
+    const k = chaveTelefone(t.telefone);
+    porFone.set(k, [...(porFone.get(k) ?? []), t]);
+  }
+  for (const l of porFone.values()) l.sort((a, b) => a.em - b.em);
+  return mensagens.map((m) => {
+    if (m.nossa) return m;
+    const turno = (porFone.get(chaveTelefone(m.telefone)) ?? []).find((t) => t.em >= m.em && t.em - m.em <= JANELA_DO_TURNO_MS);
+    return turno?.robo ? { ...m, roboPelaIa: true } : m;
+  });
 }
 
 export interface RespostaAchada {
@@ -1540,7 +1568,7 @@ export function respostasDosEnvios(envios: EnvioObservado[], mensagens: Mensagem
       .sort((a, b) => a.em - b.em);
     if (delas.length === 0) continue;
     const parada = delas.find((m) => ehPedidoParaParar(m.texto));
-    const pessoa = delas.find((m) => !automaticas.has(m));
+    const pessoa = delas.find((m) => !automaticas.has(m) && !m.roboPelaIa);
     const r: RespostaAchada = { campanhaId: e.campanhaId, leadId: e.leadId };
     if (e.situacao === "enviado" && pessoa) r.respondeuEm = pessoa.em;
     if (parada) r.parouEm = parada.em;

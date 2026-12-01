@@ -14,7 +14,7 @@ From 07 to 23/11/2026 the campaign origin read failed on every turn (ambiguous e
 - What fails the turn visibly stays as it was: the tenant read (500), the history read (500) and the model (502). Everything else degrades on purpose and is recorded; the choice per step is the text in `ETAPAS_DO_TURNO`.
 - A crashed guardrail HOLDS the reply (owner, 01/12/2026): it degrades exactly like a block (neutral sentence, help request) and records `guardrail`.
 - Lint (`regrasDoTurno`, `eslint.config.mjs`, ERROR in the turn files): no empty catch, no catch without a named error, no `.catch(() => ...)` without a parameter, no `console.*`. A real exception carries a disable comment with the reason (one today: the late write that itself failed).
-- The owner gets ONE daily summary on WhatsApp (owner, 01/12/2026), only on days with failures: `/api/falhas/resumo` (Vercel Cron 11h UTC, `CRON_SECRET`), summed in SQL by `falhas_do_dia` (migration `20261201140000`, to be applied outside attendance hours), text `textoDoResumoDeFalhas`, to `destinosDoDono`. No alert per failure.
+- The owner gets ONE daily summary on WhatsApp (owner, 01/12/2026), only on days with failures: `/api/falhas/resumo` (Vercel Cron 11h UTC, `CRON_SECRET`), summed in SQL by `falhas_do_dia` (migration `20261201133645`, applied 10h36 by the owner's go-ahead), text `textoDoResumoDeFalhas`, to `destinosDoDono`. No alert per failure.
 
 ## Consequences
 

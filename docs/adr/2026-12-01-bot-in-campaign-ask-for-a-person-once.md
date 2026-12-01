@@ -18,7 +18,7 @@ On 12/11/2026 Tony answered five bots of the Lajinha campaign with "Não consegu
 ## Consequences
 
 - Cost: the block (about 150 words) and one boolean only in campaign turns, about US$ 0.00015 per campaign reply on `gpt-5.4-mini`; it saves the paid loops with bots.
-- The campaign cron still counts "respondeu" by the code lock only: a bot that only the model recognized still shows as "respondeu" in Campanhas (open).
+- The campaign cron never counts a bot as "respondeu": besides the code lock, a received message whose agent turn set `agent_turns.robo` is marked `roboPelaIa` (`marcarRoboPelaIa`, `features/campanhas/regras.ts`: the first real turn of the same phone up to 5 minutes after it).
 - The model tends to reuse the example sentence of the block almost verbatim.
 
 ## Evidence

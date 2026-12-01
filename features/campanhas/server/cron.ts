@@ -26,6 +26,7 @@ import {
   PARADAS_PARA_PAUSAR,
   dentroDaJanela,
   proximoEnvioEm,
+  marcarRoboPelaIa,
   respostasDosEnvios,
   varianteDaOrdem,
   type EnvioObservado,
@@ -382,8 +383,9 @@ async function registrarRespostas(svc: Supa, agora: number, inicioDoDia: string)
     for (let i = 0; i < fones.length; i += FONES_POR_LEITURA) {
       const lote = fones.slice(i, i + FONES_POR_LEITURA);
       const doLote = lote.flatMap((f) => porFone.get(f) ?? []);
-      const recebidas = await mensagensRecebidas(svc, clientId, lote, Math.min(...doLote.map((e) => e.enviadoEm)));
-      for (const r of respostasDosEnvios(doLote, recebidas)) {
+      const desde = Math.min(...doLote.map((e) => e.enviadoEm));
+      const [recebidas, turnos] = await Promise.all([mensagensRecebidas(svc, clientId, lote, desde), turnosDoAgente(svc, clientId, lote, desde)]);
+      for (const r of respostasDosEnvios(doLote, marcarRoboPelaIa(recebidas, turnos))) {
         itens.push({
           campanha_id: r.campanhaId,
           lead_id: r.leadId,
@@ -403,6 +405,26 @@ async function registrarRespostas(svc: Supa, agora: number, inicioDoDia: string)
     }),
   );
   return itens.length;
+}
+
+/**
+ * Os turnos reais do agente com esses celulares depois de `desde` (01/12/2026): quando o
+ * turno julgou robô (`agent_turns.robo`), a mensagem dele não conta como "respondeu"
+ * (`marcarRoboPelaIa`). Poucos por celular: a conversa de um lead de campanha.
+ */
+async function turnosDoAgente(svc: Supa, clientId: string, fones: string[], desde: number) {
+  const { data, error } = await svc
+    .from("agent_turns")
+    .select("phone, created_at, robo")
+    .eq("client_id", clientId)
+    .gt("created_at", new Date(desde).toISOString())
+    .in("phone", fones.flatMap(grafiasDoTelefone))
+    .eq("dry_run", false)
+    .order("created_at")
+    // eslint-disable-next-line no-restricted-syntax -- turnos de poucos celulares de campanha, lidos para marcar o robô
+    .limit(2000);
+  if (error) throw error;
+  return (data ?? []).map((t) => ({ telefone: t.phone, em: Date.parse(t.created_at), robo: t.robo !== null }));
 }
 
 /**

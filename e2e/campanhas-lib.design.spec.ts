@@ -34,6 +34,7 @@ import {
   problemasParaIniciar,
   temListaEscolhida,
   proximoEnvioEm,
+  marcarRoboPelaIa,
   respostasDosEnvios,
   respostasPorEspera,
   resultadoDaCampanha,
@@ -1091,4 +1092,22 @@ test.describe("Planilha de leads (features/campanhas/planilha-de-leads.ts, 02/11
     expect(nomeDaColuna(["Nome", "Cel"], false, 1)).toBe("Coluna B");
     expect(nomeDaColuna(["Nome", "Cel"], true, 1)).toBe("Cel");
   });
+});
+
+// O robô que só a IA reconheceu (01/12/2026): o turno marcou `agent_turns.robo` e o cron não conta "respondeu".
+test("respostasDosEnvios: mensagem cujo turno julgou robô não conta; a pessoa depois do pedido conta", () => {
+  const ENVIO = Date.parse("2026-12-01T12:00:00Z");
+  const fone = "5531999990000";
+  const envios = [{ campanhaId: "c1", leadId: "l1", telefone: fone, situacao: "enviado" as const, enviadoEm: ENVIO }];
+  // Texto que a trava de código não pega (sem menu, sem frase de automação), 10 min depois.
+  const robo = { telefone: `${fone}@s.whatsapp.net`, texto: "Olá, tudo bem com você hoje?", em: ENVIO + 10 * 60_000 };
+  const pessoa = { telefone: `${fone}@s.whatsapp.net`, texto: "Oi, sou a Ana, pode falar", em: ENVIO + 30 * 60_000 };
+  const turnos = [
+    { telefone: `${fone}@s.whatsapp.net`, em: robo.em + 20_000, robo: true },
+    { telefone: `${fone}@s.whatsapp.net`, em: pessoa.em + 20_000, robo: false },
+  ];
+  expect(respostasDosEnvios(envios, marcarRoboPelaIa([robo], turnos))).toEqual([]);
+  expect(respostasDosEnvios(envios, marcarRoboPelaIa([robo, pessoa], turnos))).toEqual([{ campanhaId: "c1", leadId: "l1", respondeuEm: pessoa.em }]);
+  // Sem o turno do agente (ainda não rodou), a regra de antes vale.
+  expect(respostasDosEnvios(envios, marcarRoboPelaIa([robo], []))).toEqual([{ campanhaId: "c1", leadId: "l1", respondeuEm: robo.em }]);
 });
