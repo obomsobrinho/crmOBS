@@ -97,8 +97,10 @@ export async function POST(req: NextRequest) {
   }
   // A bancada monta o prompt como o turno: com a agenda ligada, o texto de agenda (28/10/2026).
   // Agente extra sem "Pode marcar na agenda": como empresa sem agenda.
-  const agendaOverride = agentePodeAgendar(agenteDaBancada) ? agendaDoCorpo(body.agendaTeste) : undefined;
-  const agendaAtiva = !agentePodeAgendar(agenteDaBancada) ? false : agendaOverride ? true : await agendaAtivaDoTenant(client.id);
+  // `semAgenda` (suítes pagas): como empresa sem agenda, qualquer que seja a do tenant.
+  const semAgenda = body.semAgenda === true || !agentePodeAgendar(agenteDaBancada);
+  const agendaOverride = semAgenda ? undefined : agendaDoCorpo(body.agendaTeste);
+  const agendaAtiva = semAgenda ? false : agendaOverride ? true : await agendaAtivaDoTenant(client.id);
   if (body.mode === "guiado") {
     // Mesma validação do save. Config incompleta não é teste válido: uma persona
     // sem nome de empresa responde outra coisa, e o teste diria pouco. Devolve os
@@ -170,6 +172,7 @@ export async function POST(req: NextRequest) {
       agoraTeste: typeof body.agoraTeste === "string" ? body.agoraTeste : null,
       horarioOverride,
       agendaOverride,
+      semAgenda: body.semAgenda === true,
       agenteDaBancada,
     });
 

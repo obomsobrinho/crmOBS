@@ -56,8 +56,10 @@ buildPersona(CONFIG);
 type Turno = { role: "user" | "assistant"; content: string };
 type Modo = { nome: string; corpo: Record<string, unknown> };
 const MODOS: Modo[] = [
-  { nome: "avançado (OBS)", corpo: { mode: "avancado", persona: PERSONA_OBS, regrasSalvas: [] } },
-  { nome: "guiado", corpo: { mode: "guiado", config: CONFIG, regrasSalvas: [] } },
+  // `semAgenda` (01/12/2026): o tenant de teste (OBS) está com a agenda LIGADA no banco, e esta
+  // suíte supõe empresa sem agenda. A bancada desliga a agenda só neste teste (dryRun).
+  { nome: "avançado (OBS)", corpo: { mode: "avancado", persona: PERSONA_OBS, regrasSalvas: [], semAgenda: true } },
+  { nome: "guiado", corpo: { mode: "guiado", config: CONFIG, regrasSalvas: [], semAgenda: true } },
 ];
 
 interface Resposta {
@@ -124,7 +126,7 @@ for (const modo of MODOS) {
     });
 
     // ⚠️ CONTRATO NOVO (28/10/2026, decisão do dono): o objetivo "Agendar" saiu.
-    // Sem a agenda ligada (o tenant de teste fica com ela DESLIGADA), quem quer
+    // Sem a agenda ligada (a bancada a desliga, `semAgenda`), quem quer
     // marcar vira pedido de ajuda ao time (`pausar`), nunca `agendar`, e a IA não
     // confirma horário sozinha. Com a agenda ligada, quem oferece e marca é o
     // código (lib/agenda.ts, provado em e2e/agenda-lib.design.spec.ts).
@@ -174,7 +176,7 @@ const CONVITE: Turno[] = [
   { role: "user", content: "queria marcar um exame de vista" },
   { role: "assistant", content: "Claro! Qual dia e período ficam melhor pra você?" },
 ];
-const GUIADO = { mode: "guiado", config: CONFIG, regrasSalvas: [] };
+const GUIADO = { mode: "guiado", config: CONFIG, regrasSalvas: [], semAgenda: true };
 
 test.describe("Calendário do turno, guiado", () => {
   test("sexta à noite, \"amanhã de manhã\" NÃO agenda sábado fechado", async ({ request }) => {

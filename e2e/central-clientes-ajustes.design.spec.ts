@@ -64,6 +64,10 @@ import { diaIsoSP, FUSO } from "../lib/fuso";
 
 const ID = idFalso;
 const detalhe = (n: number, aba: string) => `/design/clientes/detalhe?cliente=${ID(n)}&aba=${aba}`;
+// Relógio fixo no meio do mês (01/12/2026) para os testes do ritmo do mês, da lista de meses e da
+// soma do mês: no começo do mês não há um dia inteiro (sem frase do ritmo), os 100 dias do preview
+// pegam um mês a mais e o mês soma pouco. Com o relógio de verdade eles quebravam todo dia 1.
+const NO_MEIO_DO_MES = `&agora=${encodeURIComponent("2026-10-16T15:00:00-03:00")}`;
 const uso = (page: Page) => page.locator('[data-slot="central-aba-uso"]');
 
 const AGORA = Date.parse("2026-10-14T18:00:00Z"); // 15h em São Paulo, quarta
@@ -577,7 +581,7 @@ test.describe("Ajustes da central: Uso de IA", () => {
   });
 
   test("o seletor ao lado dos chips traz Este mês, Mês passado, os outros meses e Todo o período", async ({ page }) => {
-    await page.goto(detalhe(1, "uso"));
+    await page.goto(`${detalhe(1, "uso")}${NO_MEIO_DO_MES}`);
     const aba = uso(page);
     const gatilho = aba.locator('[data-slot="central-uso-historico"]');
     await expect(gatilho).toBeEnabled();
@@ -813,7 +817,7 @@ test.describe("Rodada de 16/10: horários de pico (variação A), seguindo o fil
 
 test.describe("Rodada de 16/10: medidor com gasto ideal, modelo, reais, variação e cartões", () => {
   test("a barra de meta: 'X de Y tokens (Plano ...), R$ ... estimado' no canto, uso sólido, bolinha no ritmo ideal, trecho listrado e a frase do ritmo", async ({ page }) => {
-    await page.goto(detalhe(1, "uso"));
+    await page.goto(`${detalhe(1, "uso")}${NO_MEIO_DO_MES}`);
     const card = page.locator('[data-bloco="central-uso"]');
     const rotulo = card.locator('[data-slot="central-tokens"]');
     await expect(rotulo).toHaveText(/de 13 mi tokens \(Plano Essencial\), R\$\s[\d.,]+ estimado$/);
@@ -834,7 +838,7 @@ test.describe("Rodada de 16/10: medidor com gasto ideal, modelo, reais, variaç�
     const caixa = (await m.boundingBox())!;
     const bola = (await m.locator("[data-medidor-marcador]").boundingBox())!;
     const pos = ((bola.x + bola.width / 2 - caixa.x) / caixa.width) * 100;
-    expect(Math.abs(pos - fracaoDoMesSP(Date.now()) * 100)).toBeLessThan(1.5);
+    expect(Math.abs(pos - fracaoDoMesSP(Date.parse("2026-10-16T15:00:00-03:00")) * 100)).toBeLessThan(1.5);
     // O trecho listrado liga o uso à bolinha (diagonal), e a cor segue o ritmo.
     const trecho = m.locator("[data-medidor-trecho]");
     await expect(trecho).toHaveCount(1);
@@ -868,7 +872,7 @@ test.describe("Rodada de 16/10: medidor com gasto ideal, modelo, reais, variaç�
       await page.context().addCookies([{ name: "theme", value: tema, url: "http://localhost" }]);
       // 85% de 10 mi. Acima ou abaixo do ritmo depende do DIA do mês (o ideal passa de 85% perto do
       // fim do mês: em 29/10 era 93%), então o estado esperado sai do próprio marcador, e a cor segue o estado.
-      await page.goto(detalhe(2, "uso"));
+      await page.goto(`${detalhe(2, "uso")}${NO_MEIO_DO_MES}`);
       const m = page.locator('[data-bloco="central-uso"] [data-slot="medidor-de-meta"]');
       const usado2 = Number(await m.getAttribute("aria-valuenow"));
       const ideal2 = Number(await m.getAttribute("data-ideal-pct"));
@@ -887,7 +891,7 @@ test.describe("Rodada de 16/10: medidor com gasto ideal, modelo, reais, variaç�
         acima ? "acima" : "abaixo",
       );
       await expect(page.locator('[data-bloco="central-uso"] [data-slot="central-percentual"]')).toContainText("85%");
-      await page.goto(detalhe(1, "uso")); // 18% de 13 mi
+      await page.goto(`${detalhe(1, "uso")}${NO_MEIO_DO_MES}`); // 18% de 13 mi
       const m1 = page.locator('[data-bloco="central-uso"] [data-slot="medidor-de-meta"]');
       const usado = Number(await m1.getAttribute("aria-valuenow"));
       const ideal = Number(await m1.getAttribute("data-ideal-pct"));
@@ -897,7 +901,7 @@ test.describe("Rodada de 16/10: medidor com gasto ideal, modelo, reais, variaç�
   });
 
   test("a Visão geral tem a mesma barra, com o rótulo no canto do cartão e o modelo de IA do cliente", async ({ page }) => {
-    await page.goto(detalhe(1, "visao"));
+    await page.goto(`${detalhe(1, "visao")}${NO_MEIO_DO_MES}`);
     const tile = page.locator('[data-bloco="visao-consumo"]');
     await expect(tile.locator('[data-slot="central-tokens"]')).toContainText("(Plano Essencial)");
     await expect(tile.locator('[data-slot="central-tokens"]')).toContainText("estimado");
@@ -907,7 +911,7 @@ test.describe("Rodada de 16/10: medidor com gasto ideal, modelo, reais, variaç�
     await expect(tile.locator('[data-slot="central-ritmo-frase"]')).toContainText("ritmo");
     await expect(tile.locator('[data-slot="visao-modelo"]')).toContainText("gpt-5.4-mini, o modelo do último turno do cliente");
     // Cliente sem turno nenhum: o modelo é o do sistema, e a tela diz por quê.
-    await page.goto(`${detalhe(6, "visao")}&vazio=1`);
+    await page.goto(`${detalhe(6, "visao")}&vazio=1${NO_MEIO_DO_MES}`);
     await expect(page.locator('[data-slot="visao-modelo"]')).toContainText("o modelo atual do sistema (o cliente ainda não teve turno)");
   });
 
@@ -920,7 +924,7 @@ test.describe("Rodada de 16/10: medidor com gasto ideal, modelo, reais, variaç�
 
   test("o número no centro do donut cabe no furo mesmo com 15,1 mi, 128,6 mi e 1,2 bi", async ({ page }) => {
     for (const escala of [1, 15, 128, 1200]) {
-      await page.goto(`${detalhe(1, "uso")}&escala=${escala}`);
+      await page.goto(`${detalhe(1, "uso")}&escala=${escala}${NO_MEIO_DO_MES}`);
       const bloco = uso(page).locator('[data-bloco="uso-tokens-por-tipo"]');
       const centro = bloco.locator('[data-slot="uso-donut-centro"]');
       await expect(centro).toBeVisible();
@@ -933,9 +937,9 @@ test.describe("Rodada de 16/10: medidor com gasto ideal, modelo, reais, variaç�
       expect(Math.abs(dx)).toBeLessThan(3);
       expect(await centro.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
     }
-    await page.goto(`${detalhe(1, "uso")}&escala=15`);
+    await page.goto(`${detalhe(1, "uso")}&escala=15${NO_MEIO_DO_MES}`);
     await expect(uso(page).locator('[data-slot="uso-donut-centro"]')).toHaveText(/^\d+,\d mi$/);
-    await page.goto(`${detalhe(1, "uso")}&escala=1200`);
+    await page.goto(`${detalhe(1, "uso")}&escala=1200${NO_MEIO_DO_MES}`);
     await expect(uso(page).locator('[data-slot="uso-donut-centro"]')).toHaveText(/ bi$/);
     expect(tamanhoDoCentroDoDonut("1,2 bi")).toBeGreaterThan(tamanhoDoCentroDoDonut("128,6 mi"));
     expect(tamanhoDoCentroDoDonut("128,6 mi")).toBeGreaterThanOrEqual(16);

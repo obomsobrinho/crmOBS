@@ -15,7 +15,7 @@ import { ProvedorDeDados } from "@/lib/query/provedor";
 // Preview do detalhe de um cliente da central do dono (dev-only). Sem banco e sem
 // sessão. Parâmetros: `cliente` (id falso; padrão o primeiro), `aba`
 // (`visao`, `uso`, `atendimento`, `financeiro`, `acoes`), `whatsapp` (`conectado`, `reconectando`, `desconectado`,
-// `desconhecido`) e `vazio=1` (sem uso e sem atendimento), `pedidos=falha` (a leitura dos pedidos abertos falhou) `semcambio=1` (sem cotação do dólar: os custos ficam em US$) e `cambio=atraso|falha` (a cotação chega depois, como a de verdade: abre em US$ e troca) e `escala=N` (multiplica os tokens do uso, para provar números grandes). Editar o limite e as
+// `desconhecido`) e `vazio=1` (sem uso e sem atendimento), `pedidos=falha` (a leitura dos pedidos abertos falhou) `semcambio=1` (sem cotação do dólar: os custos ficam em US$) e `cambio=atraso|falha` (a cotação chega depois, como a de verdade: abre em US$ e troca) e `escala=N` (multiplica os tokens do uso, para provar números grandes) e `agora=<ISO>` (relógio fixo: no dia 1 do mês não há ritmo nem um dia inteiro, e os testes não podem depender da data). Editar o limite e as
 // ações do Financeiro e das Ações validam e não gravam.
 export const dynamic = "force-dynamic";
 
@@ -31,13 +31,15 @@ export default async function DesignDetalheClientePage({
     cambio?: string;
     escala?: string;
     pedidos?: string;
+    agora?: string;
   }>;
 }) {
-  const { cliente, whatsapp, vazio, semcambio, cambio, escala, pedidos } =
+  const { cliente, whatsapp, vazio, semcambio, cambio, escala, pedidos, agora: agoraFixo } =
     await searchParams;
   const fator =
     Number(escala) > 0 && Number(escala) <= 10_000 ? Number(escala) : 1;
-  const agora = agoraMs();
+  const fixo = agoraFixo ? Date.parse(agoraFixo) : NaN;
+  const agora = Number.isFinite(fixo) ? fixo : agoraMs();
   const todos = clientesFalsos(agora);
   const e = todos.find((c) => c.id === (cliente ?? idFalso(1)));
   if (!e) notFound();

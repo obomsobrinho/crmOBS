@@ -25,6 +25,9 @@ const colunasDoDia = () =>
   (Number(new Intl.DateTimeFormat("en-GB", { timeZone: FUSO, hour: "2-digit", hour12: false }).format(new Date())) % 24) + 1;
 
 const detalhe = (n: number, extra = "") => `/design/clientes/detalhe?cliente=${ID(n)}${extra}`;
+// Relógio fixo no meio do mês (01/12/2026): no começo do mês a janela de 30 dias cruza dois meses
+// e o gráfico desenha duas linhas de ritmo (uma por mês), e o teste da linha quebrava todo dia 1.
+const NO_MEIO_DO_MES = `&agora=${encodeURIComponent("2026-10-16T15:00:00-03:00")}`;
 
 test.describe("Central: lista de Clientes (/design/clientes)", () => {
   test("10 por vez, e o resto chega ao rolar", async ({ page }) => {
@@ -402,7 +405,7 @@ test.describe("Central: detalhe de um cliente", () => {
   });
 
   test("Uso de IA: o limite aparece no gráfico como a linha do ritmo, e seguir o limite muda a linha", async ({ page }) => {
-    await page.goto(detalhe(3, "&aba=uso"));
+    await page.goto(`${detalhe(3, "&aba=uso")}${NO_MEIO_DO_MES}`);
     const aba = uso(page);
     const grafico = aba.locator('[data-slot="central-grafico"]');
     await expect(grafico.locator(".recharts-reference-line")).toHaveCount(1);
