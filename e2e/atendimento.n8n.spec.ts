@@ -360,23 +360,33 @@ test.describe("conversa de campanha", () => {
   async function turnos() {
     const { data } = await servico()
       .from("agent_turns")
-      .select("silenced, messages_sent, origem_erro")
+      .select("silenced, messages_sent, origem_erro, robo")
       .eq("client_id", clientId)
       .like("phone", `${FONE_TESTE}%`)
       .eq("dry_run", false);
     return data ?? [];
   }
 
-  test("o robô que responde na hora fica sem resposta (silêncio, sem modelo)", async () => {
+  // Robô em campanha (dono, 01/12/2026): pede uma pessoa UMA vez, nunca "não entendi"; o robô
+  // de novo fica sem resposta (docs/adr/2026-12-01-bot-in-campaign-ask-for-a-person-once.md).
+  test("o robô que responde na hora recebe UM pedido de uma pessoa; de novo, silêncio", async () => {
     await semearCampanha(3_000);
     await texto(ROBO);
-    await expect.poll(async () => (await turnos()).length, { timeout: 90_000, intervals: [3000] }).toBeGreaterThanOrEqual(1);
-    await espera(10_000);
-    const t = await turnos();
-    expect(t.map((x) => x.silenced)).toEqual(["resposta_automatica"]);
-    expect(t[0].messages_sent).toBe(0);
+    const l = await respostaUnica(10_000);
+    const pedido = respostas(l)[0].bot_message ?? "";
+    console.log(`[robô] ${ROBO}
+[tony] ${pedido}`);
+    expect(pedido).not.toMatch(/não consegui entender|pode repetir/i);
+    let t = await turnos();
+    expect(t.map((x) => x.robo)).toEqual(["pediu_pessoa"]);
     expect(t[0].origem_erro ?? null).toBeNull();
-    expect(respostas(await linhas()), "nenhuma mensagem ao robô").toHaveLength(0);
+    // O robô responde de novo: silêncio, sem modelo.
+    await texto(ROBO);
+    await expect.poll(async () => (await turnos()).length, { timeout: 90_000, intervals: [3000] }).toBeGreaterThanOrEqual(2);
+    await espera(10_000);
+    t = await turnos();
+    expect(t.map((x) => x.robo)).toEqual(["pediu_pessoa", "silencio"]);
+    expect(respostas(await linhas()), "só o pedido saiu").toHaveLength(1);
   });
 
   test("a pessoa que responde depois é atendida com a campanha em mente, sem \"não consegui entender\"", async () => {
