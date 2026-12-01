@@ -48,7 +48,13 @@ import {
   somarConsumoDoTurno,
   type ConsumoDoMes,
 } from "@/lib/consumo-ia";
-import { comEnvioDaCampanha, semLoteAtual } from "@/lib/mensagem";
+import {
+  comEnvioDaCampanha,
+  ehMidiaDaIa,
+  MIDIA_DA_IA,
+  OR_DO_TIPO_DA_RESPOSTA_DA_IA,
+  semLoteAtual,
+} from "@/lib/mensagem";
 import {
   SAIDA_DA_AGENDA_VAZIA,
   TEXTO_PEDE_DIA_E_PERIODO,
@@ -89,7 +95,6 @@ import { blocoDeOrigem, type OrigemDaCampanha } from "@/features/campanhas/regra
 import { origemDaCampanha } from "@/features/campanhas/server/origem";
 import {
   blocoDoRobo,
-  decisaoDianteDoRobo,
   decisaoDoTurno,
   ehFraseDeNaoEntendi,
   ehPrimeiraRespostaAoEnvio,
@@ -107,10 +112,8 @@ import {
   type MidiaDoTurno,
 } from "@/lib/midias";
 import { liberadoParaOAgente, liberadosDaLigacao } from "@/lib/acesso-do-agente";
-import { ehMidiaDaIa, MIDIA_DA_IA } from "@/lib/mensagem";
 import { envDoServidor } from "@/lib/env";
 import { chegouAoTeto, JANELA_DO_TETO_MS, resumoDoTeto, TETO_DE_RESPOSTAS_POR_HORA } from "@/lib/teto-de-respostas";
-import { IMPORTADA, LEMBRETE, MANUAL } from "@/lib/mensagem";
 import { paraJson } from "@/lib/json";
 import {
   coletorDeFalhas,
@@ -597,8 +600,10 @@ export async function processTurn(
   let origemErro: string | null = null;
   // A primeira resposta de uma pessoa a um envio de campanha: o aviso ao dono.
   let primeiraAoEnvio = false;
-  // Quantas linhas nossas saíram depois do envio (a pessoa que chega depois do pedido ao robô ainda é a primeira).
-  let nossasDepoisDoEnvio = 0;
+  // Já pediu uma pessoa ao robô depois deste envio? E as respostas da IA na última hora
+  // (o teto)? Fora do dryRun as duas vêm no MESMO lote de leituras do histórico.
+  let jaPediuLido = false;
+  let respostasDaHora: number | null = null;
   // O lote de agora tem áudio? (a frase "não entendi" vale para áudio: é sempre pessoa)
   let audioNoLote = /\[Áudio/.test(message);
   if (dryRun) {
@@ -630,6 +635,8 @@ export async function processTurn(
       { data: pedidos, error: pedErr },
       { data: fila, error: filaErr },
       daCampanha,
+      jaPediu,
+      respostas,
     ] = await Promise.all([
       svc
         .from("chat_messages")
@@ -661,7 +668,16 @@ export async function processTurn(
         .order("opened_at", { ascending: true }),
       // A MESMA leitura que escolheu o agente (começou junto com o tenant).
       origemP ?? Promise.resolve({ o: null, erro: null }),
+      // Depende só do envio da origem, que já foi lida: entra no mesmo lote.
+      !retomada && origemP
+        ? origemP.then(({ o }) => (o ? jaPediuPessoaDesde(svc, clientId, phone, o.enviadoEm, anotar) : false))
+        : Promise.resolve(false),
+      !retomada && TETO_DE_RESPOSTAS_POR_HORA !== null
+        ? respostasNaUltimaHora(svc, clientId, phone, anotar)
+        : Promise.resolve(null),
     ]);
+    jaPediuLido = jaPediu;
+    respostasDaHora = respostas;
     if (histErr) throw new TurnError(500, "falha ao carregar o histórico");
     // As outras leituras degradam de propósito (lib/falhas-do-turno.ts diz como) e ficam gravadas.
     if (convErr) anotar("conversa", convErr);
@@ -682,9 +698,7 @@ export async function processTurn(
     // Resposta automática (`lib/resposta-automatica.ts`): só em conversa de campanha.
     if (origem && !retomada) {
       robo = decisaoDoTurno(linhas, linhas.length - passado.length, origem.enviadoEm);
-      primeiraAoEnvio = robo === "atender" && ehPrimeiraRespostaAoEnvio(linhas, origem.enviadoEm);
-      const envioEm = Date.parse(origem.enviadoEm);
-      nossasDepoisDoEnvio = linhas.filter((l) => !!l.bot_message?.trim() && Date.parse(l.created_at ?? "") > envioEm).length;
+      primeiraAoEnvio = robo === "atender" && ehPrimeiraRespostaAoEnvio(linhas, origem.enviadoEm, jaPediuLido);
     }
     audioNoLote ||= linhas.slice(0, linhas.length - passado.length).some((l) => "message_type" in l && l.message_type === "audio");
     history = buildHistory(passado, doCatalogo);
@@ -709,11 +723,9 @@ export async function processTurn(
     origem && !retomada
       ? dryRun
         ? params.roboJaPediuPessoa === true
-        : await jaPediuPessoaDesde(svc, clientId, phone, origem.enviadoEm, anotar)
+        : jaPediuLido
       : false;
-  // A pessoa que responde depois da mensagem única ao robô é a PRIMEIRA pessoa: o dono é avisado.
-  if (origem && robo === "atender" && jaPediuPessoa && nossasDepoisDoEnvio === 1) primeiraAoEnvio = true;
-  if (robo !== "atender" && decisaoDianteDoRobo(jaPediuPessoa) === "silencio") {
+  if (robo !== "atender" && jaPediuPessoa) {
     const t = silentTurn(t0, { respostaAutomatica: robo, agente: agenteDoTurno, robo: "silencio" });
     await logTurn(svc, {
       reg,
@@ -731,14 +743,16 @@ export async function processTurn(
   }
 
   // TETO DE RESPOSTAS POR HORA (01/12/2026, agente sólido C, lib/teto-de-respostas.ts):
-  // DESLIGADO até o dono escolher o número (null: nada é lido). No teto: sem modelo,
-  // a conversa vai ao time pelo pedido de ajuda de sempre (um só, se já não houver
-  // aberto) e o diagnóstico leva a contagem. Só no WhatsApp, nunca na retomada.
+  // 30 por hora (null = desligado, nada é lido; a contagem veio no lote do histórico). No
+  // teto: sem modelo, a conversa vai ao time pelo pedido de ajuda de sempre (um só, se já
+  // não houver aberto) e o diagnóstico leva a contagem. Só no WhatsApp, nunca na retomada.
   if (!dryRun && !retomada && TETO_DE_RESPOSTAS_POR_HORA !== null) {
-    const respostas = await respostasNaUltimaHora(svc, clientId, phone, anotar);
+    const respostas = respostasDaHora;
     if (respostas !== null && chegouAoTeto(respostas)) {
       const t = silentTurn(t0, { tetoDeRespostas: respostas, agente: agenteDoTurno });
-      if (!handoffAt || abertos.length === 0) {
+      // A fila é quem diz se já há pedido aberto (o `handoff_at` vem de uma leitura que
+      // pode ter falhado e voltado nulo: abriria um pedido novo a cada mensagem).
+      if (abertos.length === 0) {
         const abertoEm = new Date().toISOString();
         const resumo = resumoDoTeto(respostas);
         const { data: novo, error: pErr } = await svc
@@ -877,7 +891,9 @@ export async function processTurn(
   // sem pedido de ajuda, sem card, sem mídia. Já tinha pedido: silêncio.
   const ehRobo = !!origem && !retomada && (robo !== "atender" || raw.resposta_automatica === true);
   if (ehRobo) {
-    const pedir = decisaoDianteDoRobo(jaPediuPessoa) === "pedir_pessoa";
+    // O guardrail segurou a resposta (dono, 01/12/2026: a que quebra fica segura): nada sai
+    // e não conta como pedido feito, para o próximo turno do robô pedir de verdade.
+    const pedir = !jaPediuPessoa && !guardrail.blocked;
     const t = silentTurn(t0, { respostaAutomatica: "silenciar", agente: agenteDoTurno, personaOrigem, robo: pedir ? "pediu_pessoa" : "silencio" });
     if (pedir) t.output = { ...t.output, messages: guarded.output.messages };
     t.diagnostics.guardrail = guardrail;
@@ -1373,12 +1389,6 @@ function linkDaConversa(phone: string): string | null {
 }
 
 /**
- * O aviso "lead da campanha respondeu" (24/11/2026), DEPOIS da resposta (`after`),
- * no molde de `avisarAgenda`: best-effort, nunca derruba o turno, e a conversa de
- * teste (DDD 00) nunca avisa ninguém. Remetente único deste aviso. Devolve se agendou
- * (o diagnóstico `avisoLeadDaCampanha` diz isso, não só que era a primeira resposta).
- */
-/**
  * O nome do agente nos avisos (D7, 27/11/2026, `agenteNoAviso`): uma leitura curta dos
  * agentes da empresa, DENTRO do `after` (nunca atrasa a resposta). Falhar tira a linha.
  */
@@ -1402,6 +1412,12 @@ async function agenteDoAviso(
   }
 }
 
+/**
+ * O aviso "lead da campanha respondeu" (24/11/2026), DEPOIS da resposta (`after`),
+ * no molde de `avisarAgenda`: best-effort, nunca derruba o turno, e a conversa de
+ * teste (DDD 00) nunca avisa ninguém. Remetente único deste aviso. Devolve se agendou
+ * (o diagnóstico `avisoLeadDaCampanha` diz isso, não só que era a primeira resposta).
+ */
 function avisarLeadDaCampanha(a: {
   anotar: AnotarFalha;
   tarde: AnotarFalhaTardia;
@@ -2115,8 +2131,8 @@ function avisarAgenda(a: {
 
 /**
  * Quantas respostas da IA esta conversa recebeu na última hora (`JANELA_DO_TETO_MS`),
- * pela regra de `respostaDaIa` (lib/mensagem.ts, repetida aqui no filtro: linha com
- * `bot_message` e `message_type` fora de manual, importada e lembrete). Uma contagem
+ * pela regra de `respostaDaIa` (lib/mensagem.ts, o filtro `OR_DO_TIPO_DA_RESPOSTA_DA_IA`
+ * mora ao lado dela). Uma contagem
  * HEAD pelo índice `(client_id, phone, created_at)`. Falhar = null: o turno atende.
  */
 async function respostasNaUltimaHora(
@@ -2133,7 +2149,7 @@ async function respostasNaUltimaHora(
     .gt("created_at", new Date(Date.now() - JANELA_DO_TETO_MS).toISOString())
     .not("bot_message", "is", null)
     .neq("bot_message", "")
-    .or(`message_type.is.null,message_type.not.in.(${MANUAL},${IMPORTADA},${LEMBRETE})`);
+    .or(OR_DO_TIPO_DA_RESPOSTA_DA_IA);
   if (error) {
     anotar("teto", error);
     return null;

@@ -17,7 +17,7 @@ import {
   type ParteDaSequencia,
   type TipoDeParte,
 } from "@/features/campanhas/sequencia";
-import { MAXIMO_DE_VARIANTES } from "@/features/campanhas/regras";
+import { LETRAS_DAS_VARIANTES, MAXIMO_DE_VARIANTES } from "@/features/campanhas/regras";
 import type { FonteDeCampanhas } from "./tipos";
 
 // O EDITOR DA SEQUÊNCIA (passo 3 do assistente, entrega 3 de docs/plano-agentes-por-campanha.md,
@@ -36,7 +36,7 @@ const TIPOS: { tipo: TipoDeParte; rotulo: string; icone: typeof Type }[] = [
   { tipo: "documento", rotulo: "Documento", icone: FileText },
 ];
 const ROTULO = Object.fromEntries(TIPOS.map((t) => [t.tipo, t.rotulo])) as Record<TipoDeParte, string>;
-const LETRAS = ["A", "B", "C"];
+const LETRAS = LETRAS_DAS_VARIANTES;
 const ACEITA: Record<Exclude<TipoDeParte, "texto">, string> = {
   audio: "audio/*",
   imagem: "image/*",

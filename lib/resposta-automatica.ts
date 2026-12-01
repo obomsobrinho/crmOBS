@@ -254,13 +254,13 @@ export function decisaoDoTurno(linhas: LinhaDoChat[], tamanhoDoLote: number, env
  * nenhuma mensagem nossa depois do envio (nem da IA, nem do time). Com a IA em
  * silêncio para o robô, a primeira pessoa depois dele também é a primeira. Uma vez
  * por lead e envio, sem coluna nova: depois da resposta da IA a regra não vale mais.
+ * Se o turno já pediu uma pessoa a um robô (`jaPediuPessoa`), aquela mensagem única é a
+ * nossa depois do envio, e a pessoa que chega em seguida ainda é a primeira.
  */
-export function ehPrimeiraRespostaAoEnvio(linhas: LinhaDoChat[], envioDaCampanha: string): boolean {
+export function ehPrimeiraRespostaAoEnvio(linhas: LinhaDoChat[], envioDaCampanha: string, jaPediuPessoa = false): boolean {
   const envioEm = Date.parse(envioDaCampanha);
-  return !linhas.some((l) => {
-    const em = Date.parse(l.created_at ?? "");
-    return !!l.bot_message?.trim() && em > envioEm;
-  });
+  const nossas = linhas.filter((l) => !!l.bot_message?.trim() && Date.parse(l.created_at ?? "") > envioEm).length;
+  return nossas === 0 || (jaPediuPessoa && nossas === 1);
 }
 
 /**
@@ -299,12 +299,4 @@ export function blocoDoRobo(jaDetectado: boolean): string {
     "- Com uma pessoa: resposta_automatica = false e atenda normalmente.",
     ...(jaDetectado ? ["O sistema já identificou que as mensagens de agora são automáticas: resposta_automatica = true."] : []),
   ].join("\n");
-}
-
-/** O que o turno faz com um robô de campanha: pedir uma pessoa (primeira vez) ou silêncio (já pediu). */
-export type DecisaoDiante = "pedir_pessoa" | "silencio";
-
-/** A regra: já pediu uma pessoa depois deste envio? Então silêncio; senão, pede uma vez. */
-export function decisaoDianteDoRobo(jaPediuPessoa: boolean): DecisaoDiante {
-  return jaPediuPessoa ? "silencio" : "pedir_pessoa";
 }

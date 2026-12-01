@@ -3,9 +3,9 @@ import { erroDaRota, lerCorpo } from "@/lib/rota";
 import { corpoDaMidiaNova, corpoDaMudancaDaMidia } from "@/lib/agent-schemas";
 import { sessaoDoDonoDoProduto } from "@/lib/agentes-servidor";
 import { createServiceClient } from "@/lib/supabase/service";
-import { caminhoDaMidiaValido, FORMATOS_DA_MIDIA, MAX_MIDIAS_DA_EMPRESA, PASTA_DAS_MIDIAS, problemaDaMidia } from "@/lib/midias";
-import { lerMidiaDaTela } from "@/lib/midias-servidor";
-import { RESPOSTA_DO_ACESSO } from "@/lib/acesso-do-agente";
+import { caminhoDaMidiaValido, FORMATOS_DA_MIDIA, PASTA_DAS_MIDIAS, problemaDaMidia } from "@/lib/midias";
+import { lerMidiaDaTela, recusaDoTetoDeMidias } from "@/lib/midias-servidor";
+import { fraseDoAcesso } from "@/lib/acesso-do-agente";
 
 // MÍDIAS DO AGENTE PELA TELA (01/12/2026). Antes as linhas de `agent_midias` só entravam
 // pelo banco. O arquivo já subiu por URL assinada (`.../midias/upload-url`); aqui:
@@ -36,13 +36,14 @@ export async function POST(req: NextRequest, ctx: Rota) {
   if (!caminhoDaMidiaValido(id, b.path)) return erroDaRota(400, "Arquivo inválido.");
   const svc = createServiceClient();
   const nome = b.path.slice(`${id}/${PASTA_DAS_MIDIAS}/`.length);
-  const { data: achados, error: listErr } = await svc.storage.from(BUCKET).list(`${id}/${PASTA_DAS_MIDIAS}`, { search: nome, limit: 1 });
+  // As duas conferências juntas; as recusas na mesma ordem de antes (o arquivo, depois o teto).
+  const [{ data: achados, error: listErr }, teto] = await Promise.all([
+    svc.storage.from(BUCKET).list(`${id}/${PASTA_DAS_MIDIAS}`, { search: nome, limit: 1 }),
+    recusaDoTetoDeMidias(svc, id),
+  ]);
   if (listErr) return erroDaRota(500, "Não foi possível conferir o arquivo.");
   if (!(achados ?? []).some((o) => o.name === nome)) return erroDaRota(400, "O arquivo não chegou. Envie de novo.");
-
-  const { count, error: contErr } = await svc.from("agent_midias").select("id", { count: "exact", head: true }).eq("client_id", id);
-  if (contErr) return erroDaRota(500, "Não foi possível conferir as mídias.");
-  if ((count ?? 0) >= MAX_MIDIAS_DA_EMPRESA) return erroDaRota(409, `A empresa já tem ${MAX_MIDIAS_DA_EMPRESA} mídias, o máximo.`);
+  if (teto) return teto;
 
   const c = conferido.campos;
   const { data: nova, error } = await svc
@@ -73,7 +74,7 @@ export async function POST(req: NextRequest, ctx: Rota) {
       p_agentes: b.acesso.agentes,
     });
     if (acErr || resp !== "ok") {
-      const frase = !acErr && resp && resp in RESPOSTA_DO_ACESSO ? RESPOSTA_DO_ACESSO[resp as keyof typeof RESPOSTA_DO_ACESSO] : null;
+      const frase = acErr ? null : fraseDoAcesso(resp);
       // A linha existe (restrita a ninguém): ela volta junto, para a tela mostrar e deixar escolher de novo.
       const midia = await lerMidiaDaTela(svc, id, nova.id);
       return NextResponse.json(

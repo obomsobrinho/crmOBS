@@ -1,9 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { erroDaRota, lerConsulta, lerCorpo, sessaoDaRota } from "@/lib/rota";
+import { erroDaRota, lerConsulta, lerCorpo } from "@/lib/rota";
 import { consultaDosAgentes, corpoDaAcaoDoAgente, corpoDoNovoAgente } from "@/lib/agent-schemas";
-import { paginaDeAgentes } from "@/lib/agentes-servidor";
+import { paginaDeAgentes, sessaoDoDonoDoProduto } from "@/lib/agentes-servidor";
 import { createServiceClient } from "@/lib/supabase/service";
-import { ehAdminPeloAmbiente } from "@/lib/admin-acesso";
 import { mudancaDoAgente, nomeDaCopia, nomeDoAgente } from "@/lib/agentes";
 
 // AGENTES DA EMPRESA (27/11/2026, entrega 2 de docs/plano-agentes-por-campanha.md).
@@ -24,11 +23,9 @@ type Rota = RouteContext<"/api/clients/[id]/agentes">;
 /** As colunas devolvidas à tela: sem o prompt (lista, nunca `persona`/`agent_config`). */
 const COLUNAS = "id, nome, padrao, ativo, publicado_em, pode_agendar, criado_em, atualizado_em, arquivado_em";
 
-async function sessao(id: string, escreve = true) {
-  const r = await sessaoDaRota({ id, dono: "só o dono pode mudar os agentes", ativa: escreve, revalidar: escreve });
-  if ("erro" in r) return r;
-  if (!ehAdminPeloAmbiente(r.mine.userId)) return { erro: erroDaRota(404, "não encontrado") };
-  return r;
+/** A trava D5 de todas as rotas de vários agentes (`sessaoDoDonoDoProduto`). */
+function sessao(id: string, escreve = true) {
+  return sessaoDoDonoDoProduto(id, { escreve, frase: "só o dono pode mudar os agentes" });
 }
 
 /** A próxima página da lista (a primeira vem com a página `/agente`). */

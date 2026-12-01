@@ -62,6 +62,11 @@ export const RESPOSTA_DO_ACESSO = {
   agente_invalido: "Um dos agentes escolhidos não existe mais. Abra de novo e escolha.",
 } as const;
 
+/** A frase da tela para uma recusa de `definir_acesso_por_agente`; null se a resposta não é da lista. */
+export function fraseDoAcesso(resp: string | null | undefined): string | null {
+  return resp && resp in RESPOSTA_DO_ACESSO ? RESPOSTA_DO_ACESSO[resp as keyof typeof RESPOSTA_DO_ACESSO] : null;
+}
+
 /** O resumo de "quem pode usar" numa linha da tela. */
 export function resumoDoAcesso(acesso: QuemPodeUsar, agentes: readonly { id: string; nome: string }[]): string {
   if (acesso.todos) return "Todos os agentes";

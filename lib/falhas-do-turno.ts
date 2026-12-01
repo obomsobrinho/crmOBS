@@ -84,11 +84,6 @@ export function coletorDeFalhas(): { anotar: AnotarFalha; lista: () => FalhaDoTu
   };
 }
 
-/** O que o turno fez no lugar de cada falha, para o diagnóstico e o relatório. */
-export function oQueOTurnoFez(f: FalhaDoTurno): string {
-  return ETAPAS_DO_TURNO[f.etapa];
-}
-
 /** Uma linha do resumo diário (`falhas_do_dia`): a empresa, a etapa e quantas vezes. */
 export interface FalhaDoDia {
   empresa: string;

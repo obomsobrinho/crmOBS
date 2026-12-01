@@ -42,8 +42,8 @@ import { envDoServidor } from "@/lib/env";
 // 1. ativa as agendadas cujo início chegou e apaga da base, pela guarda LGPD (D8),
 //    quem entrou há 12 meses e nunca respondeu;
 // 2. fecha as buscas que o webhook da fonte não fechou;
-// 3. manda UMA mensagem por campanha que está na vez (`proximo_envio_em`), pelo
-//    `enviarMensagemAtiva`, com o nome limpo e a saudação da hora (sem linha de saída desde 27/11/2026)
+// 3. manda a sequência de UM lead por campanha que está na vez (`proximo_envio_em`), parte
+//    a parte pelo `enviarParteAtiva`, com o nome limpo e a saudação da hora (sem linha de saída desde 27/11/2026)
 //    postos pelo código (`textoParaLead`), grava o texto que saiu e marca o próximo
 //    envio (`proximoEnvioEm`);
 // 4. lê `chat_messages` (SÓ leitura) atrás das respostas e dos pedidos para parar,
@@ -304,10 +304,10 @@ async function vezDaCampanha(
     const prontas = partesParaLead(partes, { empresa, cidade: doLead?.cidade, campos }, agora);
     // Os arquivos são baixados ANTES da primeira parte: um link quebrado nunca deixa a
     // sequência pela metade. Um link é do lead (campo da lista), então o lead sai da fila.
-    const conteudos: (ArquivoParaEnviar | null)[] = [];
+    const envios: ({ tipo: "texto"; texto: string } | ArquivoParaEnviar)[] = [];
     for (const p of prontas) {
       if (p.tipo === "texto") {
-        conteudos.push(null);
+        envios.push({ tipo: "texto", texto: p.texto });
         continue;
       }
       const a = await baixarArquivo(svc, p);
@@ -315,18 +315,17 @@ async function vezDaCampanha(
         await registrar("falhou", 0, a, proximoEnvioEm(agora, hoje));
         return "nada";
       }
-      conteudos.push(a);
+      envios.push(a);
     }
     entregueAEvolution = true;
     const saiu: ParteDoLead[] = [];
     for (let i = 0; i < prontas.length; i++) {
       const p = prontas[i];
-      const arquivo = conteudos[i];
       const resultado = await enviarParteAtiva({
         instancia: vez.instancia,
         telefone: vez.telefone,
         numeroDeAvisos: vez.avisos,
-        parte: p.tipo === "texto" ? { tipo: "texto", texto: p.texto } : arquivo!,
+        parte: envios[i],
         delayMs: atrasoDaParte(),
       });
       if (resultado !== "enviado") {
@@ -414,18 +413,28 @@ async function registrarRespostas(svc: Supa, agora: number, inicioDoDia: string)
  * (`marcarRoboPelaIa`). Poucos por celular: a conversa de um lead de campanha.
  */
 export async function turnosDoAgente(svc: Supa, clientId: string, fones: string[], desde: number) {
-  const { data, error } = await svc
-    .from("agent_turns")
-    .select("phone, created_at, robo")
-    .eq("client_id", clientId)
-    .gt("created_at", new Date(desde).toISOString())
-    .in("phone", fones.flatMap(grafiasDoTelefone))
-    .eq("dry_run", false)
-    .order("created_at")
-    // eslint-disable-next-line no-restricted-syntax -- turnos de poucos celulares de campanha, lidos para marcar o robô
-    .limit(2000);
-  if (error) throw error;
-  return (data ?? []).map((t) => ({ telefone: t.phone, em: Date.parse(t.created_at), robo: t.robo !== null }));
+  // De página em página até o fim (o PostgREST corta qualquer leitura em 1000 linhas: um
+  // `.limit(2000)` perdia os turnos MAIS NOVOS, justo os que dizem robô).
+  const grafias = fones.flatMap(grafiasDoTelefone);
+  const turnos: { telefone: string; em: number; robo: boolean }[] = [];
+  let depois: { em: string; id: number } | null = null;
+  for (;;) {
+    let q = svc
+      .from("agent_turns")
+      .select("id, phone, created_at, robo")
+      .eq("client_id", clientId)
+      .gt("created_at", new Date(desde).toISOString())
+      .in("phone", grafias)
+      .eq("dry_run", false);
+    if (depois) q = q.or(`created_at.gt."${depois.em}",and(created_at.eq."${depois.em}",id.gt.${depois.id})`);
+    const { data, error } = await q.order("created_at").order("id").limit(MENSAGENS_POR_PAGINA);
+    if (error) throw error;
+    const pagina = data ?? [];
+    for (const t of pagina) turnos.push({ telefone: t.phone, em: Date.parse(t.created_at), robo: t.robo !== null });
+    if (pagina.length < MENSAGENS_POR_PAGINA) return turnos;
+    const ultimo = pagina[pagina.length - 1];
+    depois = { em: ultimo.created_at, id: ultimo.id };
+  }
 }
 
 /**

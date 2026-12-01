@@ -21,6 +21,7 @@ import {
   chaveSugerida,
   LIMITES_DA_MIDIA,
   MAX_MIDIAS_DA_EMPRESA,
+  formatosAceitos,
   problemaDaMidia,
   problemaDoArquivo,
   ROTULO_MAX_DA_MIDIA,
@@ -299,7 +300,7 @@ function FolhaDaMidia({
                   )}
                 </div>
                 <Hint>
-                  {f.tipo === "video" ? "MP4" : f.tipo === "image" ? "JPG ou PNG" : "PDF"}, até {ROTULO_MAX_DA_MIDIA}.
+                  {formatosAceitos(f.tipo)}, até {ROTULO_MAX_DA_MIDIA}.
                 </Hint>
               </Field>
               <Field label="Chave" required error={erroDe("chave")}>

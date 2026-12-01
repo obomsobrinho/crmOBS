@@ -1431,10 +1431,10 @@ export function nomeDaLista(b: { termo: string; cidade: string }): string {
   return [b.termo, b.cidade].filter(Boolean).join(" · ");
 }
 
-/** O que impede de iniciar (vazio = pode). As mesmas regras que travam o assistente, de novo no servidor. */
 /** As letras das variantes da sequência (o editor e as frases dizem "Variante A"). */
 export const LETRAS_DAS_VARIANTES = ["A", "B", "C"] as const;
 
+/** O que impede de iniciar (vazio = pode). As mesmas regras que travam o assistente, de novo no servidor. */
 export function problemasParaIniciar(c: {
   nome: string;
   conexaoId: string | null;
@@ -1505,12 +1505,14 @@ export interface MensagemRecebida {
   roboPelaIa?: boolean;
 }
 
+/** Até quanto depois de uma mensagem recebida o turno que a respondeu ainda conta. */
+export const JANELA_DO_TURNO_MS = 5 * 60_000;
+
 /**
  * Qual turno do agente respondeu a uma mensagem recebida: o primeiro do mesmo celular feito
  * depois dela (o n8n grava o lote e chama o cérebro), até `JANELA_DO_TURNO_MS`. Marca
  * `roboPelaIa` nas mensagens cujo turno julgou robô. Puro.
  */
-export const JANELA_DO_TURNO_MS = 5 * 60_000;
 export function marcarRoboPelaIa(
   mensagens: MensagemRecebida[],
   turnos: { telefone: string; em: number; robo: boolean }[],
@@ -1518,7 +1520,9 @@ export function marcarRoboPelaIa(
   const porFone = new Map<string, { em: number; robo: boolean }[]>();
   for (const t of turnos) {
     const k = chaveTelefone(t.telefone);
-    porFone.set(k, [...(porFone.get(k) ?? []), t]);
+    const lista = porFone.get(k);
+    if (lista) lista.push(t);
+    else porFone.set(k, [t]);
   }
   for (const l of porFone.values()) l.sort((a, b) => a.em - b.em);
   return mensagens.map((m) => {

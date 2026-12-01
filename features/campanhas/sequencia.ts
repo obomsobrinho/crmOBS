@@ -193,13 +193,6 @@ export function textoGravado(partes: ParteDoLead[]): string {
     .join("\n\n");
 }
 
-/** O `mediatype` da Evolution (`sendMedia`) de cada tipo; áudio vai por `sendWhatsAppAudio`. */
-export const MEDIATYPE_DA_EVOLUTION: Record<Exclude<TipoDeParte, "texto" | "audio">, "image" | "video" | "document"> = {
-  imagem: "image",
-  video: "video",
-  documento: "document",
-};
-
 /** O tipo do arquivo baixado confere com a parte? (o cron recusa o que não confere). */
 export function mimeConfere(tipo: Exclude<TipoDeParte, "texto">, mime: string | null | undefined): boolean {
   const m = (mime ?? "").toLowerCase().split(";")[0].trim();

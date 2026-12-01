@@ -1,5 +1,7 @@
 import "server-only";
+import type { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { erroDaRota } from "@/lib/rota";
 import type { Database } from "@/lib/database.types";
 import { acessoDaLinha } from "@/lib/acesso-do-agente";
 import { MAX_MIDIAS_DA_EMPRESA, TIPOS_DE_MIDIA, type MidiaDaTela, type TipoDeMidia } from "@/lib/midias";
@@ -50,6 +52,17 @@ export async function lerMidiasDaTela(db: Cliente, clientId: string): Promise<Mi
     .limit(MAX_MIDIAS_DA_EMPRESA);
   if (error) throw error;
   return (data ?? []).map(paraTela).filter((m): m is MidiaDaTela => m !== null);
+}
+
+/**
+ * A empresa já chegou ao máximo de mídias (`MAX_MIDIAS_DA_EMPRESA`)? A recusa pronta da rota
+ * (500 se a contagem falhou, 409 no teto), ou null para seguir. Usada pelas duas rotas de cadastro.
+ */
+export async function recusaDoTetoDeMidias(db: Cliente, clientId: string): Promise<NextResponse | null> {
+  const { count, error } = await db.from("agent_midias").select("id", { count: "exact", head: true }).eq("client_id", clientId);
+  if (error) return erroDaRota(500, "Não foi possível conferir as mídias.");
+  if ((count ?? 0) >= MAX_MIDIAS_DA_EMPRESA) return erroDaRota(409, `A empresa já tem ${MAX_MIDIAS_DA_EMPRESA} mídias, o máximo.`);
+  return null;
 }
 
 /** Uma mídia, relida depois de gravar (a resposta da rota). null se sumiu. */

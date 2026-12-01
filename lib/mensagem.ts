@@ -96,6 +96,12 @@ export function respostaDaIa(m: {
 }
 
 /**
+ * `respostaDaIa` como filtro do PostgREST (a contagem do teto, lib/agent-turn.ts): a linha
+ * com `bot_message` não vazio e este `.or()` no `message_type`. Mude junto com a regra acima.
+ */
+export const OR_DO_TIPO_DA_RESPOSTA_DA_IA = `message_type.is.null,message_type.not.in.(${MANUAL},${IMPORTADA},${LEMBRETE})`;
+
+/**
  * A linha carrega uma resposta de GENTE?
  *
  * São dois casos, e o segundo é o que faltava: o envio manual pelo CRM, e o

@@ -230,10 +230,14 @@ export function chaveSugerida(nome: string): string {
 }
 
 /** O arquivo escolhido cabe no tipo? null = sim; senão, a frase para a tela. */
+/** Os formatos aceitos de um tipo, para a tela ("JPG ou PNG"). */
+export function formatosAceitos(tipo: TipoDeMidia): string {
+  return Object.values(FORMATOS_DA_MIDIA[tipo]).map((e) => e.toUpperCase()).join(" ou ");
+}
+
 export function problemaDoArquivo(tipo: TipoDeMidia, mime: string, bytes: number): string | null {
   if (!FORMATOS_DA_MIDIA[tipo][mime]) {
-    const aceitos = Object.values(FORMATOS_DA_MIDIA[tipo]).map((e) => e.toUpperCase()).join(" ou ");
-    return `Esse arquivo não serve para ${ROTULO[tipo].toLowerCase()}: use ${aceitos}.`;
+    return `Esse arquivo não serve para ${ROTULO[tipo].toLowerCase()}: use ${formatosAceitos(tipo)}.`;
   }
   if (!(bytes > 0)) return "O arquivo está vazio.";
   if (bytes > MAX_BYTES_DA_MIDIA) return `O arquivo passa de ${ROTULO_MAX_DA_MIDIA}.`;

@@ -3,7 +3,7 @@ import { erroDaRota, lerCorpo } from "@/lib/rota";
 import { corpoDoAcesso } from "@/lib/agent-schemas";
 import { sessaoDoDonoDoProduto } from "@/lib/agentes-servidor";
 import { createServiceClient } from "@/lib/supabase/service";
-import { RESPOSTA_DO_ACESSO } from "@/lib/acesso-do-agente";
+import { fraseDoAcesso } from "@/lib/acesso-do-agente";
 
 // QUEM PODE USAR um documento da base ou uma mídia do agente (01/12/2026, plano
 // docs/plano-agentes-por-campanha.md, seção 4.2; regra em lib/acesso-do-agente.ts):
@@ -27,7 +27,7 @@ export async function PUT(req: NextRequest, ctx: RouteContext<"/api/clients/[id]
   });
   if (error) return erroDaRota(500, "Não foi possível gravar quem pode usar.");
   if (resp !== "ok") {
-    const frase = resp && resp in RESPOSTA_DO_ACESSO ? RESPOSTA_DO_ACESSO[resp as keyof typeof RESPOSTA_DO_ACESSO] : "Não foi possível gravar quem pode usar.";
+    const frase = fraseDoAcesso(resp) ?? "Não foi possível gravar quem pode usar.";
     return erroDaRota(resp === "nao_encontrado" ? 404 : 400, frase, resp ?? undefined);
   }
   return NextResponse.json({ ok: true, acesso: acesso.todos ? { todos: true, agentes: [] } : { todos: false, agentes: [...new Set(acesso.agentes)] } });
