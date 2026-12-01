@@ -1143,6 +1143,8 @@ test.describe("Rascunho com sequência", () => {
   test("problemasParaIniciar confere a sequência por variante, com as frases do editor", () => {
     expect(problemasParaIniciar({ ...base, partes: [texto(0, 0, "Oi, {empresa}")] })).toEqual([]);
     expect(problemasParaIniciar({ ...base, partes: [texto(0, 0, "Oi")] })).toContain("Variante A: Falta {empresa} em algum texto");
+    // Um campo da lista personaliza tanto quanto {empresa} (a sequência aprovada em 27/11/2026 usa {destaque}).
+    expect(problemasParaIniciar({ ...base, partes: [texto(0, 0, "Oi! {destaque}")], camposDaLista: ["destaque"] })).toEqual([]);
     expect(
       problemasParaIniciar({ ...base, partes: [texto(0, 0, "Oi, {empresa}"), { tipo: "documento", variante: 1, ordem: 0, origem: "link", link: "" }] }),
     ).toContain("Variante B: Falta {empresa} em algum texto");

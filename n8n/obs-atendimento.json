@@ -2426,6 +2426,30 @@
               },
               "renameOutput": true,
               "outputKey": "image"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "mi3",
+                    "leftValue": "={{ $('Atendente').item.json.midia.tipo }}",
+                    "rightValue": "document",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "document"
             }
           ]
         },
@@ -2545,6 +2569,37 @@
           ]
         }
       }
+    },
+    {
+      "id": "midia-ia-documento",
+      "name": "Envia documento da IA",
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [
+        8204,
+        668
+      ],
+      "parameters": {
+        "resource": "messages-api",
+        "operation": "send-document",
+        "instanceName": "={{ $('Dados').item.json.instance }}",
+        "remoteJid": "={{ $('Dados').item.json.Telefone }}",
+        "media": "={{ $('Atendente').item.json.midia.url }}",
+        "mimetype": "={{ $('Atendente').item.json.midia.mime }}",
+        "caption": "={{ $('Atendente').item.json.midia.legenda }}",
+        "fileName": "={{ $('Atendente').item.json.midia.nomeArquivo }}",
+        "options_message": {
+          "delay": 1500,
+          "linkPreview": false
+        }
+      },
+      "credentials": {
+        "evolutionApi": {
+          "id": "NhrloDUqGVTkh9Xq",
+          "name": "Evo Global"
+        }
+      },
+      "onError": "continueErrorOutput"
     }
   ],
   "connections": {
@@ -3429,6 +3484,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Envia documento da IA",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -3470,6 +3532,24 @@
     },
     "Salva mídia da IA": {
       "main": [
+        [
+          {
+            "node": "Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envia documento da IA": {
+      "main": [
+        [
+          {
+            "node": "Salva mídia da IA",
+            "type": "main",
+            "index": 0
+          }
+        ],
         [
           {
             "node": "Action",

@@ -109,8 +109,11 @@ export function problemasDaSequencia(partes: ParteDaSequencia[], camposDaLista: 
   const p: string[] = [];
   const textos = partes.filter((x) => x.tipo === "texto");
   if (textos.some((x) => !x.texto?.trim())) p.push("Há uma mensagem de texto vazia");
-  // A mesma regra da mensagem única: sem o nome da empresa parece disparo.
-  if (!textos.some((x) => x.texto?.includes(CAMPO_EMPRESA))) p.push("Falta {empresa} em algum texto");
+  // A mesma regra da mensagem única: sem nada do lead parece disparo. Um campo da lista num
+  // texto também personaliza (a frase do lead já vem pronta na planilha, D1a; a sequência
+  // aprovada no canvas de 27/11/2026 traz {destaque} e nenhum {empresa} nos textos).
+  const personaliza = (t: string | null | undefined) => !!t && (t.includes(CAMPO_EMPRESA) || camposDaSequencia([{ tipo: "texto", texto: t }]).length > 0);
+  if (!textos.some((x) => personaliza(x.texto))) p.push("Falta {empresa} em algum texto");
   for (const x of partes) {
     if (x.tipo === "texto") continue;
     if (x.origem === "link" && !x.link?.trim()) p.push("Há um arquivo sem link");
