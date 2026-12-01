@@ -6,6 +6,7 @@ import type { KnowledgeDoc } from "@/lib/crm";
 import ListaDeAgentes from "@/components/agente/ListaDeAgentes";
 import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
 import type { AgenteDaLista } from "@/lib/agentes";
+import type { MidiaDaTela } from "@/lib/midias";
 
 // Vários agentes (27/11/2026): `?agentes=lista` mostra a lista de /agente das empresas do
 // dono do produto; `?agentes=extra` o formulário de um agente extra (sem conexão e avisos,
@@ -14,6 +15,46 @@ const AGENTES: AgenteDaLista[] = [
   { id: "a-padrao", nome: "Tony", padrao: true, ativo: true, podeAgendar: null, publicadoEm: "2026-11-24T17:12:00.000Z", campanhas: [], criadoEm: "2026-10-17T12:00:00.000Z" },
   { id: "a-chale", nome: "Site para chalé", padrao: false, ativo: true, podeAgendar: false, publicadoEm: "2026-11-27T19:40:00.000Z", campanhas: ["Chalés do Caparaó (rodando)"], criadoEm: "2026-11-27T12:00:00.000Z" },
   { id: "a-reativa", nome: "Reativação", padrao: false, ativo: false, podeAgendar: true, publicadoEm: null, campanhas: [], criadoEm: "2026-11-27T13:00:00.000Z" },
+];
+
+// Documentos e mídias por agente (01/12/2026): `?acesso=1` mostra "quem pode usar" em cada
+// documento e o bloco "Mídias para enviar" (só nas empresas do dono do produto); `&midias=0`
+// sem nenhuma mídia. Funciona no guiado, no avançado e no extra.
+const AGENTES_PARA_ESCOLHER = AGENTES.map((a) => ({ id: a.id, nome: a.nome, padrao: a.padrao }));
+const MIDIAS: MidiaDaTela[] = [
+  {
+    id: 1,
+    chave: "video_como_funciona",
+    tipo: "video",
+    nomeArquivo: "",
+    descricao: "Vídeo de 1 minuto mostrando o agente atendendo no WhatsApp.",
+    quandoEnviar: "Quando perguntarem como funciona.",
+    legenda: "",
+    ativo: true,
+    acesso: { todos: false, agentes: ["a-padrao"] },
+  },
+  {
+    id: 2,
+    chave: "planos_e_valores",
+    tipo: "document",
+    nomeArquivo: "Planos e valores.pdf",
+    descricao: "PDF com os três planos de site para chalés e o valor de cada um.",
+    quandoEnviar: "Quando a pessoa perguntar os planos ou quanto custa.",
+    legenda: "Os planos do site para o seu chalé.",
+    ativo: true,
+    acesso: { todos: false, agentes: ["a-chale"] },
+  },
+  {
+    id: 3,
+    chave: "foto_fachada",
+    tipo: "image",
+    nomeArquivo: "",
+    descricao: "Foto da fachada da loja.",
+    quandoEnviar: "Quando pedirem o endereço ou como chegar.",
+    legenda: "",
+    ativo: false,
+    acesso: { todos: true },
+  },
 ];
 
 // Preview de design do construtor do agente (dev-only, liberado pelo proxy).
@@ -104,14 +145,18 @@ export default async function DesignAgentePage({
   searchParams,
 }: {
   // Next 16: os parâmetros de busca chegam como Promise.
-  searchParams: Promise<{ estado?: string; modo?: string; regras?: string; agentes?: string }>;
+  searchParams: Promise<{ estado?: string; modo?: string; regras?: string; agentes?: string; acesso?: string; midias?: string }>;
 }) {
   // `?estado=montagem` mostra a tela para quem AINDA NÃO publicou. Esse estado
   // ficou raro depois que a montagem virou rota própria (só chega aqui quem
   // digita `/agente` antes de ativar, tipicamente para entrar no modo avançado),
   // mas é justamente por ser raro que ele precisa de preview: é o único lugar
   // onde o rodapé promete o contrário do de sempre.
-  const { estado, modo, regras, agentes } = await searchParams;
+  const { estado, modo, regras, agentes, acesso, midias } = await searchParams;
+  const comAcesso = acesso === "1";
+  const docs: KnowledgeDoc[] = comAcesso
+    ? DOCS.map((d) => (d.id === "d1" ? { ...d, acesso: { todos: false, agentes: ["a-chale"] } } : { ...d, acesso: { todos: true } }))
+    : DOCS;
   if (agentes === "lista") {
     return (
       <div className="flex h-dvh flex-col bg-canvas md:flex-row md:gap-3 md:p-3">
@@ -141,7 +186,7 @@ export default async function DesignAgentePage({
       >
         <AgentConfigForm
           clientId="preview"
-          key={`${modo}-${regras}-${agentes}`}
+          key={`${modo}-${regras}-${agentes}-${acesso}-${midias}`}
           initialMode={avancado ? "avancado" : "guiado"}
           initialConfig={MOCK}
           initialPersona={avancado ? PROMPT_AVANCADO : null}
@@ -149,7 +194,7 @@ export default async function DesignAgentePage({
           hasManualPersona={false}
           initialNotifyJid="120363000000000001@g.us"
           stageNames={{ aguardando_humano: "Aguardando atendimento" }}
-          knowledgeDocs={DOCS}
+          knowledgeDocs={docs}
           knowledgeKeyConfigured
           agentEnabled={jaPublicou}
           // Por padrão, o modo EDIÇÃO (agente já no ar), que é o estado da maior
@@ -162,6 +207,7 @@ export default async function DesignAgentePage({
           preview
           agente={extra ? { id: "a-chale", nome: "Site para chalé", ativo: true, podeAgendar: false } : undefined}
           lista={extra ? { nome: "Site para chalé", outros: [AGENTES[0], AGENTES[2]] } : undefined}
+          acessoPorAgente={comAcesso ? { agentes: AGENTES_PARA_ESCOLHER, midias: midias === "0" ? [] : MIDIAS } : undefined}
         />
       </Card>
     </div>

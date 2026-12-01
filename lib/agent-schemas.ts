@@ -122,6 +122,11 @@ export const corpoDaBancada = corpoJson(
     hours: campo<unknown>(),
     /** Agenda ligada de teste (`{ config, servicos }`), para a suíte paga. Sempre dryRun. */
     agendaTeste: campo<{ config?: unknown; servicos?: unknown }>(),
+    /**
+     * Agenda DESLIGADA no teste (01/12/2026), qualquer que seja a do tenant: as suítes pagas
+     * que supõem empresa sem agenda não dependem do banco. Sempre dryRun; ganha de `agendaTeste`.
+     */
+    semAgenda: campo<boolean>(),
   },
   SEM_JSON,
 );
@@ -133,3 +138,55 @@ export const corpoDaBancada = corpoJson(
 export const formularioDoAudio = z.object({
   audio: z.unknown().refine((v): v is File => v instanceof File && v.size > 0, "áudio vazio"),
 });
+
+const TIPO_DA_MIDIA = z.enum(["video", "image", "document"], { error: "Tipo de mídia inválido." });
+const QUEM_PODE_USAR = z.object({
+  todos: z.boolean({ error: "Escolha quem pode usar." }),
+  agentes: z.array(z.uuid({ error: "Agente inválido." })).max(50).default([]),
+});
+
+/** `POST /api/clients/[id]/midias/upload-url`: tipo, formato e tamanho (conferidos por `problemaDoArquivo`). */
+export const corpoDoEnvioDeMidia = corpoJson(
+  { tipo: TIPO_DA_MIDIA, mime: z.string({ error: "Formato inválido." }).max(100), size: z.number({ error: "Tamanho inválido." }) },
+  SEM_JSON,
+);
+
+/** `POST /api/clients/[id]/midias`: a mídia nova, depois do arquivo no bucket. Textos conferidos por `problemaDaMidia`. */
+export const corpoDaMidiaNova = corpoJson(
+  {
+    tipo: TIPO_DA_MIDIA,
+    path: z.string({ error: "Arquivo inválido." }).max(300),
+    mime: z.string({ error: "Formato inválido." }).max(100),
+    chave: z.string({ error: "Chave inválida." }).max(80),
+    descricao: z.string({ error: "Descrição inválida." }).max(2000),
+    quandoEnviar: z.string({ error: "Quando enviar inválido." }).max(2000),
+    legenda: z.string().max(2000).default(""),
+    nomeArquivo: z.string().max(300).default(""),
+    ativo: z.boolean().default(true),
+    acesso: QUEM_PODE_USAR.default({ todos: true, agentes: [] }),
+  },
+  SEM_JSON,
+);
+
+/** `PATCH /api/clients/[id]/midias`: os textos e a chave de uma mídia (o arquivo e a chave não mudam). */
+export const corpoDaMudancaDaMidia = corpoJson(
+  {
+    id: z.number({ error: "Mídia inválida." }).int().positive(),
+    descricao: z.string({ error: "Descrição inválida." }).max(2000),
+    quandoEnviar: z.string({ error: "Quando enviar inválido." }).max(2000),
+    legenda: z.string().max(2000).default(""),
+    nomeArquivo: z.string().max(300).default(""),
+    ativo: z.boolean({ error: "Ativo inválido." }),
+  },
+  SEM_JSON,
+);
+
+/** `PUT /api/clients/[id]/acesso`: quem pode usar um documento ou uma mídia (`definir_acesso_por_agente`). */
+export const corpoDoAcesso = corpoJson(
+  {
+    tipo: z.enum(["documento", "midia"], { error: "Item inválido." }),
+    id: z.string({ error: "Item inválido." }).min(1).max(60),
+    acesso: QUEM_PODE_USAR,
+  },
+  SEM_JSON,
+);

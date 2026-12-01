@@ -16,6 +16,7 @@ import Link from "next/link";
 import AgentHoursEditor from "@/components/AgentHoursEditor";
 import AgentBulletList from "@/components/AgentBulletList";
 import KnowledgeManager from "@/components/KnowledgeManager";
+import type { AgenteParaEscolher } from "@/components/agente/QuemPodeUsar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -341,6 +342,7 @@ export function CamposOQueSabe({
   knowledgeDocs,
   knowledgeKeyConfigured,
   preview = false,
+  agentes,
 }: Omit<CamposComuns, "fields"> & {
   /** Persona compilada, só para medir o risco de ficar fora do cache. */
   personaPreview: string;
@@ -348,6 +350,8 @@ export function CamposOQueSabe({
   knowledgeDocs: KnowledgeDoc[];
   knowledgeKeyConfigured: boolean;
   preview?: boolean;
+  /** Os agentes da empresa (só nas empresas do dono do produto): cada documento diz quem pode usar. */
+  agentes?: readonly AgenteParaEscolher[];
 }) {
   // Persona curta demais para o cache de prompt da OpenAI pegar. Interessa ao
   // dono porque é custo: a persona vai inteira em TODA mensagem, e sem cache
@@ -369,6 +373,7 @@ export function CamposOQueSabe({
         keyConfigured={knowledgeKeyConfigured}
         apresentacao="bloco"
         preview={preview}
+        agentes={agentes}
       />
     </SubBloco>
   );

@@ -10,7 +10,7 @@ import { buscarTrechos, quantosTrechos, ragEmMemoriaAtivo } from "./rag-em-memor
 // do consumo de IA do mês não acontecem.
 
 const ESCRITAS = new Set(["insert", "update", "upsert", "delete"]);
-const RPC_DE_LEITURA = new Set(["match_knowledge_chunks"]);
+const RPC_DE_LEITURA = new Set(["match_knowledge_chunks", "match_knowledge_chunks_do_agente"]);
 
 /** O que foi barrado nesta execução, para o relatório. */
 export const escritasBarradas: string[] = [];
@@ -42,6 +42,8 @@ export function createServiceClient() {
         return (tabela: string) => {
           // `--documentos`: a contagem de trechos vem da base em memória, nunca da gravada.
           if (tabela === "knowledge_chunks" && ragEmMemoriaAtivo()) return resposta({ data: null, count: quantosTrechos() });
+          // A base em memória vale para todos os agentes: nenhum documento restrito (lib/acesso-do-agente.ts).
+          if (tabela === "knowledge_documents" && ragEmMemoriaAtivo()) return resposta({ data: null, count: 0 });
           const consulta = alvo.from(tabela as never);
           return new Proxy(consulta, {
             get(q, metodo, r) {

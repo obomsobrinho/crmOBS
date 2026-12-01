@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/sheet";
 import { CabecalhoBloco, ConfirmModal, MOLDURA_LISTA } from "@/components/agente/ui";
 import { cn } from "@/lib/utils";
+import QuemPodeUsar, { type AgenteParaEscolher } from "@/components/agente/QuemPodeUsar";
 
 const ACCEPT = ".pdf,.docx,.xlsx,.csv,.txt,.md";
 
@@ -45,6 +46,7 @@ export default function KnowledgeManager({
   keyConfigured,
   apresentacao = "pagina",
   preview = false,
+  agentes,
 }: {
   clientId: string;
   initialDocs: KnowledgeDoc[];
@@ -61,6 +63,11 @@ export default function KnowledgeManager({
    */
   apresentacao?: "pagina" | "bloco";
   preview?: boolean;
+  /**
+   * Os agentes da empresa (01/12/2026, só nas empresas do dono do produto): cada documento
+   * mostra e muda quem pode usar ("Todos os agentes" ou "Só estes"). Ausente = nada muda.
+   */
+  agentes?: readonly AgenteParaEscolher[];
 }) {
   const supabase = createClient();
   const [docs, setDocs] = useState<KnowledgeDoc[]>(initialDocs);
@@ -261,6 +268,18 @@ export default function KnowledgeManager({
             <StatusPill doc={doc} />
             {doc.byteSize ? <span>{formatBytes(doc.byteSize)}</span> : null}
           </div>
+          {agentes && (
+            <QuemPodeUsar
+              clientId={clientId}
+              tipo="documento"
+              itemId={doc.id}
+              itemNome={doc.title}
+              valor={doc.acesso ?? { todos: true }}
+              onValor={(acesso) => updateDoc(doc.id, { acesso })}
+              agentes={agentes}
+              preview={preview}
+            />
+          )}
         </div>
         <Button
           variant="danger-ghost"

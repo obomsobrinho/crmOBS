@@ -1,6 +1,7 @@
 import "server-only";
 import type { NextResponse } from "next/server";
-import { erroDaRota } from "@/lib/rota";
+import { erroDaRota, sessaoDaRota } from "@/lib/rota";
+import type { MyClient } from "@/lib/auth";
 import { ehAdminPeloAmbiente } from "@/lib/admin-acesso";
 import type { createServiceClient } from "@/lib/supabase/service";
 import { ROTULO_DA_CAMPANHA, type SituacaoDaCampanha } from "@/features/campanhas/regras";
@@ -79,4 +80,20 @@ export async function agenteExtraDaRota(
   if (!ag) return { erro: erroDaRota(404, "Esse agente não existe nesta empresa.") };
   if (ag.arquivado_em) return { erro: erroDaRota(409, "Esse agente está arquivado.") };
   return { extraId: ag.padrao ? null : ag.id };
+}
+
+/**
+ * A sessão das rotas de vários agentes (27/11/2026) e de quem pode usar cada documento e
+ * mídia (01/12/2026): dono da conta, conta ativa e sessão revalidada para escrever, e só
+ * empresas do dono do produto (`ADMIN_USER_IDS`, D5). Para qualquer outro a rota não existe
+ * (404), checado aqui no servidor em cada rota.
+ */
+export async function sessaoDoDonoDoProduto(
+  id: string,
+  o: { escreve: boolean; frase: string }
+): Promise<{ mine: MyClient } | { erro: NextResponse }> {
+  const r = await sessaoDaRota({ id, dono: o.frase, ativa: o.escreve, revalidar: o.escreve });
+  if ("erro" in r) return r;
+  if (!ehAdminPeloAmbiente(r.mine.userId)) return { erro: erroDaRota(404, "não encontrado") };
+  return r;
 }

@@ -29,7 +29,11 @@ import {
   CamposQuemAtende,
   SeletorDePreset,
 } from "./agente/campos";
-import { AvisoCache, Banner, ConfirmModal } from "./agente/ui";
+import { AvisoCache, Banner, ConfirmModal, SubBloco } from "./agente/ui";
+import KnowledgeManager from "./KnowledgeManager";
+import MidiasDoAgente from "./agente/MidiasDoAgente";
+import type { AgenteParaEscolher } from "./agente/QuemPodeUsar";
+import type { MidiaDaTela } from "@/lib/midias";
 import RegrasSalvas from "./agente/RegrasSalvas";
 import { useAgentConfig, type Mode } from "./agente/useAgentConfig";
 import { Aviso } from "@/components/ui/aviso";
@@ -114,6 +118,7 @@ export default function AgentConfigForm({
   preview = false,
   agente,
   lista,
+  acessoPorAgente,
 }: {
   clientId: string;
   initialMode: Mode;
@@ -158,6 +163,12 @@ export default function AgentConfigForm({
    * nome do agente, voltar leva à lista e as regras podem ser copiadas para os outros.
    */
   lista?: { nome: string; outros: { id: string; nome: string; padrao: boolean }[] };
+  /**
+   * DOCUMENTOS E MÍDIAS POR AGENTE (01/12/2026, só nas empresas do dono do produto, decidido
+   * no servidor): os agentes da empresa (cada documento e mídia diz quem pode usar) e as
+   * mídias cadastradas (o cadastro pela tela). Ausente = a tela de sempre.
+   */
+  acessoPorAgente?: { agentes: AgenteParaEscolher[]; midias: MidiaDaTela[] };
 }) {
   const form = useAgentConfig({
     agenteId: agente?.id,
@@ -444,6 +455,7 @@ export default function AgentConfigForm({
               knowledgeDocs={knowledgeDocs}
               knowledgeKeyConfigured={knowledgeKeyConfigured}
               preview={preview}
+              agentes={acessoPorAgente?.agentes}
             />
           </TabsContent>
 
@@ -471,6 +483,11 @@ export default function AgentConfigForm({
               agenteId={agente?.id}
               outrosAgentes={lista?.outros}
             />
+            {acessoPorAgente && (
+              <SubBloco>
+                <MidiasDoAgente clientId={clientId} inicial={acessoPorAgente.midias} agentes={acessoPorAgente.agentes} preview={preview} />
+              </SubBloco>
+            )}
           </TabsContent>
         </Tabs>
       ) : (
@@ -515,6 +532,26 @@ export default function AgentConfigForm({
               Escrever mais contexto no prompt deixa o agente melhor e mais
               barato ao mesmo tempo.
             </AvisoCache>
+          )}
+
+          {/* Documentos e mídias por agente (01/12/2026): no avançado das empresas do dono do
+              produto os dois blocos ficam aqui, já que não há a aba "O que ele sabe". */}
+          {acessoPorAgente && (
+            <>
+              <SubBloco>
+                <KnowledgeManager
+                  clientId={clientId}
+                  initialDocs={knowledgeDocs}
+                  keyConfigured={knowledgeKeyConfigured}
+                  apresentacao="bloco"
+                  preview={preview}
+                  agentes={acessoPorAgente.agentes}
+                />
+              </SubBloco>
+              <SubBloco>
+                <MidiasDoAgente clientId={clientId} inicial={acessoPorAgente.midias} agentes={acessoPorAgente.agentes} preview={preview} />
+              </SubBloco>
+            </>
           )}
 
           {/* No avançado não existe outra lista de regras: as salvas pelo time

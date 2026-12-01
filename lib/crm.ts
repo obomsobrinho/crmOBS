@@ -3,6 +3,7 @@
 // RLS por tenant (não passa pelo n8n).
 import type { Json } from "./database.types";
 import { ROTULO_CHAVES, fillDoRotulo } from "./rotulos";
+import type { QuemPodeUsar } from "./acesso-do-agente";
 
 export interface Tag {
   id: number;
@@ -83,6 +84,8 @@ export interface KnowledgeDoc {
   byteSize: number | null;
   error: string | null;
   createdAt: string;
+  /** Quem pode usar (01/12/2026, lib/acesso-do-agente.ts); ausente fora das empresas do dono do produto. */
+  acesso?: QuemPodeUsar;
 }
 
 export function formatBytes(n: number | null): string {

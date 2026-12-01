@@ -32,6 +32,12 @@ paths:
   - "lib/custo-ia.ts"
   - "lib/consumo-ia.ts"
   - "components/BannerLimiteIa.tsx"
+  - "lib/acesso-do-agente.ts"
+  - "lib/midias*.ts"
+  - "app/api/clients/**/midias/**"
+  - "app/api/clients/**/acesso/**"
+  - "components/agente/MidiasDoAgente.tsx"
+  - "components/agente/QuemPodeUsar.tsx"
 ---
 # Agent, prompt, handoff, notices
 
@@ -57,6 +63,7 @@ paths:
 - The first person reply to a campaign send (no message of ours after the send, `ehPrimeiraRespostaAoEnvio`) sends the "Lead da campanha respondeu" notice (`textoDoAvisoDeLeadDaCampanha`, `lib/avisos.ts`) to the sending company's `notify_group_jid`, once per lead and send, from `processTurn` via `after()` only (`avisarLeadDaCampanha`; never `dryRun`, never DDD 00, `diagnostics.avisoLeadDaCampanha`). The AI keeps attending.  (why: docs/adr/2026-11-24-campaign-origin-embed-and-first-reply-window.md)
 - Signal (b) of the lock covers numbered menus, menus of 3 or more emoji or bullet lines, and the automation phrases of `PALAVRAS_DE_AUTOMACAO` (including WhatsApp Business greetings and away messages); a new phrase is added only from a real reply that passed, with its case in `e2e/resposta-automatica.design.spec.ts`. One away phrase alone stays one signal (owner, 11/11/2026).  (why: docs/adr/2026-11-11-campaign-lock-phrases-clean-names-and-sent-text.md)
 - Agent media (video/image) come ONLY from the tenant's `agent_midias` catalog, through `lib/midias.ts`: the model picks by the written `descricao`/`quando_enviar` (never the file), the `midia` field exists in the schema only with available keys (enum), and `escolherMidia` enforces catalog, once per conversation (`midia_ia` rows), no media on guardrail block or retomada. n8n sends it after the text and records `message_type = 'midia_ia'` without `bot_message` (never an AI reply in metrics); the history shows it through `marcaDeMidiaEnviada`. Never let the model write a URL or a path.  (why: docs/adr/2026-11-04-agent-sends-registered-media.md)
+- Who can use a knowledge document or an agent media is decided ONLY by `liberadoParaOAgente` (`lib/acesso-do-agente.ts`; `todos_os_agentes` true = everyone, false = only the link tables; the default agent is `agenteId = null` and respects it). The turn calls the old `match_knowledge_chunks` when the company has no restricted document and `match_knowledge_chunks_do_agente` (same rule in SQL, keep equal) otherwise; a failed restricted count means no knowledge, never a leak; `lerMidias` filters the embedded link. One write per choice (`definir_acesso_por_agente`, `PUT /api/clients/[id]/acesso`); media are registered by signed upload (`.../midias/upload-url`, then `POST .../midias`), never deleted, at most `MAX_MIDIAS_DA_EMPRESA`; screens and routes only in owner companies (`sessaoDoDonoDoProduto`).  (why: docs/adr/2026-12-01-documents-and-media-per-agent.md)
 - Save is publish: every `PUT /agent-config` writes an `agent_publications` row (append-only record, not source of truth). Restoring loads the version into the form; it does not write.  (why: docs/adr/2026-08-22-save-is-publish-agent-publications.md)
 - Prove AI safety against the real brain in `dryRun`; a guardrail rule counts as proven only once seen firing (use a sabotaged persona). Every manipulation attempt (prank, impersonating the owner, extracting data) must open a handoff (`pausar`).  (why: docs/adr/2026-08-28-ai-security-proven-with-real-brain.md, docs/adr/2026-09-11-ia-suite-paid-and-opt-in.md)
 - Never state a thing as certain while it is unproven (real audio transcription was never proven with a real voice).

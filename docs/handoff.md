@@ -39,6 +39,13 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 01/12/2026 (tarde): DOCUMENTOS E MÍDIAS POR AGENTE, CADASTRO DE MÍDIA, TESTES DO DIA 1 (branch `claude/midias-por-agente`)
+- Migração `20261201182118_acesso_por_agente` APLICADA às 15h21 com o OK do dono (só acrescenta; nada mudou no atendimento): `todos_os_agentes` em `knowledge_documents` e `agent_midias`, tabelas `knowledge_documento_agentes` e `agent_midia_agentes`, `match_knowledge_chunks_do_agente` (nova; a antiga intacta) e `definir_acesso_por_agente`. Regra em `lib/acesso-do-agente.ts`; ADR `2026-12-01-documents-and-media-per-agent`.
+- Tela (empresas do dono do produto): "Quem pode usar" em cada documento e mídia, bloco "Mídias para enviar" com cadastro por URL assinada (aba "O que ele pode fazer" no guiado; no avançado, documentos e mídias aparecem abaixo do prompt). Prévia `/design/agente?acesso=1`.
+- Provas: Tony idêntico (md5 de sempre), consultas reais (embed e busca nova com os mesmos 5 trechos da antiga), EXPLAIN ANALYZE 1,5 ms antiga contra 3,8 ms nova (11 trechos), `e2e/midias-do-agente.serial.spec.ts` contra o banco (limpa o que cria).
+- Testes do dia 1: os 6 da central usam relógio fixo na prévia (`&agora=`); `horarios.ia` manda `semAgenda: true` (a bancada desliga a agenda só no dryRun), sem rodar a suíte paga ainda.
+- O gerador de tipos do Supabase passou a escrever `NonNullable<Json>` em jsonb not null: `app/api/billing/webhook/route.ts` ajustado só no tipo.
+
 ### 01/12/2026 (dia): NO AR (merge `1965f4e`, deploy às 11h40): VÁRIOS AGENTES, CAMPANHA COM SEQUÊNCIA, AGENTE SÓLIDO
 - Juntos na main: entregas 1 a 4 de `docs/plano-agentes-por-campanha.md` e o agente sólido. Decisões do dono no dia: robô em campanha recebe UM pedido de uma pessoa (a IA escreve, nunca "não entendi") e depois silêncio; pessoa depois é atendida e avisa o dono (`docs/adr/2026-12-01-bot-in-campaign-ask-for-a-person-once.md`); guardrail que quebra segura a resposta; teto 30 respostas/hora por conversa; falhas do turno só no resumo diário das 8h (`/api/falhas/resumo`); lead de campanha com três estados: sem resposta, Robô, Respondeu (passadas recalculadas por `scripts/recalcular-robos.mjs`: 20 viraram Robô).
 - Verificação antes do deploy: tipos, lint, 57 unitários, build, orçamento 30/30, sem login 1.106 (as 6 falhas da central no dia 1 do mês), com login só as áreas mexidas (59, 1 instável: jornada 1), `test:e2e:ia` 32 com 5 falhas: 4 de "sem agenda" porque a agenda da OBS está LIGADA no banco (os testes supõem desligada; não é do código) e 1 instável (feriado, passou 4 de 4 de novo). Depois do deploy: `test:e2e:n8n` 11 + o grupo de campanha atualizado (4 de 4), nenhum nó da Evolution para 5500.

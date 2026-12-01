@@ -12,6 +12,9 @@ import { ehAdminPeloAmbiente, ehUuid } from "@/lib/admin-acesso";
 import { createServiceClient } from "@/lib/supabase/service";
 import { paginaDeAgentes } from "@/lib/agentes-servidor";
 import ListaDeAgentes from "@/components/agente/ListaDeAgentes";
+import { acessoDaLinha } from "@/lib/acesso-do-agente";
+import { lerMidiasDaTela } from "@/lib/midias-servidor";
+import type { MidiaDaTela } from "@/lib/midias";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +50,8 @@ export default async function AgentePage({ searchParams }: { searchParams: Promi
   // lê a linha dele. Id que não é desta empresa, arquivado ou malformado volta à lista.
   let extra: { id: string; nome: string; ativo: boolean; pode_agendar: boolean; persona: string | null; agent_config: unknown; prompt_mode: string | null; regras_salvas: unknown } | null = null;
   let lista: { nome: string; outros: { id: string; nome: string; padrao: boolean }[] } | undefined;
+  // Os agentes da empresa para "quem pode usar" cada documento e mídia (01/12/2026).
+  let agentesDaEmpresa: { id: string; nome: string; padrao: boolean }[] | undefined;
   if (comLista && agenteId) {
     if (!ehUuid(agenteId)) redirect("/agente");
     const { data: todos } = await supabase
@@ -59,6 +64,7 @@ export default async function AgentePage({ searchParams }: { searchParams: Promi
     const aberto = (todos ?? []).find((a) => a.id === agenteId);
     if (!aberto) redirect("/agente");
     lista = { nome: aberto.nome, outros: (todos ?? []).filter((a) => a.id !== agenteId) };
+    agentesDaEmpresa = [...(todos ?? [])].sort((x, y) => Number(y.padrao) - Number(x.padrao));
     if (!aberto.padrao) {
       const { data: linha } = await supabase
         .from("agentes")
@@ -79,7 +85,9 @@ export default async function AgentePage({ searchParams }: { searchParams: Promi
   // "detalhes do negócio" e os trechos da base na MESMA frase, como o que o
   // agente pode afirmar. Só o menu é que separava. Mesmo select da tela
   // /conhecimento, que segue existindo como rota (fora do menu).
-  const [{ data }, { data: stages }, { data: docsRows }] = await Promise.all([
+  // As mídias do agente (cadastro pela tela, 01/12/2026) só nas empresas do dono do produto,
+  // na MESMA leva de leituras (em paralelo, nunca em série).
+  const [{ data }, { data: stages }, { data: docsRows }, midias] = await Promise.all([
     supabase
       .from("clients")
       .select(
@@ -90,9 +98,10 @@ export default async function AgentePage({ searchParams }: { searchParams: Promi
     supabase.from("pipeline_stages").select("key, name").eq("client_id", client!.id),
     supabase
       .from("knowledge_documents")
-      .select("id, title, status, chunk_count, byte_size, error, created_at")
+      .select("id, title, status, chunk_count, byte_size, error, created_at, todos_os_agentes, knowledge_documento_agentes(agente_id)")
       .eq("client_id", client!.id)
       .order("created_at", { ascending: false }),
+    agentesDaEmpresa ? lerMidiasDaTela(supabase, client!.id) : Promise.resolve<MidiaDaTela[]>([]),
   ]);
 
   const docs: KnowledgeDoc[] = (docsRows ?? []).map((d) => ({
@@ -103,6 +112,7 @@ export default async function AgentePage({ searchParams }: { searchParams: Promi
     byteSize: d.byte_size,
     error: d.error,
     createdAt: d.created_at,
+    acesso: acessoDaLinha(d.todos_os_agentes, d.knowledge_documento_agentes),
   }));
 
   const stageNames: Record<string, string> = {};
@@ -150,6 +160,7 @@ export default async function AgentePage({ searchParams }: { searchParams: Promi
         prefillCompanyName={initialConfig ? null : client?.name}
         agente={extra ? { id: extra.id, nome: extra.nome, ativo: extra.ativo, podeAgendar: extra.pode_agendar } : undefined}
         lista={lista}
+        acessoPorAgente={agentesDaEmpresa ? { agentes: agentesDaEmpresa, midias } : undefined}
         hasManualPersona={hasManualPersona}
         initialNotifyJid={notifyGroup}
         stageNames={stageNames}

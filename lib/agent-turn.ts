@@ -101,10 +101,12 @@ import {
   chavesParaOModelo,
   escolherMidia,
   marcaDeMidiaEnviada,
+  MAX_MIDIAS_DA_EMPRESA,
   midiasDisponiveis,
   type MidiaDoCatalogo,
   type MidiaDoTurno,
 } from "@/lib/midias";
+import { liberadoParaOAgente, liberadosDaLigacao } from "@/lib/acesso-do-agente";
 import { ehMidiaDaIa, MIDIA_DA_IA } from "@/lib/mensagem";
 import { envDoServidor } from "@/lib/env";
 import { chegouAoTeto, JANELA_DO_TETO_MS, resumoDoTeto, TETO_DE_RESPOSTAS_POR_HORA } from "@/lib/teto-de-respostas";
@@ -191,6 +193,11 @@ export interface ProcessTurnParams {
    * ocupados do tenant de verdade e não grava nada (dryRun).
    */
   agendaOverride?: { config: AgendaConfig; servicos: ServicoDaAgenda[] };
+  /**
+   * Agenda DESLIGADA, SÓ em `dryRun` (01/12/2026): as suítes pagas que supõem empresa sem
+   * agenda (`e2e/horarios.ia.spec.ts`) não dependem da agenda gravada no tenant.
+   */
+  semAgenda?: boolean;
   /**
    * TURNO DE RETOMADA (27/09/2026, pedido do dono): o time orientou um pedido
    * de ajuda e a IA responde NA HORA, sem esperar o cliente escrever de novo.
@@ -511,7 +518,7 @@ export async function processTurn(
   const midiasP =
     dryRun && params.catalogoOverride
       ? Promise.resolve({ catalogo: catalogoDasLinhas(clientId, params.catalogoOverride), enviadas: params.midiasEnviadas ?? [] })
-      : lerMidias(svc, clientId, phone, dryRun ? (params.midiasEnviadas ?? []) : null, anotar);
+      : lerMidias(svc, clientId, phone, dryRun ? (params.midiasEnviadas ?? []) : null, anotar, agenteDoTurno.id);
 
   // ⚠️ O CADASTRADO, nunca o padrão: sem horário salvo o calendário sai só
   // com datas (`horarioCadastrado`). O avançado também tem horário salvo
@@ -536,7 +543,7 @@ export async function processTurn(
   const horasDaAgendaTeste = agendaTeste ? horarioDaAgenda(agendaTeste.config, horasDoTurno) : null;
   // Um agente extra sem "Pode marcar na agenda" segue o caminho de hoje de uma
   // empresa sem agenda (nem leitura): sem contrato `### AGENDA`, sem `agendar`.
-  const agenda = !agentePodeAgendar(escolhido.extra)
+  const agenda = !agentePodeAgendar(escolhido.extra) || (dryRun && params.semAgenda === true)
     ? null
     : agendaTeste && horasDaAgendaTeste && agendaTeste.servicos.length > 0
       ? { ...agendaTeste, daPessoa: [], hours: horasDaAgendaTeste, atendimento: horasDoTurno }
@@ -780,21 +787,31 @@ export async function processTurn(
   let ragMatches: RagMatchDiag[] = [];
   let knowledge: string[] = [];
   try {
-    const { count, error: contErr } = await svc
-      .from("knowledge_chunks")
-      .select("id", { count: "exact", head: true })
-      .eq("client_id", clientId);
+    // QUEM PODE USAR CADA DOCUMENTO (01/12/2026, lib/acesso-do-agente.ts): a contagem dos
+    // documentos restritos corre JUNTO com a dos trechos (nenhuma ida e volta a mais). Sem
+    // nenhum restrito na empresa, o caminho é o de sempre (`match_knowledge_chunks`); com
+    // algum, a busca do agente do turno. Sem saber se há restrito, nenhum trecho: um
+    // documento de outro agente nunca vaza.
+    const [{ count, error: contErr }, { count: restritos, error: restErr }] = await Promise.all([
+      svc.from("knowledge_chunks").select("id", { count: "exact", head: true }).eq("client_id", clientId),
+      svc
+        .from("knowledge_documents")
+        .select("id", { count: "exact", head: true })
+        .eq("client_id", clientId)
+        .eq("todos_os_agentes", false),
+    ]);
     if (contErr) throw contErr;
+    if (restErr) throw restErr;
     if ((count ?? 0) > 0) {
       ragSearched = true;
       // Na retomada não há mensagem do cliente: o que diz o assunto é a orientação.
       const consulta = retomada ? retomada.instruction : message;
       const [queryVec] = await embedTexts(apiKey, [consulta.slice(0, MAX_TURN_CHARS)]);
-      const { data: matches, error: matchErr } = await svc.rpc("match_knowledge_chunks", {
-        p_client_id: clientId,
-        p_query_embedding: toVector(queryVec),
-        p_match_count: 5,
-      });
+      const busca = { p_client_id: clientId, p_query_embedding: toVector(queryVec), p_match_count: 5 };
+      const { data: matches, error: matchErr } =
+        (restritos ?? 0) > 0
+          ? await svc.rpc("match_knowledge_chunks_do_agente", { ...busca, p_agente_id: agenteDoTurno.id ?? undefined })
+          : await svc.rpc("match_knowledge_chunks", busca);
       if (matchErr) throw matchErr;
       const rows = (matches ?? []).filter(
         (m) => typeof m.content === "string" && m.content.trim() !== ""
@@ -1264,18 +1281,26 @@ async function lerMidias(
   clientId: string,
   phone: string,
   enviadasDoTeste: string[] | null,
-  anotar: AnotarFalha
+  anotar: AnotarFalha,
+  agenteId: string | null
 ): Promise<{ catalogo: MidiaDoCatalogo[]; enviadas: string[] }> {
   try {
+    // As liberadas para o agente do turno (lib/acesso-do-agente.ts; `agenteId` null = o
+    // padrão): a ligação vem embutida na MESMA leitura, com a marca de padrão do agente.
     const { data: linhas, error } = await svc
       .from("agent_midias")
-      .select("chave, tipo, path, mime, nome_arquivo, descricao, quando_enviar, legenda")
+      .select(
+        "chave, tipo, path, mime, nome_arquivo, descricao, quando_enviar, legenda, todos_os_agentes, agent_midia_agentes(agente_id, agentes(padrao))"
+      )
       .eq("client_id", clientId)
       .eq("ativo", true)
       .order("created_at", { ascending: true })
-      .limit(10);
+      .limit(MAX_MIDIAS_DA_EMPRESA);
     if (error) throw error;
-    const catalogo = catalogoDasLinhas(clientId, linhas ?? []);
+    const liberadas = (linhas ?? []).filter((l) =>
+      liberadoParaOAgente({ todos: l.todos_os_agentes, liberados: liberadosDaLigacao(l.agent_midia_agentes) }, agenteId)
+    );
+    const catalogo = catalogoDasLinhas(clientId, liberadas);
     // Sem catálogo não há o que conferir: a empresa sem mídia paga só a leitura acima.
     if (catalogo.length === 0 || enviadasDoTeste) return { catalogo, enviadas: enviadasDoTeste ?? [] };
     const { data: jaEnviadas, error: envErr } = await svc

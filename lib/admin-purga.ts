@@ -24,6 +24,10 @@ export const TABELAS_DO_CLIENTE = [
   "conversation_notes",
   "conversation_qualifications",
   "knowledge_chunks",
+  // Quem pode usar cada documento e mídia (01/12/2026, lib/acesso-do-agente.ts): antes do
+  // documento, da mídia e do agente (as chaves são em cascata; a ordem só deixa explícito).
+  "knowledge_documento_agentes",
+  "agent_midia_agentes",
   "knowledge_documents",
   "handoffs",
   // Agenda propria (28/10/2026): agendamentos antes dos servicos (chave com set null).

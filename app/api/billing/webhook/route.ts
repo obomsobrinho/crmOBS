@@ -46,10 +46,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "não autorizado" }, { status: 401 });
   }
 
-  let bruto: Json;
+  // Nunca nulo aqui: um corpo `null` quebra em `corpo.id` antes do insert (o gerador de tipos
+  // passou a dizer `NonNullable<Json>` para colunas jsonb not null, 01/12/2026).
+  let bruto: NonNullable<Json>;
   let corpo: EventoAsaas;
   try {
-    bruto = (await req.json()) as Json;
+    bruto = (await req.json()) as NonNullable<Json>;
     corpo = bruto as EventoAsaas;
     // Modo sombra (2.9 do plano de dados): só registra o que fugir do esquema.
     conferirNaSombra(esquemaDoEventoAsaas, bruto, "/api/billing/webhook");

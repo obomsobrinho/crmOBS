@@ -15,10 +15,12 @@
 //   `message_type = 'midia_ia'` (`MIDIA_DA_IA`, lib/mensagem.ts), sem
 //   `bot_message`, então NÃO conta como resposta da IA nas métricas.
 
+import type { QuemPodeUsar } from "./acesso-do-agente";
+
 /**
  * Os tipos de `agent_midias.tipo` (o mesmo check do banco). `document` (01/12/2026, entrega 4):
- * um PDF da empresa (planos e preços) quando pedirem; o ramo de documento do n8n vem depois
- * do deploy do app (app antes do n8n), então até lá ninguém cadastra documento.
+ * um PDF da empresa (planos e preços) quando pedirem; o n8n manda pelo ramo "Envia documento
+ * da IA" (no ar desde 01/12/2026). Cadastro pela tela: `MidiasDoAgente` (fim deste arquivo).
  */
 export const TIPOS_DE_MIDIA = ["video", "image", "document"] as const;
 export type TipoDeMidia = (typeof TIPOS_DE_MIDIA)[number];
@@ -179,4 +181,117 @@ export function marcaDeMidiaEnviada(m: Pick<MidiaDoCatalogo, "tipo" | "chave" | 
   if (!m) return "[Mídia enviada pela empresa]";
   const enviada = { video: "Vídeo enviado", image: "Imagem enviada", document: "Documento enviado" }[m.tipo];
   return `[${enviada} pela empresa: ${m.chave}. ${m.descricao}]`;
+}
+
+// ---------------------------------------------------------------------------
+// CADASTRO PELA TELA (01/12/2026): antes as linhas de `agent_midias` só entravam pelo banco.
+// O arquivo sobe por URL assinada no bucket `whatsapp-media` (nunca pelo corpo da rota), na
+// pasta `{client_id}/biblioteca/`; a rota grava a linha depois, conferida por `problemaDaMidia`.
+// ---------------------------------------------------------------------------
+
+/** Teto de mídias por empresa: o turno lê no máximo estas linhas (`lerMidias`). */
+export const MAX_MIDIAS_DA_EMPRESA = 20;
+
+/** Teto do arquivo: o de mídia do WhatsApp (o mesmo do envio manual e da campanha). */
+export const MAX_BYTES_DA_MIDIA = 16 * 1024 * 1024;
+export const ROTULO_MAX_DA_MIDIA = "16 MB";
+
+/**
+ * Os formatos aceitos por tipo, com a extensão do arquivo no bucket. Vídeo e imagem nos
+ * formatos que o WhatsApp mostra direto; documento só PDF por enquanto (o caso do dono:
+ * planos e valores). Outro formato entra aqui, num lugar só.
+ */
+export const FORMATOS_DA_MIDIA: Record<TipoDeMidia, Record<string, string>> = {
+  video: { "video/mp4": "mp4" },
+  image: { "image/jpeg": "jpg", "image/png": "png" },
+  document: { "application/pdf": "pdf" },
+};
+
+/** O `accept` do campo de arquivo de cada tipo. */
+export function acceptDoTipo(tipo: TipoDeMidia): string {
+  return Object.entries(FORMATOS_DA_MIDIA[tipo])
+    .map(([mime, ext]) => `${mime},.${ext}`)
+    .join(",");
+}
+
+/** Limites de texto (o bloco do prompt precisa ficar curto). */
+export const LIMITES_DA_MIDIA = { descricao: 300, quandoEnviar: 200, legenda: 300, nomeArquivo: 80 } as const;
+
+/** Uma chave a partir do nome do arquivo ("Planos e Valores.pdf" -> "planos_e_valores"). */
+export function chaveSugerida(nome: string): string {
+  return nome
+    .replace(/\.[a-z0-9]{1,8}$/i, "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 40);
+}
+
+/** O arquivo escolhido cabe no tipo? null = sim; senão, a frase para a tela. */
+export function problemaDoArquivo(tipo: TipoDeMidia, mime: string, bytes: number): string | null {
+  if (!FORMATOS_DA_MIDIA[tipo][mime]) {
+    const aceitos = Object.values(FORMATOS_DA_MIDIA[tipo]).map((e) => e.toUpperCase()).join(" ou ");
+    return `Esse arquivo não serve para ${ROTULO[tipo].toLowerCase()}: use ${aceitos}.`;
+  }
+  if (!(bytes > 0)) return "O arquivo está vazio.";
+  if (bytes > MAX_BYTES_DA_MIDIA) return `O arquivo passa de ${ROTULO_MAX_DA_MIDIA}.`;
+  return null;
+}
+
+/** Os campos escritos de uma mídia, como a tela manda. */
+export interface CamposDaMidia {
+  chave: string;
+  descricao: string;
+  quandoEnviar: string;
+  legenda: string;
+  nomeArquivo: string;
+}
+
+/**
+ * Os campos conferidos (aparados), ou o primeiro problema, na ordem da tela. Mesma regra
+ * de `catalogoDasLinhas`: sem chave válida, descrição ou "quando enviar" a mídia nunca
+ * entraria no turno, então a tela não deixa gravar.
+ */
+export function problemaDaMidia(c: CamposDaMidia): { ok: true; campos: CamposDaMidia } | { ok: false; campo: keyof CamposDaMidia; erro: string } {
+  const campos = {
+    chave: c.chave.trim(),
+    descricao: c.descricao.trim(),
+    quandoEnviar: c.quandoEnviar.trim(),
+    legenda: c.legenda.trim(),
+    nomeArquivo: c.nomeArquivo.trim(),
+  };
+  if (!CHAVE.test(campos.chave)) return { ok: false, campo: "chave", erro: "A chave usa só letras minúsculas, números e _, até 40." };
+  if (!campos.descricao) return { ok: false, campo: "descricao", erro: "Escreva o que a mídia mostra." };
+  if (campos.descricao.length > LIMITES_DA_MIDIA.descricao) return { ok: false, campo: "descricao", erro: `A descrição passa de ${LIMITES_DA_MIDIA.descricao} letras.` };
+  if (!campos.quandoEnviar) return { ok: false, campo: "quandoEnviar", erro: "Escreva quando o agente deve enviar." };
+  if (campos.quandoEnviar.length > LIMITES_DA_MIDIA.quandoEnviar) return { ok: false, campo: "quandoEnviar", erro: `"Quando enviar" passa de ${LIMITES_DA_MIDIA.quandoEnviar} letras.` };
+  if (campos.legenda.length > LIMITES_DA_MIDIA.legenda) return { ok: false, campo: "legenda", erro: `A legenda passa de ${LIMITES_DA_MIDIA.legenda} letras.` };
+  if (campos.nomeArquivo.length > LIMITES_DA_MIDIA.nomeArquivo) return { ok: false, campo: "nomeArquivo", erro: `O nome no WhatsApp passa de ${LIMITES_DA_MIDIA.nomeArquivo} letras.` };
+  return { ok: true, campos };
+}
+
+/** O caminho do arquivo novo no bucket: `{client_id}/biblioteca/{uuid}.{ext}`. */
+export function caminhoDaMidiaNova(clientId: string, uuid: string, tipo: TipoDeMidia, mime: string): string | null {
+  const ext = FORMATOS_DA_MIDIA[tipo][mime];
+  return ext ? `${clientId}/${PASTA_DAS_MIDIAS}/${uuid}.${ext}` : null;
+}
+
+/** O rótulo do tipo na tela. */
+export function rotuloDoTipo(tipo: TipoDeMidia): string {
+  return ROTULO[tipo];
+}
+
+/** Uma mídia como a tela do `/agente` mostra e edita. */
+export interface MidiaDaTela {
+  id: number;
+  chave: string;
+  tipo: TipoDeMidia;
+  nomeArquivo: string;
+  descricao: string;
+  quandoEnviar: string;
+  legenda: string;
+  ativo: boolean;
+  acesso: QuemPodeUsar;
 }
