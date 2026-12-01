@@ -17,8 +17,8 @@ function servidor(n: number) {
       await espera(5);
       return { itens: linhas.map((l) => ({ ...l })), total: linhas.length };
     },
-    tirar: (recusar: Set<number>) => async (id: number) => {
-      await espera(30);
+    tirar: (recusar: Set<number>, ms = 30) => async (id: number) => {
+      await espera(ms);
       if (recusar.has(id)) throw new Error("recusado");
       linhas = linhas.filter((l) => l.id !== id);
     },
@@ -79,7 +79,10 @@ describe("escritas otimistas concorrentes", () => {
       entidade: ENTIDADE,
       acao: "tirar",
       atrasoMs: 10,
-      executar: srv.tirar(recusar),
+      // 300 ms, not 30: the "all five gone" state below lasts only until the refusal
+      // of id 3 comes back, and `vi.waitFor` polls every 50 ms. With 30 ms the GitHub
+      // runner saw id 3 already restored on the first look (01/12/2026).
+      executar: srv.tirar(recusar, 300),
     });
     const voo = [1, 2, 3, 4, 5].map((id) => new MutationObserver(qc, opcoes).mutate(id).catch(() => null));
     // No clique as cinco já sumiram, antes de qualquer resposta.
