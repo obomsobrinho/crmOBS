@@ -2,7 +2,21 @@ import "server-only";
 import { grafiasDoTelefone } from "@/lib/clientes";
 import { desistirDaBusca, estadoDoNumero, fecharBusca } from "./campanhas";
 import { NOME_AUSENTE } from "../apify-campos";
-import { enviarMensagemAtiva } from "@/lib/envio-ativo";
+import { enviarParteAtiva } from "@/lib/envio-ativo";
+import type { ArquivoParaEnviar } from "@/lib/evolution";
+import { baixarArquivo } from "./arquivos";
+import {
+  atrasoDaParte,
+  camposDaLinha,
+  faltasDoLead,
+  partesDaVarianteN,
+  partesParaLead,
+  quantasVariantes,
+  tempoMaximoDaSequencia,
+  textoGravado,
+  type LinhaDaParte,
+  type ParteDoLead,
+} from "../sequencia";
 import { fonteApify } from "./apify";
 import { diaIsoSP, inicioDoDiaSP } from "@/lib/fuso";
 import { minutosAgoraSP } from "@/lib/horarios";
@@ -12,8 +26,8 @@ import {
   PARADAS_PARA_PAUSAR,
   dentroDaJanela,
   proximoEnvioEm,
+  marcarRoboPelaIa,
   respostasDosEnvios,
-  textoParaLead,
   varianteDaOrdem,
   type EnvioObservado,
   type MensagemRecebida,
@@ -29,7 +43,7 @@ import { envDoServidor } from "@/lib/env";
 //    quem entrou há 12 meses e nunca respondeu;
 // 2. fecha as buscas que o webhook da fonte não fechou;
 // 3. manda UMA mensagem por campanha que está na vez (`proximo_envio_em`), pelo
-//    `enviarMensagemAtiva`, com o nome limpo, a saudação da hora e a linha de saída
+//    `enviarMensagemAtiva`, com o nome limpo e a saudação da hora (sem linha de saída desde 27/11/2026)
 //    postos pelo código (`textoParaLead`), grava o texto que saiu e marca o próximo
 //    envio (`proximoEnvioEm`);
 // 4. lê `chat_messages` (SÓ leitura) atrás das respostas e dos pedidos para parar,
@@ -56,6 +70,8 @@ const MENSAGENS_POR_PAGINA = 1000;
 const LEAD_NENHUM = "00000000-0000-0000-0000-000000000000";
 /** Depois disto o tick não começa outra campanha (a rota tem `maxDuration` de 120 s). */
 const ORCAMENTO_DE_ENVIO_MS = 60_000;
+/** Uma sequência só começa se o pior caso dela termina antes disto (folga dos 120 s da rota). */
+const FIM_DO_TICK_MS = 105_000;
 /** Uma busca ainda "buscando" depois disto é dada como perdida (execução sumida na fonte). */
 const BUSCA_PERDIDA_MS = 2 * 60 * 60_000;
 
@@ -96,6 +112,7 @@ export async function tickProspeccao(svc: Supa, agora: number): Promise<ResumoDo
     .limit(CAMPANHAS_POR_EXECUCAO);
   if (error) throw error;
   let enviados = 0;
+  let tentadas = 0;
   let pausadas = 0;
   for (const c of devidas ?? []) {
     // Folga para a rota terminar dentro do `maxDuration`: o resto fica para o próximo tick.
@@ -107,7 +124,13 @@ export async function tickProspeccao(svc: Supa, agora: number): Promise<ResumoDo
         await adiar(svc, c.id, proximoEnvioEm(agora, 0));
         continue;
       }
-      const r = await vezDaCampanha(svc, c.id, agora, inicioDoDia);
+      // A sequência da campanha e a lista dela, ANTES de reservar um lead: uma sequência
+      // que não cabe no resto do tick fica para o próximo, sem tocar em lead nenhum.
+      const seq = await sequenciaDaCampanha(svc, c.id);
+      // A primeira campanha do tick sempre pode começar (senão uma sequência longa nunca sairia).
+      if (tentadas > 0 && Date.now() - comeco + tempoMaximoDaSequencia(seq.partes.length > 0 ? seq.partes : [{ tipo: "texto" }]) > FIM_DO_TICK_MS) break;
+      tentadas++;
+      const r = await vezDaCampanha(svc, c.id, agora, inicioDoDia, seq);
       if (r === "enviado") enviados++;
       if (r === "pausada") pausadas++;
     } catch (e) {
@@ -116,6 +139,29 @@ export async function tickProspeccao(svc: Supa, agora: number): Promise<ResumoDo
     }
   }
   return { campanhas: devidas?.length ?? 0, enviados, pausadas, respostas };
+}
+
+/** As partes da campanha (todas as variantes) e a lista de onde vêm os campos dos leads. */
+interface Sequencia {
+  partes: LinhaDaParte[];
+  buscaId: string | null;
+}
+
+async function sequenciaDaCampanha(svc: Supa, campanhaId: string): Promise<Sequencia> {
+  const [{ data: partes, error: e1 }, { data: campanha, error: e2 }] = await Promise.all([
+    svc
+      .from("prospeccao_partes")
+      .select("variante, ordem, tipo, texto, origem, link, arquivo_path, mime, nome_arquivo")
+      .eq("campanha_id", campanhaId)
+      .order("variante")
+      .order("ordem"),
+    svc.from("prospeccao_campanhas").select("filtro").eq("id", campanhaId).maybeSingle(),
+  ]);
+  if (e1) throw e1;
+  if (e2) throw e2;
+  const filtro = campanha?.filtro && typeof campanha.filtro === "object" && !Array.isArray(campanha.filtro) ? campanha.filtro : {};
+  const buscaId = typeof filtro.buscaId === "string" && filtro.buscaId ? filtro.buscaId : null;
+  return { partes: (partes ?? []) as LinhaDaParte[], buscaId };
 }
 
 /** Só muda a vez da campanha (`adiar` não toca em lead nenhum). */
@@ -172,6 +218,7 @@ async function vezDaCampanha(
   campanhaId: string,
   agora: number,
   inicioDoDia: string,
+  seq: Sequencia,
 ): Promise<"enviado" | "pausada" | "nada"> {
   const { data, error } = await svc.rpc("prospeccao_reivindicar_envio", {
     p_campanha: campanhaId,
@@ -232,29 +279,73 @@ async function vezDaCampanha(
       await registrar("falhou", 0, "Lead sem o nome da empresa", proximoEnvioEm(agora, hoje));
       return "nada";
     }
-    const variantes = vez.variantes ?? [];
-    const variante = varianteDaOrdem(vez.ordem ?? 0, variantes.length);
-    // A cidade do lead sai do fim do nome (`nomeParaMensagem`): uma leitura pela PK.
-    const { data: doLead, error: eLead } = await svc.from("prospeccao_leads").select("cidade").eq("id", lead).maybeSingle();
+    // A SEQUÊNCIA (27/11/2026, docs/plano-agentes-por-campanha.md, seção 6): as partes da
+    // variante do lead, na ordem; campanha antiga sem partes manda o texto como uma parte.
+    const textos = vez.variantes ?? [];
+    const variante = varianteDaOrdem(vez.ordem ?? 0, quantasVariantes(seq.partes, textos));
+    const partes = partesDaVarianteN(seq.partes, variante, textos);
+    // A cidade do lead sai do fim do nome (`nomeParaMensagem`) e os campos vêm da lista dele.
+    const [{ data: doLead, error: eLead }, { data: daLista, error: eLista }] = await Promise.all([
+      svc.from("prospeccao_leads").select("cidade").eq("id", lead).maybeSingle(),
+      seq.buscaId
+        ? svc.from("prospeccao_busca_leads").select("campos").eq("busca_id", seq.buscaId).eq("lead_id", lead).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+    ]);
     if (eLead) throw eLead;
-    const texto = textoParaLead(variantes[variante] ?? "", empresa, { em: agora, cidade: doLead?.cidade });
-    entregueAEvolution = true;
-    const resultado = await enviarMensagemAtiva({
-      instancia: vez.instancia,
-      telefone: vez.telefone,
-      texto,
-      numeroDeAvisos: vez.avisos,
-    });
-    if (resultado === "enviado") {
-      await registrar("enviado", variante, null, proximoEnvioEm(agora, hoje + 1), texto);
-      return "enviado";
+    if (eLista) throw eLista;
+    const campos = camposDaLinha(daLista?.campos);
+    // Campo usado e vazio para este lead: fora da fila, com o motivo (nunca uma mensagem com "{destaque}").
+    const faltas = faltasDoLead(partes, campos);
+    if (partes.length === 0 || faltas.length > 0) {
+      const motivo = partes.length === 0 ? "A campanha não tem mensagem" : `Campo vazio na lista: {${faltas[0]}}`;
+      await registrar("falhou", 0, motivo, proximoEnvioEm(agora, hoje));
+      return "nada";
     }
-    // Sem confirmação da Evolution (recusa, erro ou tempo esgotado: a mensagem pode até
-    // ter saído) ou pulado (número de teste ou o de avisos): o lead sai da fila com o
-    // motivo e nunca é tentado de novo, para nunca receber duas vezes.
-    const erro = resultado === "recusado" ? "O WhatsApp não confirmou o envio" : "Número de teste ou de avisos";
-    await registrar("falhou", 0, erro, proximoEnvioEm(agora, hoje));
-    return "nada";
+    const prontas = partesParaLead(partes, { empresa, cidade: doLead?.cidade, campos }, agora);
+    // Os arquivos são baixados ANTES da primeira parte: um link quebrado nunca deixa a
+    // sequência pela metade. Um link é do lead (campo da lista), então o lead sai da fila.
+    const conteudos: (ArquivoParaEnviar | null)[] = [];
+    for (const p of prontas) {
+      if (p.tipo === "texto") {
+        conteudos.push(null);
+        continue;
+      }
+      const a = await baixarArquivo(svc, p);
+      if (typeof a === "string") {
+        await registrar("falhou", 0, a, proximoEnvioEm(agora, hoje));
+        return "nada";
+      }
+      conteudos.push(a);
+    }
+    entregueAEvolution = true;
+    const saiu: ParteDoLead[] = [];
+    for (let i = 0; i < prontas.length; i++) {
+      const p = prontas[i];
+      const arquivo = conteudos[i];
+      const resultado = await enviarParteAtiva({
+        instancia: vez.instancia,
+        telefone: vez.telefone,
+        numeroDeAvisos: vez.avisos,
+        parte: p.tipo === "texto" ? { tipo: "texto", texto: p.texto } : arquivo!,
+        delayMs: atrasoDaParte(),
+      });
+      if (resultado !== "enviado") {
+        // Sem confirmação da Evolution (a parte pode até ter saído) ou pulado (número de
+        // teste ou o de avisos): o lead sai da fila com o motivo e o que já saiu fica
+        // gravado; nunca é tentado de novo, para nunca receber duas vezes.
+        const erro =
+          resultado === "recusado"
+            ? `O WhatsApp não confirmou o envio${prontas.length > 1 ? ` (parte ${i + 1} de ${prontas.length})` : ""}`
+            : "Número de teste ou de avisos";
+        await registrar("falhou", variante, erro, proximoEnvioEm(agora, hoje), saiu.length > 0 ? textoGravado(saiu) : undefined);
+        return "nada";
+      }
+      saiu.push(p);
+    }
+    // `enviado_em` é gravado AGORA, depois da última parte: a janela da trava do robô e o
+    // aviso "Lead da campanha respondeu" contam dela.
+    await registrar("enviado", variante, null, proximoEnvioEm(agora, hoje + 1), textoGravado(saiu));
+    return "enviado";
   } catch (e) {
     if (!entregueAEvolution) await registrar("devolver", 0, null, agora + RESERVA_MS).catch(() => undefined);
     throw e;
@@ -274,13 +365,13 @@ async function registrarRespostas(svc: Supa, agora: number, inicioDoDia: string)
   if (error) throw error;
   const porEmpresa = new Map<string, EnvioObservado[]>();
   for (const o of data ?? []) {
-    if (!o.client_id || !o.telefone || !o.enviado_em || (o.status !== "enviado" && o.status !== "respondeu")) continue;
+    if (!o.client_id || !o.telefone || !o.enviado_em || (o.status !== "enviado" && o.status !== "robo" && o.status !== "respondeu")) continue;
     const lista = porEmpresa.get(o.client_id) ?? [];
     lista.push({ campanhaId: o.campanha_id, leadId: o.lead_id, telefone: o.telefone, situacao: o.status, enviadoEm: Date.parse(o.enviado_em) });
     porEmpresa.set(o.client_id, lista);
   }
 
-  const itens: { campanha_id: string; lead_id: string; respondeu_em?: string; parou_em?: string }[] = [];
+  const itens: { campanha_id: string; lead_id: string; respondeu_em?: string; robo_em?: string; parou_em?: string }[] = [];
   for (const [clientId, envios] of porEmpresa) {
     const porFone = new Map<string, EnvioObservado[]>();
     for (const e of envios) {
@@ -292,12 +383,14 @@ async function registrarRespostas(svc: Supa, agora: number, inicioDoDia: string)
     for (let i = 0; i < fones.length; i += FONES_POR_LEITURA) {
       const lote = fones.slice(i, i + FONES_POR_LEITURA);
       const doLote = lote.flatMap((f) => porFone.get(f) ?? []);
-      const recebidas = await mensagensRecebidas(svc, clientId, lote, Math.min(...doLote.map((e) => e.enviadoEm)));
-      for (const r of respostasDosEnvios(doLote, recebidas)) {
+      const desde = Math.min(...doLote.map((e) => e.enviadoEm));
+      const [recebidas, turnos] = await Promise.all([mensagensRecebidas(svc, clientId, lote, desde), turnosDoAgente(svc, clientId, lote, desde)]);
+      for (const r of respostasDosEnvios(doLote, marcarRoboPelaIa(recebidas, turnos))) {
         itens.push({
           campanha_id: r.campanhaId,
           lead_id: r.leadId,
           ...(r.respondeuEm !== undefined ? { respondeu_em: new Date(r.respondeuEm).toISOString() } : {}),
+          ...(r.roboEm !== undefined ? { robo_em: new Date(r.roboEm).toISOString() } : {}),
           ...(r.parouEm !== undefined ? { parou_em: new Date(r.parouEm).toISOString() } : {}),
         });
       }
@@ -316,6 +409,26 @@ async function registrarRespostas(svc: Supa, agora: number, inicioDoDia: string)
 }
 
 /**
+ * Os turnos reais do agente com esses celulares depois de `desde` (01/12/2026): quando o
+ * turno julgou robô (`agent_turns.robo`), a mensagem dele não conta como "respondeu"
+ * (`marcarRoboPelaIa`). Poucos por celular: a conversa de um lead de campanha.
+ */
+export async function turnosDoAgente(svc: Supa, clientId: string, fones: string[], desde: number) {
+  const { data, error } = await svc
+    .from("agent_turns")
+    .select("phone, created_at, robo")
+    .eq("client_id", clientId)
+    .gt("created_at", new Date(desde).toISOString())
+    .in("phone", fones.flatMap(grafiasDoTelefone))
+    .eq("dry_run", false)
+    .order("created_at")
+    // eslint-disable-next-line no-restricted-syntax -- turnos de poucos celulares de campanha, lidos para marcar o robô
+    .limit(2000);
+  if (error) throw error;
+  return (data ?? []).map((t) => ({ telefone: t.phone, em: Date.parse(t.created_at), robo: t.robo !== null }));
+}
+
+/**
  * As mensagens de uma empresa com alguns celulares, depois de `desde`: de página
  * em página na ordem (`created_at`, `id`), a mesma do índice da tabela por
  * empresa, telefone e data, até o fim, para um "SAIR" depois de uma conversa longa
@@ -323,7 +436,7 @@ async function registrarRespostas(svc: Supa, agora: number, inicioDoDia: string)
  * IA ou do time: sem elas a resposta automática (robô de menu) contaria como
  * "respondeu" (`respostasDosEnvios`).
  */
-async function mensagensRecebidas(svc: Supa, clientId: string, fones: string[], desde: number) {
+export async function mensagensRecebidas(svc: Supa, clientId: string, fones: string[], desde: number) {
   const recebidas: MensagemRecebida[] = [];
   let cursor: { em: string; id: number } | null = null;
   for (;;) {

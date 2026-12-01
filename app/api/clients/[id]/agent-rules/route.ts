@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { lerCorpo, sessaoDaRota } from "@/lib/rota";
+import { agenteExtraDaRota } from "@/lib/agentes-servidor";
 import { corpoDasRegras } from "@/lib/agent-schemas";
 import { createServiceClient } from "@/lib/supabase/service";
 import { compilarDoTenant, LIMITS, mudarRegras, normalizarRegras } from "@/lib/agent-prompt";
@@ -80,12 +81,26 @@ async function mudar(req: NextRequest, ctx: Rota, op: Op) {
     if (error) console.error("falha ao marcar o pedido da regra:", error.message);
   };
 
+  // REGRAS POR AGENTE (27/11/2026, D2): com `agenteId` de um agente extra, a lista é a
+  // da linha dele em `agentes` (só empresas do dono do produto, 404 para os outros).
+  // A troca condicional ali usa `atualizado_em` como marca: outro save no meio muda a
+  // marca e a troca falha, como `trocar_regras_salvas` faz em `clients`.
+  // "Salvar como regra" de um PEDIDO (entrega 4, 01/12/2026): sem `agenteId`, a regra vai
+  // ao agente que atendia quando o pedido abriu (`handoffs.agente_id`; null = o padrão).
+  let agenteId = body.agenteId;
+  if (agenteId === undefined && op === "adicionar" && Number.isInteger(pedidoId) && pedidoId > 0) {
+    const { data: pedido, error: pErr } = await svc.from("handoffs").select("agente_id").eq("id", pedidoId).eq("client_id", id).maybeSingle();
+    if (pErr) return NextResponse.json({ error: "falha ao ler o pedido" }, { status: 500 });
+    agenteId = pedido?.agente_id ?? undefined;
+  }
+  const alvo = await agenteExtraDaRota(svc, { userId: mine.userId, clientId: id, agenteId });
+  if ("erro" in alvo) return alvo.erro;
+  const { extraId } = alvo;
+
   for (let tentativa = 1; tentativa <= TENTATIVAS; tentativa++) {
-    const { data: atual, error: readErr } = await svc
-      .from("clients")
-      .select("persona, agent_config, prompt_mode, regras_salvas")
-      .eq("id", id)
-      .maybeSingle();
+    const { data: atual, error: readErr } = extraId
+      ? await svc.from("agentes").select("persona, agent_config, prompt_mode, regras_salvas, atualizado_em").eq("id", extraId).maybeSingle()
+      : await svc.from("clients").select("persona, agent_config, prompt_mode, regras_salvas").eq("id", id).maybeSingle();
     if (readErr || !atual) {
       return NextResponse.json({ error: "falha ao ler a configuração do agente" }, { status: 500 });
     }
@@ -126,13 +141,22 @@ async function mudar(req: NextRequest, ctx: Rota, op: Op) {
 
     // `atual.regras_salvas` CRU, e não a lista normalizada: a troca compara com
     // o que está gravado.
-    const { data: trocou, error: casErr } = await svc.rpc("trocar_regras_salvas", {
-      p_client: id,
-      p_antes: atual.regras_salvas,
-      p_depois: mudanca.regras,
-      p_persona_antes: atual.persona ?? "",
-      p_persona: persona,
-    });
+    const marca = "atualizado_em" in atual ? atual.atualizado_em : null;
+    const { data: trocou, error: casErr } = extraId && marca
+      ? await svc
+          .from("agentes")
+          .update({ regras_salvas: mudanca.regras, persona, atualizado_em: new Date().toISOString() })
+          .eq("id", extraId)
+          .eq("atualizado_em", marca)
+          .select("id")
+          .then((r) => ({ data: (r.data?.length ?? 0) > 0, error: r.error }))
+      : await svc.rpc("trocar_regras_salvas", {
+          p_client: id,
+          p_antes: atual.regras_salvas,
+          p_depois: mudanca.regras,
+          p_persona_antes: atual.persona ?? "",
+          p_persona: persona,
+        });
     if (casErr) {
       return NextResponse.json({ error: "falha ao salvar a regra" }, { status: 500 });
     }
@@ -147,6 +171,7 @@ async function mudar(req: NextRequest, ctx: Rota, op: Op) {
         persona,
         prompt_mode: atual.prompt_mode === "avancado" ? "avancado" : "guiado",
         published_by: mine.userId,
+        agente_id: extraId,
       }),
       marcarPedido(),
     ]);

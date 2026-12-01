@@ -135,3 +135,14 @@ test.describe("lib/midias: métricas, conversa e purga", () => {
     expect(TABELAS_DO_CLIENTE).toContain("agent_midias");
   });
 });
+
+// Entrega 4 (01/12/2026): o documento da empresa (PDF de planos e preços) entra no catálogo.
+test("documento: aceito no catálogo, PDF por padrão e marcado como documento no histórico", () => {
+  const cid = "00000000-0000-4000-8000-000000000009";
+  const [doc] = catalogoDasLinhas(cid, [
+    { chave: "planos_pdf", tipo: "document", path: `${cid}/biblioteca/planos.pdf`, mime: null, nome_arquivo: "Planos.pdf", descricao: "Planos e preços", quando_enviar: "Quando pedirem os planos", legenda: null },
+  ]);
+  expect(doc).toMatchObject({ tipo: "document", mime: "application/pdf" });
+  expect(marcaDeMidiaEnviada(doc)).toContain("Documento enviado pela empresa: planos_pdf");
+  expect(catalogoDasLinhas(cid, [{ chave: "x", tipo: "audio", path: `${cid}/a.mp3`, mime: null, nome_arquivo: null, descricao: "a", quando_enviar: "b", legenda: null }])).toEqual([]);
+});

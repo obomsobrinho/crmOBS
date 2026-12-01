@@ -1,5 +1,5 @@
 import "server-only";
-import { sendText } from "@/lib/evolution";
+import { enviarArquivo, sendText, type ArquivoParaEnviar } from "@/lib/evolution";
 import { ehNumeroDeAvisos, telefoneImpossivel } from "@/lib/avisos";
 
 // ENVIO ATIVO (28/10/2026): a mensagem que o PRODUTO manda por iniciativa
@@ -49,6 +49,32 @@ export async function enviarMensagemAtiva(a: {
     return (await sendText(a.instancia, a.telefone, a.texto)) ? "enviado" : "recusado";
   } catch (e) {
     console.error("falha no envio ativo:", e);
+    return "recusado";
+  }
+}
+
+/**
+ * Manda UMA parte de uma sequência ativa (27/11/2026, a campanha): texto ou arquivo, com
+ * o "digitando..." antes. As mesmas guardas de `enviarMensagemAtiva` (DDD 00 e o número de
+ * avisos nunca recebem). NUNCA lança.
+ */
+export async function enviarParteAtiva(a: {
+  instancia: string | null;
+  telefone: string;
+  numeroDeAvisos: string | null;
+  parte: { tipo: "texto"; texto: string } | ArquivoParaEnviar;
+  delayMs: number;
+}): Promise<ResultadoDoEnvio> {
+  if (!a.instancia) return "pulado";
+  if (telefoneImpossivel(a.telefone) || ehNumeroDeAvisos(a.telefone, a.numeroDeAvisos)) return "pulado";
+  try {
+    const ok =
+      a.parte.tipo === "texto"
+        ? await sendText(a.instancia, a.telefone, a.parte.texto, a.delayMs)
+        : await enviarArquivo(a.instancia, a.telefone, a.parte, a.delayMs);
+    return ok ? "enviado" : "recusado";
+  } catch (e) {
+    console.error("falha no envio ativo (parte):", e);
     return "recusado";
   }
 }

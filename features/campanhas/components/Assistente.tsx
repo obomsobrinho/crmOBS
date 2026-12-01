@@ -1,7 +1,8 @@
 "use client";
 
 import { memo, useState } from "react";
-import { Check, ChevronDown, CircleCheck, Plus, Search, Trash2 } from "lucide-react";
+import dynamic from "next/dynamic";
+import { Check, ChevronDown, CircleCheck, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -9,20 +10,18 @@ import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
 import { AreaRolavel, DISSOLVER_PADRAO } from "@/components/ui/dissolver-rolagem";
 import { numeroBR, plural } from "@/lib/format";
 import { diaIsoSP, diaMesHoraSP, inicioDoDiaSP, somarDias } from "@/lib/fuso";
 import {
   JANELA,
-  MAXIMO_DE_VARIANTES,
   TETO_DIARIO,
   diasParaEnviar,
   nomeDaLista,
-  problemasDaVariante,
+  problemasParaIniciar,
   temListaEscolhida,
-  textoParaLead,
 } from "@/features/campanhas/regras";
+import { camposDaSequencia, type LinhaDaParte } from "@/features/campanhas/sequencia";
 import { useDebounce } from "@/lib/use-debounce";
 import { Aviso } from "@/components/ui/aviso";
 import ImportarPlanilha from "./ImportarPlanilha";
@@ -38,6 +37,28 @@ import type { CampanhaEditavel, ConexaoDisponivel, FonteDeCampanhas, PreviaDoFil
 // vem da fonte, pela mesma regra do servidor que monta a fila ao iniciar.
 
 const PASSOS = ["Campanha", "Contatos", "Mensagem", "Confirmar"] as const;
+
+// O editor da sequência só carrega no passo 3: o peso dele não entra no JS de Campanhas (B8).
+const EditorDeSequencia = dynamic(() => import("./EditorDeSequencia"), {
+  loading: () => <p className="text-legenda text-ink-3">Abrindo o editor...</p>,
+});
+
+/** A sequência da campanha: a gravada, ou as variantes de texto de uma campanha antiga (uma parte cada). */
+export function partesDoRascunho(c: { partes: LinhaDaParte[]; variantes: string[] }): LinhaDaParte[] {
+  if (c.partes.length > 0) return c.partes;
+  return c.variantes.map((texto, variante) => ({ tipo: "texto", texto, variante, ordem: 0 }));
+}
+
+/** O primeiro texto de cada variante (o que a ORIGEM e a lista de campanhas mostram). */
+function primeirosTextos(linhas: LinhaDaParte[]): string[] {
+  const variantes = [...new Set(linhas.map((l) => l.variante))].sort((a, b) => a - b);
+  return variantes.map(
+    (v) =>
+      linhas
+        .filter((l) => l.variante === v && l.tipo === "texto")
+        .sort((a, b) => a.ordem - b.ordem)[0]?.texto ?? "",
+  );
+}
 const PREVIA_VAZIA: PreviaDoFiltro = { total: 0, primeiros: [], origem: null, jaContatados: 0 };
 const HORA = 3_600_000;
 
@@ -199,9 +220,12 @@ function Assistente({
   const [origemDosContatos, setOrigemDosContatos] = useState<"lista" | "planilha">("lista");
   const { dados: buscas } = useLeitura(`buscas-do-assistente|${listas}`, () => fonte.buscasParaEscolher());
   const filtro = useDebounce(campanha.filtro, 300);
+  const partes = partesDoRascunho(campanha);
+  // Os campos que a sequência usa: quem tem algum vazio fica fora da fila (a contagem vem com a prévia).
+  const usados = useDebounce(camposDaSequencia(partes).sort().join(","), 300);
   // Sem lista escolhida ninguém entra: nem vai ao servidor.
-  const { dados: previa } = useLeitura(`previa|${JSON.stringify(filtro)}`, () =>
-    temListaEscolhida(filtro) ? fonte.previaDoFiltro(filtro) : Promise.resolve(PREVIA_VAZIA),
+  const { dados: previa } = useLeitura(`previa|${JSON.stringify(filtro)}|${usados}`, () =>
+    temListaEscolhida(filtro) ? fonte.previaDoFiltro(filtro, usados ? usados.split(",") : []) : Promise.resolve(PREVIA_VAZIA),
   );
   const quantos = previa?.total ?? 0;
   const origem = campanha.filtro.quemNaoRespondeuDe ? { nome: previa?.origem ?? "a campanha de origem" } : null;
@@ -212,12 +236,18 @@ function Assistente({
 
   const inicio = campanha.agendadaPara ?? agora;
   const ultimoDia = dias > 0 ? somarDias(diaIsoSP(inicio), dias - 1) : null;
-  const problemas = campanha.variantes.map(problemasDaVariante);
+  // A mesma regra do servidor ao iniciar (`problemasParaIniciar` com `problemasDaSequencia`).
+  const camposDaLista = previa?.campos ?? null;
+  const problemasDaMensagem = problemasParaIniciar({ ...campanha, partes, camposDaLista, agora }).filter((p) => p.startsWith("Variante") || p.startsWith("Falta a mensagem") || p.startsWith("No máximo"));
+  const agentes = numero?.agentes ?? [];
+  const quemAtende = agentes.find((a) => (campanha.agenteId ? a.id === campanha.agenteId : a.padrao));
+  const nVariantes = new Set(partes.map((p) => p.variante)).size;
+  const foraDaFila = previa?.foraDaFila ?? 0;
 
   const completos = [
     campanha.nome.trim() !== "" && numero !== undefined && (campanha.agendadaPara === null || campanha.agendadaPara > agora),
     quantos > 0,
-    campanha.variantes.length > 0 && problemas.every((p) => p.length === 0),
+    partes.length > 0 && problemasDaMensagem.length === 0,
     true,
   ];
   const tudoPronto = completos.slice(0, 3).every(Boolean);
@@ -320,7 +350,7 @@ function Assistente({
                   aberta={aberta === "numero"}
                   alternar={alternar("numero")}
                 >
-                  <Select value={campanha.conexaoId ?? ""} onValueChange={(v) => aoMudar({ conexaoId: v })}>
+                  <Select value={campanha.conexaoId ?? ""} onValueChange={(v) => aoMudar({ conexaoId: v, agenteId: null })}>
                     <SelectTrigger className="w-full max-w-sm" aria-label="Número que envia" data-slot="assistente-numero">
                       <SelectValue placeholder="Escolha um WhatsApp conectado" />
                     </SelectTrigger>
@@ -333,6 +363,38 @@ function Assistente({
                       ))}
                     </SelectContent>
                   </Select>
+                </Secao>
+                <Secao
+                  id="agente"
+                  titulo="Quem atende as respostas"
+                  resumo={quemAtende ? `${quemAtende.nome}${quemAtende.padrao ? " (padrão)" : ""}` : numero ? "O agente padrão da empresa" : "Escolha o número antes"}
+                  completa={numero !== undefined}
+                  aberta={aberta === "agente"}
+                  alternar={alternar("agente")}
+                >
+                  <div className="flex flex-col gap-2">
+                    <Select
+                      value={campanha.agenteId ?? agentes.find((a) => a.padrao)?.id ?? ""}
+                      onValueChange={(v) => aoMudar({ agenteId: agentes.find((a) => a.id === v)?.padrao ? null : v })}
+                      disabled={agentes.length === 0}
+                    >
+                      <SelectTrigger className="w-full max-w-sm" aria-label="Quem atende as respostas" data-slot="assistente-agente">
+                        <SelectValue placeholder="O agente padrão da empresa" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {agentes.map((a) => (
+                          <SelectItem key={a.id} value={a.id} disabled={!a.padrao && !a.ativo}>
+                            {a.nome}
+                            {a.padrao ? " (padrão)" : ""}
+                            {a.padrao || a.ativo ? "" : " (desativado)"}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <span className="text-legenda text-ink-3">
+                      Quem responder a esta campanha fica com este agente, também nas próximas conversas.
+                    </span>
+                  </div>
                 </Secao>
               </ListaDeSecoes>
             </>
@@ -513,64 +575,19 @@ function Assistente({
           {passo === 3 && (
             <>
               <Cabecalho titulo="Mensagem" />
-              <ListaDeSecoes>
-                {campanha.variantes.map((texto, i) => (
-                  <Secao
-                    key={i}
-                    id={`v${i}`}
-                    titulo={`Variante ${i + 1}`}
-                    resumo={problemas[i].length > 0 ? problemas[i][0] : texto}
-                    completa={problemas[i].length === 0}
-                    aberta={aberta === `v${i}`}
-                    alternar={alternar(`v${i}`)}
-                  >
-                    <div className="flex flex-col gap-3">
-                      <Textarea
-                        value={texto}
-                        rows={5}
-                        aria-label={`Texto da variante ${i + 1}`}
-                        onChange={(e) =>
-                          aoMudar({ variantes: campanha.variantes.map((t, j) => (j === i ? e.target.value : t)) })
-                        }
-                        data-slot="assistente-variante"
-                      />
-                      {problemas[i].length > 0 && <p className="text-legenda text-warn-ink">{problemas[i].join(". ")}.</p>}
-                      <div>
-                        <p className="text-rotulo uppercase text-ink-3">Como chega para {exemplo}</p>
-                        <p className="mt-1.5 max-w-[520px] whitespace-pre-wrap rounded-xl rounded-tl-sm bg-bloco px-3.5 py-2.5 text-apoio text-ink">
-                          {textoParaLead(texto, exemplo, { em: inicio })}
-                        </p>
-                      </div>
-                      {campanha.variantes.length > 1 && (
-                        <Button
-                          variant="danger-ghost"
-                          size="chip"
-                          className="self-start"
-                          onClick={() => {
-                            aoMudar({ variantes: campanha.variantes.filter((_, j) => j !== i) });
-                            setAberta(null);
-                          }}
-                        >
-                          <Trash2 aria-hidden />
-                          Remover variante
-                        </Button>
-                      )}
-                    </div>
-                  </Secao>
-                ))}
-              </ListaDeSecoes>
-              {campanha.variantes.length < MAXIMO_DE_VARIANTES && (
-                <Button
-                  variant="outline"
-                  className="self-start"
-                  onClick={() => {
-                    aoMudar({ variantes: [...campanha.variantes, ""] });
-                    setAberta(`v${campanha.variantes.length}`);
-                  }}
-                >
-                  <Plus aria-hidden />
-                  Adicionar variante
-                </Button>
+              <EditorDeSequencia
+                campanhaId={campanha.id}
+                linhas={partes}
+                aoMudar={(linhas) => aoMudar({ partes: linhas, variantes: primeirosTextos(linhas) })}
+                fonte={fonte}
+                camposDaLista={camposDaLista ?? []}
+                exemplo={{ empresa: exemplo, campos: previa?.camposDoPrimeiro ?? {} }}
+                em={inicio}
+              />
+              {foraDaFila > 0 && (
+                <Aviso tom="warn" data-bloco="assistente-fora-da-fila">
+                  {numeroBR(foraDaFila)} {plural(foraDaFila, "lead fica", "leads ficam")} fora da fila: algum campo que a sequência usa está vazio na lista.
+                </Aviso>
               )}
             </>
           )}
@@ -589,9 +606,17 @@ function Assistente({
                   alternar={() => irPara(1)}
                 />
                 <Secao
+                  id="r-agente"
+                  titulo="Quem atende as respostas"
+                  resumo={quemAtende?.nome ?? "O agente padrão da empresa"}
+                  completa={completos[0]}
+                  aberta={false}
+                  alternar={() => irPara(1)}
+                />
+                <Secao
                   id="r-contatos"
                   titulo="Contatos"
-                  resumo={`${numeroBR(quantos)} ${plural(quantos, "lead", "leads")}`}
+                  resumo={`${numeroBR(quantos)} ${plural(quantos, "lead", "leads")}${foraDaFila > 0 ? `, ${numeroBR(foraDaFila)} fora da fila (campo vazio)` : ""}`}
                   completa={completos[1]}
                   aberta={false}
                   alternar={() => irPara(2)}
@@ -599,7 +624,7 @@ function Assistente({
                 <Secao
                   id="r-mensagem"
                   titulo="Mensagem"
-                  resumo={`${campanha.variantes.length} ${plural(campanha.variantes.length, "variante", "variantes")}, revezando`}
+                  resumo={`${nVariantes} ${plural(nVariantes, "variante", "variantes")}, ${partes.length} ${plural(partes.length, "parte", "partes")}${nVariantes > 1 ? ", revezando" : ""}`}
                   completa={completos[2]}
                   aberta={false}
                   alternar={() => irPara(3)}

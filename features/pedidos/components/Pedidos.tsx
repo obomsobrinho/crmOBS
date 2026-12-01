@@ -43,6 +43,8 @@ import {
   usePedidoPorId,
 } from "@/features/pedidos/hooks/usePedidos";
 import { usePedidosNaUrl } from "./na-url";
+import { ehNumeroDeAvisos } from "@/lib/avisos";
+import { useHistoriaDoPedido } from "@/features/pedidos/hooks/usePedidos";
 import { useFimDaLista } from "@/lib/use-fim-da-lista";
 import { MOTIVOS, ehMotivo, rotuloDoMotivo } from "@/lib/motivos";
 import { SOLUCAO_DA_PORTA, solucaoDoBanco, type Solucao } from "@/lib/solucoes";
@@ -565,6 +567,8 @@ function FichaPedido({
   const [resolvendo, setResolvendo] = useState(false);
   const longa = ehAberto && agora - Date.parse(p.openedAt) >= ESPERA_AVISO_MS;
   const comAcoes = ehAberto && !readOnly;
+  // Quem atendia quando o pedido abriu (D7): vem com a história, do mesmo cache das seções.
+  const agenteDoPedido = useHistoriaDoPedido(fonte, p, !ehNumeroDeAvisos(p.phone, numeroAvisos)).data?.agente ?? null;
 
   async function enviarOrientacao() {
     const t = texto.trim();
@@ -625,6 +629,11 @@ function FichaPedido({
                 </span>
               )}
             </Fato>
+            {agenteDoPedido && (
+              <Fato rotulo="Agente" slot="pedido-agente">
+                {agenteDoPedido}
+              </Fato>
+            )}
             {ehAberto ? (
               <>
                 <Fato rotulo="Esperando há">

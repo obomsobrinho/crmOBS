@@ -2,6 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import type { Supa } from "@/lib/supabase/tipos";
+import type { AnotarFalha, AnotarFalhaTardia } from "@/lib/falhas-do-turno";
 import { sendText } from "@/lib/evolution";
 import { mesmoDestino, textoDoAvisoDeConsumo } from "@/lib/avisos";
 import { destinosDoDono } from "@/lib/admin";
@@ -41,7 +42,9 @@ const ZERO: ConsumoDoMes = { entrada: 0, cache: 0, saida: 0, aviso80: null, avis
 export async function lerConsumoDoMes(
   svc: Supa,
   clientId: string,
-  mes: string
+  mes: string,
+  /** O turno do agente grava a falha no diagnóstico (lib/falhas-do-turno.ts); sem ele, o log. */
+  anotar?: AnotarFalha
 ): Promise<ConsumoDoMes | null> {
   const { data, error } = await svc
     .from("consumo_ia_mensal")
@@ -50,7 +53,8 @@ export async function lerConsumoDoMes(
     .eq("mes", mes)
     .maybeSingle();
   if (error) {
-    console.error("falha ao ler o consumo de IA do mês:", error.message);
+    if (anotar) anotar("consumo_leitura", error);
+    else console.error("falha ao ler o consumo de IA do mês:", error.message);
     return null;
   }
   if (!data) return ZERO;
@@ -71,7 +75,8 @@ export async function somarConsumoDoTurno(
   svc: Supa,
   clientId: string,
   mes: string,
-  t: TokensDoMes
+  t: TokensDoMes,
+  anotar?: AnotarFalha
 ): Promise<ConsumoDoMes | null> {
   try {
     const { data, error } = await svc.rpc("somar_consumo_ia", {
@@ -82,7 +87,8 @@ export async function somarConsumoDoTurno(
       p_saida: Math.max(0, Math.round(t.saida)),
     });
     if (error) {
-      console.error("falha ao somar o consumo de IA:", error.message);
+      if (anotar) anotar("consumo_soma", error);
+      else console.error("falha ao somar o consumo de IA:", error.message);
       return null;
     }
     const l = (data ?? [])[0];
@@ -98,7 +104,8 @@ export async function somarConsumoDoTurno(
       aviso100: marca(l.aviso_100_em),
     };
   } catch (e) {
-    console.error("falha ao somar o consumo de IA:", e);
+    if (anotar) anotar("consumo_soma", e);
+    else console.error("falha ao somar o consumo de IA:", e);
     return null;
   }
 }
@@ -204,6 +211,8 @@ export function agendarAvisoDeConsumo(a: {
   limite: number;
   instancia: string | null;
   destino: string | null;
+  /** O turno grava a falha do aviso na linha dele (lib/falhas-do-turno.ts); o log continua. */
+  anotar?: AnotarFalhaTardia;
 }): boolean {
   if (!podeAvisarConsumo({ dryRun: a.dryRun, phone: a.phone })) return false;
   const nivel = a.nivel;
@@ -218,6 +227,7 @@ export function agendarAvisoDeConsumo(a: {
         });
         if (error) {
           console.error("falha ao reivindicar o aviso de uso de IA:", error.message);
+          await a.anotar?.("aviso_consumo", error);
           return;
         }
         if (!minha) return;
@@ -240,6 +250,7 @@ export function agendarAvisoDeConsumo(a: {
         const ok = res.filter((r) => r.status === "fulfilled" && r.value === true).length;
         if (ok === 0) {
           console.error("aviso de uso de IA recusado em todos os destinos; liberado para o próximo turno");
+          await a.anotar?.("aviso_consumo", "recusado pela Evolution em todos os destinos");
           const { error: lErr } = await svc.rpc("liberar_aviso_consumo", {
             p_client: a.clientId,
             p_mes: a.mes,
@@ -251,6 +262,7 @@ export function agendarAvisoDeConsumo(a: {
         }
       } catch (e) {
         console.error("falha ao mandar o aviso de uso de IA:", e);
+        await a.anotar?.("aviso_consumo", e);
       }
     });
     return true;

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { FONE_TESTE, abrirHandoff, semearConversa, servico, tenantDeTeste } from "./semente";
+import { abrirAgentePadrao } from "./modo-agente";
 
 // ORIENTAÇÃO VIRA REGRA, contra o banco de verdade (P1 item 5, 13/10/2026; ADR
 // docs/adr/2026-10-13-orientation-saved-as-agent-rule.md).
@@ -108,7 +109,7 @@ test("salvar como regra no pedido, repetir de outro pedido e apagar no /agente",
   expect((await regrasDoTenant()).regras.filter((r) => r === MARCA)).toHaveLength(1);
 
   // 5. /agente: a lista mostra a regra (guiado: na aba "O que ele pode fazer") e apaga.
-  await page.goto("/agente");
+  await abrirAgentePadrao(page);
   const aba = page.getByRole("tab", { name: "O que ele pode fazer" });
   if (await aba.isVisible()) await aba.click();
   const lista = page.locator('[data-slot="regras-salvas"]');

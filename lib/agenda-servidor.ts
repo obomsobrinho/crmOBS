@@ -1,5 +1,6 @@
 import "server-only";
 import { lerAgendaDoTenant, type AgendaDoTenant } from "@/lib/agenda-leitura";
+import type { AnotarFalha } from "@/lib/falhas-do-turno";
 import { cache } from "react";
 import { createServiceClient } from "@/lib/supabase/service";
 import type { BusinessHours } from "@/lib/agent-prompt";
@@ -27,8 +28,8 @@ const MIN = 60_000;
 export type { AgendaDoTenant } from "@/lib/agenda-leitura";
 
 /** Config e serviços ativos, ou null quando não há agenda (a consulta mora em `lib/agenda-leitura.ts`). */
-export async function agendaDoTenant(svc: Svc, clientId: string): Promise<AgendaDoTenant | null> {
-  return lerAgendaDoTenant(svc, clientId);
+export async function agendaDoTenant(svc: Svc, clientId: string, anotar?: AnotarFalha): Promise<AgendaDoTenant | null> {
+  return lerAgendaDoTenant(svc, clientId, anotar);
 }
 
 /**
@@ -82,10 +83,11 @@ export async function agendamentosDaPessoa(
   svc: Svc,
   clientId: string,
   phone: string,
-  agora: number
+  agora: number,
+  anotar?: AnotarFalha
 ): Promise<AgendamentoDaPessoa[]> {
   try {
-    const { data } = await svc
+    const { data, error } = await svc
       .from("agendamentos")
       .select("id, servico_id, servico_nome, inicio, fim, lembrete_enviado_em, confirmado_em")
       .eq("client_id", clientId)
@@ -94,6 +96,8 @@ export async function agendamentosDaPessoa(
       .gt("inicio", new Date(agora).toISOString())
       .order("inicio")
       .limit(5);
+    // Sem a lista, a conversa segue sem os agendamentos da pessoa: de propósito, e o turno grava (`agenda_leitura`).
+    if (error) anotar?.("agenda_leitura", error);
     return (data ?? []).map((g, i) => ({
       codigo: `A${i + 1}`,
       id: g.id,
@@ -104,7 +108,8 @@ export async function agendamentosDaPessoa(
       lembreteEnviadoEm: g.lembrete_enviado_em ? Date.parse(g.lembrete_enviado_em) : null,
       confirmadoEm: g.confirmado_em ? Date.parse(g.confirmado_em) : null,
     }));
-  } catch {
+  } catch (e) {
+    anotar?.("agenda_leitura", e);
     return [];
   }
 }
@@ -121,6 +126,8 @@ export async function agendaDoTurno(a: {
    * consulta nenhuma (a maioria dos tenants não paga a ida ao banco).
    */
   configGravada?: unknown;
+  /** A falha de uma leitura vai ao diagnóstico do turno (lib/falhas-do-turno.ts). */
+  anotar?: AnotarFalha;
 }): Promise<{
   config: AgendaConfig;
   servicos: ServicoDaAgenda[];
@@ -136,8 +143,8 @@ export async function agendaDoTurno(a: {
   if (a.configGravada !== undefined && !normalizarConfigDaAgenda(a.configGravada).ativa) return null;
   // As duas leituras juntas: ligada, a conversa vai precisar das duas.
   const [ag, daPessoa] = await Promise.all([
-    agendaDoTenant(a.svc, a.clientId),
-    agendamentosDaPessoa(a.svc, a.clientId, a.phone, a.agora),
+    agendaDoTenant(a.svc, a.clientId, a.anotar),
+    agendamentosDaPessoa(a.svc, a.clientId, a.phone, a.agora, a.anotar),
   ]);
   if (!ag || !ag.config.ativa || ag.servicos.length === 0) return null;
   // Os horários livres saem do horário PRÓPRIO da agenda (ou da cópia do de

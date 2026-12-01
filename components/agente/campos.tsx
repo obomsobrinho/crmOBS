@@ -41,6 +41,7 @@ import {
 } from "@/lib/agent-prompt";
 import { AGENT_PRESETS, type AgentPreset } from "@/lib/agent-presets";
 import type { KnowledgeDoc } from "@/lib/crm";
+import { CampoPodeAgendar } from "./ChavesDoAgenteExtra";
 import AvisosCampo from "./AvisosCampo";
 
 /** /design: a lista de grupos que o WhatsApp devolveria. */
@@ -502,6 +503,7 @@ export function CamposOQuePodeFazer({
   initialNotifyJid,
   preview = false,
   onDraft,
+  extra,
 }: Omit<CamposComuns, "mostrarOpcionais"> & {
   clientId: string;
   /** Destino dos avisos como está no banco (clients.notify_group_jid). */
@@ -509,6 +511,11 @@ export function CamposOQuePodeFazer({
   preview?: boolean;
   /** Rascunho ainda não adicionado numa lista, guardado pelo pai. */
   onDraft: (campo: "dontDo" | "escalateWhen", v: string) => void;
+  /**
+   * Um agente EXTRA (27/11/2026): no lugar do caminho da agenda, "Pode marcar na agenda"
+   * dele; sem o destino dos avisos, que é da empresa e mora no formulário do padrão.
+   */
+  extra?: { agenteId: string; podeAgendar: boolean };
 }) {
   return (
     <>
@@ -562,34 +569,40 @@ export function CamposOQuePodeFazer({
 
       {/* AGENDA PRÓPRIA (28/10/2026): ligar e configurar mora em Configurações da
           Agenda; aqui só o caminho, porque desligada ela some do menu. */}
-      <SubBloco
-        titulo="Agenda"
-        icone={CalendarDays}
-        descricao="Para quem atende com horário marcado: a IA marca, remarca e cancela pela conversa."
-      >
-        <Button variant="link" size="link" asChild>
-          <Link href={preview ? "/design/agenda/configuracoes" : "/agenda/configuracoes"}>Configurar a agenda</Link>
-        </Button>
-      </SubBloco>
+      {extra ? (
+        <CampoPodeAgendar clientId={clientId} agenteId={extra.agenteId} podeAgendar={extra.podeAgendar} />
+      ) : (
+        <SubBloco
+          titulo="Agenda"
+          icone={CalendarDays}
+          descricao="Para quem atende com horário marcado: a IA marca, remarca e cancela pela conversa."
+        >
+          <Button variant="link" size="link" asChild>
+            <Link href={preview ? "/design/agenda/configuracoes" : "/agenda/configuracoes"}>Configurar a agenda</Link>
+          </Button>
+        </SubBloco>
+      )}
 
       {/* AVISOS, SEMPRE VISÍVEL (29/09/2026). Era "Grupo de WhatsApp para
           avisar", um JID digitado e só com "Agendar" marcado; virou o destino
           único de TODO aviso (pedido de ajuda, reunião marcada, "a IA não
           respondeu"), então não depende mais de objetivo nenhum. O aviso de
           que está vazio mora embaixo do campo que resolve. */}
-      <SubBloco
-        titulo="Avisos"
-        icone={Bell}
-        descricao="Quando a IA pedir sua ajuda, o aviso chega neste WhatsApp."
-      >
-        <AvisosCampo
-          clientId={clientId}
-          initialJid={initialNotifyJid}
-          avisarSeVazio
-          preview={preview}
-          gruposPreview={preview ? GRUPOS_PREVIEW : undefined}
-        />
-      </SubBloco>
+      {!extra && (
+        <SubBloco
+          titulo="Avisos"
+          icone={Bell}
+          descricao="Quando a IA pedir sua ajuda, o aviso chega neste WhatsApp."
+        >
+          <AvisosCampo
+            clientId={clientId}
+            initialJid={initialNotifyJid}
+            avisarSeVazio
+            preview={preview}
+            gruposPreview={preview ? GRUPOS_PREVIEW : undefined}
+          />
+        </SubBloco>
+      )}
 
       {/* ⚠️ DEIXOU DE RECOLHER em 22/09/2026 (pedido do dono: "não precisa ser
           colapsado também, tem espaço abaixo, não faz sentido deixar

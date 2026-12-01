@@ -13,7 +13,6 @@ import {
   problemasDaBusca,
   textosDosGanchos,
   JANELA,
-  LINHA_DE_SAIDA,
   OPCOES_PADRAO,
   PAUSA_MINUTOS,
   TETO_DIARIO,
@@ -35,6 +34,7 @@ import {
   problemasParaIniciar,
   temListaEscolhida,
   proximoEnvioEm,
+  marcarRoboPelaIa,
   respostasDosEnvios,
   respostasPorEspera,
   resultadoDaCampanha,
@@ -68,6 +68,7 @@ import { grafiasDoTelefone, normalizar } from "../lib/clientes";
 import { areaDe, filtroDe, opcoesDe, paginaDe, rascunhoDe, recorteDe, recorteParaQuery, textoDe } from "../features/campanhas/pedidos";
 import { RECORTE_LIVRE, localDaUltimaBusca } from "../features/campanhas/components/tipos";
 import { diaIsoSP, inicioDoDiaSP, somarDias } from "../lib/fuso";
+import { linhaDaParteDe } from "../features/campanhas/sequencia";
 import { dadosDeMentira } from "../app/design/campanhas/dados";
 
 // CAMPANHAS, as regras puras (docs/plano-campanhas.md): a agenda de envio, o
@@ -229,8 +230,7 @@ test.describe("Pedido para parar e quem pode entrar", () => {
     }
   });
 
-  test("a linha de saída (11/11/2026) pede um aviso, e as respostas naturais a ela param o envio", () => {
-    expect(LINHA_DE_SAIDA).toBe("Se não fizer sentido pra vocês, é só me avisar que eu não mando mais.");
+  test("sem linha de saída automática (27/11/2026), quem diz que não quer segue parando o envio", () => {
     for (const s of ["Não faz sentido", "não mande mais", "Sair"]) expect(ehPedidoParaParar(s), s).toBe(true);
   });
 
@@ -262,11 +262,11 @@ test.describe("A mensagem", () => {
   const MANHA = Date.parse("2026-11-12T14:59:00Z");
   const TARDE = Date.parse("2026-11-12T15:00:00Z");
 
-  test("textoParaLead troca {empresa} pelo nome limpo e põe a linha de saída no fim, sempre", () => {
+  test("textoParaLead troca {empresa} pelo nome limpo e manda só o que o dono escreveu (sem linha de saída, 27/11/2026)", () => {
     const t = textoParaLead("Oi, aqui é da OBS. Vi a {empresa} no Google.   ", "  Clínica Bela ", { em: MANHA });
-    expect(t).toBe(`Oi, aqui é da OBS. Vi a Clínica Bela no Google.\n\n${LINHA_DE_SAIDA}`);
-    expect(t.endsWith(LINHA_DE_SAIDA)).toBe(true);
-    expect(textoParaLead("Oi, {empresa}!", "Ótica Focus Lajinha", { em: MANHA, cidade: "Lajinha" })).toBe(`Oi, Ótica Focus!\n\n${LINHA_DE_SAIDA}`);
+    expect(t).toBe("Oi, aqui é da OBS. Vi a Clínica Bela no Google.");
+    expect(t).not.toContain("não mando mais");
+    expect(textoParaLead("Oi, {empresa}!", "Ótica Focus Lajinha", { em: MANHA, cidade: "Lajinha" })).toBe("Oi, Ótica Focus!");
   });
 
   test("{saudacao}: Bom dia até 11:59 e Boa tarde a partir do meio-dia, em São Paulo", () => {
@@ -275,7 +275,7 @@ test.describe("A mensagem", () => {
     expect(saudacaoDaHora(Date.parse("2026-11-12T11:00:00Z"))).toBe("Bom dia"); // 08:00
     expect(saudacaoDaHora(Date.parse("2026-11-12T20:59:00Z"))).toBe("Boa tarde"); // 17:59
     expect(textoParaLead(VARIANTES_SUGERIDAS[2], "Ótica Focus", { em: MANHA })).toBe(
-      `Bom dia, Ótica Focus! Tudo bem? Sou o Tony, da OBS. Hoje, quando alguém pergunta preço ou horário pelo WhatsApp, vocês conseguem responder na hora?\n\n${LINHA_DE_SAIDA}`,
+      "Bom dia, Ótica Focus! Tudo bem? Sou o Tony, da OBS. Hoje, quando alguém pergunta preço ou horário pelo WhatsApp, vocês conseguem responder na hora?",
     );
     expect(textoParaLead(VARIANTES_SUGERIDAS[1], "Ótica Focus", { em: TARDE }).startsWith("Boa tarde, Ótica Focus, tudo bem?")).toBe(true);
   });
@@ -1092,5 +1092,79 @@ test.describe("Planilha de leads (features/campanhas/planilha-de-leads.ts, 02/11
     expect(colunasDaPlanilha([["Nome", "Cidade"], ["A", "Mutum"]]).colunas.telefone).toBeUndefined();
     expect(nomeDaColuna(["Nome", "Cel"], false, 1)).toBe("Coluna B");
     expect(nomeDaColuna(["Nome", "Cel"], true, 1)).toBe("Cel");
+  });
+});
+
+// O robô que só a IA reconheceu (01/12/2026): o turno marcou `agent_turns.robo` e o cron não conta "respondeu".
+test("respostasDosEnvios: mensagem cujo turno julgou robô não conta; a pessoa depois do pedido conta", () => {
+  const ENVIO = Date.parse("2026-12-01T12:00:00Z");
+  const fone = "5531999990000";
+  const envios = [{ campanhaId: "c1", leadId: "l1", telefone: fone, situacao: "enviado" as const, enviadoEm: ENVIO }];
+  // Texto que a trava de código não pega (sem menu, sem frase de automação), 10 min depois.
+  const robo = { telefone: `${fone}@s.whatsapp.net`, texto: "Olá, tudo bem com você hoje?", em: ENVIO + 10 * 60_000 };
+  const pessoa = { telefone: `${fone}@s.whatsapp.net`, texto: "Oi, sou a Ana, pode falar", em: ENVIO + 30 * 60_000 };
+  const turnos = [
+    { telefone: `${fone}@s.whatsapp.net`, em: robo.em + 20_000, robo: true },
+    { telefone: `${fone}@s.whatsapp.net`, em: pessoa.em + 20_000, robo: false },
+  ];
+  // Só o robô: o lead fica "robo" (três estados, 01/12/2026), nunca "respondeu".
+  expect(respostasDosEnvios(envios, marcarRoboPelaIa([robo], turnos))).toEqual([{ campanhaId: "c1", leadId: "l1", roboEm: robo.em }]);
+  expect(respostasDosEnvios(envios, marcarRoboPelaIa([robo, pessoa], turnos))).toEqual([{ campanhaId: "c1", leadId: "l1", respondeuEm: pessoa.em }]);
+  // Sem o turno do agente (ainda não rodou), a regra de antes vale.
+  expect(respostasDosEnvios(envios, marcarRoboPelaIa([robo], []))).toEqual([{ campanhaId: "c1", leadId: "l1", respondeuEm: robo.em }]);
+});
+
+// Três estados por lead (dono, 01/12/2026): sem resposta, só robô, respondeu; o estado só sobe.
+test("respostasDosEnvios: só robô vira \"robo\"; a pessoa depois sobe para \"respondeu\"; quem já respondeu não desce", () => {
+  const ENVIO = Date.parse("2026-12-01T12:00:00Z");
+  const fone = "5531999990001";
+  const jid = `${fone}@s.whatsapp.net`;
+  const envio = (situacao: "enviado" | "robo" | "respondeu") => [{ campanhaId: "c1", leadId: "l1", telefone: fone, situacao, enviadoEm: ENVIO }];
+  const menu = { telefone: jid, texto: "Olá! Digite 1 para orçamento ou 2 para financeiro.", em: ENVIO + 20_000 };
+  const pessoa = { telefone: jid, texto: "Oi, sou a Ana, pode falar", em: ENVIO + 30 * 60_000 };
+  expect(respostasDosEnvios(envio("enviado"), [menu])).toEqual([{ campanhaId: "c1", leadId: "l1", roboEm: menu.em }]);
+  expect(respostasDosEnvios(envio("robo"), [menu, pessoa])).toEqual([{ campanhaId: "c1", leadId: "l1", respondeuEm: pessoa.em }]);
+  expect(respostasDosEnvios(envio("robo"), [menu])).toEqual([]);
+  expect(respostasDosEnvios(envio("respondeu"), [menu, pessoa])).toEqual([]);
+});
+
+// ── Entrega 3, parte de tela (01/12/2026): o rascunho leva quem atende e a sequência ──
+test.describe("Rascunho com sequência", () => {
+  const base = {
+    nome: "Chalés",
+    conexaoId: "11111111-1111-4111-8111-111111111111",
+    agendadaPara: null,
+    variantes: ["Oi, {empresa}"],
+    agora: Date.parse("2026-12-01T12:00:00Z"),
+    filtro: { buscaId: "todas", quemNaoRespondeuDe: null },
+  };
+  const texto = (variante: number, ordem: number, t: string) => ({ tipo: "texto" as const, texto: t, variante, ordem });
+
+  test("problemasParaIniciar confere a sequência por variante, com as frases do editor", () => {
+    expect(problemasParaIniciar({ ...base, partes: [texto(0, 0, "Oi, {empresa}")] })).toEqual([]);
+    expect(problemasParaIniciar({ ...base, partes: [texto(0, 0, "Oi")] })).toContain("Variante A: Falta {empresa} em algum texto");
+    expect(
+      problemasParaIniciar({ ...base, partes: [texto(0, 0, "Oi, {empresa}"), { tipo: "documento", variante: 1, ordem: 0, origem: "link", link: "" }] }),
+    ).toContain("Variante B: Falta {empresa} em algum texto");
+    // Campo desconhecido só com os campos da lista na mão (o servidor ao iniciar passa null).
+    const comCampo = [texto(0, 0, "Oi, {empresa}! {destaque}")];
+    expect(problemasParaIniciar({ ...base, partes: comCampo, camposDaLista: ["cidade"] })).toContain("Variante A: Campo desconhecido: {destaque}");
+    expect(problemasParaIniciar({ ...base, partes: comCampo, camposDaLista: null })).toEqual([]);
+  });
+
+  test("rascunhoDe aceita quem atende e as partes, e recusa a parte malformada", () => {
+    const corpo = { ...base, passo: 3, filtro: { buscaId: "todas", soMarcadosComoBons: false, soSemSiteProprio: false, quemNaoRespondeuDe: null, incluirJaContatados: false } };
+    const agenteId = "22222222-2222-4222-8222-222222222222";
+    const r = rascunhoDe("33333333-3333-4333-8333-333333333333", { ...corpo, agenteId, partes: [texto(0, 0, "Oi, {empresa}")] });
+    expect(r?.agenteId).toBe(agenteId);
+    expect(r?.partes).toHaveLength(1);
+    // Campanha antiga (sem os campos novos): o padrão e só texto.
+    const antiga = rascunhoDe("33333333-3333-4333-8333-333333333333", corpo);
+    expect(antiga?.agenteId).toBeNull();
+    expect(antiga?.partes).toEqual([]);
+    expect(rascunhoDe("33333333-3333-4333-8333-333333333333", { ...corpo, partes: [{ tipo: "planilha", variante: 0, ordem: 0 }] })).toBeNull();
+    expect(rascunhoDe("33333333-3333-4333-8333-333333333333", { ...corpo, partes: [texto(0, 6, "fora do teto")] })).toBeNull();
+    expect(rascunhoDe("33333333-3333-4333-8333-333333333333", { ...corpo, agenteId: "nao-e-id" })).toBeNull();
+    expect(linhaDaParteDe({ tipo: "imagem", variante: 2, ordem: 5, origem: "arquivo", arquivo_path: "c/x" })).toMatchObject({ tipo: "imagem", origem: "arquivo" });
   });
 });

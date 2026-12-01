@@ -145,6 +145,18 @@ export function textoDoAviso(a: {
   return blocos.join("\n\n");
 }
 
+/**
+ * O aviso de pedido de ajuda com quem atendia (27/11/2026, D7): o bloco `*Agente:*` logo
+ * depois do cliente. Função à parte de propósito: `textoDoAviso` vai ao navegador (prévia
+ * dos avisos) e Campanhas está no teto de JS (B8); esta só o servidor usa. Sem nome, igual.
+ */
+export function avisoComAgente(texto: string, agente: string | null | undefined): string {
+  if (!agente?.trim()) return texto;
+  const blocos = texto.split("\n\n");
+  blocos.splice(2, 0, `*Agente:* ${agente.trim()}`);
+  return blocos.join("\n\n");
+}
+
 /** Até quantos caracteres da mensagem do lead entram no aviso de campanha. */
 const MENSAGEM_NO_AVISO_DE_CAMPANHA = 500;
 
@@ -159,11 +171,14 @@ export function textoDoAvisoDeLeadDaCampanha(a: {
   phone: string;
   mensagem: string;
   abrir: string | null;
+  /** Quem atende o lead (27/11/2026, D7): só numa empresa com mais de um agente. */
+  agente?: string | null;
 }): string {
   const empresa = a.empresa?.trim() || formatarNumero(a.phone.replace(/\D/g, ""));
   const texto = a.mensagem.trim();
   const curta = texto.length > MENSAGEM_NO_AVISO_DE_CAMPANHA ? `${texto.slice(0, MENSAGEM_NO_AVISO_DE_CAMPANHA).trimEnd()}...` : texto;
-  const partes = [`Lead da campanha respondeu: ${empresa}.`, `Mensagem: "${curta}".`];
+  const agente = a.agente?.trim() ? [`Agente: ${a.agente.trim()}.`] : [];
+  const partes = [`Lead da campanha respondeu: ${empresa}.`, ...agente, `Mensagem: "${curta}".`];
   if (a.abrir) partes.push(`Abrir: ${a.abrir}`);
   return partes.join(" ");
 }

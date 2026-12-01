@@ -139,6 +139,8 @@ export default function CentralDeCampanhas({
           conexaoId: conexaoPadrao?.id ?? null,
           filtro: { buscaId: "", soMarcadosComoBons: false, soSemSiteProprio: false, quemNaoRespondeuDe: null, incluirJaContatados: false },
           variantes: [...variantesSugeridas],
+          agenteId: null,
+          partes: [],
           criadaEm: agoraMs,
           salvaEm: agoraMs,
           passo: 1,

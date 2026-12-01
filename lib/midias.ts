@@ -15,10 +15,19 @@
 //   `message_type = 'midia_ia'` (`MIDIA_DA_IA`, lib/mensagem.ts), sem
 //   `bot_message`, então NÃO conta como resposta da IA nas métricas.
 
+/**
+ * Os tipos de `agent_midias.tipo` (o mesmo check do banco). `document` (01/12/2026, entrega 4):
+ * um PDF da empresa (planos e preços) quando pedirem; o ramo de documento do n8n vem depois
+ * do deploy do app (app antes do n8n), então até lá ninguém cadastra documento.
+ */
+export const TIPOS_DE_MIDIA = ["video", "image", "document"] as const;
+export type TipoDeMidia = (typeof TIPOS_DE_MIDIA)[number];
+const MIME_PADRAO: Record<TipoDeMidia, string> = { video: "video/mp4", image: "image/jpeg", document: "application/pdf" };
+
 /** Uma mídia cadastrada, como o turno a lê de `agent_midias`. */
 export interface MidiaDoCatalogo {
   chave: string;
-  tipo: "video" | "image";
+  tipo: TipoDeMidia;
   path: string;
   mime: string;
   nomeArquivo: string;
@@ -30,7 +39,7 @@ export interface MidiaDoCatalogo {
 /** O que sai do turno para o n8n enviar (a URL é assinada pelo turno, 1 hora). */
 export interface MidiaDoTurno {
   chave: string;
-  tipo: "video" | "image";
+  tipo: TipoDeMidia;
   path: string;
   mime: string;
   nomeArquivo: string;
@@ -73,7 +82,7 @@ export function catalogoDasLinhas(
   const out: MidiaDoCatalogo[] = [];
   for (const l of linhas) {
     const chave = (l.chave ?? "").trim();
-    const tipo = l.tipo === "video" || l.tipo === "image" ? l.tipo : null;
+    const tipo = (TIPOS_DE_MIDIA as readonly string[]).includes(l.tipo ?? "") ? (l.tipo as TipoDeMidia) : null;
     const path = (l.path ?? "").trim();
     const descricao = (l.descricao ?? "").trim();
     const quandoEnviar = (l.quando_enviar ?? "").trim();
@@ -84,7 +93,7 @@ export function catalogoDasLinhas(
       chave,
       tipo,
       path,
-      mime: (l.mime ?? "").trim() || (tipo === "video" ? "video/mp4" : "image/jpeg"),
+      mime: (l.mime ?? "").trim() || MIME_PADRAO[tipo],
       nomeArquivo: (l.nome_arquivo ?? "").trim(),
       descricao,
       quandoEnviar,
@@ -126,7 +135,7 @@ export function midiaDaSaida(v: unknown): string {
   return CHAVE.test(t) ? t : "";
 }
 
-const ROTULO = { video: "Vídeo", image: "Imagem" } as const;
+const ROTULO = { video: "Vídeo", image: "Imagem", document: "Documento" } as const;
 
 /**
  * `### MÍDIAS PARA ENVIAR` do turno, ou null quando não há nada disponível. Vai
@@ -168,5 +177,6 @@ export function escolherMidia(a: {
  */
 export function marcaDeMidiaEnviada(m: Pick<MidiaDoCatalogo, "tipo" | "chave" | "descricao"> | null): string {
   if (!m) return "[Mídia enviada pela empresa]";
-  return `[${m.tipo === "video" ? "Vídeo enviado" : "Imagem enviada"} pela empresa: ${m.chave}. ${m.descricao}]`;
+  const enviada = { video: "Vídeo enviado", image: "Imagem enviada", document: "Documento enviado" }[m.tipo];
+  return `[${enviada} pela empresa: ${m.chave}. ${m.descricao}]`;
 }

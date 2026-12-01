@@ -25,7 +25,7 @@ import { somaDe, type CampanhaEditavel, type ConexaoDisponivel, type FonteDeCamp
 // com esses leads escolhidos.
 
 const GRADE = "xl:grid xl:grid-cols-[36px_minmax(0,2fr)_minmax(0,0.8fr)_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.8fr)_120px] xl:items-center xl:gap-4";
-const SITUACOES: SituacaoNaCampanha[] = ["respondeu", "enviado", "na_fila", "parou", "falhou"];
+const SITUACOES: SituacaoNaCampanha[] = ["respondeu", "robo", "enviado", "na_fila", "parou", "falhou"];
 
 function DetalheDaCampanha({
   abas,

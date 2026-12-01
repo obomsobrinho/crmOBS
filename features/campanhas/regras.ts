@@ -1,8 +1,10 @@
 import { chaveTelefone } from "@/lib/avisos";
+import type { NascimentoDaCampanha } from "@/lib/agente-do-turno";
 import { normalizar } from "@/lib/clientes";
 import { respostasAutomaticas } from "@/lib/resposta-automatica";
 import { formatTime } from "@/lib/format";
 import { dataLongaSP, diaIsoSP, inicioDoDiaSP, somarDias } from "@/lib/fuso";
+import { problemasDaSequencia, type LinhaDaParte } from "./sequencia";
 
 // CAMPANHAS v2 (29/10/2026, docs/plano-campanhas.md): a prospecção do DONO DO
 // PRODUTO, nunca recurso dos clientes. Módulo puro (sem I/O): o telefone, o site
@@ -11,7 +13,7 @@ import { dataLongaSP, diaIsoSP, inicioDoDiaSP, somarDias } from "@/lib/fuso";
 // para parar e os números do resultado. Tela, rota e cron usam as MESMAS funções.
 //
 // Decisões do dono de 29/10/2026 (plano, seção 12): dias de envio de segunda a
-// sábado (D2), a linha de saída no fim de toda mensagem (D4), amostra mínima de
+// sábado (D2), a linha de saída no fim de toda mensagem (D4; saiu em 27/11/2026), amostra mínima de
 // 30 (D5), pausa sozinha com mais de 2 pedidos para parar no dia (D6) e 12 meses
 // de guarda de quem nunca respondeu (D8). ⚠️ Os pesos da pontuação e os
 // segmentos do ICP seguem PROVISÓRIOS (D9). Nada aqui é número medido.
@@ -329,11 +331,13 @@ export const ROTULO_DA_CAMPANHA: Record<SituacaoDaCampanha, string> = {
 };
 
 /** O lead dentro de uma campanha (a coluna `status` de `prospeccao_campanha_leads`). */
-export type SituacaoNaCampanha = "na_fila" | "enviado" | "respondeu" | "falhou" | "parou";
+export type SituacaoNaCampanha = "na_fila" | "enviado" | "robo" | "respondeu" | "falhou" | "parou";
 
 export const ROTULO_NA_CAMPANHA: Record<SituacaoNaCampanha, string> = {
   na_fila: "Na fila",
   enviado: "Enviado",
+  // Só chegou resposta automática (dono, 01/12/2026): o número funciona, ninguém de verdade leu.
+  robo: "Robô",
   respondeu: "Respondeu",
   falhou: "Falhou",
   parou: "Pediu para parar",
@@ -389,17 +393,16 @@ export const CAMPO_EMPRESA = "{empresa}";
 /** "Bom dia" ou "Boa tarde", na hora do envio (dono, 11/11/2026). Opcional. */
 export const CAMPO_SAUDACAO = "{saudacao}";
 
-const CAMPOS_CONHECIDOS = new Set(["empresa", "saudacao"]);
+/** Os campos que o código preenche; os outros vêm da lista (colunas da planilha). */
+export const CAMPOS_CONHECIDOS = new Set(["empresa", "saudacao"]);
 
 /** Até 3 variantes, que se revezam. */
 export const MAXIMO_DE_VARIANTES = 3;
 
-/**
- * A linha de saída (D4, dono, 29/10/2026; texto de 11/11/2026): vai no fim de TODA
- * mensagem, posta pelo código, e o dono não tira editando a variante. Quem responde
- * "não faz sentido", "não mande mais" ou SAIR sai da lista (`FRASES_DE_PARADA`).
- */
-export const LINHA_DE_SAIDA = "Se não fizer sentido pra vocês, é só me avisar que eu não mando mais.";
+// A linha de saída automática SAIU (dono, 27/11/2026,
+// docs/adr/2026-11-27-campaign-exit-line-removed.md): a campanha manda exatamente o que
+// o dono escreveu; uma saída, quando ele quiser, vai no texto. Quem responde "não faz
+// sentido", "não mande mais" ou SAIR continua saindo da lista (`FRASES_DE_PARADA`).
 
 /** A saudação do envio no instante `t`, no horário de São Paulo: "Bom dia" antes do meio-dia, "Boa tarde" depois (a janela fecha às 18h). */
 export function saudacaoDaHora(t: number): string {
@@ -408,14 +411,16 @@ export function saudacaoDaHora(t: number): string {
 
 /**
  * O texto pronto para um lead no instante `em` do envio: `{empresa}` vira o nome
- * limpo (`nomeParaMensagem`), `{saudacao}` a saudação da hora e a linha de saída
- * vai no fim. É exatamente o que sai e o que fica gravado no envio.
+ * limpo (`nomeParaMensagem`) e `{saudacao}` a saudação da hora. É exatamente o que sai e
+ * o que fica gravado no envio. Os campos da lista (`{destaque}`, 27/11/2026) entram pela
+ * sequência (`partesParaLead`, features/campanhas/sequencia.ts), só no servidor: este
+ * módulo vai ao navegador de Campanhas, que está no teto de JS (B8).
  */
 export function textoParaLead(modelo: string, empresa: string, envio: { em: number; cidade?: string | null }): string {
-  const texto = modelo
+  return modelo
     .replaceAll(CAMPO_EMPRESA, nomeParaMensagem(empresa, envio.cidade))
-    .replaceAll(CAMPO_SAUDACAO, saudacaoDaHora(envio.em));
-  return `${texto.trimEnd()}\n\n${LINHA_DE_SAIDA}`;
+    .replaceAll(CAMPO_SAUDACAO, saudacaoDaHora(envio.em))
+    .trimEnd();
 }
 
 /**
@@ -550,6 +555,15 @@ export interface OrigemDaCampanha {
    * a IA não inventa).
    */
   deOnde: OrigemDoContato | null;
+  /**
+   * O envio que fez o contato nascer (27/11/2026, `escolherAgente`, lib/agente-do-turno.ts):
+   * o mais recente desta empresa ANTES da primeira mensagem do contato, com o agente da
+   * campanha. null = o contato falou com a empresa antes de qualquer envio (reativação).
+   * Ausente na bancada sem campanha de verdade.
+   */
+  nascimento?: NascimentoDaCampanha | null;
+  /** A sequência da campanha ainda está saindo para este lead (o turno espera ela acabar). */
+  enviando?: boolean;
 }
 
 /** De onde veio o contato de um lead de campanha. */
@@ -1418,6 +1432,9 @@ export function nomeDaLista(b: { termo: string; cidade: string }): string {
 }
 
 /** O que impede de iniciar (vazio = pode). As mesmas regras que travam o assistente, de novo no servidor. */
+/** As letras das variantes da sequência (o editor e as frases dizem "Variante A"). */
+export const LETRAS_DAS_VARIANTES = ["A", "B", "C"] as const;
+
 export function problemasParaIniciar(c: {
   nome: string;
   conexaoId: string | null;
@@ -1425,12 +1442,27 @@ export function problemasParaIniciar(c: {
   variantes: string[];
   agora: number;
   filtro: { buscaId: string; quemNaoRespondeuDe: string | null };
+  /** A sequência (01/12/2026); vazia ou ausente = campanha antiga, só as variantes de texto. */
+  partes?: LinhaDaParte[];
+  /** Os campos da lista escolhida; null ou ausente = não conferir campo desconhecido. */
+  camposDaLista?: string[] | null;
 }): string[] {
   const p: string[] = [];
   if (c.nome.trim() === "") p.push("Falta o nome da campanha");
   if (!temListaEscolhida(c.filtro)) p.push("Falta escolher de onde vêm os contatos");
   if (!c.conexaoId) p.push("Falta o número que envia");
   if (c.agendadaPara !== null && c.agendadaPara <= c.agora) p.push("A data agendada já passou");
+  if (c.partes && c.partes.length > 0) {
+    // A sequência: as mesmas frases do editor, por variante (`problemasDaSequencia`).
+    const variantes = [...new Set(c.partes.map((x) => x.variante))].sort((a, b) => a - b);
+    if (variantes.length > MAXIMO_DE_VARIANTES) p.push(`No máximo ${MAXIMO_DE_VARIANTES} variantes`);
+    variantes.forEach((v, i) => {
+      const daVariante = c.partes!.filter((x) => x.variante === v).sort((a, b) => a.ordem - b.ordem);
+      const ps = problemasDaSequencia(daVariante, c.camposDaLista ?? null);
+      if (ps.length > 0) p.push(`Variante ${LETRAS_DAS_VARIANTES[i]}: ${ps[0]}`);
+    });
+    return p;
+  }
   if (c.variantes.length === 0) p.push("Falta a mensagem");
   if (c.variantes.length > MAXIMO_DE_VARIANTES) p.push(`No máximo ${MAXIMO_DE_VARIANTES} variantes`);
   c.variantes.forEach((v, i) => {
@@ -1448,7 +1480,7 @@ export interface EnvioObservado {
   leadId: string;
   /** A chave do celular do lead (55 + DDD + número). */
   telefone: string;
-  situacao: "enviado" | "respondeu";
+  situacao: "enviado" | "robo" | "respondeu";
   enviadoEm: number;
 }
 
@@ -1466,13 +1498,43 @@ export interface MensagemRecebida {
   partes?: number;
   /** A recebida é áudio (`message_type = 'audio'`; o texto é a transcrição): áudio nunca é robô. */
   audio?: boolean;
+  /**
+   * O turno do agente que respondeu a esta mensagem julgou robô (`agent_turns.robo`, 01/12/2026):
+   * a IA reconheceu o que a trava de código não pegou. Nunca conta como "respondeu".
+   */
+  roboPelaIa?: boolean;
+}
+
+/**
+ * Qual turno do agente respondeu a uma mensagem recebida: o primeiro do mesmo celular feito
+ * depois dela (o n8n grava o lote e chama o cérebro), até `JANELA_DO_TURNO_MS`. Marca
+ * `roboPelaIa` nas mensagens cujo turno julgou robô. Puro.
+ */
+export const JANELA_DO_TURNO_MS = 5 * 60_000;
+export function marcarRoboPelaIa(
+  mensagens: MensagemRecebida[],
+  turnos: { telefone: string; em: number; robo: boolean }[],
+): MensagemRecebida[] {
+  const porFone = new Map<string, { em: number; robo: boolean }[]>();
+  for (const t of turnos) {
+    const k = chaveTelefone(t.telefone);
+    porFone.set(k, [...(porFone.get(k) ?? []), t]);
+  }
+  for (const l of porFone.values()) l.sort((a, b) => a.em - b.em);
+  return mensagens.map((m) => {
+    if (m.nossa) return m;
+    const turno = (porFone.get(chaveTelefone(m.telefone)) ?? []).find((t) => t.em >= m.em && t.em - m.em <= JANELA_DO_TURNO_MS);
+    return turno?.robo ? { ...m, roboPelaIa: true } : m;
+  });
 }
 
 export interface RespostaAchada {
   campanhaId: string;
   leadId: string;
-  /** A primeira mensagem depois do envio (só para quem ainda estava "enviado"). */
+  /** A primeira mensagem de uma PESSOA depois do envio (para quem estava "enviado" ou "robo"). */
   respondeuEm?: number;
+  /** Só robô (dono, 01/12/2026): a primeira resposta automática, quando nenhuma pessoa apareceu. */
+  roboEm?: number;
   /** A primeira mensagem que pede para parar (`ehPedidoParaParar`). */
   parouEm?: number;
 }
@@ -1529,11 +1591,13 @@ export function respostasDosEnvios(envios: EnvioObservado[], mensagens: Mensagem
       .sort((a, b) => a.em - b.em);
     if (delas.length === 0) continue;
     const parada = delas.find((m) => ehPedidoParaParar(m.texto));
-    const pessoa = delas.find((m) => !automaticas.has(m));
+    const pessoa = delas.find((m) => !automaticas.has(m) && !m.roboPelaIa);
     const r: RespostaAchada = { campanhaId: e.campanhaId, leadId: e.leadId };
-    if (e.situacao === "enviado" && pessoa) r.respondeuEm = pessoa.em;
+    if (e.situacao !== "respondeu" && pessoa) r.respondeuEm = pessoa.em;
+    // Três estados (dono, 01/12/2026): sem pessoa, mas com robô = "Robô" (só sobe para "Respondeu").
+    else if (e.situacao === "enviado" && !pessoa) r.roboEm = delas[0].em;
     if (parada) r.parouEm = parada.em;
-    if (r.respondeuEm !== undefined || r.parouEm !== undefined) achadas.push(r);
+    if (r.respondeuEm !== undefined || r.roboEm !== undefined || r.parouEm !== undefined) achadas.push(r);
   }
   return achadas;
 }

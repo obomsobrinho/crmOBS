@@ -147,17 +147,27 @@ export function fonteDasRotas(): FonteDeCampanhas {
     resultados: (p) => pedir<Resultados>(`/resultados${q({ campanha: p.campanhaId, periodo: p.periodo })}`),
     campanha: (id) => nuloSe404(pedir<CampanhaAberta>(`/${id}`)),
     leadsDaCampanha: (id, p) => pedir<Pagina<LeadNaCampanha>>(`/${id}/leads${q({ texto: p.texto, situacao: p.situacao, pagina: p.pagina })}`),
-    previaDoFiltro: (f) =>
+    previaDoFiltro: (f, usados) =>
       pedir<PreviaDoFiltro>(
         `/previa${q({
           busca: f.buscaId,
           bons: f.soMarcadosComoBons ? 1 : null,
           sem_site: f.soSemSiteProprio ? 1 : null,
           origem: f.quemNaoRespondeuDe,
+          campos: usados && usados.length > 0 ? usados.join(",") : null,
         })}`,
       ),
     salvar: async (c) => {
-      const corpo = { nome: c.nome, conexaoId: c.conexaoId, agendadaPara: c.agendadaPara, filtro: c.filtro, passo: c.passo, variantes: c.variantes };
+      const corpo = {
+        nome: c.nome,
+        conexaoId: c.conexaoId,
+        agendadaPara: c.agendadaPara,
+        filtro: c.filtro,
+        passo: c.passo,
+        variantes: c.variantes,
+        agenteId: c.agenteId,
+        partes: c.partes,
+      };
       try {
         return (await pedir<{ salvaEm: number }>(`/${c.id}`, enviar(corpo))).salvaEm;
       } catch (e) {
@@ -167,6 +177,16 @@ export function fonteDasRotas(): FonteDeCampanhas {
       }
     },
     apagarCampanha: (id) => escrever(`/${id}`),
+    // O arquivo vai direto ao Storage pela URL assinada (nunca pelo corpo de uma rota).
+    enviarArquivo: async (id, arquivo) => {
+      const { path, url } = await pedir<{ path: string; url: string }>(
+        `/${id}/arquivo`,
+        enviar({ mime: arquivo.type, tamanho: arquivo.size }, "POST"),
+      );
+      const r = await fetch(url, { method: "PUT", headers: { "Content-Type": arquivo.type || "application/octet-stream" }, body: arquivo });
+      if (!r.ok) throw new FalhaDaRota(r.status, null);
+      return path;
+    },
     iniciar: async (id): Promise<RespostaDeIniciar> => {
       const r = await recusaSe4xx(acao(id, "iniciar"));
       return r.ok ? { ok: true, situacao: r.valor } : r;

@@ -161,8 +161,8 @@ test.describe("A campanha não conta o robô como resposta", () => {
     expect(r).toEqual([{ campanhaId: "c1", leadId: "l1", respondeuEm: T + 900_000 }]);
   });
 
-  test("só o robô respondeu: nada registrado", () => {
-    expect(respostasDosEnvios([envio], [{ telefone: fone, texto: MENU, em: T + 2_000 }])).toEqual([]);
+  test("só o robô respondeu: fica \"robo\", nunca \"respondeu\" (três estados, 01/12/2026)", () => {
+    expect(respostasDosEnvios([envio], [{ telefone: fone, texto: MENU, em: T + 2_000 }])).toEqual([{ campanhaId: "c1", leadId: "l1", roboEm: T + 2_000 }]);
   });
 
   test("SAIR conta sempre", () => {
@@ -315,7 +315,10 @@ test.describe("Casos reais da segunda campanha de Lajinha (23/11/2026)", () => {
       primeiroLote(c).map((m) => ({ telefone: fone(i), texto: m.texto, em: ENVIO + Math.round(m.segundos * 1000), audio: m.tipo === "audio" }))
     );
     const r = respostasDosEnvios(envios, mensagens);
-    expect(r.map((x) => casos[Number(x.leadId.slice(1))].empresa).sort()).toEqual([...PESSOAS].sort());
+    const quem = (k: "respondeuEm" | "roboEm") => r.filter((x) => x[k] !== undefined).map((x) => casos[Number(x.leadId.slice(1))].empresa).sort();
+    expect(quem("respondeuEm")).toEqual([...PESSOAS].sort());
+    // Os 17 robôs ficam "robo" (três estados, 01/12/2026).
+    expect(quem("roboEm")).toHaveLength(17);
   });
 
   test("Lolô: a primeira resposta avisa o dono; o \"Ok\" depois da resposta do Tony não", () => {

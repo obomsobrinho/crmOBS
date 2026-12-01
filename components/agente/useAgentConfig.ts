@@ -46,6 +46,8 @@ export interface UseAgentConfigArgs {
   initialRegrasSalvas?: string[];
   /** /design e mocks: desativa o fetch de salvar. */
   preview?: boolean;
+  /** O agente extra em edição (27/11/2026): o Salvar e a bancada gravam e testam ele. Ausente = o padrão. */
+  agenteId?: string;
 }
 
 export function useAgentConfig({
@@ -57,7 +59,9 @@ export function useAgentConfig({
   hasManualPersona,
   initialRegrasSalvas,
   preview = false,
+  agenteId,
 }: UseAgentConfigArgs) {
+  const doAgente = agenteId ? { agenteId } : {};
   const [regrasSalvas, setRegrasSalvas] = useState<string[]>(initialRegrasSalvas ?? []);
   const [mode, setMode] = useState<Mode>(initialMode);
   const [cfg, setCfg] = useState<AgentConfig>(
@@ -267,8 +271,8 @@ export function useAgentConfig({
     try {
       const payload =
         mode === "guiado"
-          ? { mode, config: cfgToSave, confirmOverwrite }
-          : { mode, persona: rawPersona };
+          ? { mode, config: cfgToSave, confirmOverwrite, ...doAgente }
+          : { mode, persona: rawPersona, ...doAgente };
       const res = await fetch(`/api/clients/${clientId}/agent-config`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -328,12 +332,13 @@ export function useAgentConfig({
   // invariante da base é justamente o que não pode depender do browser.
   const configuracao: ConfiguracaoEmEdicao =
     mode === "guiado"
-      ? { mode: "guiado", config: cfg, regrasSalvas }
+      ? { mode: "guiado", config: cfg, regrasSalvas, ...doAgente }
       : {
           mode: "avancado",
           persona: rawPersona,
           handoffNotice: cfg.handoffNotice,
           regrasSalvas,
+          ...doAgente,
         };
 
   return {

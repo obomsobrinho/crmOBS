@@ -59,6 +59,11 @@ export interface AgentOutput {
    * é o `processTurn` (`escolherMidia`), e o n8n lê o `midia` do resultado.
    */
   midia: string;
+  /**
+   * RESPOSTA AUTOMÁTICA (01/12/2026, dono): só em conversa de campanha, o modelo diz se as
+   * mensagens que chegaram agora são de um robô. Ausente fora de campanha (o esquema não tem o campo).
+   */
+  resposta_automatica?: boolean;
 }
 
 export interface ChatTurn {
@@ -239,14 +244,22 @@ const OUTPUT_SCHEMA = {
  * O esquema do turno: sem a agenda ligada o enum de `action` não tem `agendar`
  * (`acoesDoTurno`, lib/agenda.ts), então o modelo não consegue marcar nada.
  */
-function esquemaDaSaida(comAgenda: boolean, chavesDeMidia: string[] = []) {
-  const base = {
+function esquemaDaSaida(comAgenda: boolean, chavesDeMidia: string[] = [], campanha = false) {
+  const semRobo = {
     ...OUTPUT_SCHEMA,
     properties: {
       ...OUTPUT_SCHEMA.properties,
       action: { ...OUTPUT_SCHEMA.properties.action, enum: acoesDoTurno(comAgenda) },
     },
   };
+  // Só a conversa de campanha ganha o campo do robô (01/12/2026): as outras ficam como sempre.
+  const base = campanha
+    ? {
+        ...semRobo,
+        properties: { ...semRobo.properties, resposta_automatica: CAMPO_DO_ROBO },
+        required: [...semRobo.required, "resposta_automatica"],
+      }
+    : semRobo;
   // Sem mídia cadastrada o esquema fica igual ao de sempre (nenhum campo novo
   // para as empresas que não usam). Com mídia, o enum só tem as chaves dela.
   const midia = campoMidiaDoEsquema(chavesDeMidia);
@@ -257,6 +270,13 @@ function esquemaDaSaida(comAgenda: boolean, chavesDeMidia: string[] = []) {
     required: [...base.required, "midia"],
   };
 }
+
+/** O campo do robô no esquema (conversa de campanha). */
+const CAMPO_DO_ROBO = {
+  type: "boolean",
+  description:
+    "true quando as mensagens que chegaram agora são de um robô ou atendimento automático (menu, saudação de ausência, mensagem automática, pedido de cadastro), não de uma pessoa. Áudio é sempre pessoa.",
+} as const;
 
 export class AgentError extends Error {}
 
@@ -315,6 +335,8 @@ export async function runAgent(params: {
   agenda?: string | null;
   /** `### ORIGEM DESTE CONTATO` já montado por `blocoDeOrigem` (features/campanhas/regras.ts), ou nada. */
   origem?: string | null;
+  /** `### RESPOSTA AUTOMÁTICA` (`blocoDoRobo`), só em conversa de campanha: liga o campo `resposta_automatica`. */
+  robo?: string | null;
   /**
    * `### MÍDIAS PARA ENVIAR` (`blocoDeMidias`, lib/midias.ts) e as chaves do enum
    * do campo `midia`, ou nada quando a empresa não tem mídia disponível.
@@ -337,6 +359,8 @@ export async function runAgent(params: {
   if (params.agenda) parts.push(params.agenda);
   // Quem procurou quem (campanha): fato da conversa, fora do prefixo do cache.
   if (params.origem) parts.push(params.origem);
+  // O que fazer diante de um robô (só campanha, `blocoDoRobo`, lib/resposta-automatica.ts).
+  if (params.robo) parts.push(params.robo);
   // As mídias que ainda podem ir nesta conversa: mudam quando uma é enviada.
   if (params.midias) parts.push(params.midias.bloco);
   // Depois do AGORA, junto do que muda a cada turno: não mexe no prefixo que o
@@ -374,7 +398,7 @@ export async function runAgent(params: {
         messages,
         response_format: {
           type: "json_schema",
-          json_schema: { name: "resposta_agente", strict: true, schema: esquemaDaSaida(!!params.agenda, params.midias?.chaves ?? []) },
+          json_schema: { name: "resposta_agente", strict: true, schema: esquemaDaSaida(!!params.agenda, params.midias?.chaves ?? [], !!params.robo) },
         },
       }),
     });
@@ -450,6 +474,7 @@ export function normalizeOutput(raw: Partial<AgentOutput>): AgentOutput {
     informacao_nova: raw.informacao_nova === true,
     agenda: normalizarSaidaDaAgenda(raw.agenda),
     midia: midiaDaSaida(raw.midia),
+    ...(raw.resposta_automatica === true ? { resposta_automatica: true } : {}),
   };
 }
 

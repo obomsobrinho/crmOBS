@@ -53,9 +53,10 @@ const TETO_KB: Record<string, number> = {
   "/perfil": 360,
   // A central do dono (passo 5): o mesmo teto das telas dos tenants.
   "/clientes": 360,
-  // Exceção do dono (D15, 14/11/2026): os gráficos de Campanhas ficam na abertura.
-  "/campanhas": 480,
-  "/campanhas/buscas/nova": 480,
+  // Exceção do dono (D15, 14/11/2026): os gráficos de Campanhas ficam na abertura. 490 desde
+  // 30/11/2026 (dono): docs/adr/2026-11-30-campanhas-js-ceiling-490.md.
+  "/campanhas": 490,
+  "/campanhas/buscas/nova": 490,
 };
 
 /** Atrasa só a navegação do servidor (não o pré-carregamento), como no passo 0. */

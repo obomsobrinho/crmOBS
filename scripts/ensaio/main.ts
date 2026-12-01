@@ -146,6 +146,8 @@ export async function ensaiar(args: string[]): Promise<void> {
       if (origem) saida.push("```text", blocoDeOrigem(origem), "```", "");
       // Como na produção (`comEnvioDaCampanha`): o envio é a primeira fala da conversa.
       const history: ChatTurn[] = origem ? [{ role: "assistant", content: origem.texto }] : [];
+      // O turno já pediu uma pessoa a um robô nesta conversa de teste (em produção: agent_turns.robo).
+      let pediuPessoa = false;
       const pedidosAbertos: string[] = [];
       // Mídias já enviadas nesta conversa de teste (uma vez por conversa, lib/midias.ts).
       const midiasEnviadas: string[] = [];
@@ -169,6 +171,7 @@ export async function ensaiar(args: string[]): Promise<void> {
           agoraTeste: agora ?? null,
           origemOverride: origem,
           intervaloDaRespostaMs: c.segundos?.[turno] !== undefined ? c.segundos[turno] * 1000 : undefined,
+          roboJaPediuPessoa: pediuPessoa,
           catalogoOverride,
           pedidosAbertos,
           midiasEnviadas,
@@ -185,6 +188,10 @@ export async function ensaiar(args: string[]): Promise<void> {
         if (d.guardrail.blocked) linha.push(`guardrail barrou: ${d.guardrail.reason ?? ""}`);
         if (d.limiteIa) linha.push("TURNO SILENCIADO: teto mensal de IA da empresa");
         if (d.respostaAutomatica) linha.push("trava do robô: silêncio, sem modelo");
+        if (d.robo) linha.push(d.robo === "pediu_pessoa" ? "robô: pediu uma pessoa (uma vez)" : "robô: silêncio (já tinha pedido)");
+        if (d.robo === "pediu_pessoa") pediuPessoa = true;
+        if (d.fraseFixaEmCampanha) linha.push("frase fixa em campanha: silêncio (o modelo ia mandar a frase de não entendi)");
+        if (d.falhas?.length) linha.push(`falhas: ${d.falhas.map((f) => f.etapa).join(", ")}`);
         saida.push("", `\`${linha.join(" · ")}\``, "");
         if (d.ragSearched) {
           saida.push(d.ragMatches.length ? "Trechos da base:" : "Trechos da base: nenhum.");

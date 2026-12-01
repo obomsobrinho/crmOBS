@@ -4,6 +4,8 @@
 // resposta. É aditivo ao contrato do n8n (que só lê `output`).
 
 import type { DecisaoDoRobo } from "./resposta-automatica";
+import type { MotivoDoAgente } from "./agente-do-turno";
+import type { FalhaDoTurno } from "./falhas-do-turno";
 
 // Um trecho recuperado da base de conhecimento (RAG), com sua similaridade.
 export interface RagMatchDiag {
@@ -80,10 +82,26 @@ export interface TurnDiagnostics {
   // A trava do robô de menu (`lib/resposta-automatica.ts`, 07/11/2026): "silenciar" =
   // a conversa de campanha caiu num robô e o turno não mandou nada (24/11/2026).
   respostaAutomatica?: Exclude<DecisaoDoRobo, "atender">;
+  // true = conversa de campanha em que a IA ia mandar a frase fixa de não entendi
+  // (01/12/2026, `ehFraseDeNaoEntendi`): silêncio, robô que a trava não pegou.
+  fraseFixaEmCampanha?: boolean;
+  // O teto de respostas por hora (01/12/2026, lib/teto-de-respostas.ts, desligado até o
+  // dono escolher): as respostas da IA na última hora quando o turno parou nele.
+  tetoDeRespostas?: number;
+  // Diante de um robô em campanha (01/12/2026, dono): pediu uma pessoa (a mensagem única)
+  // ou ficou em silêncio (já tinha pedido). O mesmo de `agent_turns.robo`.
+  robo?: "pediu_pessoa" | "silencio";
   // A leitura da origem de campanha falhou (`origemDaCampanha`, best-effort): a
   // mensagem do erro, sem dado do contato. Sem origem não há trava nem seção ORIGEM.
   // De 07 a 23/11/2026 ela falhou em todo turno só no console (23/11/2026).
   origemErro?: string;
+  // Quem atendeu o turno (27/11/2026, `escolherAgente`, lib/agente-do-turno.ts): o
+  // agente extra (`id`, null = o padrão da empresa) e o motivo, gravados em
+  // `agent_turns.agente_id`/`agente_motivo`. Ausente = turno silenciado antes da escolha.
+  agente?: { id: string | null; motivo: MotivoDoAgente };
+  // O que falhou e degradou de propósito neste turno (01/12/2026, lib/falhas-do-turno.ts),
+  // o mesmo que `agent_turns.falhas`. Ausente = nada falhou.
+  falhas?: FalhaDoTurno[];
   // true = primeira resposta de uma pessoa a um envio de campanha: o aviso ao
   // destino de avisos foi AGENDADO (`after`); se saiu mesmo, só o log diz.
   avisoLeadDaCampanha?: boolean;

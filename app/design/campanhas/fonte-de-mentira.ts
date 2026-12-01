@@ -68,6 +68,8 @@ export function fonteDeMentira(dados: DadosDeMentira, agora: number): FonteDeCam
     conexaoId: c.conexaoId,
     filtro: c.filtro,
     variantes: c.variantes,
+    agenteId: c.agenteId,
+    partes: c.partes,
     criadaEm: c.criadaEm,
     salvaEm: c.salvaEm,
     passo: c.passo,
@@ -342,7 +344,7 @@ export function fonteDeMentira(dados: DadosDeMentira, agora: number): FonteDeCam
       const hoje = inicioDoDiaSP(diaIsoSP(agora));
       return {
         campanha: editavel(c),
-        contagens: { na_fila: contar("na_fila"), enviado: contar("enviado"), respondeu: contar("respondeu"), falhou: contar("falhou"), parou: contar("parou") },
+        contagens: { na_fila: contar("na_fila"), enviado: contar("enviado"), robo: contar("robo"), respondeu: contar("respondeu"), falhou: contar("falhou"), parou: contar("parou") },
         fila: { agora, proximoEnvioEm: null, enviadosHoje: c.envios.filter((e) => (e.enviadoEm ?? 0) >= hoje).length, agendadaPara: c.agendadaPara },
       };
     },
@@ -378,6 +380,10 @@ export function fonteDeMentira(dados: DadosDeMentira, agora: number): FonteDeCam
       return salvaEm;
     },
 
+    // O preview não sobe nada: devolve um caminho de mentira no formato de verdade.
+    async enviarArquivo(campanhaId) {
+      return `${campanhaId}/arquivo-de-mentira`;
+    },
     async apagarCampanha(id) {
       const c = campanhas.find((x) => x.id === id);
       if (!c) return { ok: false, erro: RECUSA_DA_ESCRITA.nao_encontrada };

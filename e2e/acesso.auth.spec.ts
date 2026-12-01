@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import {
+  abrirAgentePadrao,
   botaoParaAvancado,
   botaoParaGuiado,
   modoDoAgente,
@@ -14,7 +15,7 @@ test.describe("Acesso do dono", () => {
   test("vê o item Agente e abre o construtor", async ({ page }) => {
     await page.goto("/inbox");
     await expect(page.getByRole("link", { name: "Agente" })).toBeVisible();
-    await page.goto("/agente");
+    await abrirAgentePadrao(page);
     // Sem assumir o modo do tenant (a espera pela hidratação mora no helper).
     // Se abriu no avançado, prova aquela superfície e volta pelo botão: a troca
     // é estado local do formulário, nada é salvo, e a persona não é tocada.

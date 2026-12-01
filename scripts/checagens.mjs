@@ -161,6 +161,7 @@ for (const d of ["app", "components", "features", "lib", "e2e", "scripts", "docs
 // rota) fica na lista de isentas, com o motivo; uma isenta que passar a ler entrada, ou
 // uma rota nova sem esquema, reprova aqui.
 const ISENTAS = new Map([
+  ["app/api/falhas/resumo/route.ts", "GET do Vercel Cron, só o cabeçalho com o CRON_SECRET"],
   ["app/api/admin/campanhas/buscas/[id]/pontos/route.ts", "GET só com o id da rota, conferido no handler"],
   ["app/api/admin/campanhas/buscas/[id]/route.ts", "GET e DELETE só com o id da rota, conferido no handler"],
   ["app/api/admin/campanhas/conexoes/route.ts", "GET sem entrada"],

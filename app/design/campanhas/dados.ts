@@ -20,8 +20,18 @@ const MIN = 60_000;
 const H = 60 * MIN;
 
 export const CONEXOES_DE_MENTIRA: ConexaoDisponivel[] = [
-  { id: "obs", nome: "OBS", numero: "(33) 90000-0001", conectado: true },
-  { id: "chip", nome: "OBS Prospecção", numero: "(33) 90000-0002", conectado: false },
+  {
+    id: "obs",
+    nome: "OBS",
+    numero: "(33) 90000-0001",
+    conectado: true,
+    agentes: [
+      { id: "ag-tony", nome: "Tony", padrao: true, ativo: true },
+      { id: "ag-chales", nome: "Sites para chalés", padrao: false, ativo: true },
+      { id: "ag-parado", nome: "Clínicas (pausado)", padrao: false, ativo: false },
+    ],
+  },
+  { id: "chip", nome: "OBS Prospecção", numero: "(33) 90000-0002", conectado: false, agentes: [{ id: "ag-chip", nome: "Agente padrão", padrao: true, ativo: true }] },
 ];
 
 /** Um sorteio repetível (mulberry32): o preview mostra sempre a mesma coisa. */
@@ -144,7 +154,7 @@ function enviar(
   diasAtras: number,
   agora: number,
   sorteio: () => number,
-  respostas: Record<number, "respondeu" | "parou" | "falhou">,
+  respostas: Record<number, "respondeu" | "robo" | "parou" | "falhou">,
 ): EnvioDaCampanha[] {
   const hoje = diaIsoSP(agora);
   return leads.map((l, ordem) => {
@@ -279,6 +289,8 @@ export function dadosDeMentira(agora: number, vazio: boolean): DadosDeMentira {
     conexaoId: "obs",
     filtro: { buscaId: "todas", soMarcadosComoBons: false, soSemSiteProprio: false, quemNaoRespondeuDe: null, incluirJaContatados: false },
     variantes: [...VARIANTES_SUGERIDAS],
+    agenteId: null,
+    partes: [],
     envios: [],
     criadaEm: agora - D,
     salvaEm: agora - D,
@@ -291,7 +303,7 @@ export function dadosDeMentira(agora: number, vazio: boolean): DadosDeMentira {
   const c2 = base("c2", "Dentistas de Manhuaçu", {
     situacao: "concluida",
     filtro: { buscaId: "b2", soMarcadosComoBons: false, soSemSiteProprio: false, quemNaoRespondeuDe: null, incluirJaContatados: false },
-    envios: enviar(c2Leads, c2Leads.length, 8, agora, sorteio, { 1: "respondeu", 3: "respondeu", 5: "parou", 8: "respondeu" }),
+    envios: enviar(c2Leads, c2Leads.length, 8, agora, sorteio, { 1: "respondeu", 2: "robo", 3: "respondeu", 5: "parou", 6: "robo", 8: "respondeu" }),
     criadaEm: agora - 9 * D,
     salvaEm: agora - 8 * D,
     passo: 4,

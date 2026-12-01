@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ehPeriodo, type PeriodoKey } from "@/lib/periodo";
 import { MAXIMO_DO_ARQUIVO_BYTES } from "./planilha-de-leads";
+import { MAXIMO_DO_ARQUIVO } from "./sequencia";
 import {
   ehId,
   ehSituacaoDaBusca,
@@ -112,7 +113,14 @@ export const consultaDosResultados = z.object({
 
 /** `GET /previa`: quantos entram no recorte do passo Contatos. */
 export const consultaDaPrevia = z
-  .object({ busca: z.string().optional(), bons: z.string().optional(), sem_site: z.string().optional(), origem: z.string().optional() })
+  .object({
+    busca: z.string().optional(),
+    bons: z.string().optional(),
+    sem_site: z.string().optional(),
+    origem: z.string().optional(),
+    // Os campos que a sequência usa (`destaque,pdf`): quem tem algum vazio fica fora da fila.
+    campos: z.string().max(400).regex(/^\w+(,\w+)*$/,"campos inválidos").optional(),
+  })
   .transform((q, ctx) => {
     const filtro = filtroDe({
       buscaId: q.busca ?? "todas",
@@ -124,7 +132,7 @@ export const consultaDaPrevia = z
       ctx.addIssue({ code: "custom", message: "recorte inválido" });
       return z.NEVER;
     }
-    return filtro;
+    return { filtro, usados: q.campos ? q.campos.split(",").slice(0, 20) : [] };
   });
 
 /** `POST /buscas`: as opções da Nova busca, conferidas e sem problema para começar. */
@@ -156,6 +164,12 @@ export const corpoDoTelefone = objeto({ telefone: z.string("telefone inválido")
 
 /** `PUT /{id}/acao`. */
 export const corpoDaAcao = objeto({ acao: z.enum(["iniciar", "pausar", "retomar"], "ação inválida") });
+
+/** `POST /{id}/arquivo`: o arquivo que o navegador vai subir (tipo e tamanho; o arquivo nunca vem aqui). */
+export const corpoDoArquivo = objeto({
+  mime: z.string("tipo inválido").min(1, "tipo inválido").max(200, "tipo inválido"),
+  tamanho: z.number("tamanho inválido").int("tamanho inválido").positive("arquivo vazio").max(MAXIMO_DO_ARQUIVO, "o arquivo passa de 16 MB"),
+});
 
 /** `PUT /{id}`: o rascunho do assistente (`rascunhoDe`, com o id da rota). */
 export const corpoDoRascunho = (id: string) =>

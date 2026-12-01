@@ -196,7 +196,9 @@ export async function estadoDaInstancia(instanceName: string): Promise<string | 
 export async function sendText(
   instanceName: string,
   destino: string,
-  text: string
+  text: string,
+  /** "Digitando..." antes de mandar, em ms (`delay` da Evolution v2). Só a sequência da campanha usa. */
+  delayMs?: number
 ): Promise<boolean> {
   ensureEnv();
   const res = await fetch(
@@ -204,10 +206,57 @@ export async function sendText(
     {
       method: "POST",
       headers: headers(),
-      body: JSON.stringify({ number: destino, text, linkPreview: false }),
-      signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify({ number: destino, text, linkPreview: false, ...(delayMs ? { delay: delayMs } : {}) }),
+      signal: AbortSignal.timeout(15_000 + (delayMs ?? 0)),
     }
   );
+  return res.ok;
+}
+
+/** Um arquivo para mandar: o conteúdo em base64 (sem o prefixo `data:`), o tipo e o nome que aparece. */
+export interface ArquivoParaEnviar {
+  tipo: "imagem" | "video" | "documento" | "audio";
+  base64: string;
+  mime: string;
+  nome: string;
+  legenda?: string;
+}
+
+const MEDIATYPE: Record<Exclude<ArquivoParaEnviar["tipo"], "audio">, string> = {
+  imagem: "image",
+  video: "video",
+  documento: "document",
+};
+
+/**
+ * Manda um arquivo (27/11/2026, a sequência da campanha). Imagem, vídeo e documento por
+ * `POST /message/sendMedia/{instance}` (`mediatype`, `mimetype`, `caption`, `media`,
+ * `fileName`); áudio como mensagem de voz por `POST /message/sendWhatsAppAudio/{instance}`
+ * (`audio`). Os dois aceitam base64 e `delay` (docs da Evolution v2, conferidas em
+ * 27/11/2026 e 30/11/2026). Nada de link: o lead recebe o ARQUIVO.
+ */
+export async function enviarArquivo(
+  instanceName: string,
+  destino: string,
+  a: ArquivoParaEnviar,
+  delayMs?: number
+): Promise<boolean> {
+  ensureEnv();
+  const atraso = delayMs ? { delay: delayMs } : {};
+  const [rota, corpo] =
+    a.tipo === "audio"
+      ? ["sendWhatsAppAudio", { number: destino, audio: a.base64, ...atraso }]
+      : [
+          "sendMedia",
+          { number: destino, mediatype: MEDIATYPE[a.tipo], mimetype: a.mime, caption: a.legenda ?? "", media: a.base64, fileName: a.nome, ...atraso },
+        ];
+  const res = await fetch(`${BASE}/message/${rota}/${encodeURIComponent(instanceName)}`, {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify(corpo),
+    // Um arquivo de até 16 MB sobe devagar: mais folga que o texto.
+    signal: AbortSignal.timeout(60_000 + (delayMs ?? 0)),
+  });
   return res.ok;
 }
 

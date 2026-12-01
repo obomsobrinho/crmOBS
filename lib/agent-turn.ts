@@ -1,6 +1,16 @@
 import "server-only";
 import { createServiceClient } from "@/lib/supabase/service";
-import { buildFallbackPersona, compilarDoTenant, type BusinessHours } from "@/lib/agent-prompt";
+import { type BusinessHours } from "@/lib/agent-prompt";
+import {
+  agenteCompila,
+  agentePodeAgendar,
+  escolherAgente,
+  personaDoAgente,
+  TETO_DA_ORIGEM_MS,
+  type AgenteDaCampanha,
+  type AgenteEscolhido,
+} from "@/lib/agente-do-turno";
+import { agenteNoAviso } from "@/lib/agentes";
 import { horarioCadastrado } from "@/lib/horarios";
 import { motivoDoPedido, rotuloDoMotivo } from "@/lib/motivos";
 import { atualizacaoDoPedido, entraNaFila } from "@/lib/fila-de-pedidos";
@@ -17,6 +27,7 @@ import { accessState } from "@/lib/billing";
 import { after } from "next/server";
 import { sendText } from "@/lib/evolution";
 import {
+  avisoComAgente,
   ehNumeroDeAvisos,
   telefoneImpossivel,
   textoDoAviso,
@@ -76,7 +87,14 @@ import type {
 } from "@/lib/agent-diagnostics";
 import { blocoDeOrigem, type OrigemDaCampanha } from "@/features/campanhas/regras";
 import { origemDaCampanha } from "@/features/campanhas/server/origem";
-import { decisaoDoTurno, ehPrimeiraRespostaAoEnvio, type DecisaoDoRobo } from "@/lib/resposta-automatica";
+import {
+  blocoDoRobo,
+  decisaoDianteDoRobo,
+  decisaoDoTurno,
+  ehFraseDeNaoEntendi,
+  ehPrimeiraRespostaAoEnvio,
+  type DecisaoDoRobo,
+} from "@/lib/resposta-automatica";
 import {
   blocoDeMidias,
   catalogoDasLinhas,
@@ -89,6 +107,15 @@ import {
 } from "@/lib/midias";
 import { ehMidiaDaIa, MIDIA_DA_IA } from "@/lib/mensagem";
 import { envDoServidor } from "@/lib/env";
+import { chegouAoTeto, JANELA_DO_TETO_MS, resumoDoTeto, TETO_DE_RESPOSTAS_POR_HORA } from "@/lib/teto-de-respostas";
+import { IMPORTADA, LEMBRETE, MANUAL } from "@/lib/mensagem";
+import { paraJson } from "@/lib/json";
+import {
+  coletorDeFalhas,
+  mensagemDoErro,
+  type AnotarFalha,
+  type AnotarFalhaTardia,
+} from "@/lib/falhas-do-turno";
 
 // Orquestração de um turno do agente. STATELESS por turno; reaproveitável pelas
 // duas rotas: /api/agent (n8n, autenticado pelo segredo) e a bancada de teste
@@ -205,6 +232,17 @@ export interface ProcessTurnParams {
    * resposta (120 s) e da janela rápida.
    */
   intervaloDaRespostaMs?: number;
+  /**
+   * Só no dryRun, com `origemOverride`: o turno já pediu uma pessoa a um robô nesta conversa
+   * de teste (o script de ensaio guarda do lado dele). Em produção sai de `agent_turns.robo`.
+   */
+  roboJaPediuPessoa?: boolean;
+  /**
+   * Só no dryRun (bancada, 27/11/2026): o agente extra em teste, no lugar do resolvedor.
+   * O prompt dele (sem configuração em edição), as regras e "Pode marcar na agenda"
+   * valem como num turno de verdade desse agente.
+   */
+  agenteDaBancada?: AgenteDaCampanha | null;
 }
 
 /**
@@ -215,55 +253,27 @@ export interface ProcessTurnParams {
 const texto = (v: unknown): string | null =>
   typeof v === "string" && v.trim() ? v : null;
 
-// Monta a persona A CADA TURNO, a partir da configuração do tenant (decisão de
-// 17/09/2026). Antes o texto vinha pronto de `clients.persona`, grudado no
-// momento do Salvar, e a consequência era que melhoria na base do prompt só
-// chegava em quem salvasse de novo: quem publicou em agosto seguia com a base de
-// agosto para sempre. Montar na leitura é o padrão em produto multi-tenant, e
-// não custa o cache de prompt, porque a string sai idêntica enquanto a
-// configuração e a base não mudarem (a ordem do prefixo é a de `lib/agent.ts`).
-//
-// ⚠️ `clients.persona` NÃO deixou de existir nem de ser gravada: ela é o
-// registro do que foi publicado (é o que `agent_publications` guarda, e o que
-// responde "o que o agente estava dizendo na terça") e é a QUEDA daqui. Se a
-// montagem falhar, por configuração incompleta ou qualquer outro motivo, o pior
-// caso vira o comportamento antigo, nunca um agente mudo.
-//
+// A persona é MONTADA A CADA TURNO a partir da configuração (17/09/2026), pelo
+// agente escolhido: `personaDoAgente` (lib/agente-do-turno.ts) guarda o caminho de
+// sempre do padrão (`clients.persona` é registro e QUEDA) e o do agente extra.
 // ⚠️ O preço da decisão, que é real: mudança na base entra em produção para
 // todos os tenants na mensagem seguinte, sem revisão. O portão combinado com o
 // dono é `npm run test:e2e:ia` verde antes de subir deploy que mexa na base.
-function personaDoTenant(client: {
-  persona?: unknown;
-  agent_config?: unknown;
-  prompt_mode?: unknown;
-  regras_salvas?: unknown;
-  name?: unknown;
-}, agendaAtiva = false): { persona: string; origem: PersonaOrigem } {
-  const salva = texto(client.persona);
-  // Sem normalizar para "a empresa" aqui: `buildFallbackPersona` já faz esse
-  // default. Duas cópias do mesmo literal é uma para esquecer de mudar.
-  const empresa = texto(client.name) ?? "";
+
+/** Quanto o turno espera uma sequência de campanha terminar de sair (a rota tem 60 s). */
+const ESPERA_DA_SEQUENCIA_MS = 40_000;
+
+/** Espera a promessa até `ms`; depois disso, "lento" (a promessa segue valendo para quem aguardar depois). */
+async function comTeto<T>(p: Promise<T>, ms: number): Promise<T | "lento"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const teto = new Promise<"lento">((ok) => {
+    timer = setTimeout(() => ok("lento"), ms);
+  });
   try {
-    // O MESMO despacho da rota das regras (`compilarDoTenant`), com as regras
-    // salvas pelo time (`clients.regras_salvas`) nos dois modos.
-    const r = compilarDoTenant({
-      persona: salva,
-      agent_config: client.agent_config,
-      prompt_mode: client.prompt_mode,
-      regras_salvas: client.regras_salvas,
-    }, undefined, agendaAtiva);
-    if (r.ok) return { persona: r.persona, origem: "montada" };
-    // ⚠️ "longo" NÃO cai para a salva: quem salva recusa acima do limite, mas no
-    // atendimento trocar o prompt de hoje por um de meses atrás é pior que servir
-    // um prompt comprido. Vai montado, e a origem registra que passou do limite.
-    if (r.motivo === "longo")
-      return { persona: r.persona, origem: "montada_longa" };
-  } catch {
-    // Montagem de texto nunca derruba atendimento.
+    return await Promise.race([p, teto]);
+  } finally {
+    clearTimeout(timer);
   }
-  return salva
-    ? { persona: salva, origem: "salva" }
-    : { persona: buildFallbackPersona(empresa), origem: "fallback" };
 }
 
 export async function processTurn(
@@ -275,6 +285,12 @@ export async function processTurn(
   const message = retomada ? "" : params.message;
   const svc = createServiceClient();
   const t0 = Date.now();
+  // FALHAS DO TURNO (01/12/2026, agente sólido A, lib/falhas-do-turno.ts): cada etapa
+  // que degrada de propósito anota aqui; `registrarTurno` grava em `agent_turns.falhas`
+  // e no diagnóstico devolvido. Nada fica só no console.
+  const reg: RegistroDoTurno = { falhas: coletorDeFalhas(), id: null };
+  const anotar = reg.falhas.anotar;
+  const tarde = anotarTardia(reg);
 
   // Configuração do tenant. A persona é MONTADA NA LEITURA (ver
   // `personaDoTenant`), então o que importa aqui é `agent_config` +
@@ -284,6 +300,18 @@ export async function processTurn(
   // checagem do teto não acrescenta ida e volta ao turno. O mês é o de São
   // Paulo, pelo relógio de verdade (nunca `agoraTeste`).
   const mes = mesSP(Date.now());
+  // A ORIGEM DE CAMPANHA começa JUNTO com o tenant (27/11/2026): ela decide quem
+  // atende (`escolherAgente`, lib/agente-do-turno.ts) antes da chave do agente, e é
+  // a mesma promessa que a trava do robô e a seção ORIGEM aguardam lá embaixo, como
+  // antes. Best-effort: falhar só tira a seção e deixa o padrão atendendo. No dryRun
+  // a origem vem do chamador.
+  const lerOrigem = () =>
+    origemDaCampanha(svc, clientId, phone, anotar).then(
+      (o) => ({ o, erro: null }),
+      // Anotada uma vez, onde a origem é usada (`origem`), e em `origem_erro` como antes.
+      (e: unknown) => ({ o: null, erro: mensagemDoErro(e) })
+    );
+  let origemP: Promise<{ o: OrigemDaCampanha | null; erro: string | null }> | null = dryRun ? null : lerOrigem();
   const [{ data: client, error: clientErr }, doMes] = await Promise.all([
     svc
       .from("clients")
@@ -292,7 +320,7 @@ export async function processTurn(
       )
       .eq("id", clientId)
       .maybeSingle(),
-    lerConsumoDoMes(svc, clientId, mes),
+    lerConsumoDoMes(svc, clientId, mes, anotar),
   ]);
   if (clientErr) throw new TurnError(500, "falha ao carregar o tenant");
   if (!client) throw new TurnError(404, "tenant não encontrado");
@@ -320,6 +348,7 @@ export async function processTurn(
   if (access.kind === "desativado") {
     const t = silentTurn(t0, { contaDesativada: true });
     await logTurn(svc, {
+      reg,
       clientId,
       phone,
       dryRun,
@@ -341,6 +370,7 @@ export async function processTurn(
   if (!dryRun && ehNumeroDeAvisos(phone, avisos)) {
     const t = silentTurn(t0, { numeroDeAvisos: true });
     await logTurn(svc, {
+      reg,
       clientId,
       phone,
       dryRun,
@@ -369,6 +399,7 @@ export async function processTurn(
   if (access.blocked) {
     const t = silentTurn(t0, { subscriptionBlocked: true });
     await logTurn(svc, {
+      reg,
       clientId,
       phone,
       dryRun,
@@ -380,15 +411,45 @@ export async function processTurn(
     });
     return t;
   }
+  // QUEM ATENDE (27/11/2026, docs/adr/2026-11-27-turn-agent-resolver.md): o agente da
+  // campanha que fez o contato nascer, senão o padrão. A leitura da origem tem teto
+  // (`TETO_DA_ORIGEM_MS`): lenta ou falha, o padrão atende este turno; a mesma
+  // promessa segue valendo para a trava e a ORIGEM lá embaixo.
+  let lida = origemP ? await comTeto(origemP, TETO_DA_ORIGEM_MS) : null;
+  // A SEQUÊNCIA AINDA SAINDO (27/11/2026, dono): quem responde no meio dela espera a
+  // sequência acabar antes do modelo, relendo a origem, no máximo `ESPERA_DA_SEQUENCIA_MS`
+  // (a rota tem 60 s). Passou disso, atende assim mesmo: nunca silêncio.
+  for (let esperou = 0; lida && lida !== "lento" && lida.o?.enviando && esperou < ESPERA_DA_SEQUENCIA_MS; esperou += 4_000) {
+    await new Promise((ok) => setTimeout(ok, 4_000));
+    origemP = lerOrigem();
+    lida = await origemP;
+  }
+  const leitura = lida === "lento" ? null : lida;
+  // Na bancada o dono escolhe o agente testado ("campanha": é como ele atenderia o lead).
+  const escolhido: AgenteEscolhido =
+    dryRun && params.agenteDaBancada
+      ? { extra: params.agenteDaBancada, motivo: "campanha" }
+      : escolherAgente({
+          clientId,
+          origem: leitura?.o ?? null,
+          lento: lida === "lento",
+          erro: !!leitura?.erro,
+          compila: agenteCompila,
+        });
+  const agenteDoTurno = { id: escolhido.extra?.id ?? null, motivo: escolhido.motivo };
+
   // Duas condições, um silêncio: nunca foi ao ar (`agent_published_at` nulo) ou
-  // está desligado na chave (`agent_enabled` false). São colunas separadas de
-  // propósito: a primeira é o marco do onboarding e nunca é limpa, a segunda é o
-  // switch da tela. `!== false` porque a coluna é NOT NULL default true, e na
-  // dúvida atender é melhor que emudecer quem já estava no ar.
-  const desligado = !client.agent_published_at || client.agent_enabled === false;
+  // está desligado na chave. São colunas separadas de propósito: a primeira é o
+  // marco do onboarding e nunca é limpa, a segunda é o switch da tela. `!== false`
+  // porque a coluna é NOT NULL default true, e na dúvida atender é melhor que
+  // emudecer quem já estava no ar. A chave é a do agente ESCOLHIDO (dono, D8): o
+  // padrão usa `clients.agent_enabled`; um extra só é escolhido ligado
+  // (`escolherAgente`), então desligar o padrão silencia só quem cai nele.
+  const desligado = !client.agent_published_at || (!escolhido.extra && client.agent_enabled === false);
   if (!dryRun && desligado) {
-    const t = silentTurn(t0, { notPublished: true });
+    const t = silentTurn(t0, { notPublished: true, agente: agenteDoTurno });
     await logTurn(svc, {
+      reg,
       clientId,
       phone,
       dryRun,
@@ -410,8 +471,9 @@ export async function processTurn(
   // passar do teto por um turno.
   const limite = limiteDaEmpresa(client.ia_limite_tokens, client.billing_plan);
   if (doMes && estadoDoConsumo(tokensUsados(doMes), limite) === "parado") {
-    const t = silentTurn(t0, { limiteIa: true });
+    const t = silentTurn(t0, { limiteIa: true, agente: agenteDoTurno });
     await logTurn(svc, {
+      reg,
       clientId,
       phone,
       dryRun,
@@ -437,6 +499,7 @@ export async function processTurn(
         limite,
         instancia: client.evolution_instance ?? null,
         destino: avisos,
+        anotar: tarde,
       });
     }
     return t;
@@ -448,7 +511,7 @@ export async function processTurn(
   const midiasP =
     dryRun && params.catalogoOverride
       ? Promise.resolve({ catalogo: catalogoDasLinhas(clientId, params.catalogoOverride), enviadas: params.midiasEnviadas ?? [] })
-      : lerMidias(svc, clientId, phone, dryRun ? (params.midiasEnviadas ?? []) : null);
+      : lerMidias(svc, clientId, phone, dryRun ? (params.midiasEnviadas ?? []) : null, anotar);
 
   // ⚠️ O CADASTRADO, nunca o padrão: sem horário salvo o calendário sai só
   // com datas (`horarioCadastrado`). O avançado também tem horário salvo
@@ -471,8 +534,11 @@ export async function processTurn(
   // dryRun, para conversar com a agenda ligada sem mexer na de um tenant real.
   const agendaTeste = dryRun ? params.agendaOverride : undefined;
   const horasDaAgendaTeste = agendaTeste ? horarioDaAgenda(agendaTeste.config, horasDoTurno) : null;
-  const agenda =
-    agendaTeste && horasDaAgendaTeste && agendaTeste.servicos.length > 0
+  // Um agente extra sem "Pode marcar na agenda" segue o caminho de hoje de uma
+  // empresa sem agenda (nem leitura): sem contrato `### AGENDA`, sem `agendar`.
+  const agenda = !agentePodeAgendar(escolhido.extra)
+    ? null
+    : agendaTeste && horasDaAgendaTeste && agendaTeste.servicos.length > 0
       ? { ...agendaTeste, daPessoa: [], hours: horasDaAgendaTeste, atendimento: horasDoTurno }
       : await agendaDoTurno({
           svc,
@@ -481,6 +547,7 @@ export async function processTurn(
           agora: agoraMsAgenda,
           hours: horasDoTurno,
           configGravada: client.agenda_config,
+          anotar,
         });
 
   // Persona em edição (bancada dentro do /agente) tem precedência, mas SÓ no
@@ -492,8 +559,12 @@ export async function processTurn(
   // volta para a persona salva seria invisível. "salva" em produção é ALARME.
   // A agenda ligada (e valendo para este turno) muda o prompt: o objetivo
   // "Agendar" antigo saiu (decisão do dono, 28/10/2026).
-  const doTenant = emEdicao ? null : personaDoTenant(client, agenda !== null);
+  // O padrão monta da linha de `clients` pelo código de antes (Tony idêntico); o
+  // extra, da linha dele em `agentes` (`personaDoAgente`, lib/agente-do-turno.ts).
+  const doTenant = emEdicao ? null : personaDoAgente({ padrao: client, extra: escolhido.extra }, agenda !== null);
   const persona = emEdicao ?? doTenant!.persona;
+  if (doTenant?.erro) anotar("persona", doTenant.erro);
+  if (doTenant?.erroDoExtra) anotar("agente_extra", doTenant.erroDoExtra);
   const personaOrigem: PersonaOrigem = emEdicao ? "override" : doTenant!.origem;
 
   // Histórico: no dryRun vem do chamador (playground); em produção sai de
@@ -519,6 +590,10 @@ export async function processTurn(
   let origemErro: string | null = null;
   // A primeira resposta de uma pessoa a um envio de campanha: o aviso ao dono.
   let primeiraAoEnvio = false;
+  // Quantas linhas nossas saíram depois do envio (a pessoa que chega depois do pedido ao robô ainda é a primeira).
+  let nossasDepoisDoEnvio = 0;
+  // O lote de agora tem áudio? (a frase "não entendi" vale para áudio: é sempre pessoa)
+  let audioNoLote = /\[Áudio/.test(message);
   if (dryRun) {
     // O histórico do chamador já traz o envio (o script de ensaio o põe primeiro).
     origem = params.origemOverride ?? null;
@@ -542,7 +617,13 @@ export async function processTurn(
     // As leituras do turno de uma vez: histórico, conversa, pedidos já fechados
     // (`pedidosResolvidos`, best-effort), a fila aberta e a origem de campanha
     // (best-effort: falhar ali só tira a seção, nunca o atendimento).
-    const [{ data: rows, error: histErr }, { data: conv }, { data: pedidos }, { data: fila }, daCampanha] = await Promise.all([
+    const [
+      { data: rows, error: histErr },
+      { data: conv, error: convErr },
+      { data: pedidos, error: pedErr },
+      { data: fila, error: filaErr },
+      daCampanha,
+    ] = await Promise.all([
       svc
         .from("chat_messages")
         .select("user_message, bot_message, created_at, media_url, message_type")
@@ -571,17 +652,17 @@ export async function processTurn(
         .eq("phone", phone)
         .is("closed_at", null)
         .order("opened_at", { ascending: true }),
-      origemDaCampanha(svc, clientId, phone).then(
-        (o) => ({ o, erro: null }),
-        (e: unknown) => {
-          console.error("falha ao ler a origem de campanha:", e);
-          return { o: null, erro: mensagemDoErro(e) };
-        }
-      ),
+      // A MESMA leitura que escolheu o agente (começou junto com o tenant).
+      origemP ?? Promise.resolve({ o: null, erro: null }),
     ]);
     if (histErr) throw new TurnError(500, "falha ao carregar o histórico");
+    // As outras leituras degradam de propósito (lib/falhas-do-turno.ts diz como) e ficam gravadas.
+    if (convErr) anotar("conversa", convErr);
+    if (pedErr) anotar("pedidos_resolvidos", pedErr);
+    if (filaErr) anotar("fila_de_pedidos", filaErr);
     origem = daCampanha.o;
     origemErro = daCampanha.erro;
+    if (origemErro) anotar("origem", origemErro);
     // O envio da campanha não é linha de chat_messages (o cron manda direto pela
     // Evolution): entra no histórico no lugar dele, para a IA ver o que a empresa disse.
     const linhas = origem ? comEnvioDaCampanha(rows ?? [], origem, HISTORY_ROWS) : (rows ?? []);
@@ -595,7 +676,10 @@ export async function processTurn(
     if (origem && !retomada) {
       robo = decisaoDoTurno(linhas, linhas.length - passado.length, origem.enviadoEm);
       primeiraAoEnvio = robo === "atender" && ehPrimeiraRespostaAoEnvio(linhas, origem.enviadoEm);
+      const envioEm = Date.parse(origem.enviadoEm);
+      nossasDepoisDoEnvio = linhas.filter((l) => !!l.bot_message?.trim() && Date.parse(l.created_at ?? "") > envioEm).length;
     }
+    audioNoLote ||= linhas.slice(0, linhas.length - passado.length).some((l) => "message_type" in l && l.message_type === "audio");
     history = buildHistory(passado, doCatalogo);
     resolvidos = pedidosResolvidos(rows, pedidos);
     abertos = fila ?? [];
@@ -608,46 +692,86 @@ export async function processTurn(
     handoffAt = conv?.handoff_at ?? null;
   }
 
-  // RESPOSTA AUTOMÁTICA (07/11/2026, decisão do dono): a campanha caiu num robô de
-  // menu. ANTES do RAG e do modelo: silêncio (24/11/2026; antes saía uma mensagem
-  // fixa pedindo uma pessoa, que só dava ao robô mais uma para responder). Nunca
-  // abre pedido de ajuda, nunca mexe no card, e o cron da campanha usa a mesma
-  // regra para não contar o robô como "respondeu". Uma mensagem que não bate com
-  // a regra volta ao atendimento normal.
-  if (robo !== "atender") {
-    const t = silentTurn(t0, { respostaAutomatica: robo });
+  // DIANTE DE UM ROBÔ (01/12/2026, dono; de 24/11 a 30/11/2026 era silêncio sempre): numa
+  // conversa de campanha o turno pede uma pessoa UMA vez (a IA escreve, sem "não entendi")
+  // e, se o robô responder de novo, fica em silêncio. Quem diz se é robô: a trava de código
+  // (`decisaoDoTurno`, antes do modelo) ou a própria IA (`resposta_automatica`). Já pediu
+  // depois deste envio = silêncio aqui mesmo, sem gastar modelo. Nunca abre pedido de
+  // ajuda, nunca mexe no card; o cron da campanha segue sem contar o robô como "respondeu".
+  const jaPediuPessoa =
+    origem && !retomada
+      ? dryRun
+        ? params.roboJaPediuPessoa === true
+        : await jaPediuPessoaDesde(svc, clientId, phone, origem.enviadoEm, anotar)
+      : false;
+  // A pessoa que responde depois da mensagem única ao robô é a PRIMEIRA pessoa: o dono é avisado.
+  if (origem && robo === "atender" && jaPediuPessoa && nossasDepoisDoEnvio === 1) primeiraAoEnvio = true;
+  if (robo !== "atender" && decisaoDianteDoRobo(jaPediuPessoa) === "silencio") {
+    const t = silentTurn(t0, { respostaAutomatica: robo, agente: agenteDoTurno, robo: "silencio" });
     await logTurn(svc, {
+      reg,
       clientId,
       phone,
       dryRun,
       diagnostics: t.diagnostics,
-      messagesSent: t.output.messages.length,
+      messagesSent: 0,
       silenced: "resposta_automatica",
       model: null,
       usage: null,
+      robo: "silencio",
     });
     return t;
   }
 
-  // LEAD DA CAMPANHA RESPONDEU (24/11/2026, decisão do dono): a primeira resposta
-  // de uma pessoa a um envio de campanha avisa o destino de avisos da empresa que
-  // enviou, uma vez por lead e envio (`ehPrimeiraRespostaAoEnvio`: depois da
-  // resposta da IA não vale mais). A IA segue atendendo; quem decide entrar é o
-  // dono. Só em produção (o ramo do dryRun nunca liga `primeiraAoEnvio`), nunca
-  // DDD 00 (`avisarLeadDaCampanha`).
-  let avisoLeadAgendado = false;
-  if (primeiraAoEnvio && origem) {
-    avisoLeadAgendado = avisarLeadDaCampanha({
-      phone,
-      instancia: (client.evolution_instance as string | null) ?? null,
-      destino: avisos,
-      texto: textoDoAvisoDeLeadDaCampanha({
-        empresa: origem.empresa ?? null,
+  // TETO DE RESPOSTAS POR HORA (01/12/2026, agente sólido C, lib/teto-de-respostas.ts):
+  // DESLIGADO até o dono escolher o número (null: nada é lido). No teto: sem modelo,
+  // a conversa vai ao time pelo pedido de ajuda de sempre (um só, se já não houver
+  // aberto) e o diagnóstico leva a contagem. Só no WhatsApp, nunca na retomada.
+  if (!dryRun && !retomada && TETO_DE_RESPOSTAS_POR_HORA !== null) {
+    const respostas = await respostasNaUltimaHora(svc, clientId, phone, anotar);
+    if (respostas !== null && chegouAoTeto(respostas)) {
+      const t = silentTurn(t0, { tetoDeRespostas: respostas, agente: agenteDoTurno });
+      if (!handoffAt || abertos.length === 0) {
+        const abertoEm = new Date().toISOString();
+        const resumo = resumoDoTeto(respostas);
+        const { data: novo, error: pErr } = await svc
+          .from("handoffs")
+          .insert({ client_id: clientId, phone, opened_at: abertoEm, summary: resumo, motivo: null, agente_id: agenteDoTurno.id })
+          .select("id")
+          .maybeSingle();
+        if (pErr) anotar("pedido_abrir", pErr);
+        if (!handoffAt) {
+          const { error: hErr } = await svc.from("conversations").update({ handoff_at: abertoEm }).eq("client_id", clientId).eq("phone", phone);
+          if (hErr) anotar("handoff_at", hErr);
+        }
+        t.diagnostics.handoffOpened = true;
+        t.diagnostics.pedidoNaFila = true;
+        t.diagnostics.avisoAgendado = agendarAviso({
+          anotar,
+          tarde,
+          clientId,
+          phone,
+          pedidoId: novo?.id ?? null,
+          resumo,
+          motivo: null,
+          instancia: (client.evolution_instance as string | null) ?? null,
+          destino: avisos,
+          agenteId: agenteDoTurno.id,
+        });
+      }
+      await logTurn(svc, {
+        reg,
+        clientId,
         phone,
-        mensagem: message,
-        abrir: linkDaConversa(phone),
-      }),
-    });
+        dryRun,
+        diagnostics: t.diagnostics,
+        messagesSent: 0,
+        silenced: "teto_por_hora",
+        model: null,
+        usage: null,
+      });
+      return t;
+    }
   }
 
   // Retrieval da base de conhecimento (RAG). Best-effort e só leitura, então
@@ -656,20 +780,22 @@ export async function processTurn(
   let ragMatches: RagMatchDiag[] = [];
   let knowledge: string[] = [];
   try {
-    const { count } = await svc
+    const { count, error: contErr } = await svc
       .from("knowledge_chunks")
       .select("id", { count: "exact", head: true })
       .eq("client_id", clientId);
+    if (contErr) throw contErr;
     if ((count ?? 0) > 0) {
       ragSearched = true;
       // Na retomada não há mensagem do cliente: o que diz o assunto é a orientação.
       const consulta = retomada ? retomada.instruction : message;
       const [queryVec] = await embedTexts(apiKey, [consulta.slice(0, MAX_TURN_CHARS)]);
-      const { data: matches } = await svc.rpc("match_knowledge_chunks", {
+      const { data: matches, error: matchErr } = await svc.rpc("match_knowledge_chunks", {
         p_client_id: clientId,
         p_query_embedding: toVector(queryVec),
         p_match_count: 5,
       });
+      if (matchErr) throw matchErr;
       const rows = (matches ?? []).filter(
         (m) => typeof m.content === "string" && m.content.trim() !== ""
       );
@@ -680,7 +806,8 @@ export async function processTurn(
       }));
     }
   } catch (e) {
-    console.error("falha no retrieval do RAG:", e);
+    // Sem os trechos o modelo responde só com o prompt (a regra de honestidade vale).
+    anotar("conhecimento", e);
   }
 
   // A lista PEDIDOS DE AJUDA EM ABERTO como o modelo a vê (numerada a partir de
@@ -710,6 +837,8 @@ export async function processTurn(
       ? blocoDaAgenda({ agora: agoraMsAgenda, daPessoa: agenda.daPessoa, servicos: agenda.servicos, config: agenda.config, hours: agenda.hours })
       : null,
     origem: origem ? blocoDeOrigem(origem) : null,
+    // Só em campanha: a IA diz se é robô e, se for, pede uma pessoa (`blocoDoRobo`).
+    robo: origem && !retomada ? blocoDoRobo(robo !== "atender") : null,
     // Na retomada a resposta sai pelo "CRM Envio IA", que não manda mídia.
     midias: blocoMidias ? { bloco: blocoMidias, chaves: chavesParaOModelo(disponiveis) } : null,
   });
@@ -720,6 +849,83 @@ export async function processTurn(
   // operador também vale como fonte autorizada deste turno.
   const guarded = applyGuardrail(raw, { persona, knowledge, instruction });
   const guardrail = guarded.guardrail;
+  if (guarded.erro) anotar("guardrail", guarded.erro);
+
+  // A FRASE FIXA NUNCA SAI EM CAMPANHA (01/12/2026, agente sólido B, dono): na conversa
+  // de campanha, "Não consegui entender direito, pode repetir?" é a IA diante de um robô
+  // que a trava não pegou. Silêncio, como a trava: nada sai, nenhum pedido, nenhum card
+  // (`ehFraseDeNaoEntendi`, lib/resposta-automatica.ts). O token já foi gasto: soma no mês.
+  // O robô que a trava de código não pegou, a IA pegou (`resposta_automatica`), ou a trava
+  // pegou e ainda não tinha pedido uma pessoa: a mensagem única pedindo alguém da equipe,
+  // sem pedido de ajuda, sem card, sem mídia. Já tinha pedido: silêncio.
+  const ehRobo = !!origem && !retomada && (robo !== "atender" || raw.resposta_automatica === true);
+  if (ehRobo) {
+    const pedir = decisaoDianteDoRobo(jaPediuPessoa) === "pedir_pessoa";
+    const t = silentTurn(t0, { respostaAutomatica: "silenciar", agente: agenteDoTurno, personaOrigem, robo: pedir ? "pediu_pessoa" : "silencio" });
+    if (pedir) t.output = { ...t.output, messages: guarded.output.messages };
+    t.diagnostics.guardrail = guardrail;
+    await logTurn(svc, {
+      reg,
+      clientId,
+      phone,
+      dryRun,
+      diagnostics: t.diagnostics,
+      messagesSent: t.output.messages.length,
+      silenced: pedir ? null : "resposta_automatica",
+      model: run.model,
+      usage: run.usage,
+      mes,
+      robo: pedir ? "pediu_pessoa" : "silencio",
+    });
+    return t;
+  }
+
+  // A frase fixa ainda escapou numa conversa de campanha: silêncio (rede). Áudio fica de
+  // fora (dono, 01/12/2026): áudio é sempre pessoa, e "não entendi" ali faz sentido.
+  if (origem && !retomada && !guardrail.blocked && !audioNoLote && raw.messages.some(ehFraseDeNaoEntendi)) {
+    const t = silentTurn(t0, { fraseFixaEmCampanha: true, agente: agenteDoTurno, personaOrigem });
+    await logTurn(svc, {
+      reg,
+      clientId,
+      phone,
+      dryRun,
+      diagnostics: t.diagnostics,
+      messagesSent: 0,
+      silenced: "frase_fixa_campanha",
+      model: run.model,
+      usage: run.usage,
+      mes,
+    });
+    return t;
+  }
+
+  // LEAD DA CAMPANHA RESPONDEU (24/11/2026, decisão do dono): a primeira resposta
+  // de uma pessoa a um envio de campanha avisa o destino de avisos da empresa que
+  // enviou, uma vez por lead e envio (`ehPrimeiraRespostaAoEnvio`: depois da
+  // resposta da IA não vale mais). A IA segue atendendo; quem decide entrar é o
+  // dono. Desde 01/12/2026 só DEPOIS do modelo: um robô que a IA reconheceu não avisa.
+  // Só em produção (o ramo do dryRun nunca liga `primeiraAoEnvio`), nunca DDD 00.
+  let avisoLeadAgendado = false;
+  if (primeiraAoEnvio && origem) {
+    const empresaDoLead = origem.empresa ?? null;
+    avisoLeadAgendado = avisarLeadDaCampanha({
+      anotar,
+      tarde,
+      clientId,
+      agenteId: agenteDoTurno.id,
+      phone,
+      instancia: (client.evolution_instance as string | null) ?? null,
+      destino: avisos,
+      texto: (agente) =>
+        textoDoAvisoDeLeadDaCampanha({
+          empresa: empresaDoLead,
+          phone,
+          mensagem: message,
+          abrir: linkDaConversa(phone),
+          agente,
+        }),
+    });
+  }
 
   // Política de handoff (decisão de produto, vale para todos os tenants):
   // HANDOFF NÃO PAUSA A IA E NÃO EMUDECE A IA.
@@ -793,6 +999,8 @@ export async function processTurn(
       agenda,
       instancia: (client.evolution_instance as string | null) ?? null,
       destino: avisos,
+      anotar,
+      tarde,
     });
     output = r.output;
     diagAgenda = r.diag;
@@ -813,7 +1021,7 @@ export async function processTurn(
       })
       .eq("client_id", clientId)
       .eq("phone", phone);
-    if (clrErr) console.error("falha ao limpar a orientação:", clrErr.message);
+    if (clrErr) anotar("orientacao", clrErr);
 
     // ⚠️ A orientação NÃO fecha mais pedido aqui (27/09/2026). Quem fecha é a
     // porta que o time usou (`POST /api/conversations/orientar`), na hora, e só
@@ -885,7 +1093,10 @@ export async function processTurn(
   });
   if (output.action !== "none") {
     if (dryRun) {
-      const canonical = await loadCanonical(svc, clientId);
+      const canonical = await loadCanonical(svc, clientId).catch((e: unknown) => {
+        anotar("funil", e);
+        return [];
+      });
       stageWouldMove = nextIaStage({
         action: output.action,
         currentStage: params.currentStage ?? null,
@@ -921,9 +1132,9 @@ export async function processTurn(
               .then((r) => r.error)
           : Promise.resolve(null),
       ]);
-      if (qErr) console.error("falha ao gravar qualificação:", qErr.message);
-      if (uErr) console.error("falha ao atualizar o pedido aberto:", uErr.message);
-      stageWouldMove = await advanceStage(svc, clientId, phone, output.action, agendou);
+      if (qErr) anotar("qualificacao", qErr);
+      if (uErr) anotar("pedido_atualizar", uErr);
+      stageWouldMove = await advanceStage(svc, clientId, phone, output.action, agendou, anotar);
 
       // A fila (`entraNaFila`, calculada acima). Best-effort: um erro aqui não
       // pode derrubar a resposta ao cliente.
@@ -932,16 +1143,19 @@ export async function processTurn(
         // O id volta porque o link do aviso abre ESTE pedido na página.
         const { data: novoPedido, error: rErr } = await svc
           .from("handoffs")
-          .insert({ client_id: clientId, phone, opened_at: abertoEm, summary: output.summary, motivo })
+          .insert({ client_id: clientId, phone, opened_at: abertoEm, summary: output.summary, motivo, agente_id: agenteDoTurno.id })
           .select("id")
           .maybeSingle();
-        if (rErr) console.error("falha ao registrar o handoff:", rErr.message);
+        // Sem a linha, o aviso ao time sai mesmo assim (link para a página de pedidos).
+        if (rErr) anotar("pedido_abrir", rErr);
 
         // AVISO NO WHATSAPP DO TIME (29/09/2026). Só pedido de ajuda entra na
         // fila; a reunião marcada (`agendar`) é avisada pelo "Notifica grupo"
         // do n8n, para o MESMO destino.
         {
           avisoAgendado = agendarAviso({
+            anotar,
+            tarde,
             clientId,
             phone,
             pedidoId: (novoPedido?.id as number | undefined) ?? null,
@@ -949,6 +1163,7 @@ export async function processTurn(
             motivo,
             instancia: (client.evolution_instance as string | null) ?? null,
             destino: avisos,
+            agenteId: agenteDoTurno.id,
           });
         }
         if (!handoffAt) {
@@ -957,7 +1172,7 @@ export async function processTurn(
             .update({ handoff_at: abertoEm })
             .eq("client_id", clientId)
             .eq("phone", phone);
-          if (hErr) console.error("falha ao abrir o handoff:", hErr.message);
+          if (hErr) anotar("handoff_at", hErr);
         }
       }
     }
@@ -975,7 +1190,7 @@ export async function processTurn(
     retomada: !!retomada,
   });
   output = { ...output, midia: escolhida?.chave ?? "" };
-  const midia = escolhida && !dryRun ? await midiaParaEnviar(svc, escolhida) : null;
+  const midia = escolhida && !dryRun ? await midiaParaEnviar(svc, escolhida, anotar) : null;
 
   const diagnostics: TurnDiagnostics = {
     personaOrigem,
@@ -996,6 +1211,7 @@ export async function processTurn(
     ...(diagAgenda ? { agenda: diagAgenda } : {}),
     ...(origemErro ? { origemErro } : {}),
     ...(avisoLeadAgendado ? { avisoLeadDaCampanha: true } : {}),
+    agente: agenteDoTurno,
   };
 
   // Registro do turno. Inclui o dryRun (o token foi gasto de verdade), marcado
@@ -1003,6 +1219,7 @@ export async function processTurn(
   // o atendimento de um cliente. Soma o turno ao mês (`consumo_ia_mensal`) e
   // devolve o total, que decide o aviso de 80% ou 100% (uma vez no mês).
   const total = await logTurn(svc, {
+    reg,
     clientId,
     phone,
     dryRun,
@@ -1027,6 +1244,7 @@ export async function processTurn(
       limite,
       instancia: client.evolution_instance ?? null,
       destino: avisos,
+      anotar: tarde,
     });
   }
 
@@ -1045,7 +1263,8 @@ async function lerMidias(
   svc: ReturnType<typeof createServiceClient>,
   clientId: string,
   phone: string,
-  enviadasDoTeste: string[] | null
+  enviadasDoTeste: string[] | null,
+  anotar: AnotarFalha
 ): Promise<{ catalogo: MidiaDoCatalogo[]; enviadas: string[] }> {
   try {
     const { data: linhas, error } = await svc
@@ -1059,19 +1278,21 @@ async function lerMidias(
     const catalogo = catalogoDasLinhas(clientId, linhas ?? []);
     // Sem catálogo não há o que conferir: a empresa sem mídia paga só a leitura acima.
     if (catalogo.length === 0 || enviadasDoTeste) return { catalogo, enviadas: enviadasDoTeste ?? [] };
-    const { data: jaEnviadas } = await svc
+    const { data: jaEnviadas, error: envErr } = await svc
       .from("chat_messages")
       .select("media_url")
       .eq("client_id", clientId)
       .eq("phone", phone)
       .eq("message_type", MIDIA_DA_IA)
       .limit(20);
+    // Sem saber o que já foi, a mídia poderia sair de novo: o turno vai sem mídia.
+    if (envErr) throw envErr;
     const enviadas = (jaEnviadas ?? [])
       .map((r) => r.media_url)
       .filter((v): v is string => typeof v === "string" && v !== "");
     return { catalogo, enviadas };
   } catch (e) {
-    console.error("falha ao ler as mídias do agente:", e);
+    anotar("midias", e);
     return { catalogo: [], enviadas: [] };
   }
 }
@@ -1079,11 +1300,12 @@ async function lerMidias(
 /** Assina o arquivo para a Evolution baixar. Falhar = não manda a mídia (as mensagens seguem). */
 async function midiaParaEnviar(
   svc: ReturnType<typeof createServiceClient>,
-  m: MidiaDoCatalogo
+  m: MidiaDoCatalogo,
+  anotar: AnotarFalha
 ): Promise<MidiaDoTurno | null> {
   const { data, error } = await svc.storage.from(BUCKET_DAS_MIDIAS).createSignedUrl(m.path, 3600);
   if (error || !data?.signedUrl) {
-    console.error("falha ao assinar a mídia do agente:", error?.message ?? "sem url");
+    anotar("midia_assinatura", error ?? "sem url assinada");
     return null;
   }
   return {
@@ -1125,35 +1347,62 @@ function linkDaConversa(phone: string): string | null {
   return origem ? `${origem}/inbox/${encodeURIComponent(phone)}` : null;
 }
 
-/** A mensagem de um erro qualquer (o do PostgREST não é `Error`), para o diagnóstico do turno. */
-function mensagemDoErro(e: unknown): string {
-  if (e instanceof Error) return e.message;
-  if (typeof e === "object" && e !== null && "message" in e && typeof e.message === "string") return e.message;
-  return String(e);
-}
-
 /**
  * O aviso "lead da campanha respondeu" (24/11/2026), DEPOIS da resposta (`after`),
  * no molde de `avisarAgenda`: best-effort, nunca derruba o turno, e a conversa de
  * teste (DDD 00) nunca avisa ninguém. Remetente único deste aviso. Devolve se agendou
  * (o diagnóstico `avisoLeadDaCampanha` diz isso, não só que era a primeira resposta).
  */
-function avisarLeadDaCampanha(a: { phone: string; instancia: string | null; destino: string | null; texto: string }): boolean {
+/**
+ * O nome do agente nos avisos (D7, 27/11/2026, `agenteNoAviso`): uma leitura curta dos
+ * agentes da empresa, DENTRO do `after` (nunca atrasa a resposta). Falhar tira a linha.
+ */
+async function agenteDoAviso(
+  clientId: string,
+  agenteId: string | null,
+  falhou: (e: unknown) => Promise<void>
+): Promise<string | null> {
+  try {
+    const { data, error } = await createServiceClient()
+      .from("agentes")
+      .select("id, nome, padrao, arquivado_em")
+      .eq("client_id", clientId)
+      .limit(50);
+    if (error) throw error;
+    return agenteNoAviso(data ?? [], agenteId);
+  } catch (e) {
+    // O aviso sai sem a linha "Agente:" de propósito; a falha fica na linha do turno.
+    await falhou(e);
+    return null;
+  }
+}
+
+function avisarLeadDaCampanha(a: {
+  anotar: AnotarFalha;
+  tarde: AnotarFalhaTardia;
+  clientId: string;
+  agenteId: string | null;
+  phone: string;
+  instancia: string | null;
+  destino: string | null;
+  texto: (agente: string | null) => string;
+}): boolean {
   if (!a.instancia || !a.destino) return false;
   if (telefoneImpossivel(a.phone)) return false;
-  const { instancia, destino, texto } = a;
+  const { instancia, destino } = a;
   try {
     after(async () => {
       try {
+        const texto = a.texto(await agenteDoAviso(a.clientId, a.agenteId, (e) => a.tarde("aviso_lead", e)));
         const ok = await sendText(instancia, destino, texto);
-        if (!ok) console.error("aviso de lead da campanha recusado pela Evolution");
+        if (!ok) await a.tarde("aviso_lead", "recusado pela Evolution");
       } catch (e) {
-        console.error("falha ao mandar o aviso de lead da campanha:", e);
+        await a.tarde("aviso_lead", e);
       }
     });
     return true;
   } catch (e) {
-    console.error("falha ao agendar o aviso de lead da campanha:", e);
+    a.anotar("aviso_lead", e);
     return false;
   }
 }
@@ -1168,6 +1417,8 @@ function avisarLeadDaCampanha(a: { phone: string; instancia: string | null; dest
  * NUNCA lança: aviso que falha não pode derrubar o atendimento.
  */
 function agendarAviso(a: {
+  anotar: AnotarFalha;
+  tarde: AnotarFalhaTardia;
   clientId: string;
   phone: string;
   pedidoId: number | null;
@@ -1175,6 +1426,8 @@ function agendarAviso(a: {
   motivo: string | null;
   instancia: string | null;
   destino: string | null;
+  /** O agente extra que atendia (null = o padrão). */
+  agenteId: string | null;
 }): boolean {
   if (!a.instancia || !a.destino) return false;
   // A conversa de teste da suíte (DDD 00) nunca avisa ninguém (ver
@@ -1185,33 +1438,39 @@ function agendarAviso(a: {
     after(async () => {
       try {
         const svc = createServiceClient();
-        const { data: contato } = await svc
-          .from("dados_cliente")
-          .select("display_name, nomewpp")
-          .eq("client_id", a.clientId)
-          .eq("telefone", a.phone)
-          .maybeSingle();
+        const [{ data: contato }, agente] = await Promise.all([
+          svc
+            .from("dados_cliente")
+            .select("display_name, nomewpp")
+            .eq("client_id", a.clientId)
+            .eq("telefone", a.phone)
+            .maybeSingle(),
+          agenteDoAviso(a.clientId, a.agenteId, (e) => a.tarde("aviso_pedido", e)),
+        ]);
         const nome = nomeDoContato(contato);
         const ok = await sendText(
           instancia,
           destino,
-          textoDoAviso({
-            nome,
-            phone: a.phone,
-            resumo: a.resumo,
-            motivo: a.motivo ? rotuloDoMotivo(a.motivo) : null,
-            abrir: linkDoPedido(a.pedidoId),
-          })
+          avisoComAgente(
+            textoDoAviso({
+              nome,
+              phone: a.phone,
+              resumo: a.resumo,
+              motivo: a.motivo ? rotuloDoMotivo(a.motivo) : null,
+              abrir: linkDoPedido(a.pedidoId),
+            }),
+            agente
+          )
         );
-        if (!ok) console.error("aviso de pedido de ajuda recusado pela Evolution");
+        if (!ok) await a.tarde("aviso_pedido", "recusado pela Evolution");
       } catch (e) {
-        console.error("falha ao mandar o aviso de pedido de ajuda:", e);
+        await a.tarde("aviso_pedido", e);
       }
     });
     return true;
   } catch (e) {
     // `after` fora de um request (não acontece nas rotas de hoje).
-    console.error("falha ao agendar o aviso de pedido de ajuda:", e);
+    a.anotar("aviso_pedido", e);
     return false;
   }
 }
@@ -1222,6 +1481,7 @@ function agendarAviso(a: {
 async function logTurn(
   svc: ReturnType<typeof createServiceClient>,
   t: {
+    reg: RegistroDoTurno;
     clientId: string;
     phone: string;
     dryRun: boolean;
@@ -1232,7 +1492,18 @@ async function logTurn(
      * é a trava do robô: silêncio (`messages_sent` 0). Até 23/11/2026 o 1 era o
      * pedido fixo a uma pessoa, que saiu (24/11/2026).
      */
-    silenced: "nao_publicado" | "assinatura" | "numero_de_avisos" | "limite_ia" | "desativada" | "resposta_automatica" | null;
+    silenced:
+      | "nao_publicado"
+      | "assinatura"
+      | "numero_de_avisos"
+      | "limite_ia"
+      | "desativada"
+      | "resposta_automatica"
+      | "frase_fixa_campanha"
+      | "teto_por_hora"
+      | null;
+    /** Diante de robô em campanha (01/12/2026): o que o turno fez (`agent_turns.robo`). */
+    robo?: "pediu_pessoa" | "silencio";
     model: string | null;
     usage: TurnUsage | null;
     /** Mês de São Paulo do turno (`mesSP`): com `usage`, o turno soma no mês. */
@@ -1246,35 +1517,48 @@ async function logTurn(
   const u = t.usage;
   const soma =
     t.mes && u && (u.inputTokens != null || u.outputTokens != null)
-      ? somarConsumoDoTurno(svc, t.clientId, t.mes, {
-          entrada: u.inputTokens ?? 0,
-          cache: u.cachedInputTokens ?? 0,
-          saida: u.outputTokens ?? 0,
-        })
+      ? somarConsumoDoTurno(
+          svc,
+          t.clientId,
+          t.mes,
+          {
+            entrada: u.inputTokens ?? 0,
+            cache: u.cachedInputTokens ?? 0,
+            saida: u.outputTokens ?? 0,
+          },
+          t.reg.falhas.anotar
+        )
       : Promise.resolve(null);
+  // A soma entra antes do registro: uma falha dela vai na mesma linha.
+  const total = await soma;
   await registrarTurno(svc, t);
-  return soma;
+  return total;
 }
 
 async function registrarTurno(
   svc: ReturnType<typeof createServiceClient>,
   t: {
+    reg: RegistroDoTurno;
     clientId: string;
     phone: string;
     dryRun: boolean;
     diagnostics: TurnDiagnostics;
     messagesSent: number;
     silenced: string | null;
+    robo?: "pediu_pessoa" | "silencio";
     model: string | null;
     usage: TurnUsage | null;
   }
 ): Promise<void> {
+  // As falhas do turno vão à linha e ao diagnóstico devolvido (n8n, bancada).
+  const falhas = t.reg.falhas.lista();
+  if (falhas.length > 0) t.diagnostics.falhas = falhas;
   try {
     const top = t.diagnostics.ragMatches.reduce(
       (max, m) => (m.similarity > max ? m.similarity : max),
       0
     );
-    const { error } = await svc.from("agent_turns").insert({
+    const { data, error } = await svc.from("agent_turns").insert({
       client_id: t.clientId,
       phone: t.phone,
       dry_run: t.dryRun,
@@ -1298,11 +1582,47 @@ async function registrarTurno(
       // A leitura da origem de campanha falhou (24/11/2026): sem a coluna ela falhou 16
       // dias só no console. Vai só quando há erro (a mensagem, nunca dado do contato).
       ...(t.diagnostics.origemErro ? { origem_erro: t.diagnostics.origemErro.slice(0, 500) } : {}),
-    });
-    if (error) console.error("falha ao registrar o turno:", error.message);
+      // Quem atendeu (27/11/2026): null = o padrão; sem motivo = silenciado antes da escolha.
+      ...(t.diagnostics.agente ? { agente_id: t.diagnostics.agente.id, agente_motivo: t.diagnostics.agente.motivo } : {}),
+      // As degradações do turno (01/12/2026, lib/falhas-do-turno.ts): null = nenhuma.
+      ...(falhas.length > 0 ? { falhas: paraJson(falhas) } : {}),
+      ...(t.robo ? { robo: t.robo } : {}),
+    }).select("id").maybeSingle();
+    if (error) throw error;
+    t.reg.id = data?.id ?? null;
   } catch (e) {
-    console.error("falha ao registrar o turno:", e);
+    // Medição nunca derruba o atendimento: a falha volta no diagnóstico devolvido.
+    t.reg.falhas.anotar("registro", e);
+    t.diagnostics.falhas = t.reg.falhas.lista();
   }
+}
+
+/** O registro de UM turno: as falhas anotadas e o id da linha em `agent_turns`. */
+interface RegistroDoTurno {
+  falhas: ReturnType<typeof coletorDeFalhas>;
+  /** Preenchido por `registrarTurno`; os avisos (`after`) rodam depois dele. */
+  id: number | null;
+}
+
+/**
+ * Uma falha DEPOIS da resposta (os avisos, por `after`): anota e regrava
+ * `agent_turns.falhas` da linha do turno, que já existe nessa hora.
+ */
+function anotarTardia(reg: RegistroDoTurno): AnotarFalhaTardia {
+  return async (etapa, erro) => {
+    reg.falhas.anotar(etapa, erro);
+    try {
+      if (reg.id === null) throw new Error("turno sem linha em agent_turns");
+      const { error } = await createServiceClient()
+        .from("agent_turns")
+        .update({ falhas: paraJson(reg.falhas.lista()) })
+        .eq("id", reg.id);
+      if (error) throw error;
+    } catch (e) {
+      // eslint-disable-next-line no-restricted-syntax -- última instância: a linha do turno recusou a falha tardia, só o log do servidor sobra
+      console.error(`falha depois da resposta (${etapa}): ${mensagemDoErro(erro)}; não gravada: ${mensagemDoErro(e)}`);
+    }
+  };
 }
 
 // Turno que não acontece: a IA fica muda mas o contrato de saída é o normal, com
@@ -1317,6 +1637,12 @@ function silentTurn(
     limiteIa?: boolean;
     contaDesativada?: boolean;
     respostaAutomatica?: TurnDiagnostics["respostaAutomatica"];
+    fraseFixaEmCampanha?: boolean;
+    tetoDeRespostas?: number;
+    robo?: TurnDiagnostics["robo"];
+    agente?: TurnDiagnostics["agente"];
+    /** O turno que chegou ao modelo diz de onde veio o prompt. */
+    personaOrigem?: PersonaOrigem;
   }
 ): { output: AgentOutput; diagnostics: TurnDiagnostics } {
   return {
@@ -1447,10 +1773,11 @@ async function loadCanonical(
   svc: ReturnType<typeof createServiceClient>,
   clientId: string
 ): Promise<{ key: string; position: number }[]> {
-  const { data: stages } = await svc
+  const { data: stages, error } = await svc
     .from("pipeline_stages")
     .select("key, position, is_canonical, archived")
     .eq("client_id", clientId);
+  if (error) throw error;
   return (stages ?? [])
     .filter((s) => s.is_canonical && !s.archived)
     .map((s) => ({ key: s.key, position: s.position }));
@@ -1465,18 +1792,20 @@ async function advanceStage(
   clientId: string,
   phone: string,
   action: string,
-  agendou = false
+  agendou: boolean,
+  anotar: AnotarFalha
 ): Promise<string | null> {
   try {
     const canonical = await loadCanonical(svc, clientId);
     if (canonical.length === 0) return null;
 
-    const { data: conv } = await svc
+    const { data: conv, error: convErr } = await svc
       .from("conversations")
       .select("stage, stage_source")
       .eq("client_id", clientId)
       .eq("phone", phone)
       .maybeSingle();
+    if (convErr) throw convErr;
     if (!conv) return null;
 
     const target = nextIaStage({
@@ -1488,7 +1817,7 @@ async function advanceStage(
     });
     if (!target) return null;
 
-    await svc
+    const { error: updErr } = await svc
       .from("conversations")
       .update({
         stage: target,
@@ -1497,9 +1826,11 @@ async function advanceStage(
       })
       .eq("client_id", clientId)
       .eq("phone", phone);
+    if (updErr) throw updErr;
     return target;
   } catch (e) {
-    console.error("falha ao mover o card no pipeline:", e);
+    // O card não andar nunca derruba a resposta ao cliente.
+    anotar("funil", e);
     return null;
   }
 }
@@ -1530,6 +1861,8 @@ async function aplicarAgenda(a: {
   };
   instancia: string | null;
   destino: string | null;
+  anotar: AnotarFalha;
+  tarde: AnotarFalhaTardia;
 }): Promise<{ output: AgentOutput; diag: NonNullable<TurnDiagnostics["agenda"]>; agendou: boolean }> {
   const { config, servicos, daPessoa, hours } = a.agenda;
   const saida = a.output.agenda;
@@ -1549,6 +1882,7 @@ async function aplicarAgenda(a: {
     const ocupados = diaEmJogo ? await ocupadosDoDia(a.svc, a.clientId, diaEmJogo) : [];
     if (ocupados === null) {
       diag.falhou = "erro";
+      a.anotar("agenda", "os horários ocupados do dia não foram lidos");
       return { output: a.output, diag, agendou: false };
     }
     const decisao = decidirAgenda({ action: a.output.action, saida, agora: a.agora, hours, ocupados, config, servicos, daPessoa });
@@ -1616,7 +1950,10 @@ async function aplicarAgenda(a: {
           .eq("client_id", a.clientId)
           .eq("status", "confirmado")
           .is("confirmado_em", null);
-        if (error) diag.falhou = "erro";
+        if (error) {
+          diag.falhou = "erro";
+          a.anotar("agenda", error);
+        }
         return { output: a.output, diag, agendou: false };
       }
       case "cancelar": {
@@ -1626,6 +1963,7 @@ async function aplicarAgenda(a: {
         const ok = await cancelarAgendamento(a.svc, a.clientId, g.id, "cliente");
         if (!ok) {
           diag.falhou = "erro";
+          a.anotar("agenda", "o cancelamento não foi gravado");
           return {
             output: responder("Não consegui cancelar agora. Vou pedir para alguém do time confirmar com você."),
             diag,
@@ -1679,6 +2017,8 @@ async function aplicarAgenda(a: {
             });
         if (res.ok) return { output: certo, diag, agendou: true };
         diag.falhou = res.motivo;
+        // Conflito é a agenda funcionando (outro levou o horário); erro é falha.
+        if (res.motivo === "erro") a.anotar("agenda", "a marcação não foi gravada");
         // Outra conversa levou o horário no mesmo instante: oferece outros do período.
         const outros = (diaEmJogo && (await ocupadosDoDia(a.svc, a.clientId, diaEmJogo))) || ocupados;
         const nova = decidirAgenda({
@@ -1706,7 +2046,7 @@ async function aplicarAgenda(a: {
       }
     }
   } catch (e) {
-    console.error("falha na agenda do turno:", e);
+    a.anotar("agenda", e);
     diag.falhou = "erro";
     const queriaMarcar = saida.acao === "marcar" || saida.acao === "remarcar" || a.output.action === "agendar";
     return queriaMarcar
@@ -1726,6 +2066,8 @@ function avisarAgenda(a: {
   instancia: string | null;
   destino: string | null;
   texto: (nome: string) => string;
+  anotar: AnotarFalha;
+  tarde: AnotarFalhaTardia;
 }): void {
   if (!a.instancia || !a.destino) return;
   // A conversa de teste (DDD 00) nunca avisa ninguém.
@@ -1736,14 +2078,70 @@ function avisarAgenda(a: {
       try {
         const nome = await nomeDoTelefone(createServiceClient(), a.clientId, a.phone);
         const ok = await sendText(instancia, destino, a.texto(nome ?? ""));
-        if (!ok) console.error("aviso da agenda recusado pela Evolution");
+        if (!ok) await a.tarde("aviso_agenda", "recusado pela Evolution");
       } catch (e) {
-        console.error("falha ao mandar o aviso da agenda:", e);
+        await a.tarde("aviso_agenda", e);
       }
     });
   } catch (e) {
-    console.error("falha ao agendar o aviso da agenda:", e);
+    a.anotar("aviso_agenda", e);
   }
+}
+
+/**
+ * Quantas respostas da IA esta conversa recebeu na última hora (`JANELA_DO_TETO_MS`),
+ * pela regra de `respostaDaIa` (lib/mensagem.ts, repetida aqui no filtro: linha com
+ * `bot_message` e `message_type` fora de manual, importada e lembrete). Uma contagem
+ * HEAD pelo índice `(client_id, phone, created_at)`. Falhar = null: o turno atende.
+ */
+async function respostasNaUltimaHora(
+  svc: ReturnType<typeof createServiceClient>,
+  clientId: string,
+  phone: string,
+  anotar: AnotarFalha
+): Promise<number | null> {
+  const { count, error } = await svc
+    .from("chat_messages")
+    .select("id", { count: "exact", head: true })
+    .eq("client_id", clientId)
+    .eq("phone", phone)
+    .gt("created_at", new Date(Date.now() - JANELA_DO_TETO_MS).toISOString())
+    .not("bot_message", "is", null)
+    .neq("bot_message", "")
+    .or(`message_type.is.null,message_type.not.in.(${MANUAL},${IMPORTADA},${LEMBRETE})`);
+  if (error) {
+    anotar("teto", error);
+    return null;
+  }
+  return count ?? 0;
+}
+
+/**
+ * O turno já pediu uma pessoa a um robô nesta conversa depois do envio da campanha?
+ * (`agent_turns.robo = 'pediu_pessoa'`, só turnos reais.) Falhar = false: pedir de novo
+ * uma vez é melhor que calar uma pessoa.
+ */
+async function jaPediuPessoaDesde(
+  svc: ReturnType<typeof createServiceClient>,
+  clientId: string,
+  phone: string,
+  desde: string,
+  anotar: AnotarFalha
+): Promise<boolean> {
+  const { data, error } = await svc
+    .from("agent_turns")
+    .select("id")
+    .eq("client_id", clientId)
+    .gte("created_at", desde)
+    .eq("phone", phone)
+    .eq("dry_run", false)
+    .eq("robo", "pediu_pessoa")
+    .limit(1);
+  if (error) {
+    anotar("robo", error);
+    return false;
+  }
+  return (data ?? []).length > 0;
 }
 
 /** O nome do contato (`nomeDoContato`) pelo telefone, para a agenda; null sem nome. */

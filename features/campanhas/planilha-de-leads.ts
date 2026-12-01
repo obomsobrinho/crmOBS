@@ -72,6 +72,17 @@ export interface LinhaImportada {
   nome: string | null;
   cidade: string | null;
   segmento: string | null;
+  /**
+   * Toda coluna da planilha com cabeçalho, como campo da mensagem (27/11/2026, D1a):
+   * `{destaque}`, `{pdf}`... Chave = cabeçalho normalizado (`chaveDoCabecalho`), só as
+   * células preenchidas. Vazio numa planilha sem cabeçalho.
+   */
+  campos: Record<string, string>;
+}
+
+/** O cabeçalho como chave de campo: "Destaque do Site" vira `destaque_do_site` (a mesma de `features/campanhas/sequencia.ts`). */
+export function chaveDoCabecalho(cabecalho: string): string {
+  return normalizar(cabecalho).replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 }
 
 export interface LeituraDaPlanilha {
@@ -87,8 +98,9 @@ export interface LeituraDaPlanilha {
 const celula = (l: string[], i: number | undefined) => (i === undefined ? null : (l[i] ?? "").trim() || null);
 
 /** As linhas da planilha (já sem o cabeçalho) conferidas uma a uma. */
-export function lerLinhas(linhas: string[][], colunas: ColunasDaPlanilha, primeiraLinha: number): LeituraDaPlanilha {
+export function lerLinhas(linhas: string[][], colunas: ColunasDaPlanilha, primeiraLinha: number, cabecalho: string[] = []): LeituraDaPlanilha {
   const r: LeituraDaPlanilha = { validas: [], invalidas: [], vazias: 0, repetidas: 0 };
+  const chaves = cabecalho.map((c) => chaveDoCabecalho(c ?? ""));
   const vistos = new Set<string>();
   linhas.forEach((l, k) => {
     const bruto = celula(l, colunas.telefone);
@@ -106,7 +118,12 @@ export function lerLinhas(linhas: string[][], colunas: ColunasDaPlanilha, primei
       return;
     }
     vistos.add(chave);
-    r.validas.push({ telefone: chave, telefoneOriginal: bruto, nome: celula(l, colunas.nome), cidade: celula(l, colunas.cidade), segmento: celula(l, colunas.segmento) });
+    const campos: Record<string, string> = {};
+    chaves.forEach((c, i) => {
+      const v = celula(l, i);
+      if (c && v && !(c in campos)) campos[c] = v;
+    });
+    r.validas.push({ telefone: chave, telefoneOriginal: bruto, nome: celula(l, colunas.nome), cidade: celula(l, colunas.cidade), segmento: celula(l, colunas.segmento), campos });
   });
   return r;
 }
