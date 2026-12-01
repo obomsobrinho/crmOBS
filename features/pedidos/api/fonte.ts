@@ -96,7 +96,14 @@ export interface FontePedidos {
  * virou regra do agente, ou null. Vem JUNTO das mensagens (mesmo `Promise.all`),
  * e só é lida para um pedido que pode virar regra (`podeVirarRegra`).
  */
-export type HistoriaComRegra = HistoriaDoPedido & { regraSalvaEm: string | null };
+export type HistoriaComRegra = HistoriaDoPedido & {
+  regraSalvaEm: string | null;
+  /**
+   * Quem atendia quando o pedido abriu (entrega 4, D7): o nome, só numa empresa com agente
+   * extra (`agenteNoAviso`, a mesma regra dos avisos); null nas outras. Ausente no preview antigo.
+   */
+  agente?: string | null;
+};
 
 export function fonteDoBanco(supabase: Supa, clientId: string): FontePedidos {
   async function chamar(args: ArgsRpc<"pedidos_pagina", "p_client">): Promise<PedidoItem[]> {
@@ -173,10 +180,14 @@ export function fonteDoBanco(supabase: Supa, clientId: string): FontePedidos {
           .order("created_at", { ascending: true })
           .order("id", { ascending: true })
           .limit(LINHAS_DEPOIS),
-        podeVirarRegra(p)
-          ? supabase.from("handoffs").select("regra_salva_em").eq("client_id", clientId).eq("id", p.id).maybeSingle()
-          : Promise.resolve({ data: null, error: null }),
+        // `agente_id` vem na mesma leitura do pedido (e `regra_salva_em` quando pode virar regra).
+        supabase.from("handoffs").select("regra_salva_em, agente_id").eq("client_id", clientId).eq("id", p.id).maybeSingle(),
       ]);
+      // Os agentes da empresa (poucos): só para dizer o nome, e só se existir agente extra.
+      const agentes = await supabase.from("agentes").select("id, nome, padrao, arquivado_em").eq("client_id", clientId).limit(50);
+      if (agentes.error) throw agentes.error;
+      // A regra mora em lib/agentes (que puxa a montagem do prompt): carregada só ao abrir um pedido, fora do JS da rota.
+      const { agenteNoAviso } = await import("@/lib/agentes");
       if (antes.error) throw antes.error;
       if (enquanto.error) throw enquanto.error;
       if (depois.error) throw depois.error;
@@ -185,7 +196,8 @@ export function fonteDoBanco(supabase: Supa, clientId: string): FontePedidos {
         antes: mensagensQueLevaram(antes.data ?? []),
         ...mensagensDurante(enquanto.data ?? []),
         depois: depois.data ?? [],
-        regraSalvaEm: regra.data?.regra_salva_em ?? null,
+        regraSalvaEm: podeVirarRegra(p) ? (regra.data?.regra_salva_em ?? null) : null,
+        agente: agenteNoAviso(agentes.data ?? [], regra.data?.agente_id ?? null),
       };
     },
   };

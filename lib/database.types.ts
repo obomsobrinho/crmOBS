@@ -2548,16 +2548,28 @@ export type Database = {
         Returns: string
       }
       prospeccao_salvar_campanha: {
-        Args: {
-          p_agendada_para: string
-          p_client: string
-          p_filtro: Json
-          p_id: string
-          p_nome: string
-          p_passo: number
-          p_quem: string
-          p_variantes: string[]
-        }
+        Args:
+          | {
+              p_agendada_para: string
+              p_client: string
+              p_filtro: Json
+              p_id: string
+              p_nome: string
+              p_passo: number
+              p_quem: string
+              p_variantes: string[]
+            }
+          | {
+              p_agendada_para: string
+              p_agente: string
+              p_client: string
+              p_filtro: Json
+              p_id: string
+              p_nome: string
+              p_partes: Json
+              p_passo: number
+              p_quem: string
+            }
         Returns: {
           salva_em: string
         }[]

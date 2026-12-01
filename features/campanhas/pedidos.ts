@@ -1,5 +1,6 @@
 import { ehUuid } from "@/lib/admin-acesso";
 import type { CampanhaEditavel, FiltroDeContatos, FiltroDosLeads, RecorteDosLeads } from "@/features/campanhas/components/tipos";
+import { MAXIMO_DE_PARTES, linhaDaParteDe, type LinhaDaParte } from "@/features/campanhas/sequencia";
 import {
   MINIMOS_DE_AVALIACOES,
   QUANTIDADES_POR_TERMO,
@@ -187,6 +188,12 @@ export function rascunhoDe(id: string, v: unknown): Omit<CampanhaEditavel, "situ
   if (o.agendadaPara !== null && (typeof o.agendadaPara !== "number" || !Number.isFinite(o.agendadaPara))) return null;
   if (typeof o.passo !== "number" || !Number.isInteger(o.passo) || o.passo < 1 || o.passo > 4) return null;
   if (!variantes || variantes.length > 3 || variantes.some((t) => typeof t !== "string" || t.length > 1000)) return null;
+  // Quem atende e a sequência (01/12/2026): ausentes = campanha antiga (o padrão, só texto).
+  if (o.agenteId !== undefined && o.agenteId !== null && !ehId(o.agenteId)) return null;
+  const brutas = o.partes === undefined ? [] : o.partes;
+  if (!Array.isArray(brutas) || brutas.length > 3 * MAXIMO_DE_PARTES) return null;
+  const partes = brutas.map(linhaDaParteDe);
+  if (partes.some((p) => p === null)) return null;
   return {
     id,
     nome: o.nome,
@@ -195,6 +202,8 @@ export function rascunhoDe(id: string, v: unknown): Omit<CampanhaEditavel, "situ
     filtro,
     passo: o.passo,
     variantes: variantes as string[],
+    agenteId: (o.agenteId as string | null | undefined) ?? null,
+    partes: partes as LinhaDaParte[],
   };
 }
 

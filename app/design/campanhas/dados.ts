@@ -20,8 +20,18 @@ const MIN = 60_000;
 const H = 60 * MIN;
 
 export const CONEXOES_DE_MENTIRA: ConexaoDisponivel[] = [
-  { id: "obs", nome: "OBS", numero: "(33) 90000-0001", conectado: true },
-  { id: "chip", nome: "OBS Prospecção", numero: "(33) 90000-0002", conectado: false },
+  {
+    id: "obs",
+    nome: "OBS",
+    numero: "(33) 90000-0001",
+    conectado: true,
+    agentes: [
+      { id: "ag-tony", nome: "Tony", padrao: true, ativo: true },
+      { id: "ag-chales", nome: "Sites para chalés", padrao: false, ativo: true },
+      { id: "ag-parado", nome: "Clínicas (pausado)", padrao: false, ativo: false },
+    ],
+  },
+  { id: "chip", nome: "OBS Prospecção", numero: "(33) 90000-0002", conectado: false, agentes: [{ id: "ag-chip", nome: "Agente padrão", padrao: true, ativo: true }] },
 ];
 
 /** Um sorteio repetível (mulberry32): o preview mostra sempre a mesma coisa. */
@@ -279,6 +289,8 @@ export function dadosDeMentira(agora: number, vazio: boolean): DadosDeMentira {
     conexaoId: "obs",
     filtro: { buscaId: "todas", soMarcadosComoBons: false, soSemSiteProprio: false, quemNaoRespondeuDe: null, incluirJaContatados: false },
     variantes: [...VARIANTES_SUGERIDAS],
+    agenteId: null,
+    partes: [],
     envios: [],
     criadaEm: agora - D,
     salvaEm: agora - D,

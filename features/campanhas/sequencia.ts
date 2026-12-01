@@ -9,6 +9,28 @@ import { CAMPOS_CONHECIDOS, CAMPO_EMPRESA, textoParaLead } from "./regras";
 export const TIPOS_DE_PARTE = ["texto", "audio", "imagem", "video", "documento"] as const;
 export type TipoDeParte = (typeof TIPOS_DE_PARTE)[number];
 
+export const ehTipoDeParte = (v: unknown): v is TipoDeParte => typeof v === "string" && (TIPOS_DE_PARTE as readonly string[]).includes(v);
+
+/** Uma parte que chegou do navegador (o rascunho): valida a forma, sem confiar em nada. */
+export function linhaDaParteDe(v: unknown): LinhaDaParte | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const curto = (x: unknown, max: number) => (x === null || x === undefined ? null : typeof x === "string" && x.length <= max ? x : undefined);
+  if (!ehTipoDeParte(o.tipo)) return null;
+  const variante = o.variante;
+  const ordem = o.ordem;
+  if (typeof variante !== "number" || !Number.isInteger(variante) || variante < 0 || variante > 2) return null;
+  if (typeof ordem !== "number" || !Number.isInteger(ordem) || ordem < 0 || ordem >= MAXIMO_DE_PARTES) return null;
+  const texto = curto(o.texto, 4000);
+  const link = curto(o.link, 2000);
+  const arquivo_path = curto(o.arquivo_path, 200);
+  const mime = curto(o.mime, 200);
+  const nome_arquivo = curto(o.nome_arquivo, 200);
+  if ([texto, link, arquivo_path, mime, nome_arquivo].some((x) => x === undefined)) return null;
+  const origem = o.origem === "link" || o.origem === "arquivo" ? o.origem : null;
+  return { tipo: o.tipo, variante, ordem, texto, origem, link, arquivo_path, mime, nome_arquivo } as LinhaDaParte;
+}
+
 /** O teto de um arquivo baixado ou enviado (o da Evolution para mídia). */
 export const MAXIMO_DO_ARQUIVO = 16 * 1024 * 1024;
 
@@ -82,7 +104,7 @@ export function faltasDoLead(partes: ParteDaSequencia[], campos: Record<string, 
 }
 
 /** Problemas da sequência antes de iniciar (o editor e o servidor dizem a mesma frase). */
-export function problemasDaSequencia(partes: ParteDaSequencia[], camposDaLista: string[]): string[] {
+export function problemasDaSequencia(partes: ParteDaSequencia[], camposDaLista: string[] | null): string[] {
   if (partes.length === 0) return ["A sequência está vazia"];
   const p: string[] = [];
   const textos = partes.filter((x) => x.tipo === "texto");
@@ -95,7 +117,8 @@ export function problemasDaSequencia(partes: ParteDaSequencia[], camposDaLista: 
     if (x.origem === "arquivo" && !x.arquivo_path) p.push("Há um arquivo não enviado");
     if (x.origem === "arquivo" && camposDe(x.arquivo_path).length > 0) p.push("Arquivo enviado não aceita campos");
   }
-  const desconhecido = camposDaSequencia(partes).find((c) => !camposDaLista.includes(c));
+  // null = campos da lista desconhecidos aqui (o servidor ao iniciar): o cron tira da fila quem não tem.
+  const desconhecido = camposDaLista && camposDaSequencia(partes).find((c) => !camposDaLista.includes(c));
   if (desconhecido) p.push(`Campo desconhecido: {${desconhecido}}`);
   return [...new Set(p)];
 }

@@ -39,6 +39,13 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 01/12/2026 (madrugada): ENTREGAS 3 (TELA) E 4 NO BRANCH; AGENTE SÓLIDO A, B E C NO BRANCH PRÓPRIO
+- Relatório da noite (fora do git): `Desktop/relatorio-2026-12-01.md`. Nada foi ao ar: sem merge, sem deploy, sem n8n.
+- `claude/agentes-por-campanha`: `9fede4e` entrega 3 tela ("Quem atende as respostas", `EditorDeSequencia` sob demanda, envio de arquivo por URL assinada, campos da lista e fora da fila na prévia, sequência conferida ao iniciar); `b27efa3` entrega 4 ("Agente:" na faixa de Pedidos, regra do pedido vai ao agente dele, `document` em `agent_midias`). Migrações aplicadas: `20261201035814` (nova `prospeccao_salvar_campanha` ao lado da antiga, que a main chama: apagar a antiga depois do deploy) e `20261201042509`.
+- `claude/agente-solido` (cortado de `claude/agentes-por-campanha`, `902a611`): A (`lib/falhas-do-turno.ts`, `agent_turns.falhas`, migração `20261201033928`, lint `regrasDoTurno`, `scripts/conferir-falhas.mjs`), B (frase fixa silenciada em campanha), C (`lib/teto-de-respostas.ts`, DESLIGADO). Esperam o dono: o número do teto, a regra anti-spam do alerta, o guardrail que falha aberto, o silêncio para pessoa com áudio em campanha.
+- Falta da entrega 3: o ramo de documento do n8n (depois do deploy), a prévia de mentira com campos de lista em `/design/campanhas`, conferir os links com campo por lead antes de iniciar (o cron já tira da fila o lead cujo arquivo não baixa).
+- Falha conhecida no dia 1 do mês: 7 testes `central-clientes*.design` (gráficos do mês) falham em qualquer branch.
+
 ### 27/11/2026: VÁRIOS AGENTES NO MESMO NÚMERO E CAMPANHA GENÉRICA (PLANO, SEM CÓDIGO)
 - Plano e decisões D1 a D8 do dono em `docs/plano-agentes-por-campanha.md`; ADRs `2026-11-27-agent-as-entity-default-stays-in-clients`, `2026-11-27-turn-agent-resolver` (os dois Proposed até a entrega 1) e `2026-11-27-campaign-exit-line-removed` (vale a partir da entrega 3). Desenho aprovado pelo dono no canvas privado `https://claude.ai/artifact/8KYvgaCHnjnzGbBZfgBVTt`.
 - Spec aprovada pelo dono em 27/11 (madrugada): execução das entregas 1 a 4 sozinha, no branch `claude/agentes-por-campanha`.

@@ -85,7 +85,15 @@ async function mudar(req: NextRequest, ctx: Rota, op: Op) {
   // da linha dele em `agentes` (só empresas do dono do produto, 404 para os outros).
   // A troca condicional ali usa `atualizado_em` como marca: outro save no meio muda a
   // marca e a troca falha, como `trocar_regras_salvas` faz em `clients`.
-  const alvo = await agenteExtraDaRota(svc, { userId: mine.userId, clientId: id, agenteId: body.agenteId });
+  // "Salvar como regra" de um PEDIDO (entrega 4, 01/12/2026): sem `agenteId`, a regra vai
+  // ao agente que atendia quando o pedido abriu (`handoffs.agente_id`; null = o padrão).
+  let agenteId = body.agenteId;
+  if (agenteId === undefined && op === "adicionar" && Number.isInteger(pedidoId) && pedidoId > 0) {
+    const { data: pedido, error: pErr } = await svc.from("handoffs").select("agente_id").eq("id", pedidoId).eq("client_id", id).maybeSingle();
+    if (pErr) return NextResponse.json({ error: "falha ao ler o pedido" }, { status: 500 });
+    agenteId = pedido?.agente_id ?? undefined;
+  }
+  const alvo = await agenteExtraDaRota(svc, { userId: mine.userId, clientId: id, agenteId });
   if ("erro" in alvo) return alvo.erro;
   const { extraId } = alvo;
 
