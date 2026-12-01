@@ -21,7 +21,7 @@ import {
 
 const SITUACOES_DA_BUSCA: SituacaoDaBusca[] = ["buscando", "pronta", "falhou"];
 const SITUACOES_DA_CAMPANHA: SituacaoDaCampanha[] = ["rascunho", "agendada", "rodando", "pausada", "concluida"];
-export const SITUACOES_NA_CAMPANHA: SituacaoNaCampanha[] = ["na_fila", "enviado", "respondeu", "falhou", "parou"];
+export const SITUACOES_NA_CAMPANHA: SituacaoNaCampanha[] = ["na_fila", "enviado", "robo", "respondeu", "falhou", "parou"];
 const FILTROS_DOS_LEADS: FiltroDosLeads[] = ["nao_contatados", "bons", "nao_reivindicado"];
 const SITES: FiltroDeSiteDaBusca[] = ["todos", "sem_site", "com_site"];
 const TELEFONES: FiltroDeTelefone[] = ["todos", "celular", "fixo", "sem"];

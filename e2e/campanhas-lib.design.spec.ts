@@ -1106,8 +1106,23 @@ test("respostasDosEnvios: mensagem cujo turno julgou robô não conta; a pessoa 
     { telefone: `${fone}@s.whatsapp.net`, em: robo.em + 20_000, robo: true },
     { telefone: `${fone}@s.whatsapp.net`, em: pessoa.em + 20_000, robo: false },
   ];
-  expect(respostasDosEnvios(envios, marcarRoboPelaIa([robo], turnos))).toEqual([]);
+  // Só o robô: o lead fica "robo" (três estados, 01/12/2026), nunca "respondeu".
+  expect(respostasDosEnvios(envios, marcarRoboPelaIa([robo], turnos))).toEqual([{ campanhaId: "c1", leadId: "l1", roboEm: robo.em }]);
   expect(respostasDosEnvios(envios, marcarRoboPelaIa([robo, pessoa], turnos))).toEqual([{ campanhaId: "c1", leadId: "l1", respondeuEm: pessoa.em }]);
   // Sem o turno do agente (ainda não rodou), a regra de antes vale.
   expect(respostasDosEnvios(envios, marcarRoboPelaIa([robo], []))).toEqual([{ campanhaId: "c1", leadId: "l1", respondeuEm: robo.em }]);
+});
+
+// Três estados por lead (dono, 01/12/2026): sem resposta, só robô, respondeu; o estado só sobe.
+test("respostasDosEnvios: só robô vira \"robo\"; a pessoa depois sobe para \"respondeu\"; quem já respondeu não desce", () => {
+  const ENVIO = Date.parse("2026-12-01T12:00:00Z");
+  const fone = "5531999990001";
+  const jid = `${fone}@s.whatsapp.net`;
+  const envio = (situacao: "enviado" | "robo" | "respondeu") => [{ campanhaId: "c1", leadId: "l1", telefone: fone, situacao, enviadoEm: ENVIO }];
+  const menu = { telefone: jid, texto: "Olá! Digite 1 para orçamento ou 2 para financeiro.", em: ENVIO + 20_000 };
+  const pessoa = { telefone: jid, texto: "Oi, sou a Ana, pode falar", em: ENVIO + 30 * 60_000 };
+  expect(respostasDosEnvios(envio("enviado"), [menu])).toEqual([{ campanhaId: "c1", leadId: "l1", roboEm: menu.em }]);
+  expect(respostasDosEnvios(envio("robo"), [menu, pessoa])).toEqual([{ campanhaId: "c1", leadId: "l1", respondeuEm: pessoa.em }]);
+  expect(respostasDosEnvios(envio("robo"), [menu])).toEqual([]);
+  expect(respostasDosEnvios(envio("respondeu"), [menu, pessoa])).toEqual([]);
 });

@@ -342,7 +342,7 @@ export function fonteDeMentira(dados: DadosDeMentira, agora: number): FonteDeCam
       const hoje = inicioDoDiaSP(diaIsoSP(agora));
       return {
         campanha: editavel(c),
-        contagens: { na_fila: contar("na_fila"), enviado: contar("enviado"), respondeu: contar("respondeu"), falhou: contar("falhou"), parou: contar("parou") },
+        contagens: { na_fila: contar("na_fila"), enviado: contar("enviado"), robo: contar("robo"), respondeu: contar("respondeu"), falhou: contar("falhou"), parou: contar("parou") },
         fila: { agora, proximoEnvioEm: null, enviadosHoje: c.envios.filter((e) => (e.enviadoEm ?? 0) >= hoje).length, agendadaPara: c.agendadaPara },
       };
     },

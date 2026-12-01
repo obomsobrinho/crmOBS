@@ -21,7 +21,7 @@ import {
 // Peças pequenas das telas de Campanhas: os selos de situação, a pontuação e o
 // cabeçalho com "voltar". Verde, âmbar e vermelho só como ESTADO.
 
-type Variante = "estado-bom" | "estado-aviso" | "estado-perigo" | "estado-neutro" | "contorno";
+type Variante = "estado-bom" | "estado-aviso" | "estado-perigo" | "estado-neutro" | "contorno" | "tracejado";
 
 const DA_BUSCA: Record<SituacaoDaBusca, Variante> = { buscando: "estado-aviso", pronta: "estado-bom", falhou: "estado-perigo" };
 
@@ -52,6 +52,8 @@ export function SeloDaCampanha({ situacao }: { situacao: SituacaoDaCampanha }) {
 const NA_CAMPANHA: Record<SituacaoNaCampanha, Variante> = {
   na_fila: "contorno",
   enviado: "estado-neutro",
+  // Só robô: tracejado, nem bom nem ruim (o número funciona, ninguém de verdade leu).
+  robo: "tracejado",
   respondeu: "estado-bom",
   falhou: "estado-perigo",
   parou: "estado-aviso",

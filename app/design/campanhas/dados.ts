@@ -144,7 +144,7 @@ function enviar(
   diasAtras: number,
   agora: number,
   sorteio: () => number,
-  respostas: Record<number, "respondeu" | "parou" | "falhou">,
+  respostas: Record<number, "respondeu" | "robo" | "parou" | "falhou">,
 ): EnvioDaCampanha[] {
   const hoje = diaIsoSP(agora);
   return leads.map((l, ordem) => {
@@ -291,7 +291,7 @@ export function dadosDeMentira(agora: number, vazio: boolean): DadosDeMentira {
   const c2 = base("c2", "Dentistas de Manhuaçu", {
     situacao: "concluida",
     filtro: { buscaId: "b2", soMarcadosComoBons: false, soSemSiteProprio: false, quemNaoRespondeuDe: null, incluirJaContatados: false },
-    envios: enviar(c2Leads, c2Leads.length, 8, agora, sorteio, { 1: "respondeu", 3: "respondeu", 5: "parou", 8: "respondeu" }),
+    envios: enviar(c2Leads, c2Leads.length, 8, agora, sorteio, { 1: "respondeu", 2: "robo", 3: "respondeu", 5: "parou", 6: "robo", 8: "respondeu" }),
     criadaEm: agora - 9 * D,
     salvaEm: agora - 8 * D,
     passo: 4,

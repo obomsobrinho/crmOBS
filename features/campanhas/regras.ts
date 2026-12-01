@@ -330,11 +330,13 @@ export const ROTULO_DA_CAMPANHA: Record<SituacaoDaCampanha, string> = {
 };
 
 /** O lead dentro de uma campanha (a coluna `status` de `prospeccao_campanha_leads`). */
-export type SituacaoNaCampanha = "na_fila" | "enviado" | "respondeu" | "falhou" | "parou";
+export type SituacaoNaCampanha = "na_fila" | "enviado" | "robo" | "respondeu" | "falhou" | "parou";
 
 export const ROTULO_NA_CAMPANHA: Record<SituacaoNaCampanha, string> = {
   na_fila: "Na fila",
   enviado: "Enviado",
+  // Só chegou resposta automática (dono, 01/12/2026): o número funciona, ninguém de verdade leu.
+  robo: "Robô",
   respondeu: "Respondeu",
   falhou: "Falhou",
   parou: "Pediu para parar",
@@ -1459,7 +1461,7 @@ export interface EnvioObservado {
   leadId: string;
   /** A chave do celular do lead (55 + DDD + número). */
   telefone: string;
-  situacao: "enviado" | "respondeu";
+  situacao: "enviado" | "robo" | "respondeu";
   enviadoEm: number;
 }
 
@@ -1510,8 +1512,10 @@ export function marcarRoboPelaIa(
 export interface RespostaAchada {
   campanhaId: string;
   leadId: string;
-  /** A primeira mensagem depois do envio (só para quem ainda estava "enviado"). */
+  /** A primeira mensagem de uma PESSOA depois do envio (para quem estava "enviado" ou "robo"). */
   respondeuEm?: number;
+  /** Só robô (dono, 01/12/2026): a primeira resposta automática, quando nenhuma pessoa apareceu. */
+  roboEm?: number;
   /** A primeira mensagem que pede para parar (`ehPedidoParaParar`). */
   parouEm?: number;
 }
@@ -1570,9 +1574,11 @@ export function respostasDosEnvios(envios: EnvioObservado[], mensagens: Mensagem
     const parada = delas.find((m) => ehPedidoParaParar(m.texto));
     const pessoa = delas.find((m) => !automaticas.has(m) && !m.roboPelaIa);
     const r: RespostaAchada = { campanhaId: e.campanhaId, leadId: e.leadId };
-    if (e.situacao === "enviado" && pessoa) r.respondeuEm = pessoa.em;
+    if (e.situacao !== "respondeu" && pessoa) r.respondeuEm = pessoa.em;
+    // Três estados (dono, 01/12/2026): sem pessoa, mas com robô = "Robô" (só sobe para "Respondeu").
+    else if (e.situacao === "enviado" && !pessoa) r.roboEm = delas[0].em;
     if (parada) r.parouEm = parada.em;
-    if (r.respondeuEm !== undefined || r.parouEm !== undefined) achadas.push(r);
+    if (r.respondeuEm !== undefined || r.roboEm !== undefined || r.parouEm !== undefined) achadas.push(r);
   }
   return achadas;
 }

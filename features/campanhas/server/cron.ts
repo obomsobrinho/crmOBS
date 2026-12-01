@@ -365,13 +365,13 @@ async function registrarRespostas(svc: Supa, agora: number, inicioDoDia: string)
   if (error) throw error;
   const porEmpresa = new Map<string, EnvioObservado[]>();
   for (const o of data ?? []) {
-    if (!o.client_id || !o.telefone || !o.enviado_em || (o.status !== "enviado" && o.status !== "respondeu")) continue;
+    if (!o.client_id || !o.telefone || !o.enviado_em || (o.status !== "enviado" && o.status !== "robo" && o.status !== "respondeu")) continue;
     const lista = porEmpresa.get(o.client_id) ?? [];
     lista.push({ campanhaId: o.campanha_id, leadId: o.lead_id, telefone: o.telefone, situacao: o.status, enviadoEm: Date.parse(o.enviado_em) });
     porEmpresa.set(o.client_id, lista);
   }
 
-  const itens: { campanha_id: string; lead_id: string; respondeu_em?: string; parou_em?: string }[] = [];
+  const itens: { campanha_id: string; lead_id: string; respondeu_em?: string; robo_em?: string; parou_em?: string }[] = [];
   for (const [clientId, envios] of porEmpresa) {
     const porFone = new Map<string, EnvioObservado[]>();
     for (const e of envios) {
@@ -390,6 +390,7 @@ async function registrarRespostas(svc: Supa, agora: number, inicioDoDia: string)
           campanha_id: r.campanhaId,
           lead_id: r.leadId,
           ...(r.respondeuEm !== undefined ? { respondeu_em: new Date(r.respondeuEm).toISOString() } : {}),
+          ...(r.roboEm !== undefined ? { robo_em: new Date(r.roboEm).toISOString() } : {}),
           ...(r.parouEm !== undefined ? { parou_em: new Date(r.parouEm).toISOString() } : {}),
         });
       }
@@ -412,7 +413,7 @@ async function registrarRespostas(svc: Supa, agora: number, inicioDoDia: string)
  * turno julgou robô (`agent_turns.robo`), a mensagem dele não conta como "respondeu"
  * (`marcarRoboPelaIa`). Poucos por celular: a conversa de um lead de campanha.
  */
-async function turnosDoAgente(svc: Supa, clientId: string, fones: string[], desde: number) {
+export async function turnosDoAgente(svc: Supa, clientId: string, fones: string[], desde: number) {
   const { data, error } = await svc
     .from("agent_turns")
     .select("phone, created_at, robo")
@@ -435,7 +436,7 @@ async function turnosDoAgente(svc: Supa, clientId: string, fones: string[], desd
  * IA ou do time: sem elas a resposta automática (robô de menu) contaria como
  * "respondeu" (`respostasDosEnvios`).
  */
-async function mensagensRecebidas(svc: Supa, clientId: string, fones: string[], desde: number) {
+export async function mensagensRecebidas(svc: Supa, clientId: string, fones: string[], desde: number) {
   const recebidas: MensagemRecebida[] = [];
   let cursor: { em: string; id: number } | null = null;
   for (;;) {
