@@ -31,19 +31,20 @@ exceção do dono num ADR.
 
 ## As suítes e2e
 
-⚠️ **A suíte com login roda fora do horário de atendimento** (decisão do dono de 14/11/2026): ela lê
-e grava no banco de produção, e em 13/11 levou o Supabase a p90 de 9,8 s com erros. No dia a dia de
-feature pequena, rode só os arquivos da área mexida (`npx playwright test --project=logado <arquivo>`).
-
-⚠️ **Rodar as DUAS**, sempre. Num passo anterior só a sem-login foi rodada e três testes
-com login ficaram quebrados por seis dias, porque o painel novo tinha renomeado dois cabeçalhos.
+**Por entrega, só o que a entrega mexeu** (decisão do dono, 01/12/2026,
+docs/adr/2026-12-01-tests-per-delivery-touched-area.md): a sem-login inteira (dados falsos, sem banco)
+e, com login, SÓ os arquivos da área mexida. A suíte com login inteira não é rotina: ela lê e grava no
+banco de produção (em 13/11 levou o Supabase a p90 de 9,8 s) e, quando precisar, roda fora do horário
+de atendimento. O teste que fecha uma entrega de campanha ou de agente é o do dono, de verdade:
+criar a campanha, mandar ao WhatsApp, ver as respostas.
 
 ```bash
 npm run test:e2e -- --project=sem-login
 ```
 ```bash
-npm run test:e2e:login
+npx playwright test --project=logado <arquivos da área mexida>
 ```
+Um teste serial (`logado-serial`) da área roda sozinho com `--no-deps` e a sessão de `e2e/.auth/dono.json`.
 
 Se um dev server já estiver no ar na 3000, `E2E_PORT=3000 npx playwright test --project=logado`
 reusa ele em vez de subir outro.
