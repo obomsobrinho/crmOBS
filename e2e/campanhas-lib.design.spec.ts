@@ -67,6 +67,7 @@ import { grafiasDoTelefone, normalizar } from "../lib/clientes";
 import { areaDe, filtroDe, opcoesDe, paginaDe, rascunhoDe, recorteDe, recorteParaQuery, textoDe } from "../features/campanhas/pedidos";
 import { RECORTE_LIVRE, localDaUltimaBusca } from "../features/campanhas/components/tipos";
 import { diaIsoSP, inicioDoDiaSP, somarDias } from "../lib/fuso";
+import { linhaDaParteDe } from "../features/campanhas/sequencia";
 import { dadosDeMentira } from "../app/design/campanhas/dados";
 
 // CAMPANHAS, as regras puras (docs/plano-campanhas.md): a agenda de envio, o
@@ -1090,5 +1091,46 @@ test.describe("Planilha de leads (features/campanhas/planilha-de-leads.ts, 02/11
     expect(colunasDaPlanilha([["Nome", "Cidade"], ["A", "Mutum"]]).colunas.telefone).toBeUndefined();
     expect(nomeDaColuna(["Nome", "Cel"], false, 1)).toBe("Coluna B");
     expect(nomeDaColuna(["Nome", "Cel"], true, 1)).toBe("Cel");
+  });
+});
+
+// ── Entrega 3, parte de tela (01/12/2026): o rascunho leva quem atende e a sequência ──
+test.describe("Rascunho com sequência", () => {
+  const base = {
+    nome: "Chalés",
+    conexaoId: "11111111-1111-4111-8111-111111111111",
+    agendadaPara: null,
+    variantes: ["Oi, {empresa}"],
+    agora: Date.parse("2026-12-01T12:00:00Z"),
+    filtro: { buscaId: "todas", quemNaoRespondeuDe: null },
+  };
+  const texto = (variante: number, ordem: number, t: string) => ({ tipo: "texto" as const, texto: t, variante, ordem });
+
+  test("problemasParaIniciar confere a sequência por variante, com as frases do editor", () => {
+    expect(problemasParaIniciar({ ...base, partes: [texto(0, 0, "Oi, {empresa}")] })).toEqual([]);
+    expect(problemasParaIniciar({ ...base, partes: [texto(0, 0, "Oi")] })).toContain("Variante A: Falta {empresa} em algum texto");
+    expect(
+      problemasParaIniciar({ ...base, partes: [texto(0, 0, "Oi, {empresa}"), { tipo: "documento", variante: 1, ordem: 0, origem: "link", link: "" }] }),
+    ).toContain("Variante B: Falta {empresa} em algum texto");
+    // Campo desconhecido só com os campos da lista na mão (o servidor ao iniciar passa null).
+    const comCampo = [texto(0, 0, "Oi, {empresa}! {destaque}")];
+    expect(problemasParaIniciar({ ...base, partes: comCampo, camposDaLista: ["cidade"] })).toContain("Variante A: Campo desconhecido: {destaque}");
+    expect(problemasParaIniciar({ ...base, partes: comCampo, camposDaLista: null })).toEqual([]);
+  });
+
+  test("rascunhoDe aceita quem atende e as partes, e recusa a parte malformada", () => {
+    const corpo = { ...base, passo: 3, filtro: { buscaId: "todas", soMarcadosComoBons: false, soSemSiteProprio: false, quemNaoRespondeuDe: null, incluirJaContatados: false } };
+    const agenteId = "22222222-2222-4222-8222-222222222222";
+    const r = rascunhoDe("33333333-3333-4333-8333-333333333333", { ...corpo, agenteId, partes: [texto(0, 0, "Oi, {empresa}")] });
+    expect(r?.agenteId).toBe(agenteId);
+    expect(r?.partes).toHaveLength(1);
+    // Campanha antiga (sem os campos novos): o padrão e só texto.
+    const antiga = rascunhoDe("33333333-3333-4333-8333-333333333333", corpo);
+    expect(antiga?.agenteId).toBeNull();
+    expect(antiga?.partes).toEqual([]);
+    expect(rascunhoDe("33333333-3333-4333-8333-333333333333", { ...corpo, partes: [{ tipo: "planilha", variante: 0, ordem: 0 }] })).toBeNull();
+    expect(rascunhoDe("33333333-3333-4333-8333-333333333333", { ...corpo, partes: [texto(0, 6, "fora do teto")] })).toBeNull();
+    expect(rascunhoDe("33333333-3333-4333-8333-333333333333", { ...corpo, agenteId: "nao-e-id" })).toBeNull();
+    expect(linhaDaParteDe({ tipo: "imagem", variante: 2, ordem: 5, origem: "arquivo", arquivo_path: "c/x" })).toMatchObject({ tipo: "imagem", origem: "arquivo" });
   });
 });

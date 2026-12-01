@@ -4,6 +4,7 @@ import { normalizar } from "@/lib/clientes";
 import { respostasAutomaticas } from "@/lib/resposta-automatica";
 import { formatTime } from "@/lib/format";
 import { dataLongaSP, diaIsoSP, inicioDoDiaSP, somarDias } from "@/lib/fuso";
+import { problemasDaSequencia, type LinhaDaParte } from "./sequencia";
 
 // CAMPANHAS v2 (29/10/2026, docs/plano-campanhas.md): a prospecção do DONO DO
 // PRODUTO, nunca recurso dos clientes. Módulo puro (sem I/O): o telefone, o site
@@ -1429,6 +1430,9 @@ export function nomeDaLista(b: { termo: string; cidade: string }): string {
 }
 
 /** O que impede de iniciar (vazio = pode). As mesmas regras que travam o assistente, de novo no servidor. */
+/** As letras das variantes da sequência (o editor e as frases dizem "Variante A"). */
+export const LETRAS_DAS_VARIANTES = ["A", "B", "C"] as const;
+
 export function problemasParaIniciar(c: {
   nome: string;
   conexaoId: string | null;
@@ -1436,12 +1440,27 @@ export function problemasParaIniciar(c: {
   variantes: string[];
   agora: number;
   filtro: { buscaId: string; quemNaoRespondeuDe: string | null };
+  /** A sequência (01/12/2026); vazia ou ausente = campanha antiga, só as variantes de texto. */
+  partes?: LinhaDaParte[];
+  /** Os campos da lista escolhida; null ou ausente = não conferir campo desconhecido. */
+  camposDaLista?: string[] | null;
 }): string[] {
   const p: string[] = [];
   if (c.nome.trim() === "") p.push("Falta o nome da campanha");
   if (!temListaEscolhida(c.filtro)) p.push("Falta escolher de onde vêm os contatos");
   if (!c.conexaoId) p.push("Falta o número que envia");
   if (c.agendadaPara !== null && c.agendadaPara <= c.agora) p.push("A data agendada já passou");
+  if (c.partes && c.partes.length > 0) {
+    // A sequência: as mesmas frases do editor, por variante (`problemasDaSequencia`).
+    const variantes = [...new Set(c.partes.map((x) => x.variante))].sort((a, b) => a - b);
+    if (variantes.length > MAXIMO_DE_VARIANTES) p.push(`No máximo ${MAXIMO_DE_VARIANTES} variantes`);
+    variantes.forEach((v, i) => {
+      const daVariante = c.partes!.filter((x) => x.variante === v).sort((a, b) => a.ordem - b.ordem);
+      const ps = problemasDaSequencia(daVariante, c.camposDaLista ?? null);
+      if (ps.length > 0) p.push(`Variante ${LETRAS_DAS_VARIANTES[i]}: ${ps[0]}`);
+    });
+    return p;
+  }
   if (c.variantes.length === 0) p.push("Falta a mensagem");
   if (c.variantes.length > MAXIMO_DE_VARIANTES) p.push(`No máximo ${MAXIMO_DE_VARIANTES} variantes`);
   c.variantes.forEach((v, i) => {

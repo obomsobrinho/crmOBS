@@ -37,6 +37,7 @@ import { paraJson } from "@/lib/json";
 import { PERIODOS, type PeriodoKey } from "@/lib/periodo";
 import {
   DIAS_DA_LINHA,
+  LETRAS_DAS_VARIANTES,
   MINIMOS_DE_AVALIACOES,
   detalhesDaLinha,
   estadoNoMapa,
@@ -60,6 +61,8 @@ import {
 } from "../regras";
 import type { Json } from "@/lib/database.types";
 import type { Supa } from "@/lib/supabase/tipos";
+import { camposDaLinha, ehTipoDeParte, partesParaLead, type LinhaDaParte } from "../sequencia";
+import { BUCKET_DA_CAMPANHA, baixarArquivo } from "./arquivos";
 import { erroDaRota } from "@/lib/rota";
 
 // O LADO SERVIDOR DE CAMPANHAS (a prospecção do dono do produto,
@@ -149,7 +152,8 @@ function paraBusca(r: LinhaDeBusca): Busca {
 }
 
 const COLUNAS_DA_BUSCA = "id, termo, cidade, uf, status, opcoes, erro, criada_em, total";
-const COLUNAS_DA_CAMPANHA = "id, nome, status, agendada_para, client_id, filtro, passo, criada_em, salva_em, proximo_envio_em";
+const COLUNAS_DA_CAMPANHA = "id, nome, status, agendada_para, client_id, filtro, passo, criada_em, salva_em, proximo_envio_em, agente_id";
+const COLUNAS_DA_PARTE = "variante, ordem, tipo, texto, origem, link, arquivo_path, mime, nome_arquivo";
 
 // ── Leituras das telas ─────────────────────────────────────────────────
 
@@ -178,14 +182,25 @@ export async function totais(svc: Supa): Promise<Totais> {
 export async function conexoesDoAdmin(svc: Supa, admin: string): Promise<ConexaoDisponivel[]> {
   const ids = await empresasDoAdmin(svc, admin);
   if (ids.length === 0) return [];
-  const { data, error } = await svc.from("clients").select("id, name, evolution_instance").in("id", ids).not("evolution_instance", "is", null);
+  const [{ data, error }, { data: agentes, error: aErr }] = await Promise.all([
+    svc.from("clients").select("id, name, evolution_instance").in("id", ids).not("evolution_instance", "is", null),
+    // Os agentes das empresas do dono (poucos: um padrão e os extras), para "Quem atende as respostas".
+    // eslint-disable-next-line no-restricted-syntax -- poucos por empresa (um padrão e os extras do dono), lidos para um seletor
+    svc.from("agentes").select("id, client_id, nome, padrao, ativo").in("client_id", ids).is("arquivado_em", null).order("criado_em").limit(200),
+  ]);
   if (error) throw error;
+  if (aErr) throw aErr;
   const lista = await Promise.all(
     (data ?? []).map(async (c) => ({
       id: c.id,
       nome: c.name,
       numero: c.evolution_instance ?? "",
       conectado: c.evolution_instance ? (await estadoDoNumero(c.evolution_instance)) === "conectado" : false,
+      agentes: (agentes ?? [])
+        .filter((a) => a.client_id === c.id)
+        .map((a) => ({ id: a.id, nome: a.nome, padrao: a.padrao, ativo: a.ativo }))
+        // O padrão primeiro: é quem atende quando a campanha não escolhe.
+        .sort((x, y) => Number(y.padrao) - Number(x.padrao)),
     })),
   );
   return lista.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
@@ -533,13 +548,121 @@ export async function resultados(
   };
 }
 
+/**
+ * Os campos da lista escolhida (as colunas da planilha, dos primeiros da fila), os do primeiro
+ * lead (a prévia da sequência) e quantos da lista têm vazio um campo que a sequência usa (ficam
+ * fora da fila, a mesma regra do cron: `faltasDoLead`). Só com uma lista escolhida: "todas" e
+ * "quem não respondeu" juntam listas com colunas diferentes.
+ */
+async function camposDaPrevia(
+  svc: Supa,
+  f: FiltroDeContatos,
+  ids: string[],
+  usados: string[],
+): Promise<Pick<PreviaDoFiltro, "campos" | "camposDoPrimeiro" | "foraDaFila">> {
+  if (f.buscaId === "todas" || f.quemNaoRespondeuDe || ids.length === 0) return {};
+  const [lidos, fora] = await Promise.all([
+    svc.from("prospeccao_busca_leads").select("lead_id, campos").eq("busca_id", f.buscaId).in("lead_id", ids),
+    usados.length > 0
+      ? svc
+          .from("prospeccao_busca_leads")
+          .select("lead_id", { count: "exact", head: true })
+          .eq("busca_id", f.buscaId)
+          .or(usados.map((k) => `campos->>${k}.is.null,campos->>${k}.eq.`).join(","))
+      : null,
+  ]);
+  if (lidos.error) throw lidos.error;
+  if (fora?.error) throw fora.error;
+  const porLead = new Map((lidos.data ?? []).map((l) => [l.lead_id, camposDaLinha(l.campos)]));
+  const chaves = new Set<string>();
+  for (const c of porLead.values()) for (const k of Object.keys(c)) chaves.add(k);
+  return {
+    campos: [...chaves].sort(),
+    camposDoPrimeiro: porLead.get(ids[0]) ?? {},
+    ...(fora ? { foraDaFila: fora.count ?? 0 } : {}),
+  };
+}
+
+/** O primeiro link fixo da sequência que não baixa (a frase do erro), ou null. */
+async function linkRuim(svc: Supa, partes: LinhaDaParte[]): Promise<string | null> {
+  const fixos = partes.filter((p) => p.tipo !== "texto" && p.origem === "link" && p.link && !/\{\w+\}/.test(p.link));
+  for (const p of fixos) {
+    const [pronta] = partesParaLead([p], { empresa: "", campos: {} }, Date.now());
+    if (pronta.tipo === "texto") continue;
+    const r = await baixarArquivo(svc, pronta);
+    if (typeof r === "string") return `Variante ${LETRAS_DAS_VARIANTES[p.variante]}, parte ${p.ordem + 1}: ${r}`;
+  }
+  return null;
+}
+
+/** Uma linha de `prospeccao_partes` como o editor e o cron leem. */
+function linhaDaParte(l: {
+  variante: number;
+  ordem: number;
+  tipo: string;
+  texto: string | null;
+  origem: string | null;
+  link: string | null;
+  arquivo_path: string | null;
+  mime: string | null;
+  nome_arquivo: string | null;
+}): LinhaDaParte {
+  return {
+    variante: l.variante,
+    ordem: l.ordem,
+    tipo: ehTipoDeParte(l.tipo) ? l.tipo : "texto",
+    texto: l.texto,
+    origem: l.origem === "link" || l.origem === "arquivo" ? l.origem : null,
+    link: l.link,
+    arquivo_path: l.arquivo_path,
+    mime: l.mime,
+    nome_arquivo: l.nome_arquivo,
+  };
+}
+
+/** A parte como a função SQL grava (texto sem arquivo; arquivo sem texto, só o que a origem pede). */
+function paraBanco(p: LinhaDaParte) {
+  if (p.tipo === "texto") return { variante: p.variante, ordem: p.ordem, tipo: p.tipo, texto: p.texto ?? "" };
+  const doLink = p.origem !== "arquivo";
+  return {
+    variante: p.variante,
+    ordem: p.ordem,
+    tipo: p.tipo,
+    origem: doLink ? "link" : "arquivo",
+    link: doLink ? (p.link ?? "") : null,
+    arquivo_path: doLink ? null : (p.arquivo_path ?? null),
+    mime: p.mime ?? null,
+    nome_arquivo: p.nome_arquivo?.trim() || null,
+  };
+}
+
+/**
+ * Uma URL assinada para o navegador subir UM arquivo da sequência direto no bucket privado,
+ * no caminho `{campanha_id}/{uuid}` (nunca pelo corpo da rota). Só rascunho.
+ */
+export async function urlParaEnviarArquivo(
+  svc: Supa,
+  campanhaId: string,
+): Promise<{ path: string; url: string } | { status: 404 | 409; erro: string; codigo: string }> {
+  const { data, error } = await svc.from("prospeccao_campanhas").select("status").eq("id", campanhaId).is("apagada_em", null).maybeSingle();
+  if (error) throw error;
+  if (!data) return { status: 404, erro: "a campanha ainda não foi salva", codigo: "nao_encontrado" };
+  if (data.status !== "rascunho") return { status: 409, erro: "a campanha já começou e não é mais rascunho", codigo: "ja_comecou" };
+  const path = `${campanhaId}/${crypto.randomUUID()}`;
+  const { data: u, error: uErr } = await svc.storage.from(BUCKET_DA_CAMPANHA).createSignedUploadUrl(path);
+  if (uErr) throw uErr;
+  return { path, url: u.signedUrl };
+}
+
 async function lerCampanha(svc: Supa, id: string): Promise<{ campanha: CampanhaEditavel; proximoEnvioEm: number | null } | null> {
-  const [c, v] = await Promise.all([
+  const [c, v, p] = await Promise.all([
     svc.from("prospeccao_campanhas").select(COLUNAS_DA_CAMPANHA).eq("id", id).is("apagada_em", null).maybeSingle(),
     svc.from("prospeccao_variantes").select("texto, ordem").eq("campanha_id", id).order("ordem"),
+    svc.from("prospeccao_partes").select(COLUNAS_DA_PARTE).eq("campanha_id", id).order("variante").order("ordem"),
   ]);
   if (c.error) throw c.error;
   if (v.error) throw v.error;
+  if (p.error) throw p.error;
   if (!c.data) return null;
   const r = c.data;
   return {
@@ -552,6 +675,8 @@ async function lerCampanha(svc: Supa, id: string): Promise<{ campanha: CampanhaE
       conexaoId: r.client_id,
       filtro: filtroDe(r.filtro) ?? { buscaId: "", soMarcadosComoBons: false, soSemSiteProprio: false, quemNaoRespondeuDe: null, incluirJaContatados: false },
       variantes: (v.data ?? []).map((x) => x.texto),
+      agenteId: r.agente_id,
+      partes: (p.data ?? []).map(linhaDaParte),
       criadaEm: Date.parse(r.criada_em),
       salvaEm: Date.parse(r.salva_em),
       passo: r.passo,
@@ -611,7 +736,7 @@ export async function leadsDaCampanha(
  * Quem entra pelo recorte (a MESMA função SQL que monta a fila ao iniciar): o total, os primeiros
  * nomes e quantos do recorte já passaram por outra campanha (o aviso; entram só se o dono incluir).
  */
-export async function previaDoFiltro(svc: Supa, f: FiltroDeContatos): Promise<PreviaDoFiltro> {
+export async function previaDoFiltro(svc: Supa, f: FiltroDeContatos, usados: string[] = []): Promise<PreviaDoFiltro> {
   // Nenhuma lista escolhida: ninguém entra, sem ir ao banco.
   if (!temListaEscolhida(f)) return { total: 0, primeiros: [], origem: null, jaContatados: 0 };
   const doFiltro = (incluir: boolean, limite: number) =>
@@ -635,11 +760,13 @@ export async function previaDoFiltro(svc: Supa, f: FiltroDeContatos): Promise<Pr
   for (const r of [fila, comTodos, semContatados, origem]) if (r?.error) throw r.error;
   const linhas = fila.data ?? [];
   const total = (r: typeof comTodos) => r?.data?.[0]?.total ?? 0;
+  const campos = await camposDaPrevia(svc, f, linhas.map((l) => l.id), usados);
   return {
     total: linhas[0]?.total ?? 0,
     primeiros: linhas.map((l) => l.nome),
     origem: origem.data?.nome ?? null,
     jaContatados: Math.max(0, total(comTodos) - total(semContatados)),
+    ...campos,
   };
 }
 
@@ -651,6 +778,9 @@ export async function salvarRascunho(
   admin: string,
   c: Omit<CampanhaEditavel, "situacao" | "criadaEm" | "salvaEm">,
 ): Promise<number | null> {
+  // Campanha antiga (só texto) que nunca abriu o editor: as variantes viram partes de texto,
+  // para o rascunho salvo no passo 1 não perder a mensagem.
+  const partes = c.partes.length > 0 ? c.partes : c.variantes.map((texto, variante) => ({ tipo: "texto" as const, texto, variante, ordem: 0 }));
   const { data, error } = await svc.rpc("prospeccao_salvar_campanha", {
     p_quem: admin,
     p_id: c.id,
@@ -659,7 +789,8 @@ export async function salvarRascunho(
     p_agendada_para: c.agendadaPara === null ? null : new Date(c.agendadaPara).toISOString(),
     p_filtro: paraJson(c.filtro),
     p_passo: c.passo,
-    p_variantes: c.variantes,
+    p_agente: c.agenteId,
+    p_partes: paraJson(partes.map(paraBanco)),
   });
   if (error) throw error;
   const r = data?.[0];
@@ -714,6 +845,11 @@ export async function iniciarCampanha(
   if (c.situacao !== "rascunho") return { ok: false, ...RECUSAS_DO_INICIO.nao_e_rascunho };
   const p = problemas(c);
   if (p.length > 0) return { ok: false, status: 422, erro: p[0] };
+  // Os links fixos (sem campo) da sequência são conferidos agora: baixar e checar tipo e
+  // tamanho, como o cron vai fazer (nada é guardado). Os de campo variam por lead: o cron tira
+  // da fila o lead cujo arquivo não baixa.
+  const ruim = await linkRuim(svc, c.partes);
+  if (ruim) return { ok: false, status: 422, erro: ruim };
   if (!c.conexaoId || !empresas.includes(c.conexaoId)) {
     return { ok: false, status: 422, erro: "Escolha um número das suas empresas" };
   }

@@ -690,6 +690,7 @@ test.describe("Trava por rota da central", () => {
   const PAGINA_ADMIN = "app/admin/page.tsx";
   const ROTAS = [
     "app/api/admin/campanhas/[id]/acao/route.ts",
+    "app/api/admin/campanhas/[id]/arquivo/route.ts",
     "app/api/admin/campanhas/[id]/leads/route.ts",
     "app/api/admin/campanhas/[id]/route.ts",
     "app/api/admin/campanhas/buscas/[id]/pontos/route.ts",

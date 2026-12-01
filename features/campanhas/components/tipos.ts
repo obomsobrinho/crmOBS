@@ -1,4 +1,5 @@
 import type { PeriodoKey } from "@/lib/periodo";
+import type { LinhaDaParte } from "@/features/campanhas/sequencia";
 import type { PreviaDaPlanilha } from "@/features/campanhas/planilha-de-leads";
 import {
   leadSemHistorico,
@@ -94,8 +95,12 @@ export interface Campanha {
   agendadaPara: number | null;
   conexaoId: string | null;
   filtro: FiltroDeContatos;
-  /** As variantes da mensagem (1 a 3). */
+  /** As variantes da mensagem (1 a 3): o primeiro texto de cada uma (a sequência manda). */
   variantes: string[];
+  /** Quem atende as respostas (`agentes.id`); null = o agente padrão da empresa. */
+  agenteId: string | null;
+  /** A sequência de todas as variantes (`prospeccao_partes`); vazia = campanha antiga, só texto. */
+  partes: LinhaDaParte[];
   /** Os leads da campanha, na ordem da fila (vazio no rascunho: a lista sai do filtro ao iniciar). */
   envios: EnvioDaCampanha[];
   criadaEm: number;
@@ -112,6 +117,16 @@ export interface ConexaoDisponivel {
   numero: string;
   /** null enquanto o estado não chegou (o navegador pergunta depois de abrir). */
   conectado: boolean | null;
+  /** Os agentes da empresa (o "Quem atende as respostas"); os arquivados não vêm. */
+  agentes: AgenteDaConexao[];
+}
+
+/** Um agente no "Quem atende as respostas": os desativados aparecem mas não dá para escolher. */
+export interface AgenteDaConexao {
+  id: string;
+  nome: string;
+  padrao: boolean;
+  ativo: boolean;
 }
 
 /** Onde a central está (as duas abas e as telas de cada uma). */
@@ -233,7 +248,7 @@ export const RECORTE_LIVRE: Omit<RecorteDosLeads, "buscaId"> = {
 export type CampanhaEditavel = Omit<Campanha, "envios">;
 
 /** Uma linha da tabela de campanhas: os números contados no servidor e os envios dos últimos 14 dias. */
-export interface CampanhaDaTabela extends Omit<CampanhaEditavel, "filtro" | "variantes"> {
+export interface CampanhaDaTabela extends Omit<CampanhaEditavel, "filtro" | "variantes" | "partes" | "agenteId"> {
   total: number;
   enviados: number;
   falharam: number;
@@ -283,6 +298,12 @@ export interface PreviaDoFiltro {
   origem: string | null;
   /** Quantos do recorte já passaram por outra campanha (entram só com `incluirJaContatados`). */
   jaContatados: number;
+  /** Os campos que a lista trouxe (as colunas da planilha), dos primeiros leads. */
+  campos?: string[];
+  /** Os campos do primeiro lead (a prévia da sequência). */
+  camposDoPrimeiro?: Record<string, string>;
+  /** Quantos da lista têm vazio algum campo que a sequência usa: ficam fora da fila. */
+  foraDaFila?: number;
 }
 
 /** As contagens do topo (as abas) e dos botões de filtro. */
@@ -346,10 +367,13 @@ export interface FonteDeCampanhas {
   resultados(p: { campanhaId: string | null; periodo: PeriodoKey | null }): Promise<Resultados>;
   campanha(id: string): Promise<CampanhaAberta | null>;
   leadsDaCampanha(id: string, p: { texto: string; situacao: SituacaoNaCampanha | null; pagina: number }): Promise<Pagina<LeadNaCampanha>>;
-  previaDoFiltro(f: FiltroDeContatos): Promise<PreviaDoFiltro>;
+  /** `usados`: os campos que a sequência usa (a contagem de quem fica fora da fila). */
+  previaDoFiltro(f: FiltroDeContatos, usados?: string[]): Promise<PreviaDoFiltro>;
   /** Salva o rascunho (cria na primeira vez); devolve quando salvou. */
   salvar(c: CampanhaEditavel): Promise<number>;
   apagarCampanha(id: string): Promise<RespostaDaEscrita>;
+  /** Sobe UM arquivo da sequência pela URL assinada e devolve o caminho no bucket. */
+  enviarArquivo(campanhaId: string, arquivo: File): Promise<string>;
   iniciar(id: string): Promise<RespostaDeIniciar>;
   pausar(id: string): Promise<SituacaoDaCampanha>;
   retomar(id: string): Promise<SituacaoDaCampanha>;

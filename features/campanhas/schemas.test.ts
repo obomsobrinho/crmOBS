@@ -41,7 +41,10 @@ describe("consultas", () => {
     expect(motivo(consultaDosLeads.safeParse({ filtros: "outro" }))).toBe("filtro inválido");
   });
   it("prévia: o recorte do passo Contatos", () => {
-    expect(consultaDaPrevia.parse({ bons: "1" })).toMatchObject({ buscaId: "todas", soMarcadosComoBons: true, soSemSiteProprio: false });
+    expect(consultaDaPrevia.parse({ bons: "1" })).toMatchObject({ filtro: { buscaId: "todas", soMarcadosComoBons: true, soSemSiteProprio: false }, usados: [] });
+    // Os campos que a sequência usa (01/12/2026): só nomes de campo, separados por vírgula.
+    expect(consultaDaPrevia.parse({ campos: "destaque,pdf" }).usados).toEqual(["destaque", "pdf"]);
+    expect(consultaDaPrevia.safeParse({ campos: "a b" }).success).toBe(false);
     expect(motivo(consultaDaPrevia.safeParse({ origem: "x" }))).toBe("recorte inválido");
   });
 });

@@ -68,6 +68,8 @@ export function fonteDeMentira(dados: DadosDeMentira, agora: number): FonteDeCam
     conexaoId: c.conexaoId,
     filtro: c.filtro,
     variantes: c.variantes,
+    agenteId: c.agenteId,
+    partes: c.partes,
     criadaEm: c.criadaEm,
     salvaEm: c.salvaEm,
     passo: c.passo,
@@ -378,6 +380,10 @@ export function fonteDeMentira(dados: DadosDeMentira, agora: number): FonteDeCam
       return salvaEm;
     },
 
+    // O preview não sobe nada: devolve um caminho de mentira no formato de verdade.
+    async enviarArquivo(campanhaId) {
+      return `${campanhaId}/arquivo-de-mentira`;
+    },
     async apagarCampanha(id) {
       const c = campanhas.find((x) => x.id === id);
       if (!c) return { ok: false, erro: RECUSA_DA_ESCRITA.nao_encontrada };
