@@ -83,6 +83,9 @@ test.describe("Sequência da campanha (features/campanhas/sequencia.ts)", () => 
     expect(textoGravado(prontas)).toBe(
       "Bom dia, Chalés da Toscana! Vi a vista da Pedra Menina.\n\n[documento: Prévia do site - Toscana.pdf]\n\nPosso te mostrar como fica no celular?",
     );
+    // {empresa} no nome do arquivo também troca (teste do dono, 01/12/2026: saiu "{empresa}" literal).
+    const comEmpresa = partesParaLead([{ ...CHALES[1], nome_arquivo: "Prévia do site - {empresa}.pdf" }], lead, MANHA);
+    expect(comEmpresa[0]).toMatchObject({ nome: "Prévia do site - Chalés da Toscana.pdf" });
     // Nenhuma linha de saída automática (27/11/2026).
     expect(textoGravado(prontas)).not.toContain("não mando mais");
   });

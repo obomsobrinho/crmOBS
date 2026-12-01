@@ -168,7 +168,9 @@ export function partesParaLead(
       link: p.origem === "link" && p.link ? linkParaBaixar(comCampos(p.link, lead.campos)) : null,
       arquivoPath: p.origem === "arquivo" ? (p.arquivo_path ?? null) : null,
       mime: p.mime ?? null,
-      nome: p.nome_arquivo ? comCampos(p.nome_arquivo, lead.campos).trim() || null : null,
+      // O nome no WhatsApp troca os campos da lista E {empresa}/{saudacao}, como um texto
+      // (teste do dono de 01/12/2026: "Prévia do site - {empresa}.pdf" saiu sem trocar).
+      nome: p.nome_arquivo ? textoParaLead(comCampos(p.nome_arquivo, lead.campos), lead.empresa, { em, cidade: lead.cidade }).trim() || null : null,
     };
   });
 }
