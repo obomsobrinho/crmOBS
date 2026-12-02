@@ -270,8 +270,11 @@ const texto = (v: unknown): string | null =>
 // todos os tenants na mensagem seguinte, sem revisão. O portão combinado com o
 // dono é `npm run test:e2e:ia` verde antes de subir deploy que mexa na base.
 
-/** Quanto o turno espera uma sequência de campanha terminar de sair (a rota tem 60 s). */
-const ESPERA_DA_SEQUENCIA_MS = 40_000;
+/**
+ * Quanto o turno espera uma sequência de campanha terminar de sair (a rota tem 60 s).
+ * 25 s desde 02/12/2026 (eram 40 s): espera mais modelo cabem nos 60 s da rota.
+ */
+const ESPERA_DA_SEQUENCIA_MS = 25_000;
 
 /** Espera a promessa até `ms`; depois disso, "lento" (a promessa segue valendo para quem aguardar depois). */
 async function comTeto<T>(p: Promise<T>, ms: number): Promise<T | "lento"> {
@@ -426,10 +429,31 @@ export async function processTurn(
   // (`TETO_DA_ORIGEM_MS`): lenta ou falha, o padrão atende este turno; a mesma
   // promessa segue valendo para a trava e a ORIGEM lá embaixo.
   let lida = origemP ? await comTeto(origemP, TETO_DA_ORIGEM_MS) : null;
+  // ROBÔ NO MEIO DA SEQUÊNCIA (02/12/2026, dono): com a sequência ainda saindo, a regra da
+  // primeira resposta (`decisaoDoTurno`: 120 s do envio, nada nosso antes, sem áudio, cara
+  // de automação) já vale para o lote, então roda ANTES da espera. Robô = silêncio na hora,
+  // sem espera e sem modelo (o silêncio sai depois das chaves, lá embaixo). SÓ com a
+  // sequência saindo: uma resposta depois dela é atendida como sempre. Uma leitura a mais do
+  // histórico, só neste caso; falhar aqui é falhar a leitura do histórico (o turno cai,
+  // como cairia lá embaixo).
+  let roboNaSequencia = false;
+  if (!retomada && lida && lida !== "lento" && lida.o?.enviando) {
+    const { data: cedo, error: cedoErr } = await svc
+      .from("chat_messages")
+      .select("user_message, bot_message, created_at, media_url, message_type")
+      .eq("client_id", clientId)
+      .eq("phone", phone)
+      .order("created_at", { ascending: false })
+      .limit(HISTORY_ROWS);
+    if (cedoErr) throw new TurnError(500, "falha ao carregar o histórico");
+    const linhas = comEnvioDaCampanha(cedo ?? [], lida.o, HISTORY_ROWS);
+    const lote = linhas.length - semLoteAtual(linhas, Date.now(), message).length;
+    roboNaSequencia = decisaoDoTurno(linhas, lote, lida.o.enviadoEm) === "silenciar";
+  }
   // A SEQUÊNCIA AINDA SAINDO (27/11/2026, dono): quem responde no meio dela espera a
   // sequência acabar antes do modelo, relendo a origem, no máximo `ESPERA_DA_SEQUENCIA_MS`
   // (a rota tem 60 s). Passou disso, atende assim mesmo: nunca silêncio.
-  for (let esperou = 0; lida && lida !== "lento" && lida.o?.enviando && esperou < ESPERA_DA_SEQUENCIA_MS; esperou += 4_000) {
+  for (let esperou = 0; !roboNaSequencia && lida && lida !== "lento" && lida.o?.enviando && esperou < ESPERA_DA_SEQUENCIA_MS; esperou += 4_000) {
     await new Promise((ok) => setTimeout(ok, 4_000));
     origemP = lerOrigem();
     lida = await origemP;
@@ -468,6 +492,27 @@ export async function processTurn(
       silenced: "nao_publicado",
       model: null,
       usage: null,
+    });
+    return t;
+  }
+
+  // O robô que respondeu no meio da sequência (lá em cima): silêncio, com o agente da
+  // campanha. `robo = silencio` faz o cron contar o lead como "Robô", nunca "respondeu".
+  // Não é `pediu_pessoa`: a próxima mensagem do robô depois da sequência ainda ganha o
+  // turno que pede uma pessoa, uma vez.
+  if (roboNaSequencia) {
+    const t = silentTurn(t0, { respostaAutomatica: "silenciar", agente: agenteDoTurno, robo: "silencio" });
+    await logTurn(svc, {
+      reg,
+      clientId,
+      phone,
+      dryRun,
+      diagnostics: t.diagnostics,
+      messagesSent: 0,
+      silenced: "resposta_automatica",
+      model: null,
+      usage: null,
+      robo: "silencio",
     });
     return t;
   }

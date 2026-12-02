@@ -24,6 +24,8 @@ type Resultado = {
   fraseFixaEmCampanha?: boolean;
   robo?: string | null;
   avisos?: number;
+  chamadasAoModelo?: number;
+  duracaoMs?: number;
 };
 
 let resultados: Resultado[] = [];
@@ -156,6 +158,24 @@ test.describe("Robô em campanha: pede uma pessoa uma vez, depois silêncio (don
     expect(x.mensagens).toBe(1);
     expect(x.robo).toBeNull();
     expect(x.avisos).toBe(1);
+  });
+  test("robô no meio da sequência (02/12/2026): silêncio na hora, sem espera e sem modelo", () => {
+    const x = r("robô no meio da sequência: silêncio sem espera");
+    expect(x.lancou).toBeUndefined();
+    expect(x.mensagens).toBe(0);
+    expect(x.chamadasAoModelo).toBe(0);
+    expect(x.robo).toBe("silencio");
+    expect(x.silenced).toBe("resposta_automatica");
+    expect(x.avisos).toBe(0);
+    expect(x.duracaoMs).toBeLessThan(3_000);
+  });
+  test("pessoa no meio da sequência: espera a sequência acabar e atende", () => {
+    const x = r("pessoa no meio da sequência: espera e atende");
+    expect(x.lancou).toBeUndefined();
+    expect(x.mensagens).toBe(1);
+    expect(x.chamadasAoModelo).toBe(1);
+    expect(x.robo).toBeNull();
+    expect(x.duracaoMs).toBeGreaterThanOrEqual(4_000);
   });
   test("áudio em campanha: a frase de não entendi sai (áudio é sempre pessoa)", () => {
     const x = r("frase fixa para áudio em campanha: sai");
