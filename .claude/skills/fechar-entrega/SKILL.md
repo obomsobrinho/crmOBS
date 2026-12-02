@@ -5,10 +5,17 @@ description: Rodar a verificação completa antes de commitar uma entrega fechad
 
 # Fechar entrega
 
+**O GitHub já roda as checagens baratas a cada push e pull request** (`.github/workflows/checagens.yml`,
+decisão do dono de 01/12/2026): `npm run typecheck`, `npx eslint .`, `npm run test:unit`,
+`npm run checar`, `npm run build` e a `sem-login`, com variáveis falsas e sem tocar banco, Evolution,
+n8n nem modelo pago. Rodar à mão antes do commit continua valendo (pega o erro antes do push); o que
+SÓ roda à mão é `test:orcamento` e as suítes com login, descritas abaixo. Não commite com o workflow
+vermelho no branch.
+
 Rode nesta ordem e **pare no primeiro que falhar**. Não commite com qualquer um vermelho.
 
 ```bash
-npx tsc --noEmit
+npm run typecheck
 ```
 ```bash
 npx eslint .
