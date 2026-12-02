@@ -71,9 +71,14 @@ export const LIMITS = {
   // prévia do /agente já acima do aviso. Passar do teto não é erro visível: o
   // tenant volta a servir o texto salvo (`personaOrigem: salva`), então folga
   // aqui é segurança, não luxo.
-  persona: 16000,
+  // Subiu para 17.000 em 02/12/2026 (dono): o prompt avançado do Tony estava a 15.827 e o
+  // bloco "SEM INTERESSE" (~750) não cabia. Vale para todo tenant (só permite um prompt
+  // maior; nada mais muda). Os limiares do cache (`CACHE_MIN_TOKENS`/`CACHE_SAFE_TOKENS`)
+  // são pisos: um prompt maior fica acima deles e não pede mudança.
+  // (why: docs/adr/2026-12-02-persona-limit-17000.md)
+  persona: 17000,
   /**
-   * Aviso de tamanho: 85% do teto de `persona` (16.000).
+   * Aviso de tamanho: 85% do teto de `persona` (17.000).
    *
    * Era 9.500, calibrado quando o esqueleto fixo tinha ~5 KB. O esqueleto passou
    * de 7.900 (o rabo da base cresceu) e o aviso começou a disparar com o
@@ -85,7 +90,7 @@ export const LIMITS = {
    * ele responde é "estou perto do limite?", que continua valendo nos dois modos
    * (no avançado não existe esqueleto guiado para descontar).
    */
-  personaWarn: 13600,
+  personaWarn: 14450,
 } as const;
 
 // Base do aviso de handoff quando o tenant não cadastrou o dele. Genérica de
