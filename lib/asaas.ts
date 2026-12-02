@@ -1,6 +1,7 @@
 import "server-only";
 import { envDoServidor } from "@/lib/env";
 import { cobrancaEmAberto } from "@/lib/billing";
+import { diaIsoSP } from "@/lib/fuso";
 
 // Cliente da API do Asaas. SÓ NO SERVIDOR: a chave é um segredo de conta
 // inteira (cria cobrança, move dinheiro), então nunca pode chegar no browser.
@@ -216,7 +217,11 @@ export async function openPayment(id: string): Promise<AsaasPayment | null> {
   return cobrancaEmAberto(pagamentos) ?? pagamentos[0] ?? null;
 }
 
-/** Data de hoje em YYYY-MM-DD (formato que o Asaas espera). */
+/**
+ * Hoje em YYYY-MM-DD (formato que o Asaas espera), no dia civil de SÃO PAULO
+ * (`diaIsoSP`, lib/fuso.ts). Em UTC, quem assinava depois das 21h ganhava
+ * vencimento de amanhã (B7 do relatório de 02/12/2026).
+ */
 export function hojeISO(now: Date = new Date()): string {
-  return now.toISOString().slice(0, 10);
+  return diaIsoSP(now);
 }
