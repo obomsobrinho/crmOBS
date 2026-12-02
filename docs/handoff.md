@@ -39,6 +39,55 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 02/12/2026 (madrugada, sem o dono): PACOTE FINAL DO ATENDA NO BRANCH `claude/midias-por-agente`, NADA NO AR
+Execução de `docs/plano-pacote-final-atenda.md` (spec commitada em `c47f684`). Tudo em commits no branch, um por bloco; sem merge, deploy, push, migração ou mudança no n8n. Escritas em produção da noite: só o P9 (uma linha) e o reindex do P17, ambos fora do horário de atendimento.
+
+**Feito (commit, o que mudou, como foi provado):**
+- `88b672c` Bloco 1, bugs de Campanhas. P4: a prévia leva `contatados=1` e o esquema da rota passa a `incluirJaContatados` (teste unitário que manda a URL do navegador pelo esquema da rota). P1: `usePaginaDaFonte` põe a tabela na chave do cache (teste de tela Campanhas, Leads e volta, nos dois sentidos; falha sem a correção). P2: "Tentar de novo" tira do cache as leituras da tela que quebrou antes de tentar (sem teste automático e NÃO conferido à mão: forçar a quebra pede mexer no código). P3: importar planilha no assistente relê a contagem de Buscas (teste sai por "Fazer uma nova busca", o caminho que não relia nada; falha sem a correção).
+- `193ca98` Bloco 2. P5: "Número que envia" mostra o telefone (`ownerNumber` com teto de 3 s, em paralelo com o estado) ou "Número indisponível"; nunca o nome da instância (teste de tela com um número e um sem). P10: menu com títulos Atendimento, Relacionamento, Configuração e Gestão da OBS (nomes em `BRAND.gruposDoMenu`); o "Em breve" (Follow-up) ficou em Relacionamento (a spec não dizia onde; trocar é mover uma linha); recolhido só a linha; celular igual. P14: frase "Use {empresa} ou um campo da lista em algum texto". P8: `/design/campanhas` aceita `&agora=` e o teste da fila fixa 10h (passou às 01h45). P9 (dado, sem commit): o lead "Sanglard Hermisdorff Advocacia" (`bb419706-...`) da campanha `49511cfa-...` passou de `respondeu` para `robo`, conferido antes: era a única linha; a "Dra Tatiana Sanglard" não foi tocada.
+- `66deffc` Bloco 3, atendimento (P6). Com a sequência ainda saindo (`enviando`), o turno lê o histórico uma vez e roda `decisaoDoTurno` ANTES da espera: robô = silêncio na hora (`robo = silencio`, `silenced = resposta_automatica`, sem espera, sem modelo, com o agente da campanha, depois das chaves de assinatura e de agente). Pessoa espera, agora 25 s (eram 40). Provado em `e2e/falhas-do-turno.design.spec.ts` com dois cenários novos (robô: 0 chamadas ao modelo, poucos ms; pessoa: espera a sequência acabar e é atendida). Regra em `agent-ai.md` e seção nova no ADR `2026-12-01-bot-in-campaign-ask-for-a-person-once`. **`npm run test:e2e:n8n` NÃO rodou** (é pago e a regra pede antes de você testar atendimento).
+- `7280211` Bloco 4, reindex automático (P17). Projeto `reindex` do Playwright é o `teardown` do `setup`: depois das suítes que gravam em produção, mede índice contra tabela em `chat_messages` e `conversations` e, acima de 5 vezes e fora das 8h às 18h, roda `REINDEX TABLE CONCURRENTLY` nas duas (números no console e em `test-results/reindex.json`). Conexão direta por `E2E_DATABASE_URL` em `.env.e2e.local`, que NÃO existe ainda: sem ela o teardown avisa e pula (rodado assim, passou). `pg` e `@types/pg` entraram como dependência de desenvolvimento. Primeiro reindex feito à mão pelo MCP do Supabase (que roda fora de transação), às ~01h55: `chat_messages` 3,75 para 1,20 vezes, `conversations` 9,08 para 1,58. Regra em `data.md`, emenda no ADR `2026-11-16-production-database-is-not-a-test-bench`.
+- `8369018` Bloco 5, padrões da campanha (P13, escopo reduzido, sem migração). Campanha nova nasce com UMA variante no formato do chalé: as 5 partes de "Teste chalé Raízes (Franck)" copiadas do banco (`SEQUENCIA_SUGERIDA`, `features/campanhas/regras.ts`); as três do Tony ficaram só nos dados de mentira. "Nova campanha com quem não respondeu" copia todas as partes e o agente. Confirmar: início e fim pela regra do cron (`datasDaCampanha`: depois das 18h, no próximo dia de envio às 8h; o fim conta só dias de envio) e "Variante A: ..." para cada variante. Testes de tela (sequência padrão, segunda chance, Confirmar às 20h de sexta com relógio fixo) e da regra.
+- `d0f96b9` Bloco 6, editor (P15 e P16). Um botão "Adicionar mensagem" com menu (Texto, Áudio (voz), Imagem, Vídeo, Documento), some em 6 partes. "Inserir:" com um botão por campo (`{empresa}`, `{saudacao}` e as colunas da lista) embaixo de cada texto e do nome do arquivo no WhatsApp; o clique põe o campo no cursor. Arquivo: um seletor "Um por lead (coluna da lista)" (escolhe a coluna, grava `link = '{coluna}'`, mostra "N de M leads com arquivo") ou "O mesmo para todos (enviar arquivo)". O campo de link livre saiu; link fixo antigo abre como "o mesmo para todos", só leitura. A prévia devolve `preenchidos` por campo usado e `daLista` (contagens HEAD na lista escolhida). Conferido na tela (captura do passo 3). **Ficou para depois, como a spec previa:** o destaque dos campos dentro do texto (camada espelho).
+- `17b00b4` Bloco 7, P11 só a parte de código: `LIMITS.persona` 17.000 e aviso 14.450, linha em `agent-ai.md`, ADR `2026-12-02-persona-limit-17000`. Os prompts NÃO foram publicados (ver "De manhã").
+
+**Testes da noite:** tipos ok; lint sem erro (os 7 avisos de `eslint .` são de arquivos antigos, os arquivos mexidos estão limpos); 59 unitários; build ok; orçamento 30 de 30; sem login 1.144 de 1.147, as 3 falhas são da central (`central-clientes-ajustes` "os chips mandam nos picos" e `central-clientes` "os gráficos desenham" light e dark), repetem sozinhas, usam o relógio de verdade (às 02h do dia 2 o "Dia" quase não tem dado) e a central não foi mexida: mesma família das que ganharam `&agora=` em 01/12, não corrigi (fora da spec). Com login só a área: `campanhas-origem.auth` 4 de 4, e o teardown `reindex` rodou depois dele e pulou por falta da URL. Não rodou: `test:e2e:n8n`, `test:e2e:ia` (o limite não é texto da base), o resto da suíte com login.
+
+**De manhã, com você:**
+1. Revisar o branch (8 commits desde `564b8c6`) e, se aprovar, merge e deploy. Nenhuma migração.
+2. Depois do deploy, publicar o bloco SEM INTERESSE no Tony e na Natasha Chales pelo `/agente` (Salvar é publicar) e atualizar o md5 em `scripts/conferir-tony.mjs`. Texto e trocas abaixo. Antes de publicar, a bancada (dryRun) com "não tenho interesse" e "vou pensar, mais pra frente" nos dois agentes (o link vai na 2ª mensagem, numa linha só dele, e o guardrail não barra) e uma pergunta normal (sem o bloco).
+3. `npm run test:e2e:n8n` (pago) antes do seu teste real de atendimento, por causa do P6.
+4. O seu teste real: campanha nova (vem com a sequência do chalé), uma lista com coluna `pdf`, mandar ao seu número.
+5. Se quiser o reindex automático de verdade: pôr `E2E_DATABASE_URL` em `.env.e2e.local` (conexão de SESSÃO do Supabase, porta 5432, nunca a 6543). Sem ela o teardown só avisa.
+
+**Bloco SEM INTERESSE (igual nos dois agentes; o seu texto, em 2 mensagens, o link numa linha só dele, sem SAIR):**
+
+```
+### SEM INTERESSE
+- Se a pessoa disser que não tem interesse ou que vai pensar mais pra frente, não insista nem pergunte o motivo. Agradeça com cordialidade, diga que a OBS também desenvolve sites, sistemas e soluções de automação, incluindo atendimento inteligente pelo WhatsApp, deixe o Instagram da OBS e diga que podem contar com a gente quando precisarem.
+- Responda em 2 mensagens. Na 2ª, o link do Instagram fica sozinho numa linha, sem texto colado depois dele na mesma linha: https://www.instagram.com/obomsobrinho/
+- Exemplo (adapte ao que a pessoa disse, não copie palavra por palavra):
+Pessoa: Não tenho interesse
+msg 1: Imagina, obrigado pelo retorno! A OBS também desenvolve sites, sistemas e soluções de automação, incluindo atendimento inteligente pelo WhatsApp, que ajuda empresas a responder clientes e agilizar o atendimento.
+msg 2: Vou deixar nosso Instagram para conhecerem um pouco mais do nosso trabalho:
+https://www.instagram.com/obomsobrinho/
+
+E quando precisarem, podem contar com a gente!
+```
+
+**Trocas no prompt do Tony** (ele já tem regras que contradizem o bloco). Com elas, o prompt inteiro fica em ~16.819 de 17.000 (passa do aviso de 14.450, cabe no teto):
+- Novo: o bloco acima entra entre `### COMO CONVERSAR` e `### TOM E ESTILO`.
+- Regra 10, de: `"não tenho interesse", "não quero trocar agora" ou "vou ver" é agradecer e deixar a porta aberta, sem pergunta nem oferta.` para: `"não quero trocar agora" é agradecer e deixar a porta aberta, sem pergunta nem oferta. "Não tenho interesse", "vou ver" ou "vou pensar, mais pra frente": siga SEM INTERESSE.` (o resto da regra 10, com o SAIR, fica igual).
+- EXEMPLOS: sai o par `Pessoa: Não tenho interesse` / `Tony msg 1: Tudo bem, obrigado por responder. Se um dia precisar, é só chamar aqui.` (o exemplo agora é o do bloco).
+- TOM E ESTILO, de `Link sozinho no fim da mensagem, sem pontuação colada.` para `Link sozinho na linha dele, sem pontuação colada.`
+- RESTRIÇÕES, de `os únicos links são o da página do Atenda e o site da OBS.` para `os únicos links são o da página do Atenda, o site da OBS e o Instagram da OBS (só em SEM INTERESSE).`
+
+**Trocas no prompt da Natasha Chales** (~3.600 caracteres do texto dela):
+- Novo: o bloco acima entra antes de `### O QUE NÃO FAZER`.
+- COMO CONDUZIR, de `Quem não quiser: agradeça a atenção e encerre com educação.` para `Quem não quiser ou disser que vai pensar: siga SEM INTERESSE.`
+
+**Decisões que tomei sem você (a spec não fechava):** Follow-up em Relacionamento no menu; P2 tira do cache as leituras sem observador (só invalidar deixaria o dado velho voltar à tela antes da leitura nova); P6, falha na leitura extra do histórico derruba o turno como a leitura de sempre (nenhuma etapa nova de falha); P17, a regra pura mora em `e2e/reindex-regra.ts` (é do teste, não do app). Também a frase "Use {empresa} ou um campo..." só trocou na regra da sequência; a regra antiga só de texto (`problemasDaVariante`, "Falta {empresa} no texto") ficou como estava.
+
 ### 01/12/2026 (tarde): NO AR (`655c85e`, tela aprovada pelo dono): DOCUMENTOS E MÍDIAS POR AGENTE, CADASTRO DE MÍDIA, TESTES DO DIA 1
 - Depois do deploy: o PDF ORIGINAL de planos e valores (`segundo cerebro/clientes/doce-cabana/planos-e-valores.pdf`) cadastrado como `planos_e_valores` (documento, ativo, `agent_midias.id = 4`) SÓ para "Sites para chalés". Bancada (dryRun): o agente de chalés manda o PDF ao "quais os planos e quanto custa?"; o Tony não o tem e segue mandando `como_funciona` (todos os agentes).
 - Falta: o teste real do dono (campanha para o próprio número, depois do simplify e do code review do dia). A suíte com login inteira deixou de ser rotina e o `test:e2e:ia` dos 4 "sem agenda" só roda quando mudar o prompt base, o modelo ou o guardrail (`docs/adr/2026-12-01-tests-per-delivery-touched-area.md`). Para depois, por decisão do dono: rotas em sombra (o Asaas desde 14/11), mídia do WhatsApp expirando em 60 dias, backup no VPS.

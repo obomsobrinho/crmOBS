@@ -4,6 +4,8 @@ The last round on Atenda before the focus moves to sales. Source: the owner's te
 
 Ground rules for the whole package: `CLAUDE.md`, `.claude/rules/`, the `fechar-entrega` skill, tests only for the touched area (`docs/adr/2026-12-01-tests-per-delivery-touched-area.md`); no merge, deploy, migration or n8n change without the owner's OK; no em or en dash in any visible text. The base branch is `claude/midias-por-agente` (commit `564b8c6`, not on `main` yet).
 
+**Built on 02/12/2026 at night** on `claude/midias-por-agente` (commits `88b672c` to `17b00b4`): every item except the morning steps (P11 publishing, merge and deploy, `test:e2e:n8n`, the owner's real test) and the field highlight of P16. What was built, tested and left is in `docs/handoff.md` (entry of 02/12/2026).
+
 Status legend: **ready** (decided, can be built), **decision** (waits for the owner), **owner** (the owner does it, outside the code).
 
 Active items: 15 (P1 to P17; P7 merged into P16, P12 dropped). Spec reviewed against the code and the database on 02/12 at night; every cause cited was confirmed, and the owner answered every open point (section "Owner decisions" below). **There is nothing left to ask the owner: build it.**
