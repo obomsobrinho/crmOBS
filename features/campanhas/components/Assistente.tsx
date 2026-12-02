@@ -579,6 +579,8 @@ function Assistente({
                 camposDaLista={camposDaLista ?? []}
                 exemplo={{ empresa: exemplo, campos: previa?.camposDoPrimeiro ?? {} }}
                 em={datas.inicio}
+                preenchidos={previa?.preenchidos}
+                daLista={previa?.daLista}
               />
               {foraDaFila > 0 && (
                 <Aviso tom="warn" data-bloco="assistente-fora-da-fila">

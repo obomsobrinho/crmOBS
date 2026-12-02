@@ -305,6 +305,10 @@ export interface PreviaDoFiltro {
   camposDoPrimeiro?: Record<string, string>;
   /** Quantos da lista têm vazio algum campo que a sequência usa: ficam fora da fila. */
   foraDaFila?: number;
+  /** Quantos leads da lista têm cada campo usado preenchido ("N de M leads com arquivo"). */
+  preenchidos?: Record<string, number>;
+  /** Quantos leads a lista escolhida tem (o M de "N de M"). */
+  daLista?: number;
 }
 
 /** As contagens do topo (as abas) e dos botões de filtro. */

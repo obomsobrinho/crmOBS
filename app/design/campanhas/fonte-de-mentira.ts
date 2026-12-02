@@ -361,14 +361,25 @@ export function fonteDeMentira(dados: DadosDeMentira, agora: number): FonteDeCam
       return pagina(lista, n);
     },
 
-    async previaDoFiltro(filtro) {
+    async previaDoFiltro(filtro, usados = []) {
       const fila = leadsDoFiltro(leads, filtro, campanhas).sort((a, b) => pontos(b) - pontos(a));
       const origem = filtro.quemNaoRespondeuDe ? (campanhas.find((c) => c.id === filtro.quemNaoRespondeuDe)?.nome ?? null) : null;
       const jaContatados = filtro.quemNaoRespondeuDe
         ? 0
         : leadsDoFiltro(leads, { ...filtro, incluirJaContatados: true }, campanhas).length -
           leadsDoFiltro(leads, { ...filtro, incluirJaContatados: false }, campanhas).length;
-      return { total: fila.length, primeiros: fila.slice(0, 8).map((l) => l.nome), origem, jaContatados };
+      const base = { total: fila.length, primeiros: fila.slice(0, 8).map((l) => l.nome), origem, jaContatados };
+      // Uma lista só (não "todas"): as colunas de mentira de uma planilha (`destaque` em todos,
+      // `pdf` em todos menos dois), para o editor escolher o campo e contar quem tem arquivo.
+      if (filtro.buscaId === "todas" || filtro.quemNaoRespondeuDe || fila.length === 0) return base;
+      const cheios: Record<string, number> = { destaque: fila.length, pdf: Math.max(0, fila.length - 2) };
+      return {
+        ...base,
+        campos: ["destaque", "pdf"],
+        camposDoPrimeiro: { destaque: "a vista da serra", pdf: "https://drive.google.com/file/d/exemplo/view" },
+        preenchidos: Object.fromEntries(usados.map((k) => [k, cheios[k] ?? 0])),
+        daLista: fila.length,
+      };
     },
 
     async salvar(c) {

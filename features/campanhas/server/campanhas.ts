@@ -570,9 +570,10 @@ async function camposDaPrevia(
   f: FiltroDeContatos,
   ids: string[],
   usados: string[],
-): Promise<Pick<PreviaDoFiltro, "campos" | "camposDoPrimeiro" | "foraDaFila">> {
+): Promise<Pick<PreviaDoFiltro, "campos" | "camposDoPrimeiro" | "foraDaFila" | "preenchidos" | "daLista">> {
   if (f.buscaId === "todas" || f.quemNaoRespondeuDe || ids.length === 0) return {};
-  const [lidos, fora] = await Promise.all([
+  const daBusca = () => svc.from("prospeccao_busca_leads").select("lead_id", { count: "exact", head: true }).eq("busca_id", f.buscaId);
+  const [lidos, fora, tamanho, ...cheios] = await Promise.all([
     svc.from("prospeccao_busca_leads").select("lead_id, campos").eq("busca_id", f.buscaId).in("lead_id", ids),
     usados.length > 0
       ? svc
@@ -581,9 +582,14 @@ async function camposDaPrevia(
           .eq("busca_id", f.buscaId)
           .or(usados.map((k) => `campos->>${k}.is.null,campos->>${k}.eq.`).join(","))
       : null,
+    // "N de M leads com arquivo" (02/12/2026): o tamanho da lista e, por campo usado, quantos têm valor.
+    daBusca(),
+    ...usados.map((k) => daBusca().not(`campos->>${k}`, "is", null).neq(`campos->>${k}`, "")),
   ]);
   if (lidos.error) throw lidos.error;
   if (fora?.error) throw fora.error;
+  if (tamanho.error) throw tamanho.error;
+  for (const c of cheios) if (c.error) throw c.error;
   const porLead = new Map((lidos.data ?? []).map((l) => [l.lead_id, camposDaLinha(l.campos)]));
   const chaves = new Set<string>();
   for (const c of porLead.values()) for (const k of Object.keys(c)) chaves.add(k);
@@ -591,6 +597,8 @@ async function camposDaPrevia(
     campos: [...chaves].sort(),
     camposDoPrimeiro: porLead.get(ids[0]) ?? {},
     ...(fora ? { foraDaFila: fora.count ?? 0 } : {}),
+    preenchidos: Object.fromEntries(usados.map((k, i) => [k, cheios[i].count ?? 0])),
+    daLista: tamanho.count ?? 0,
   };
 }
 

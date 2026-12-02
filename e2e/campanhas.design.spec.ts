@@ -165,24 +165,50 @@ test.describe("Campanhas no preview", () => {
     await expect(seletor).toContainText("Sites para chalés");
   });
 
-  test("entrega 3: o editor monta a sequência (partes, Subir/Descer, documento com nome, variante B) e a prévia segue a ordem", async ({ page }) => {
+  test("o editor (02/12/2026): um \"Adicionar mensagem\" com menu, campos inseridos por botão, arquivo de uma coluna da lista com a contagem, variante B", async ({ page }) => {
     await page.goto("/design/campanhas?tela=campanhas");
     await page.locator('[data-slot="campanhas-nova"]').click();
     await page.getByRole("textbox", { name: "Nome da campanha" }).fill("Chalés");
     await page.locator('[data-slot="assistente-continuar"]').click();
+    // Uma lista só: as colunas da planilha (destaque, pdf) chegam ao editor.
     await page.locator('[data-campo="assistente-busca"]').click();
-    await page.getByRole("option", { name: "Todas as listas" }).click();
+    await page.getByRole("option").filter({ hasText: "estética" }).first().click();
     await page.locator('[data-slot="assistente-continuar"]').click();
     await ficarSoComAPrimeiraParte(page);
-    const adicionar = page.locator('[data-slot="editor-adicionar"]');
-    await adicionar.getByRole("button", { name: "Documento" }).click();
     const partes = page.locator('[data-slot="editor-parte"]');
+    // O campo entra no cursor pelo botão, nunca digitado.
+    const texto = page.getByRole("textbox", { name: "Texto da parte 1" });
+    await texto.fill("Oi, ");
+    await page.getByRole("group", { name: "Inserir campo no texto da parte 1" }).getByRole("button", { name: "{empresa}" }).click();
+    await expect(texto).toHaveValue("Oi, {empresa}");
+    await expect(page.getByRole("group", { name: "Inserir campo no texto da parte 1" }).getByRole("button", { name: "{destaque}" })).toBeVisible();
+    // Um botão só, e o menu cria a parte.
+    const adicionar = page.locator('[data-slot="editor-adicionar"]');
+    await expect(adicionar).toHaveCount(1);
+    await expect(adicionar).toHaveText(/Adicionar mensagem/);
+    await adicionar.click();
+    await page.getByRole("menuitem", { name: "Documento" }).click();
     await expect(partes).toHaveCount(2);
     await expect(partes.nth(1)).toHaveAttribute("data-tipo", "documento");
-    // Documento por link, com o nome que aparece no WhatsApp (campos valem nos dois).
-    await page.getByRole("textbox", { name: "Link do arquivo da parte 2" }).fill("https://drive.google.com/file/d/abc/view");
-    await page.getByRole("textbox", { name: "Nome no WhatsApp da parte 2" }).fill("Prévia do site - {empresa}.pdf");
+    // Sem campo de link livre: um por lead, a coluna escolhida, e quantos têm arquivo.
+    await expect(page.getByRole("textbox", { name: /Link do arquivo/ })).toHaveCount(0);
+    await expect(page.getByRole("combobox", { name: "De onde vem o arquivo da parte 2" })).toContainText("Um por lead");
+    await page.getByRole("combobox", { name: "Coluna com o link da parte 2" }).click();
+    await page.getByRole("option", { name: "pdf", exact: true }).click();
+    await expect(page.locator('[data-slot="editor-com-arquivo"]')).toHaveText(/^\d+ de \d+ leads com arquivo$/);
+    const [n, m] = ((await page.locator('[data-slot="editor-com-arquivo"]').innerText()).match(/\d+/g) ?? []).map(Number);
+    expect(n).toBe(m - 2);
+    // O nome no WhatsApp usa os mesmos botões.
+    const nome = page.getByRole("textbox", { name: "Nome no WhatsApp da parte 2" });
+    await nome.fill("Prévia do site - ");
+    await page.getByRole("group", { name: "Inserir campo no nome do arquivo da parte 2" }).getByRole("button", { name: "{empresa}" }).click();
+    await expect(nome).toHaveValue("Prévia do site - {empresa}");
     await expect(page.locator('[data-slot="editor-previa"]')).toContainText("Documento: Prévia do site -");
+    // O mesmo para todos: o arquivo é enviado, sem link.
+    await page.getByRole("combobox", { name: "De onde vem o arquivo da parte 2" }).click();
+    await page.getByRole("option", { name: /O mesmo para todos/ }).click();
+    await expect(partes.nth(1)).toContainText("Nenhum arquivo enviado ainda.");
+    await expect(partes.nth(1).getByRole("button", { name: "Enviar arquivo" })).toBeVisible();
     // Subir: o documento vira a primeira parte, e a prévia segue.
     await partes.nth(1).getByRole("button", { name: "Subir" }).click();
     await expect(partes.nth(0)).toHaveAttribute("data-tipo", "documento");
@@ -195,9 +221,13 @@ test.describe("Campanhas no preview", () => {
     await expect(partes).toHaveCount(1);
     await page.getByRole("button", { name: "Variante A", exact: true }).click();
     await expect(partes).toHaveCount(2);
-    // No máximo 6 partes por variante.
-    for (let i = 0; i < 4; i++) await adicionar.getByRole("button", { name: "Texto" }).click();
-    await expect(partes).toHaveCount(6);
+    // No máximo 6 partes por variante: o botão some.
+    for (let i = 3; i <= 6; i++) {
+      await expect(page.getByRole("menu")).toHaveCount(0);
+      await adicionar.click();
+      await page.getByRole("menuitem", { name: "Texto" }).click();
+      await expect(partes).toHaveCount(i);
+    }
     await expect(adicionar).toHaveCount(0);
     await expect(page.getByText("No máximo 6 partes por variante")).toBeVisible();
   });

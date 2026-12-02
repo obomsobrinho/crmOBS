@@ -1,10 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowDown, ArrowUp, FileText, Image as Imagem, Link2, Mic, Plus, Trash2, Type, Upload, Video } from "lucide-react";
+import { ArrowDown, ArrowUp, FileText, Image as Imagem, Mic, Plus, Trash2, Type, Upload, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Aviso } from "@/components/ui/aviso";
 import {
@@ -44,7 +46,45 @@ const ACEITA: Record<Exclude<TipoDeParte, "texto">, string> = {
   documento: ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip",
 };
 
-/** Uma parte nova do tipo escolhido (texto vazio, ou arquivo por link). */
+/** O campo de um link `{coluna}` (o arquivo "um por lead"), ou null quando o link é fixo ou vazio. */
+function colunaDoLink(link: string | null | undefined): string | null {
+  const m = /^\{(\w+)\}$/.exec((link ?? "").trim());
+  return m ? m[1] : null;
+}
+
+/**
+ * De onde vem o arquivo (02/12/2026, o campo de link livre saiu da tela): "um por lead" é uma
+ * coluna da lista (`link = '{coluna}'`); "o mesmo para todos" é o arquivo enviado. Um link fixo
+ * antigo (sem campo) abre como "o mesmo para todos", mostrado só para leitura até ser trocado.
+ */
+function origemDoArquivo(p: ParteDaSequencia): "lead" | "todos" {
+  if (p.origem === "arquivo") return "todos";
+  return p.link && !colunaDoLink(p.link) ? "todos" : "lead";
+}
+
+/** Insere `{campo}` no cursor do campo (ou no fim) e devolve o texto novo e onde o cursor fica. */
+function comCampo(el: HTMLInputElement | HTMLTextAreaElement | null, atual: string, campo: string): { texto: string; cursor: number } {
+  const inicio = el?.selectionStart ?? atual.length;
+  const fim = el?.selectionEnd ?? inicio;
+  const marca = `{${campo}}`;
+  return { texto: atual.slice(0, inicio) + marca + atual.slice(fim), cursor: inicio + marca.length };
+}
+
+/** "Inserir:" e um botão por campo; o clique põe o campo no cursor (nunca digitado à mão). */
+function BotoesDeCampo({ campos, rotulo, aoInserir }: { campos: string[]; rotulo: string; aoInserir: (campo: string) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={rotulo} data-slot="editor-inserir">
+      <span className="text-legenda text-ink-3">Inserir:</span>
+      {campos.map((c) => (
+        <Button key={c} variant="outline" size="chip" onMouseDown={(e) => e.preventDefault()} onClick={() => aoInserir(c)}>
+          {`{${c}}`}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+/** Uma parte nova do tipo escolhido (texto vazio, ou arquivo de uma coluna da lista, a escolher). */
 function parteNova(tipo: TipoDeParte): ParteDaSequencia {
   return tipo === "texto" ? { tipo, texto: "" } : { tipo, origem: "link", link: "", nome_arquivo: tipo === "documento" ? "" : null };
 }
@@ -68,6 +108,8 @@ export default function EditorDeSequencia({
   camposDaLista,
   exemplo,
   em,
+  preenchidos = {},
+  daLista,
 }: {
   campanhaId: string;
   /** Todas as partes de todas as variantes (`prospeccao_partes`). */
@@ -80,7 +122,22 @@ export default function EditorDeSequencia({
   exemplo: { empresa: string; campos: Record<string, string> };
   /** O instante do envio (a saudação da hora). */
   em: number;
+  /** Quantos leads da lista têm cada campo usado ("N de M leads com arquivo"). */
+  preenchidos?: Record<string, number>;
+  /** Quantos leads a lista tem. */
+  daLista?: number;
 }) {
+  const campos = ["empresa", "saudacao", ...camposDaLista.filter((c) => c !== "empresa" && c !== "saudacao")];
+  const textos = useRef<Record<number, HTMLTextAreaElement | null>>({});
+  const nomes = useRef<Record<number, HTMLInputElement | null>>({});
+  const inserir = (el: HTMLInputElement | HTMLTextAreaElement | null, atual: string, campo: string, gravar: (v: string) => void) => {
+    const { texto, cursor } = comCampo(el, atual, campo);
+    gravar(texto);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(cursor, cursor);
+    });
+  };
   const variantes = Math.max(1, new Set(linhas.map((l) => l.variante)).size);
   const [atual, setAtual] = useState(0);
   const v = Math.min(atual, variantes - 1);
@@ -190,57 +247,116 @@ export default function EditorDeSequencia({
                   </div>
                 </div>
                 {p.tipo === "texto" ? (
-                  <Textarea
-                    value={p.texto ?? ""}
-                    rows={4}
-                    aria-label={`Texto da parte ${i + 1}`}
-                    onChange={(e) => mudarParte(i, { texto: e.target.value })}
-                    data-slot="editor-texto"
-                  />
+                  <>
+                    <Textarea
+                      ref={(el) => {
+                        textos.current[i] = el;
+                      }}
+                      value={p.texto ?? ""}
+                      rows={4}
+                      aria-label={`Texto da parte ${i + 1}`}
+                      onChange={(e) => mudarParte(i, { texto: e.target.value })}
+                      data-slot="editor-texto"
+                    />
+                    <BotoesDeCampo
+                      campos={campos}
+                      rotulo={`Inserir campo no texto da parte ${i + 1}`}
+                      aoInserir={(c) => inserir(textos.current[i] ?? null, p.texto ?? "", c, (texto) => mudarParte(i, { texto }))}
+                    />
+                  </>
                 ) : (
                   <>
-                    <div className="flex flex-wrap gap-2" role="group" aria-label="De onde vem o arquivo">
-                      <Button
-                        variant="alternavel"
-                        size="chip"
-                        aria-pressed={p.origem !== "arquivo"}
-                        onClick={() => mudarParte(i, { origem: "link", link: p.link ?? "", arquivo_path: null })}
-                      >
-                        <Link2 aria-hidden />
-                        Link
-                      </Button>
-                      <Button
-                        variant="alternavel"
-                        size="chip"
-                        aria-pressed={p.origem === "arquivo"}
-                        carregando={enviando === i}
-                        onClick={() => {
-                          alvo.current = i;
-                          escolher.current?.setAttribute("accept", ACEITA[p.tipo as Exclude<TipoDeParte, "texto">]);
-                          escolher.current?.click();
-                        }}
-                      >
-                        <Upload aria-hidden />
-                        {p.origem === "arquivo" && p.arquivo_path ? "Trocar arquivo" : "Enviar arquivo"}
-                      </Button>
-                    </div>
-                    {p.origem === "arquivo" ? (
-                      <p className="text-apoio text-ink-2">{p.arquivo_path ? `Arquivo enviado (${p.mime ?? "tipo desconhecido"}), o mesmo para todos.` : "Nenhum arquivo enviado ainda."}</p>
+                    <Select
+                      value={origemDoArquivo(p)}
+                      onValueChange={(o) =>
+                        o === "lead"
+                          ? mudarParte(i, { origem: "link", link: "", arquivo_path: null })
+                          : mudarParte(i, { origem: "arquivo", link: null, arquivo_path: null })
+                      }
+                    >
+                      <SelectTrigger className="w-full sm:max-w-xs" aria-label={`De onde vem o arquivo da parte ${i + 1}`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="lead">Um por lead (coluna da lista)</SelectItem>
+                        <SelectItem value="todos">O mesmo para todos (enviar arquivo)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {origemDoArquivo(p) === "lead" ? (
+                      (() => {
+                        const coluna = colunaDoLink(p.link);
+                        const opcoes = coluna && !camposDaLista.includes(coluna) ? [coluna, ...camposDaLista] : camposDaLista;
+                        const cheios = coluna ? preenchidos[coluna] : undefined;
+                        return (
+                          <div className="flex flex-col gap-1.5">
+                            {opcoes.length > 0 ? (
+                              <Select value={coluna ?? ""} onValueChange={(c) => mudarParte(i, { origem: "link", link: `{${c}}`, arquivo_path: null })}>
+                                <SelectTrigger className="w-full sm:max-w-xs" aria-label={`Coluna com o link da parte ${i + 1}`}>
+                                  <SelectValue placeholder="Escolha a coluna com o link" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {opcoes.map((c) => (
+                                    <SelectItem key={c} value={c}>
+                                      {c}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            ) : (
+                              <p className="text-apoio text-ink-2">Escolha no passo Contatos uma lista com uma coluna de links (por exemplo, pdf).</p>
+                            )}
+                            {coluna && cheios !== undefined && daLista !== undefined && (
+                              <p className="text-legenda text-ink-3" data-slot="editor-com-arquivo">
+                                {cheios} de {daLista} leads com arquivo
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })()
                     ) : (
-                      <Input
-                        value={p.link ?? ""}
-                        placeholder="https://drive.google.com/file/d/... ou {pdf}"
-                        aria-label={`Link do arquivo da parte ${i + 1}`}
-                        onChange={(e) => mudarParte(i, { link: e.target.value })}
-                      />
+                      <div className="flex flex-col gap-1.5">
+                        {p.origem !== "arquivo" && p.link ? (
+                          <p className="break-all text-apoio text-ink-2" data-slot="editor-link-antigo">
+                            Link antigo, o mesmo para todos: {p.link}. Envie um arquivo para trocar.
+                          </p>
+                        ) : (
+                          <p className="text-apoio text-ink-2">
+                            {p.arquivo_path ? `Arquivo enviado (${p.mime ?? "tipo desconhecido"}), o mesmo para todos.` : "Nenhum arquivo enviado ainda."}
+                          </p>
+                        )}
+                        <Button
+                          variant="outline"
+                          size="chip"
+                          className="self-start"
+                          carregando={enviando === i}
+                          onClick={() => {
+                            alvo.current = i;
+                            escolher.current?.setAttribute("accept", ACEITA[p.tipo as Exclude<TipoDeParte, "texto">]);
+                            escolher.current?.click();
+                          }}
+                        >
+                          <Upload aria-hidden />
+                          {p.arquivo_path ? "Trocar arquivo" : "Enviar arquivo"}
+                        </Button>
+                      </div>
                     )}
                     {p.tipo === "documento" && (
-                      <Input
-                        value={p.nome_arquivo ?? ""}
-                        placeholder="Nome no WhatsApp: Prévia do site - {empresa}.pdf"
-                        aria-label={`Nome no WhatsApp da parte ${i + 1}`}
-                        onChange={(e) => mudarParte(i, { nome_arquivo: e.target.value })}
-                      />
+                      <>
+                        <Input
+                          ref={(el) => {
+                            nomes.current[i] = el;
+                          }}
+                          value={p.nome_arquivo ?? ""}
+                          placeholder="Nome no WhatsApp: Prévia do site - {empresa}.pdf"
+                          aria-label={`Nome no WhatsApp da parte ${i + 1}`}
+                          onChange={(e) => mudarParte(i, { nome_arquivo: e.target.value })}
+                        />
+                        <BotoesDeCampo
+                          campos={campos}
+                          rotulo={`Inserir campo no nome do arquivo da parte ${i + 1}`}
+                          aoInserir={(c) => inserir(nomes.current[i] ?? null, p.nome_arquivo ?? "", c, (nome_arquivo) => mudarParte(i, { nome_arquivo }))}
+                        />
+                      </>
                     )}
                   </>
                 )}
@@ -268,14 +384,24 @@ export default function EditorDeSequencia({
       </div>
 
       {partes.length < MAXIMO_DE_PARTES ? (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Adicionar parte" data-slot="editor-adicionar">
-          {TIPOS.map((t) => (
-            <Button key={t.tipo} variant="outline" size="chip" onClick={() => trocarDaVariante([...partes, parteNova(t.tipo)])}>
-              <t.icone aria-hidden />
-              {t.rotulo}
+        // Um botão só depois da última parte (02/12/2026): a fileira de cinco botões lia como
+        // "anexar ao texto". O menu cria a parte nova do tipo escolhido.
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" className="self-start" data-slot="editor-adicionar">
+              <Plus aria-hidden />
+              Adicionar mensagem
             </Button>
-          ))}
-        </div>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {TIPOS.map((t) => (
+              <DropdownMenuItem key={t.tipo} onSelect={() => trocarDaVariante([...partes, parteNova(t.tipo)])}>
+                <t.icone aria-hidden />
+                {t.rotulo}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       ) : (
         <p className="text-legenda text-ink-3">No máximo {MAXIMO_DE_PARTES} partes por variante (a sequência sai inteira em um envio).</p>
       )}
