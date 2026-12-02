@@ -9,6 +9,13 @@ import { test, expect, type Page } from "@playwright/test";
 
 const ID = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
 
+/** Tira as partes da sequência sugerida até sobrar só a primeira (um texto). */
+async function ficarSoComAPrimeiraParte(page: Page) {
+  const partes = page.locator('[data-slot="editor-parte"]');
+  await expect(partes.first()).toBeVisible();
+  while ((await partes.count()) > 1) await partes.last().getByRole("button", { name: /^Remover a mensagem/ }).click();
+}
+
 /** UF primeiro, depois a cidade DA LISTA, digitando no combobox. */
 async function escolherCidade(page: Page, uf: string, digitado: string, nome: string) {
   const dialogo = page.locator('[data-slot="nova-busca"]');
@@ -117,15 +124,16 @@ test.describe("Campanhas no preview", () => {
     await page.locator('[data-slot="assistente-continuar"]').click();
     await page.locator('[data-campo="assistente-busca"]').click();
     await page.getByRole("option", { name: "Todas as listas" }).click();
-    await expect(page.locator('[data-secao="quem"]')).toContainText(/\d+ leads?, \d+ dias?/);
+    await expect(page.locator('[data-secao="quem"]')).toContainText(/\d+\s?leads?, \d+ dias?/);
     await page.locator('[data-slot="assistente-continuar"]').click();
-    // O editor da sequência (01/12/2026): a campanha nova traz as variantes sugeridas como uma parte de texto cada.
-    const texto = page.getByRole("textbox", { name: "Texto da parte 1" });
+    // A campanha nova traz a sequência sugerida (02/12/2026); aqui fica só o primeiro texto.
+    await ficarSoComAPrimeiraParte(page);
+    const texto = page.getByRole("textbox", { name: "Texto da mensagem 1" });
     // Sem linha de saída automática (27/11/2026, docs/adr/2026-11-27-campaign-exit-line-removed.md).
     await expect(texto).toBeVisible();
     await expect(page.getByText("é só me avisar que eu não mando mais")).toHaveCount(0);
     await texto.fill("Oi, tudo bem? Posso te mostrar uma coisa?");
-    await expect(page.locator('[data-slot="editor-problemas"]')).toContainText("Falta {empresa} em algum texto");
+    await expect(page.locator('[data-slot="editor-problemas"]')).toContainText("Use {empresa} ou um campo da lista em algum texto");
     await expect(page.locator('[data-slot="assistente-continuar"]')).toBeDisabled();
     await texto.fill("Oi, vi a {empresa} no Google.");
     await expect(page.locator('[data-slot="editor-problemas"]')).toHaveCount(0);
@@ -133,10 +141,20 @@ test.describe("Campanhas no preview", () => {
     await expect(page.locator('[data-slot="assistente-salvo"]')).toContainText("Salvo");
   });
 
+  test("Número que envia mostra o telefone, nunca o nome da instância; sem número, \"Número indisponível\" (02/12/2026)", async ({ page }) => {
+    await page.goto("/design/campanhas?tela=campanhas");
+    await page.locator('[data-slot="campanhas-nova"]').click();
+    // Sem sanfona (02/12/2026): o seletor já está à vista, com o número escolhido.
+    const seletor = page.getByRole("combobox", { name: "Número que envia" });
+    await expect(seletor).toContainText("OBS · +55 (33) 90000-0001");
+    await seletor.click();
+    await expect(page.getByRole("option", { name: "OBS · +55 (33) 90000-0001" })).toBeVisible();
+    await expect(page.getByRole("option", { name: "OBS Prospecção · Número indisponível (desconectado)" })).toBeVisible();
+  });
+
   test("entrega 3: quem atende as respostas lista os agentes da empresa, o padrão primeiro, o desativado sem escolha", async ({ page }) => {
     await page.goto("/design/campanhas?tela=campanhas");
     await page.locator('[data-slot="campanhas-nova"]').click();
-    await page.getByRole("button", { name: /Quem atende as respostas/ }).click();
     const seletor = page.getByRole("combobox", { name: "Quem atende as respostas" });
     await seletor.click();
     const opcoes = page.getByRole("option");
@@ -146,38 +164,92 @@ test.describe("Campanhas no preview", () => {
     await expect(seletor).toContainText("Sites para chalés");
   });
 
-  test("entrega 3: o editor monta a sequência (partes, Subir/Descer, documento com nome, variante B) e a prévia segue a ordem", async ({ page }) => {
+  test("o editor (02/12/2026): \"+\" com menu, campos por menu, arquivo de uma coluna da lista com a contagem, arrastar, recolher, variante B", async ({ page }) => {
     await page.goto("/design/campanhas?tela=campanhas");
     await page.locator('[data-slot="campanhas-nova"]').click();
     await page.getByRole("textbox", { name: "Nome da campanha" }).fill("Chalés");
     await page.locator('[data-slot="assistente-continuar"]').click();
+    // Uma lista só: as colunas da planilha (destaque, pdf) chegam ao editor.
     await page.locator('[data-campo="assistente-busca"]').click();
-    await page.getByRole("option", { name: "Todas as listas" }).click();
+    await page.getByRole("option").filter({ hasText: "estética" }).first().click();
     await page.locator('[data-slot="assistente-continuar"]').click();
-    const adicionar = page.locator('[data-slot="editor-adicionar"]');
-    await adicionar.getByRole("button", { name: "Documento" }).click();
+    await ficarSoComAPrimeiraParte(page);
     const partes = page.locator('[data-slot="editor-parte"]');
+    // O campo entra no cursor pelo menu "Inserir campo", nunca digitado; o menu lista as colunas.
+    const texto = page.getByRole("textbox", { name: "Texto da mensagem 1" });
+    await texto.fill("Oi, ");
+    await page.getByRole("button", { name: "Inserir campo no texto da mensagem 1" }).click();
+    await expect(page.getByRole("menuitem").filter({ hasText: "{destaque}" })).toBeVisible();
+    await page.getByRole("menuitem").filter({ hasText: "{empresa}" }).click();
+    await expect(texto).toHaveValue("Oi, {empresa}");
+    // Só o "+", e o menu cria a mensagem.
+    const adicionar = page.locator('[data-slot="editor-adicionar"]');
+    await expect(adicionar).toHaveCount(1);
+    await expect(adicionar).toHaveAccessibleName("Adicionar mensagem");
+    await expect(adicionar).toHaveText("");
+    await adicionar.click();
+    await page.getByRole("menuitem", { name: "Documento" }).click();
     await expect(partes).toHaveCount(2);
     await expect(partes.nth(1)).toHaveAttribute("data-tipo", "documento");
-    // Documento por link, com o nome que aparece no WhatsApp (campos valem nos dois).
-    await page.getByRole("textbox", { name: "Link do arquivo da parte 2" }).fill("https://drive.google.com/file/d/abc/view");
-    await page.getByRole("textbox", { name: "Nome no WhatsApp da parte 2" }).fill("Prévia do site - {empresa}.pdf");
-    await expect(page.locator('[data-slot="editor-previa"]')).toContainText("Documento: Prévia do site -");
-    // Subir: o documento vira a primeira parte, e a prévia segue.
-    await partes.nth(1).getByRole("button", { name: "Subir" }).click();
+    // Sem campo de link livre: ainda por escolher, enviar um arquivo ou usar uma coluna.
+    await expect(page.getByRole("textbox", { name: /Link do arquivo/ })).toHaveCount(0);
+    const vazio = partes.nth(1).locator('[data-slot="editor-arquivo-vazio"]');
+    await expect(vazio.getByRole("button", { name: /Enviar arquivo/ })).toBeVisible();
+    await page.getByRole("combobox", { name: "Coluna com o link da mensagem 2" }).click();
+    await page.getByRole("option", { name: "pdf", exact: true }).click();
+    await expect(partes.nth(1).locator('[data-slot="editor-arquivo"]')).toHaveAttribute("data-origem", "lead");
+    await expect(page.locator('[data-slot="editor-com-arquivo"]')).toHaveText(/^\d+ de \d+ leads com arquivo$/);
+    const [n, m] = ((await page.locator('[data-slot="editor-com-arquivo"]').innerText()).match(/\d+/g) ?? []).map(Number);
+    expect(n).toBe(m - 2);
+    // O nome do arquivo usa o mesmo menu; vazio, vale o nome original.
+    const nome = page.getByRole("textbox", { name: "Nome do arquivo da mensagem 2" });
+    await expect(nome).toHaveAttribute("placeholder", "Nome original do arquivo");
+    await nome.fill("Prévia do site - ");
+    await page.getByRole("button", { name: "Inserir campo no nome do arquivo da mensagem 2" }).click();
+    await page.getByRole("menuitem").filter({ hasText: "{empresa}" }).click();
+    await expect(nome).toHaveValue("Prévia do site - {empresa}");
+    await expect(page.locator('[data-slot="editor-previa"]')).toContainText("Prévia do site -");
+    // O "x" volta para "ainda por escolher" (nunca "o mesmo para todos" sem arquivo: o banco recusa).
+    await partes.nth(1).getByRole("button", { name: "Tirar o arquivo da mensagem 2" }).click();
+    await expect(vazio).toBeVisible();
+    // Arrastar pelo punho: o documento vira a primeira mensagem, e a prévia segue.
+    await partes.nth(1).locator('[data-slot="editor-punho"]').dispatchEvent("pointerdown");
+    const dt = await page.evaluateHandle(() => new DataTransfer());
+    await partes.nth(1).dispatchEvent("dragstart", { dataTransfer: dt });
+    // Sobre a metade de cima do primeiro: a linha de destino aparece antes dele.
+    const caixa = (await partes.nth(0).boundingBox())!;
+    await partes.nth(0).dispatchEvent("dragover", { dataTransfer: dt, clientY: caixa.y + 2 });
+    await expect(partes.nth(0).locator('[data-slot="editor-destino"]')).toBeVisible();
+    await partes.nth(0).dispatchEvent("drop", { dataTransfer: dt });
+    await expect(page.locator('[data-slot="editor-destino"]')).toHaveCount(0);
     await expect(partes.nth(0)).toHaveAttribute("data-tipo", "documento");
-    await expect(page.locator('[data-slot="editor-previa"] p').nth(1)).toContainText("Documento");
-    // Cada variante tem a sua sequência: a B (sugerida) continua com o texto dela só.
-    await page.getByRole("button", { name: "Variante B", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Variante B", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('[data-slot="previa-balao"]').first()).toHaveAttribute("data-tipo", "documento");
+    // E pelo teclado: seta para baixo no punho devolve o documento ao segundo lugar.
+    await partes.nth(0).locator('[data-slot="editor-punho"]').press("ArrowDown");
+    await expect(partes.nth(1)).toHaveAttribute("data-tipo", "documento");
+    // Recolher: o texto some e o cabeçalho mostra o começo dele.
+    await page.getByRole("button", { name: "Recolher a mensagem 1" }).click();
+    await expect(texto).toHaveCount(0);
+    await expect(partes.nth(0)).toContainText("Oi, {empresa}");
+    await page.getByRole("button", { name: "Abrir a mensagem 1" }).click();
+    await expect(texto).toBeVisible();
+    // Cada variante tem a sua sequência: a B nasce como cópia da A e muda sozinha.
+    await page.locator('[data-slot="editor-nova-variante"]').click();
+    await expect(page.getByRole("tab", { name: "Variante B", exact: true })).toHaveAttribute("data-state", "active");
+    await expect(partes).toHaveCount(2);
+    await partes.last().getByRole("button", { name: /^Remover a mensagem/ }).click();
     await expect(partes).toHaveCount(1);
-    // Três variantes já: sem "+ Variante".
-    await expect(page.locator('[data-slot="editor-nova-variante"]')).toHaveCount(0);
-    // No máximo 6 partes por variante.
-    for (let i = 0; i < 5; i++) await adicionar.getByRole("button", { name: "Texto" }).click();
-    await expect(partes).toHaveCount(6);
-    await expect(adicionar).toHaveCount(0);
-    await expect(page.getByText("No máximo 6 partes por variante")).toBeVisible();
+    await page.getByRole("tab", { name: "Variante A", exact: true }).click();
+    await expect(partes).toHaveCount(2);
+    // No máximo 6 mensagens por variante: o "+" fica, apagado, com o porquê.
+    for (let i = 3; i <= 6; i++) {
+      await expect(page.getByRole("menu")).toHaveCount(0);
+      await adicionar.click();
+      await page.getByRole("menuitem", { name: "Texto" }).click();
+      await expect(partes).toHaveCount(i);
+    }
+    await expect(adicionar).toBeDisabled();
+    await expect(page.locator('[data-slot="editor-teto"]')).toContainText("No máximo 6 mensagens por variante");
   });
 
   test("Contatos (04/11/2026): abre na aba Lista de leads, sem lista escolhida, sem contagem e sem avançar", async ({ page }) => {
@@ -189,7 +261,7 @@ test.describe("Campanhas no preview", () => {
     await expect(page.locator('[data-slot="assistente-aba-lista"]')).toHaveAttribute("data-state", "active");
     await expect(page.locator('[data-campo="assistente-busca"]')).toContainText("Escolha uma busca ou planilha");
     const quem = page.locator('[data-secao="quem"]');
-    await expect(quem).toContainText("Escolha a lista primeiro");
+    await expect(quem).toContainText("Escolha de onde vêm os contatos");
     await expect(quem).not.toContainText(/\d+ leads?/);
     await expect(page.locator('[data-slot="assistente-continuar"]')).toBeDisabled();
     // O modal antigo e o link "Importar uma planilha" sob o Recorte não existem mais.
@@ -221,6 +293,33 @@ test.describe("Campanhas no preview", () => {
     await expect(page.locator('[data-campo="assistente-busca"]')).toContainText("contatos_sem_cidade");
     // Lista sem cidade: nada de "· " sobrando.
     await expect(page.locator('[data-campo="assistente-busca"]')).not.toContainText("·");
+  });
+
+  test("importar no assistente sobe a contagem de Buscas da aba Leads (bug de 01/12/2026)", async ({ page }) => {
+    const abas = page.getByRole("tablist", { name: "Seções" });
+    const nBuscas = async () => Number((await page.locator('[data-slot="leads-ver-buscas"] span').innerText()).replace(/\D/g, ""));
+    await page.goto("/design/campanhas?tela=leads");
+    await expect(page.locator('[data-slot="busca-linha"]').first()).toBeVisible();
+    const antes = await nBuscas();
+    await expect(async () => {
+      await abas.getByRole("tab", { name: /Campanhas/ }).click();
+      await expect(page.locator('[data-slot="campanhas-nova"]')).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await page.locator('[data-slot="campanhas-nova"]').click();
+    await page.getByRole("textbox", { name: "Nome da campanha" }).fill("Contagem depois da planilha");
+    await page.locator('[data-slot="assistente-continuar"]').click();
+    await page.locator('[data-slot="assistente-aba-planilha"]').click();
+    await page.locator('[data-slot="planilha-arquivo"]').setInputFiles({
+      name: "contagem.xlsx",
+      mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      buffer: Buffer.from("x"),
+    });
+    await page.locator('[data-slot="planilha-importar"]').click();
+    await expect(page.locator('[data-campo="assistente-busca"]')).toContainText("contagem");
+    // Sai pelo caminho que não relê nada ("Nova busca" do assistente leva à aba Leads).
+    await page.locator('[data-slot="assistente-nova-busca"]').click();
+    await expect(page.locator('[data-slot="leads-ver-buscas"]')).toBeVisible();
+    await expect.poll(nBuscas).toBe(antes + 1);
   });
 
   test("Leads: Importar planilha ao lado da Nova busca usa a mesma importação e abre a lista nova", async ({ page }) => {
@@ -268,6 +367,33 @@ test.describe("Campanhas, ajustes de 04/11/2026 (preview)", () => {
     await expect(page.locator('[data-slot="campanhas-lista"]')).toBeVisible();
     const abas = await page.getByRole("tablist", { name: "Seções" }).getByRole("tab").allInnerTexts();
     expect(abas.map((t) => t.split(/\s/)[0])).toEqual(["Campanhas", "Leads"]);
+  });
+
+  test("as tabelas não dividem o cache: Campanhas, Leads e de volta, nos dois sentidos (bug de 01/12/2026)", async ({ page }) => {
+    const abas = page.getByRole("tablist", { name: "Seções" });
+    const buscasTemNome = async () => {
+      await expect(page.locator('[data-slot="busca-linha"]').first()).toBeVisible();
+      for (const t of await page.locator('[data-slot="busca-linha"]').allInnerTexts()) expect(t.trim().length).toBeGreaterThan(0);
+    };
+    // Campanhas primeiro: a aba Leads mostra buscas, nunca as campanhas na tabela.
+    await page.goto("/design/campanhas");
+    await expect(page.locator('[data-slot="campanhas-lista"] li').first()).toBeVisible();
+    await expect(async () => {
+      await abas.getByRole("tab", { name: /Leads/ }).click();
+      await expect(page.locator('[data-slot="busca-linha"]').first()).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await buscasTemNome();
+    await abas.getByRole("tab", { name: /Campanhas/ }).click();
+    await expect(page.locator('[data-slot="campanhas-lista"] li').first()).toBeVisible();
+    await expect(page.getByText("Esta tela não abriu")).toHaveCount(0);
+    // Leads primeiro: Campanhas abre sem cair na tela de erro.
+    await page.goto("/design/campanhas?tela=leads");
+    await buscasTemNome();
+    await expect(async () => {
+      await abas.getByRole("tab", { name: /Campanhas/ }).click();
+      await expect(page.locator('[data-slot="campanhas-lista"] li').first()).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await expect(page.getByText("Esta tela não abriu")).toHaveCount(0);
   });
 
   test("apagar campanha: rodando pede para pausar; parada some da lista depois de confirmar", async ({ page }) => {
@@ -430,6 +556,17 @@ test.describe("Campanhas, revisão de 30/10/2026 (preview)", () => {
     expect(crm.slice(0, 5)).toEqual(["Painel", "Pedidos", "Conversas", "Contatos", "Pipeline"]);
     expect(doCrm.slice(-2)).toEqual(["Campanhas", "Clientes"]);
     await expect(secao.locator("a", { hasText: "Campanhas" })).toHaveAttribute("aria-current", "page");
+    // Os grupos com título (02/12/2026): Atendimento, Relacionamento, Configuração, no estilo da seção do dono.
+    const grupos = page.locator('[data-slot="rail-grupo"]');
+    const doGrupo = async (g: string) => (await grupos.and(page.locator(`[data-grupo="${g}"]`)).locator("a").allInnerTexts()).map((t) => t.trim());
+    expect(await grupos.locator("p").allInnerTexts()).toEqual(["ATENDIMENTO", "RELACIONAMENTO", "CONFIGURAÇÃO"]);
+    expect(await doGrupo("atendimento")).toEqual(expect.arrayContaining(["Painel", "Pedidos", "Conversas"]));
+    expect(await doGrupo("relacionamento")).toEqual(["Contatos", "Pipeline"]);
+    expect(await doGrupo("configuracao")).toEqual(["Agente", "Equipe"]);
+    // Recolhido: sem os títulos, só a linha entre os grupos.
+    await page.getByRole("button", { name: "Recolher menu" }).click();
+    await expect(grupos.locator("p")).toHaveCount(0);
+    await expect(secao.locator("p")).toHaveCount(0);
   });
 
   test("celular: a seção do dono aparece agrupada dentro de \"Mais\"", async ({ page }) => {
@@ -683,5 +820,68 @@ test.describe("Campanhas: refresh nunca fica em Carregando (regressão de 30/10/
     }).toPass({ timeout: 20_000 });
     await expect(tabela.getByRole("button", { name: "Tentar de novo" })).toBeVisible();
     await expect(page.locator('[data-slot="buscas-rodape"]')).toHaveCount(0);
+  });
+});
+
+test.describe("Campanha nova e segunda chance (02/12/2026)", () => {
+  test("a campanha nova nasce com UMA variante no formato do chalé: 5 partes, o documento por lead da coluna pdf", async ({ page }) => {
+    await page.goto("/design/campanhas?tela=campanhas");
+    await page.locator('[data-slot="campanhas-nova"]').click();
+    await page.getByRole("textbox", { name: "Nome da campanha" }).fill("Chalés de Lajinha");
+    await page.locator('[data-slot="assistente-continuar"]').click();
+    await page.locator('[data-campo="assistente-busca"]').click();
+    await page.getByRole("option", { name: "Todas as listas" }).click();
+    await page.locator('[data-slot="assistente-continuar"]').click();
+    const partes = page.locator('[data-slot="editor-parte"]');
+    await expect(partes).toHaveCount(5);
+    expect(await partes.evaluateAll((ps) => ps.map((p) => p.getAttribute("data-tipo")))).toEqual(["texto", "texto", "texto", "documento", "texto"]);
+    await expect(page.getByRole("textbox", { name: "Texto da mensagem 1" })).toHaveValue("{saudacao}, tudo bem?");
+    await expect(page.getByRole("textbox", { name: "Texto da mensagem 2" })).toHaveValue(/\{destaque\}/);
+    await expect(page.getByRole("textbox", { name: "Texto da mensagem 3" })).toHaveValue("Está no PDF aqui embaixo 👇🏼");
+    await expect(page.getByRole("tab", { name: "Variante A", exact: true })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Variante B", exact: true })).toHaveCount(0);
+  });
+
+  test("segunda chance copia a sequência inteira e o agente, não só o primeiro texto", async ({ page }) => {
+    await page.goto("/design/campanhas?tela=campanhas");
+    await expect(async () => {
+      await page.getByText("Dentistas de Manhuaçu", { exact: true }).first().click();
+      await expect(page.locator('[data-slot="campanha-reenviar"]')).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await page.locator('[data-slot="campanha-reenviar"]').click();
+    // Abre no passo 2 (Contatos); o agente fica no passo 1.
+    await page.getByRole("button", { name: "Voltar", exact: true }).click();
+    await expect(page.getByRole("combobox", { name: "Quem atende as respostas" })).toContainText("Sites para chalés");
+    await page.locator('[data-slot="assistente-continuar"]').click();
+    await page.locator('[data-slot="assistente-continuar"]').click();
+    const partes = page.locator('[data-slot="editor-parte"]');
+    await expect(partes).toHaveCount(5);
+    await expect(partes.nth(3)).toHaveAttribute("data-tipo", "documento");
+  });
+
+  test("Confirmar depois das 18h: começa no próximo dia de envio às 8h, e cada variante mostra o primeiro texto", async ({ page }) => {
+    // Sexta, 04/12/2026, 20h: o próximo dia de envio é sábado, 05/12, às 8h.
+    await page.goto(`/design/campanhas?tela=campanhas&agora=${encodeURIComponent("2026-12-04T20:00:00-03:00")}`);
+    await page.locator('[data-slot="campanhas-nova"]').click();
+    await page.getByRole("textbox", { name: "Nome da campanha" }).fill("Depois das 18h");
+    await page.locator('[data-slot="assistente-continuar"]').click();
+    await page.locator('[data-campo="assistente-busca"]').click();
+    await page.getByRole("option", { name: "Todas as listas" }).click();
+    await page.locator('[data-slot="assistente-continuar"]').click();
+    await ficarSoComAPrimeiraParte(page);
+    await page.getByRole("textbox", { name: "Texto da mensagem 1" }).fill("{saudacao}, {empresa}! Variante A.");
+    await page.locator('[data-slot="editor-nova-variante"]').click();
+    await page.getByRole("textbox", { name: "Texto da mensagem 1" }).fill("Oi, {empresa}. Variante B.");
+    await page.locator('[data-slot="assistente-continuar"]').click();
+    await expect(page.locator('[data-secao="r-inicio"]')).toContainText("05/12");
+    await expect(page.locator('[data-secao="r-inicio"]')).toContainText("08:00");
+    await expect(page.locator('[data-secao="r-inicio"]')).not.toContainText("Hoje");
+    // O resumão é só leitura: nenhuma linha leva a outro passo.
+    await expect(page.locator('[data-slot="confirmar-resumo"] button')).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Confirmar", exact: true })).toHaveCount(0);
+    const variantes = page.locator('[data-slot="confirmar-variantes"] > li');
+    await expect(variantes).toHaveCount(2);
+    await expect(variantes.nth(0)).toContainText("Variante A: {saudacao}, {empresa}! Variante A.");
+    await expect(variantes.nth(1)).toContainText("Variante B: Oi, {empresa}. Variante B.");
   });
 });

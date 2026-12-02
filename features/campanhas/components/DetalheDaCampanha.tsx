@@ -59,7 +59,7 @@ function DetalheDaCampanha({
   const busca = useDebounce(q.trim(), 300);
   const [situacao, setSituacao] = useState<SituacaoNaCampanha | null>(null);
   const ler = useCallback((pagina: number) => fonte.leadsDaCampanha(id, { texto: busca, situacao, pagina }), [fonte, id, busca, situacao]);
-  const tabela = usePaginaDaFonte(`${id}|${busca}|${situacao ?? ""}`, ler, versao);
+  const tabela = usePaginaDaFonte("leads-da-campanha", `${id}|${busca}|${situacao ?? ""}`, ler, versao);
 
   // A previsão anda só até o último da página: a fila inteira pode ter milhares.
   const lida = aberta.dados;

@@ -67,28 +67,33 @@ interface ItemDoMenu {
    * menu, numa seção com título próprio (`BRAND.secaoDoDono`), só para admin.
    */
   doDono?: boolean;
+  /** O grupo do CRM onde o item fica, com título (`BRAND.gruposDoMenu`); os do dono não têm. */
+  grupo?: GrupoDoMenu;
 }
+
+type GrupoDoMenu = keyof typeof BRAND.gruposDoMenu;
+const GRUPOS_DO_MENU: GrupoDoMenu[] = ["atendimento", "relacionamento", "configuracao"];
 
 const NAV: ItemDoMenu[] = [
   // Painel PRIMEIRO (26/08/2026): é a tela que prova valor, é o que o dono
   // mostra ao cliente dele, e é onde o empresário julga o produto depois que a
   // novidade passa. A tela INICIAL, porém, depende do papel (ver app/page.tsx):
   // quem trabalha na operação abre em Conversas.
-  { href: "/painel", label: "Painel", icon: LayoutDashboard },
+  { href: "/painel", label: "Painel", icon: LayoutDashboard, grupo: "atendimento" },
   // PEDIDOS (29/09/2026, decisão do dono): entre Painel e Conversas, com o
   // número âmbar dos pedidos de ajuda esperando. É a coisa que o produto existe
   // para não deixar esquecer, e é para onde o aviso no WhatsApp leva.
-  { href: "/pedidos", label: "Pedidos", icon: HandHelping },
-  { href: "/inbox", label: "Conversas", icon: MessagesSquare },
+  { href: "/pedidos", label: "Pedidos", icon: HandHelping, grupo: "atendimento" },
+  { href: "/inbox", label: "Conversas", icon: MessagesSquare, grupo: "atendimento" },
   // AGENDA PRÓPRIA (28/10/2026, docs/plano-agenda.md): saiu do "Em breve".
   // Entre Conversas e Contatos, para dono e atendente, SÓ com a agenda ligada.
-  { href: "/agenda", label: "Agenda", icon: Calendar, soComAgenda: true },
+  { href: "/agenda", label: "Agenda", icon: Calendar, soComAgenda: true, grupo: "atendimento" },
   // CLIENTES (30/09/2026, decisão do dono D4 = A): entre Conversas e Pipeline.
   // No celular fica em "Mais", porque a barra de baixo já tem Painel, Pedidos
   // e Conversas.
-  { href: "/contatos", label: "Contatos", icon: BookUser },
-  { href: "/pipeline", label: "Pipeline", icon: KanbanSquare },
-  { href: "/agente", label: "Agente", icon: Bot, donoOnly: true },
+  { href: "/contatos", label: "Contatos", icon: BookUser, grupo: "relacionamento" },
+  { href: "/pipeline", label: "Pipeline", icon: KanbanSquare, grupo: "relacionamento" },
+  { href: "/agente", label: "Agente", icon: Bot, donoOnly: true, grupo: "configuracao" },
   // "Conhecimento" saiu do menu em 26/08/2026, pelo mesmo motivo do Playground:
   // a base de conhecimento virou um bloco dentro do grupo "O que ele sabe" do
   // /agente. O prompt já tratava "detalhes do negócio" e os trechos da base como
@@ -99,7 +104,7 @@ const NAV: ItemDoMenu[] = [
   // "Playground" saiu do menu: a bancada de teste virou painel lateral dentro do
   // /agente, porque configurar e testar são a mesma atividade e ter duas telas
   // obrigava a SALVAR (ou seja, publicar) só para testar.
-  { href: "/equipe", label: "Equipe", icon: Users },
+  { href: "/equipe", label: "Equipe", icon: Users, grupo: "configuracao" },
   // CLIENTES (14/10/2026, docs/plano-central-clientes.md): a central do dono do
   // PRODUTO, com as empresas que usam o CRM. O item só existe para quem está em
   // `ADMIN_USER_IDS` (decidido no servidor, `app/(app)/layout.tsx`); esconder o
@@ -272,6 +277,24 @@ export default function NavRail({
   // O CRM em cima; as ferramentas do dono do produto numa seção própria no fim.
   const doCrm = visiveis.filter((n) => !n.doDono);
   const doDono = visiveis.filter((n) => n.doDono);
+  // Um item "Em breve": sem link, com a dica do que vem.
+  const desenharEmBreve = ({ label, icon: Icon }: (typeof SOON)[number]) => (
+    <Tooltip key={label}>
+      <TooltipTrigger asChild>
+        <div
+          tabIndex={0}
+          className={cn(
+            "flex h-10 shrink-0 cursor-not-allowed items-center gap-3 rounded-lg text-corpo text-ink-3 opacity-60",
+            collapsed ? "w-10 justify-center" : "px-3",
+          )}
+        >
+          <Icon size={18} strokeWidth={1.8} className="shrink-0" />
+          {!collapsed && <span className="truncate">{label}</span>}
+        </div>
+      </TooltipTrigger>
+      <TooltipContent side="right">{label} (em breve)</TooltipContent>
+    </Tooltip>
+  );
   // Um item do trilho (o mesmo desenho para o CRM e para a seção do dono).
   const desenharItem = ({ href, label, icon: Icon }: ItemDoMenu) => {
     const atual = activeHref ?? pathname;
@@ -381,25 +404,27 @@ export default function NavRail({
           canal) ficam fixos. */}
       <AreaRolavel tamanho={16} data-slot="rail-itens" className="min-h-0 w-full flex-1">
         <div className={cn("flex flex-col gap-1", collapsed && "items-center")}>
-          {doCrm.map(desenharItem)}
-
-          {SOON.map(({ label, icon: Icon }) => (
-            <Tooltip key={label}>
-              <TooltipTrigger asChild>
-                <div
-                  tabIndex={0}
-                  className={cn(
-                    "flex h-10 shrink-0 cursor-not-allowed items-center gap-3 rounded-lg text-corpo text-ink-3 opacity-60",
-                    collapsed ? "w-10 justify-center" : "px-3",
-                  )}
-                >
-                  <Icon size={18} strokeWidth={1.8} className="shrink-0" />
-                  {!collapsed && <span className="truncate">{label}</span>}
-                </div>
-              </TooltipTrigger>
-              <TooltipContent side="right">{label} (em breve)</TooltipContent>
-            </Tooltip>
-          ))}
+          {/* Os grupos do CRM com título (02/12/2026), no estilo da seção do dono; recolhido,
+              só a linha entre eles. O "Em breve" (Follow-up) fica em Relacionamento. */}
+          {GRUPOS_DO_MENU.map((grupo, i) => {
+            const itens = doCrm.filter((n) => n.grupo === grupo);
+            const emBreve = grupo === "relacionamento" ? SOON : [];
+            if (itens.length === 0 && emBreve.length === 0) return null;
+            return (
+              <div
+                key={grupo}
+                role="group"
+                aria-label={BRAND.gruposDoMenu[grupo]}
+                data-slot="rail-grupo"
+                data-grupo={grupo}
+                className={cn("flex flex-col gap-1", i > 0 && "mt-3 border-t border-line pt-3", collapsed && "items-center")}
+              >
+                {!collapsed && <p className="px-3 pb-1 text-rotulo uppercase text-ink-3">{BRAND.gruposDoMenu[grupo]}</p>}
+                {itens.map(desenharItem)}
+                {emBreve.map(desenharEmBreve)}
+              </div>
+            );
+          })}
 
           {doDono.length > 0 && (
             <div role="group" aria-label={BRAND.secaoDoDono} data-slot="rail-secao-dono" className={cn("mt-3 flex flex-col gap-1 border-t border-line pt-3", collapsed && "items-center")}>

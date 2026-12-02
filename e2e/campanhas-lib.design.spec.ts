@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import {
+  datasDaCampanha,
   PESOS_PROVISORIOS,
   UFS,
   custoMinimoDaBuscaUsd,
@@ -1142,12 +1143,12 @@ test.describe("Rascunho com sequência", () => {
 
   test("problemasParaIniciar confere a sequência por variante, com as frases do editor", () => {
     expect(problemasParaIniciar({ ...base, partes: [texto(0, 0, "Oi, {empresa}")] })).toEqual([]);
-    expect(problemasParaIniciar({ ...base, partes: [texto(0, 0, "Oi")] })).toContain("Variante A: Falta {empresa} em algum texto");
+    expect(problemasParaIniciar({ ...base, partes: [texto(0, 0, "Oi")] })).toContain("Variante A: Use {empresa} ou um campo da lista em algum texto");
     // Um campo da lista personaliza tanto quanto {empresa} (a sequência aprovada em 27/11/2026 usa {destaque}).
     expect(problemasParaIniciar({ ...base, partes: [texto(0, 0, "Oi! {destaque}")], camposDaLista: ["destaque"] })).toEqual([]);
     expect(
       problemasParaIniciar({ ...base, partes: [texto(0, 0, "Oi, {empresa}"), { tipo: "documento", variante: 1, ordem: 0, origem: "link", link: "" }] }),
-    ).toContain("Variante B: Falta {empresa} em algum texto");
+    ).toContain("Variante B: Use {empresa} ou um campo da lista em algum texto");
     // Campo desconhecido só com os campos da lista na mão (o servidor ao iniciar passa null).
     const comCampo = [texto(0, 0, "Oi, {empresa}! {destaque}")];
     expect(problemasParaIniciar({ ...base, partes: comCampo, camposDaLista: ["cidade"] })).toContain("Variante A: Campo desconhecido: {destaque}");
@@ -1168,5 +1169,20 @@ test.describe("Rascunho com sequência", () => {
     expect(rascunhoDe("33333333-3333-4333-8333-333333333333", { ...corpo, partes: [texto(0, 6, "fora do teto")] })).toBeNull();
     expect(rascunhoDe("33333333-3333-4333-8333-333333333333", { ...corpo, agenteId: "nao-e-id" })).toBeNull();
     expect(linhaDaParteDe({ tipo: "imagem", variante: 2, ordem: 5, origem: "arquivo", arquivo_path: "c/x" })).toMatchObject({ tipo: "imagem", origem: "arquivo" });
+  });
+});
+
+test.describe("datas do Confirmar (02/12/2026)", () => {
+  test("dentro da janela começa já; depois das 18h e no domingo, no próximo dia de envio às 8h; o fim conta só dias de envio", () => {
+    const quarta10h = Date.parse("2026-12-02T10:00:00-03:00");
+    expect(datasDaCampanha(quarta10h, null, 5)).toEqual({ inicio: quarta10h, imediato: true, ultimoDia: "2026-12-02" });
+    const sexta20h = Date.parse("2026-12-04T20:00:00-03:00");
+    const d = datasDaCampanha(sexta20h, null, 25);
+    expect(d.imediato).toBe(false);
+    expect(d.inicio).toBe(Date.parse("2026-12-05T08:00:00-03:00"));
+    // 25 leads, 10 por dia: sábado, segunda (domingo não envia) e terça.
+    expect(d.ultimoDia).toBe("2026-12-08");
+    const agendada = Date.parse("2026-12-10T08:00:00-03:00");
+    expect(datasDaCampanha(quarta10h, agendada, 0)).toEqual({ inicio: agendada, imediato: false, ultimoDia: null });
   });
 });

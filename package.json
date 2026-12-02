@@ -46,11 +46,13 @@
     "@tailwindcss/postcss": "^4",
     "@types/leaflet": "1.9.12",
     "@types/node": "^20.19.43",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.11",
     "jiti": "^2.7.0",
+    "pg": "^8.23.1",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "4.1.12"

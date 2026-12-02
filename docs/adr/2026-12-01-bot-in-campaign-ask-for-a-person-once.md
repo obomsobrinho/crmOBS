@@ -28,3 +28,16 @@ Re-run of the 19 real Lajinha cases (01/12/2026, `scripts/ensaio-do-prompt.mjs`,
 ## Three reply states per lead (owner, 01/12/2026, same day)
 
 The owner needs to tell apart "no reply" (the number may be dead), "only a bot" (the number works, nobody read it) and "a person replied". `prospeccao_campanha_leads.status` gains `robo` (migration `20261201142134`, applied 11h21): set by the cron when only automatic replies arrived (`roboEm` in `respostasDosEnvios`), it only goes up to `respondeu` when a person writes, never down; `respondeu_em` holds the first reply (the bot's while `robo`). "Quem não respondeu" includes `robo` (owner: for him there was no reply). Label "Robô", dashed badge (neither good nor bad). The past sends were recomputed by `scripts/recalcular-robos.mjs` (owner: "isso é métrica para nós"): 20 changes, 11 `respondeu` to `robo` and 9 `enviado` to `robo`; "Lajinha segunda campanha complementar" now reads 16 bots, 3 replied and 24 without reply. One of the 3 is probably the Sanglard bot: its turns predate the agent verdict, and the code lock never caught it.
+
+## A bot answering in the middle of the sequence (owner, 02/12/2026)
+
+Context: a reply while the campaign sequence is still going out made the turn wait up to 40 s (`ESPERA_DA_SEQUENCIA_MS`) before the model, and the `/api/agent` route has 60 s, so a slow model cut the turn. With bots it always happened (they answer the first part in seconds).
+
+Decision:
+- While `origemDaCampanha` says `enviando` (the cron reserved the lead and the text is not written yet), `processTurn` reads the history once more and runs `decisaoDoTurno` BEFORE the wait. The first-reply rule already applies to the batch (within 120 s of the send, nothing of ours before, no audio, the look of automation). `silenciar` ends the turn without waiting and without the model: `agent_turns.robo = 'silencio'`, `silenced = 'resposta_automatica'` (existing values, no migration), with the campaign's agent (`escolherAgente` runs first) and after the subscription and agent switch gates. The extra read happens only when `enviando`; a failure there fails the turn like the history read does.
+- A batch that looks like a person keeps the wait, lowered to 25 s, so wait plus model fit in the 60 s.
+- After the whole sequence is out nothing changes: the silent turn is not `pediu_pessoa`, so the bot's next message gets the one "ask for a person" turn.
+
+Accepted risk (owner): a short bot without the look of automation ("Olá, como podemos ajudar?") still waits and goes to the model; a person who writes a long text in the first 120 s gets no reply to that batch, and the next message is attended.
+
+Evidence: `e2e/falhas-do-turno.design.spec.ts` (fake DB, Evolution and model): `enviando` plus a menu bot is silent in a few ms with zero model calls and `robo = silencio`; `enviando` plus a person waits for the sequence to end (about 4 s in the fake) and is attended with one model call.

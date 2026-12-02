@@ -20,7 +20,7 @@ import type {
   Totais,
 } from "@/features/campanhas/components/tipos";
 import { estadoDoWhatsApp, type EstadoDoWhatsApp } from "@/lib/admin-alertas";
-import { estadoDaInstancia } from "@/lib/evolution";
+import { estadoDaInstancia, ownerNumber } from "@/lib/evolution";
 import {
   SITUACOES_DA_BUSCA,
   SITUACOES_DA_CAMPANHA,
@@ -179,6 +179,9 @@ export async function totais(svc: Supa): Promise<Totais> {
  * engano). O estado de cada uma é lido ao vivo na Evolution, pelo navegador, nunca
  * na renderização da página.
  */
+/** Quanto o número de cada empresa pode esperar a Evolution antes de virar "indisponível". */
+const TETO_DO_NUMERO_MS = 3_000;
+
 export async function conexoesDoAdmin(svc: Supa, admin: string): Promise<ConexaoDisponivel[]> {
   const ids = await empresasDoAdmin(svc, admin);
   if (ids.length === 0) return [];
@@ -191,17 +194,25 @@ export async function conexoesDoAdmin(svc: Supa, admin: string): Promise<Conexao
   if (error) throw error;
   if (aErr) throw aErr;
   const lista = await Promise.all(
-    (data ?? []).map(async (c) => ({
-      id: c.id,
-      nome: c.name,
-      numero: c.evolution_instance ?? "",
-      conectado: c.evolution_instance ? (await estadoDoNumero(c.evolution_instance)) === "conectado" : false,
-      agentes: (agentes ?? [])
-        .filter((a) => a.client_id === c.id)
-        .map((a) => ({ id: a.id, nome: a.nome, padrao: a.padrao, ativo: a.ativo }))
-        // O padrão primeiro: é quem atende quando a campanha não escolhe.
-        .sort((x, y) => Number(y.padrao) - Number(x.padrao)),
-    })),
+    (data ?? []).map(async (c) => {
+      const instancia = c.evolution_instance;
+      // O telefone não fica no banco: vem da Evolution junto com o estado, com teto curto
+      // (a tela nunca espera por ele; sem resposta, "Número indisponível").
+      const [estado, numero] = instancia
+        ? await Promise.all([estadoDoNumero(instancia), ownerNumber(instancia, TETO_DO_NUMERO_MS)])
+        : [null, null];
+      return {
+        id: c.id,
+        nome: c.name,
+        numero,
+        conectado: estado === "conectado",
+        agentes: (agentes ?? [])
+          .filter((a) => a.client_id === c.id)
+          .map((a) => ({ id: a.id, nome: a.nome, padrao: a.padrao, ativo: a.ativo }))
+          // O padrão primeiro: é quem atende quando a campanha não escolhe.
+          .sort((x, y) => Number(y.padrao) - Number(x.padrao)),
+      };
+    }),
   );
   return lista.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
@@ -559,9 +570,10 @@ async function camposDaPrevia(
   f: FiltroDeContatos,
   ids: string[],
   usados: string[],
-): Promise<Pick<PreviaDoFiltro, "campos" | "camposDoPrimeiro" | "foraDaFila">> {
+): Promise<Pick<PreviaDoFiltro, "campos" | "camposDoPrimeiro" | "foraDaFila" | "preenchidos" | "daLista">> {
   if (f.buscaId === "todas" || f.quemNaoRespondeuDe || ids.length === 0) return {};
-  const [lidos, fora] = await Promise.all([
+  const daBusca = () => svc.from("prospeccao_busca_leads").select("lead_id", { count: "exact", head: true }).eq("busca_id", f.buscaId);
+  const [lidos, fora, tamanho, ...cheios] = await Promise.all([
     svc.from("prospeccao_busca_leads").select("lead_id, campos").eq("busca_id", f.buscaId).in("lead_id", ids),
     usados.length > 0
       ? svc
@@ -570,9 +582,14 @@ async function camposDaPrevia(
           .eq("busca_id", f.buscaId)
           .or(usados.map((k) => `campos->>${k}.is.null,campos->>${k}.eq.`).join(","))
       : null,
+    // "N de M leads com arquivo" (02/12/2026): o tamanho da lista e, por campo usado, quantos têm valor.
+    daBusca(),
+    ...usados.map((k) => daBusca().not(`campos->>${k}`, "is", null).neq(`campos->>${k}`, "")),
   ]);
   if (lidos.error) throw lidos.error;
   if (fora?.error) throw fora.error;
+  if (tamanho.error) throw tamanho.error;
+  for (const c of cheios) if (c.error) throw c.error;
   const porLead = new Map((lidos.data ?? []).map((l) => [l.lead_id, camposDaLinha(l.campos)]));
   const chaves = new Set<string>();
   for (const c of porLead.values()) for (const k of Object.keys(c)) chaves.add(k);
@@ -580,6 +597,8 @@ async function camposDaPrevia(
     campos: [...chaves].sort(),
     camposDoPrimeiro: porLead.get(ids[0]) ?? {},
     ...(fora ? { foraDaFila: fora.count ?? 0 } : {}),
+    preenchidos: Object.fromEntries(usados.map((k, i) => [k, cheios[i].count ?? 0])),
+    daLista: tamanho.count ?? 0,
   };
 }
 
@@ -623,7 +642,10 @@ function linhaDaParte(l: {
 /** A parte como a função SQL grava (texto sem arquivo; arquivo sem texto, só o que a origem pede). */
 function paraBanco(p: LinhaDaParte) {
   if (p.tipo === "texto") return { variante: p.variante, ordem: p.ordem, tipo: p.tipo, texto: p.texto ?? "" };
-  const doLink = p.origem !== "arquivo";
+  // Arquivo sem caminho ainda não foi enviado: vai como "ainda por escolher" (link vazio), que o
+  // banco aceita; `origem = 'arquivo'` sem caminho é recusado por `prospeccao_partes_forma`
+  // (o 500 ao salvar o rascunho de 02/12/2026).
+  const doLink = p.origem !== "arquivo" || !p.arquivo_path;
   return {
     variante: p.variante,
     ordem: p.ordem,

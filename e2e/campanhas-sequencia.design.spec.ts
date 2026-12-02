@@ -58,7 +58,7 @@ test.describe("Sequência da campanha (features/campanhas/sequencia.ts)", () => 
     expect(problemasDaSequencia(CHALES, ["destaque", "pdf", "empresa_curta"])).toEqual([]);
     expect(problemasDaSequencia(CHALES, ["destaque", "pdf"])).toEqual(["Campo desconhecido: {empresa_curta}"]);
     expect(problemasDaSequencia([{ tipo: "texto", texto: "Oi!" }, { tipo: "imagem", origem: "link", link: " " }], [])).toEqual([
-      "Falta {empresa} em algum texto",
+      "Use {empresa} ou um campo da lista em algum texto",
       "Há um arquivo sem link",
     ]);
   });

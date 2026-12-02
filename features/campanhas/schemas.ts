@@ -118,6 +118,8 @@ export const consultaDaPrevia = z
     bons: z.string().optional(),
     sem_site: z.string().optional(),
     origem: z.string().optional(),
+    // "Incluir quem já participou": sem ele a prévia nunca contava os já contatados.
+    contatados: z.string().optional(),
     // Os campos que a sequência usa (`destaque,pdf`): quem tem algum vazio fica fora da fila.
     campos: z.string().max(400).regex(/^\w+(,\w+)*$/,"campos inválidos").optional(),
   })
@@ -127,6 +129,7 @@ export const consultaDaPrevia = z
       soMarcadosComoBons: q.bons === "1",
       soSemSiteProprio: q.sem_site === "1",
       quemNaoRespondeuDe: q.origem ?? null,
+      incluirJaContatados: q.contatados === "1",
     });
     if (!filtro) {
       ctx.addIssue({ code: "custom", message: "recorte inválido" });

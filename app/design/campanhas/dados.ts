@@ -1,7 +1,7 @@
 import { diaIsoSP, inicioDoDiaSP, somarDias } from "@/lib/fuso";
 import arquivoDeMunicipios from "@/features/campanhas/dados/municipios.json";
 import { municipiosDoArquivo } from "@/features/campanhas/municipios";
-import { OPCOES_PADRAO, VARIANTES_SUGERIDAS, diaDaSemanaSP, varianteDaOrdem, type DetalhesDoLead } from "@/features/campanhas/regras";
+import { OPCOES_PADRAO, SEQUENCIA_SUGERIDA, VARIANTES_SUGERIDAS, diaDaSemanaSP, varianteDaOrdem, type DetalhesDoLead } from "@/features/campanhas/regras";
 import {
   leadsDoFiltro,
   type Busca,
@@ -23,7 +23,7 @@ export const CONEXOES_DE_MENTIRA: ConexaoDisponivel[] = [
   {
     id: "obs",
     nome: "OBS",
-    numero: "(33) 90000-0001",
+    numero: "5533900000001",
     conectado: true,
     agentes: [
       { id: "ag-tony", nome: "Tony", padrao: true, ativo: true },
@@ -31,7 +31,7 @@ export const CONEXOES_DE_MENTIRA: ConexaoDisponivel[] = [
       { id: "ag-parado", nome: "Clínicas (pausado)", padrao: false, ativo: false },
     ],
   },
-  { id: "chip", nome: "OBS Prospecção", numero: "(33) 90000-0002", conectado: false, agentes: [{ id: "ag-chip", nome: "Agente padrão", padrao: true, ativo: true }] },
+  { id: "chip", nome: "OBS Prospecção", numero: null, conectado: false, agentes: [{ id: "ag-chip", nome: "Agente padrão", padrao: true, ativo: true }] },
 ];
 
 /** Um sorteio repetível (mulberry32): o preview mostra sempre a mesma coisa. */
@@ -302,6 +302,10 @@ export function dadosDeMentira(agora: number, vazio: boolean): DadosDeMentira {
   const c2Leads = leadsDoFiltro(leads, { buscaId: "b2", soMarcadosComoBons: false, soSemSiteProprio: false, quemNaoRespondeuDe: null, incluirJaContatados: false }, []).slice(0, 8);
   const c2 = base("c2", "Dentistas de Manhuaçu", {
     situacao: "concluida",
+    // Uma campanha em sequência, com documento e agente próprio: a segunda chance copia tudo.
+    partes: SEQUENCIA_SUGERIDA.map((p) => ({ ...p })),
+    variantes: [SEQUENCIA_SUGERIDA[0].texto ?? ""],
+    agenteId: "ag-chales",
     filtro: { buscaId: "b2", soMarcadosComoBons: false, soSemSiteProprio: false, quemNaoRespondeuDe: null, incluirJaContatados: false },
     envios: enviar(c2Leads, c2Leads.length, 8, agora, sorteio, { 1: "respondeu", 2: "robo", 3: "respondeu", 5: "parou", 6: "robo", 8: "respondeu" }),
     criadaEm: agora - 9 * D,

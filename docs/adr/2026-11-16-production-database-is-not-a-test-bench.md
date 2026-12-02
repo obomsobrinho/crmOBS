@@ -34,3 +34,11 @@ On 14/11/2026 the Supabase dashboard warned that the project (Free plan, Nano) w
 - `pg_stat_statements` was reset on 16/11/2026 11h15 São Paulo: B9 and every cost reading start from there.
 - A diagnosis on production uses only SELECT, and no temporary table (each DDL reloads the PostgREST schema cache, 734 ms on average).
 - The list RPC rule no longer sends the synthetic load test to production.
+
+## Amendment (02/12/2026): the reindex is automatic
+
+The manual "measure and reindex after a logged suite" was left undone at least once (16/11: 7.3 and 10.3 times, "o reindex é do dono, não foi feito"). The owner asked for it to run by itself.
+
+- A Playwright teardown project (`reindex`, `e2e/reindex.teardown.ts`) is tied to `setup`, so it runs once after `logado`, `atendente` and `logado-serial` (and the paid suites, which also depend on `setup`). It measures `pg_indexes_size` against `pg_table_size` on `chat_messages` and `conversations`; above 5 times on either, it runs `REINDEX TABLE CONCURRENTLY` on both and measures again. Numbers go to the console and to `test-results/reindex.json`. Between 08h and 18h (São Paulo) it only measures. The rule is pure (`e2e/reindex-regra.ts`, tested in `e2e/reindex.design.spec.ts`).
+- `REINDEX ... CONCURRENTLY` cannot run inside a transaction, so neither PostgREST nor a database function can do it. The teardown opens a direct `pg` session connection from `E2E_DATABASE_URL` in `.env.e2e.local` (outside git, never printed, never `NEXT_PUBLIC`, never in the app); the transaction pooler (6543) would not work. Without the variable the teardown says so and skips: it never fails a suite. `pg` is a dev dependency only.
+- The Supabase MCP `execute_sql` runs outside a transaction block: on 02/12/2026 at about 01h55 (São Paulo) it ran the first reindex. Before: `chat_messages` 2,490,368 bytes of indexes for 663,552 of table (3.75 times), `conversations` 892,928 for 98,304 (9.08 times). After: 794,624 (1.20 times) and 155,648 (1.58 times).

@@ -308,12 +308,12 @@ export async function fetchGroups(
  * diferente). Quem usa trata `null` como "não sei" e NÃO bloqueia: dado
  * faltando não derruba quem está configurando, a mesma regra do `publish`.
  */
-export async function ownerNumber(instanceName: string): Promise<string | null> {
+export async function ownerNumber(instanceName: string, prazoMs = 10_000): Promise<string | null> {
   try {
     ensureEnv();
     const res = await fetch(
       `${BASE}/instance/fetchInstances?instanceName=${encodeURIComponent(instanceName)}`,
-      { method: "GET", headers: headers(), signal: AbortSignal.timeout(10_000) }
+      { method: "GET", headers: headers(), signal: AbortSignal.timeout(prazoMs) }
     );
     if (!res.ok) return null;
     const data = (await res.json()) as unknown;
