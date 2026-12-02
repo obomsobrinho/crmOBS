@@ -113,7 +113,7 @@ export function problemasDaSequencia(partes: ParteDaSequencia[], camposDaLista: 
   // texto também personaliza (a frase do lead já vem pronta na planilha, D1a; a sequência
   // aprovada no canvas de 27/11/2026 traz {destaque} e nenhum {empresa} nos textos).
   const personaliza = (t: string | null | undefined) => !!t && (t.includes(CAMPO_EMPRESA) || camposDaSequencia([{ tipo: "texto", texto: t }]).length > 0);
-  if (!textos.some((x) => personaliza(x.texto))) p.push("Falta {empresa} em algum texto");
+  if (!textos.some((x) => personaliza(x.texto))) p.push("Use {empresa} ou um campo da lista em algum texto");
   for (const x of partes) {
     if (x.tipo === "texto") continue;
     if (x.origem === "link" && !x.link?.trim()) p.push("Há um arquivo sem link");

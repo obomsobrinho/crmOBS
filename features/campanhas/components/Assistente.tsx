@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AreaRolavel, DISSOLVER_PADRAO } from "@/components/ui/dissolver-rolagem";
-import { numeroBR, plural } from "@/lib/format";
+import { numeroBR, plural, prettyPhone } from "@/lib/format";
 import { diaIsoSP, diaMesHoraSP, inicioDoDiaSP, somarDias } from "@/lib/fuso";
 import {
   JANELA,
@@ -348,7 +348,7 @@ function Assistente({
                 <Secao
                   id="numero"
                   titulo="Número que envia"
-                  resumo={numero ? `${numero.nome} · ${numero.numero}` : "Escolha o número"}
+                  resumo={numero ? `${numero.nome} · ${rotuloDoNumero(numero.numero)}` : "Escolha o número"}
                   completa={numero !== undefined}
                   aberta={aberta === "numero"}
                   alternar={alternar("numero")}
@@ -360,7 +360,7 @@ function Assistente({
                     <SelectContent>
                       {conexoes.map((c) => (
                         <SelectItem key={c.id} value={c.id}>
-                          {c.nome} · {c.numero}
+                          {c.nome} · {rotuloDoNumero(c.numero)}
                           {c.conectado ? "" : " (desconectado)"}
                         </SelectItem>
                       ))}
@@ -687,3 +687,8 @@ function Cabecalho({ titulo }: { titulo: string }) {
 }
 
 export default memo(Assistente);
+
+/** O telefone que envia, formatado; o nome da instância nunca aparece no lugar dele. */
+function rotuloDoNumero(numero: string | null): string {
+  return numero ? prettyPhone(numero) : "Número indisponível";
+}

@@ -125,12 +125,23 @@ test.describe("Campanhas no preview", () => {
     await expect(texto).toBeVisible();
     await expect(page.getByText("é só me avisar que eu não mando mais")).toHaveCount(0);
     await texto.fill("Oi, tudo bem? Posso te mostrar uma coisa?");
-    await expect(page.locator('[data-slot="editor-problemas"]')).toContainText("Falta {empresa} em algum texto");
+    await expect(page.locator('[data-slot="editor-problemas"]')).toContainText("Use {empresa} ou um campo da lista em algum texto");
     await expect(page.locator('[data-slot="assistente-continuar"]')).toBeDisabled();
     await texto.fill("Oi, vi a {empresa} no Google.");
     await expect(page.locator('[data-slot="editor-problemas"]')).toHaveCount(0);
     await expect(page.locator('[data-slot="editor-previa"]')).not.toContainText("{empresa}");
     await expect(page.locator('[data-slot="assistente-salvo"]')).toContainText("Salvo");
+  });
+
+  test("Número que envia mostra o telefone, nunca o nome da instância; sem número, \"Número indisponível\" (02/12/2026)", async ({ page }) => {
+    await page.goto("/design/campanhas?tela=campanhas");
+    await page.locator('[data-slot="campanhas-nova"]').click();
+    const secao = page.getByRole("button", { name: /Número que envia/ });
+    await expect(secao).toContainText("OBS · +55 (33) 90000-0001");
+    await secao.click();
+    await page.getByRole("combobox", { name: "Número que envia" }).click();
+    await expect(page.getByRole("option", { name: "OBS · +55 (33) 90000-0001" })).toBeVisible();
+    await expect(page.getByRole("option", { name: "OBS Prospecção · Número indisponível (desconectado)" })).toBeVisible();
   });
 
   test("entrega 3: quem atende as respostas lista os agentes da empresa, o padrão primeiro, o desativado sem escolha", async ({ page }) => {
@@ -345,7 +356,8 @@ test.describe("Campanhas, ajustes de 04/11/2026 (preview)", () => {
   });
 
   test("o detalhe mostra a ordem e a previsão de quem está na fila, e apaga depois de pausar", async ({ page }) => {
-    await page.goto("/design/campanhas?tela=campanha");
+    // Relógio fixo dentro da janela de envio (quarta, 10h): fora dela a fila não tem previsão.
+    await page.goto(`/design/campanhas?tela=campanha&agora=${encodeURIComponent("2026-12-02T10:00:00-03:00")}`);
     const fila = page.locator('[data-slot="campanha-lead"][data-situacao="na_fila"]').first();
     await page.locator('[data-slot="campanha-filtro"]').click();
     await page.getByRole("menuitem", { name: /Na fila/ }).click();
@@ -481,6 +493,17 @@ test.describe("Campanhas, revisão de 30/10/2026 (preview)", () => {
     expect(crm.slice(0, 5)).toEqual(["Painel", "Pedidos", "Conversas", "Contatos", "Pipeline"]);
     expect(doCrm.slice(-2)).toEqual(["Campanhas", "Clientes"]);
     await expect(secao.locator("a", { hasText: "Campanhas" })).toHaveAttribute("aria-current", "page");
+    // Os grupos com título (02/12/2026): Atendimento, Relacionamento, Configuração, no estilo da seção do dono.
+    const grupos = page.locator('[data-slot="rail-grupo"]');
+    const doGrupo = async (g: string) => (await grupos.and(page.locator(`[data-grupo="${g}"]`)).locator("a").allInnerTexts()).map((t) => t.trim());
+    expect(await grupos.locator("p").allInnerTexts()).toEqual(["ATENDIMENTO", "RELACIONAMENTO", "CONFIGURAÇÃO"]);
+    expect(await doGrupo("atendimento")).toEqual(expect.arrayContaining(["Painel", "Pedidos", "Conversas"]));
+    expect(await doGrupo("relacionamento")).toEqual(["Contatos", "Pipeline"]);
+    expect(await doGrupo("configuracao")).toEqual(["Agente", "Equipe"]);
+    // Recolhido: sem os títulos, só a linha entre os grupos.
+    await page.getByRole("button", { name: "Recolher menu" }).click();
+    await expect(grupos.locator("p")).toHaveCount(0);
+    await expect(secao.locator("p")).toHaveCount(0);
   });
 
   test("celular: a seção do dono aparece agrupada dentro de \"Mais\"", async ({ page }) => {

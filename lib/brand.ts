@@ -30,4 +30,13 @@ export const BRAND = {
    * Franck decide o nome na revisão; trocar é só esta linha.
    */
   secaoDoDono: "Gestão da OBS",
+  /**
+   * Os títulos dos grupos do menu do CRM (aprovados pelo dono em 02/12/2026), no mesmo
+   * estilo da seção do dono. "Relacionamento", não "Clientes": Clientes é a central do dono.
+   */
+  gruposDoMenu: {
+    atendimento: "Atendimento",
+    relacionamento: "Relacionamento",
+    configuracao: "Configuração",
+  },
 } as const;

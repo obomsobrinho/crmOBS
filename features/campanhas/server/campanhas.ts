@@ -20,7 +20,7 @@ import type {
   Totais,
 } from "@/features/campanhas/components/tipos";
 import { estadoDoWhatsApp, type EstadoDoWhatsApp } from "@/lib/admin-alertas";
-import { estadoDaInstancia } from "@/lib/evolution";
+import { estadoDaInstancia, ownerNumber } from "@/lib/evolution";
 import {
   SITUACOES_DA_BUSCA,
   SITUACOES_DA_CAMPANHA,
@@ -179,6 +179,9 @@ export async function totais(svc: Supa): Promise<Totais> {
  * engano). O estado de cada uma é lido ao vivo na Evolution, pelo navegador, nunca
  * na renderização da página.
  */
+/** Quanto o número de cada empresa pode esperar a Evolution antes de virar "indisponível". */
+const TETO_DO_NUMERO_MS = 3_000;
+
 export async function conexoesDoAdmin(svc: Supa, admin: string): Promise<ConexaoDisponivel[]> {
   const ids = await empresasDoAdmin(svc, admin);
   if (ids.length === 0) return [];
@@ -191,17 +194,25 @@ export async function conexoesDoAdmin(svc: Supa, admin: string): Promise<Conexao
   if (error) throw error;
   if (aErr) throw aErr;
   const lista = await Promise.all(
-    (data ?? []).map(async (c) => ({
-      id: c.id,
-      nome: c.name,
-      numero: c.evolution_instance ?? "",
-      conectado: c.evolution_instance ? (await estadoDoNumero(c.evolution_instance)) === "conectado" : false,
-      agentes: (agentes ?? [])
-        .filter((a) => a.client_id === c.id)
-        .map((a) => ({ id: a.id, nome: a.nome, padrao: a.padrao, ativo: a.ativo }))
-        // O padrão primeiro: é quem atende quando a campanha não escolhe.
-        .sort((x, y) => Number(y.padrao) - Number(x.padrao)),
-    })),
+    (data ?? []).map(async (c) => {
+      const instancia = c.evolution_instance;
+      // O telefone não fica no banco: vem da Evolution junto com o estado, com teto curto
+      // (a tela nunca espera por ele; sem resposta, "Número indisponível").
+      const [estado, numero] = instancia
+        ? await Promise.all([estadoDoNumero(instancia), ownerNumber(instancia, TETO_DO_NUMERO_MS)])
+        : [null, null];
+      return {
+        id: c.id,
+        nome: c.name,
+        numero,
+        conectado: estado === "conectado",
+        agentes: (agentes ?? [])
+          .filter((a) => a.client_id === c.id)
+          .map((a) => ({ id: a.id, nome: a.nome, padrao: a.padrao, ativo: a.ativo }))
+          // O padrão primeiro: é quem atende quando a campanha não escolhe.
+          .sort((x, y) => Number(y.padrao) - Number(x.padrao)),
+      };
+    }),
   );
   return lista.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }

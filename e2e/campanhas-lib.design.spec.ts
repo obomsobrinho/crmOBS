@@ -1142,12 +1142,12 @@ test.describe("Rascunho com sequência", () => {
 
   test("problemasParaIniciar confere a sequência por variante, com as frases do editor", () => {
     expect(problemasParaIniciar({ ...base, partes: [texto(0, 0, "Oi, {empresa}")] })).toEqual([]);
-    expect(problemasParaIniciar({ ...base, partes: [texto(0, 0, "Oi")] })).toContain("Variante A: Falta {empresa} em algum texto");
+    expect(problemasParaIniciar({ ...base, partes: [texto(0, 0, "Oi")] })).toContain("Variante A: Use {empresa} ou um campo da lista em algum texto");
     // Um campo da lista personaliza tanto quanto {empresa} (a sequência aprovada em 27/11/2026 usa {destaque}).
     expect(problemasParaIniciar({ ...base, partes: [texto(0, 0, "Oi! {destaque}")], camposDaLista: ["destaque"] })).toEqual([]);
     expect(
       problemasParaIniciar({ ...base, partes: [texto(0, 0, "Oi, {empresa}"), { tipo: "documento", variante: 1, ordem: 0, origem: "link", link: "" }] }),
-    ).toContain("Variante B: Falta {empresa} em algum texto");
+    ).toContain("Variante B: Use {empresa} ou um campo da lista em algum texto");
     // Campo desconhecido só com os campos da lista na mão (o servidor ao iniciar passa null).
     const comCampo = [texto(0, 0, "Oi, {empresa}! {destaque}")];
     expect(problemasParaIniciar({ ...base, partes: comCampo, camposDaLista: ["cidade"] })).toContain("Variante A: Campo desconhecido: {destaque}");

@@ -114,7 +114,8 @@ export interface ConexaoDisponivel {
   id: string;
   /** A empresa dona da conexão (onde as respostas caem). */
   nome: string;
-  numero: string;
+  /** Os dígitos do número conectado (`ownerJid` na Evolution); null quando não deu para saber. */
+  numero: string | null;
   /** null enquanto o estado não chegou (o navegador pergunta depois de abrir). */
   conectado: boolean | null;
   /** Os agentes da empresa (o "Quem atende as respostas"); os arquivados não vêm. */

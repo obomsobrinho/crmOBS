@@ -23,7 +23,7 @@ export const CONEXOES_DE_MENTIRA: ConexaoDisponivel[] = [
   {
     id: "obs",
     nome: "OBS",
-    numero: "(33) 90000-0001",
+    numero: "5533900000001",
     conectado: true,
     agentes: [
       { id: "ag-tony", nome: "Tony", padrao: true, ativo: true },
@@ -31,7 +31,7 @@ export const CONEXOES_DE_MENTIRA: ConexaoDisponivel[] = [
       { id: "ag-parado", nome: "Clínicas (pausado)", padrao: false, ativo: false },
     ],
   },
-  { id: "chip", nome: "OBS Prospecção", numero: "(33) 90000-0002", conectado: false, agentes: [{ id: "ag-chip", nome: "Agente padrão", padrao: true, ativo: true }] },
+  { id: "chip", nome: "OBS Prospecção", numero: null, conectado: false, agentes: [{ id: "ag-chip", nome: "Agente padrão", padrao: true, ativo: true }] },
 ];
 
 /** Um sorteio repetível (mulberry32): o preview mostra sempre a mesma coisa. */
