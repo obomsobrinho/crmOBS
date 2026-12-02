@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+import { atualizacaoDoEvento, cobrancasEmAtraso, decisaoDoEvento, type ContaNoEvento } from "./billing";
+
+// B4 do relatório de cobrança no sandbox (docs/relatorio-cobranca-sandbox-2026-12-02.md):
+// um evento de cobrança antiga não reativa conta cancelada nem tira do atraso quem deve
+// outra cobrança. A decisão é pura (`decisaoDoEvento`); o webhook só lê e grava.
+
+const AGORA = new Date("2026-12-02T21:00:00.000Z");
+const SUB = "sub_atual";
+
+function conta(status: string, extra: Partial<ContaNoEvento> = {}): ContaNoEvento {
+  return { vitalicio: false, subscription_status: status, billing_subscription_id: SUB, ...extra };
+}
+
+describe("decisaoDoEvento: só a assinatura atual muda a conta", () => {
+  it("conta cancelada (sem assinatura) + RECEIVED antigo: registra e não reativa", () => {
+    const d = decisaoDoEvento(
+      "PAYMENT_RECEIVED",
+      AGORA,
+      conta("canceled", { billing_subscription_id: null }),
+      { id: "pay_dez", subscription: "sub_cancelada" },
+      [],
+    );
+    expect(d.update).toBeNull();
+    expect(d.motivo).toBe("ignorado: conta sem assinatura (evento da assinatura sub_cancelada)");
+  });
+
+  it("assinatura trocada: evento da antiga não muda a conta, em nenhum sentido", () => {
+    for (const evento of ["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_OVERDUE", "PAYMENT_REFUNDED"]) {
+      const d = decisaoDoEvento(evento, AGORA, conta("active"), { id: "pay_x", subscription: "sub_antiga" }, []);
+      expect(d.update).toBeNull();
+      expect(d.motivo).toBe(`ignorado: evento de outra assinatura (sub_antiga, a atual e ${SUB})`);
+    }
+  });
+
+  it("evento sem assinatura (cobrança avulsa) não muda a conta", () => {
+    const d = decisaoDoEvento("PAYMENT_CONFIRMED", AGORA, conta("trialing"), { id: "pay_x", subscription: null }, []);
+    expect(d.update).toBeNull();
+    expect(d.motivo).toContain("ignorado: evento de outra assinatura");
+  });
+
+  it("caminho normal (mesma assinatura): o efeito é o mapa de sempre", () => {
+    for (const evento of ["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_OVERDUE", "PAYMENT_REFUNDED"]) {
+      for (const status of ["trialing", "active", "past_due"]) {
+        const d = decisaoDoEvento(evento, AGORA, conta(status), { id: "pay_1", subscription: SUB }, []);
+        expect(d).toEqual({ update: atualizacaoDoEvento(evento, AGORA), motivo: null });
+      }
+    }
+  });
+
+  it("evento que não muda estado (DELETED, desconhecido) segue sem escrita e sem motivo", () => {
+    for (const evento of ["PAYMENT_DELETED", "OUTRO"]) {
+      for (const sub of [SUB, "sub_antiga"]) {
+        expect(decisaoDoEvento(evento, AGORA, conta("active"), { id: "pay_1", subscription: sub }, [])).toEqual({
+          update: null,
+          motivo: null,
+        });
+      }
+    }
+  });
+
+  it("vitalício: nunca reescrito, com o mesmo motivo de antes, qualquer evento", () => {
+    for (const evento of ["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_OVERDUE", "PAYMENT_REFUNDED", "PAYMENT_DELETED"]) {
+      const d = decisaoDoEvento(
+        evento,
+        AGORA,
+        conta("trialing", { vitalicio: true, billing_subscription_id: null }),
+        { id: "pay_x", subscription: "sub_simulado" },
+        [],
+      );
+      expect(d).toEqual({ update: null, motivo: "ignorado: cliente vitalicio" });
+    }
+  });
+});
+
+describe("decisaoDoEvento: conta em atraso só sai do atraso pela cobrança em atraso", () => {
+  it("RECEIVED tardio de dezembro com janeiro em atraso: continua em atraso", () => {
+    const d = decisaoDoEvento("PAYMENT_RECEIVED", AGORA, conta("past_due"), { id: "pay_dez", subscription: SUB }, ["pay_jan"]);
+    expect(d.update).toBeNull();
+    expect(d.motivo).toBe("ignorado: a cobranca em atraso e outra (pay_jan)");
+  });
+
+  it("pagar a cobrança em atraso libera", () => {
+    const d = decisaoDoEvento("PAYMENT_CONFIRMED", AGORA, conta("past_due"), { id: "pay_jan", subscription: SUB }, ["pay_jan"]);
+    expect(d).toEqual({ update: atualizacaoDoEvento("PAYMENT_CONFIRMED", AGORA), motivo: null });
+  });
+
+  it("duas em atraso: pagar uma não libera, pagar a última libera", () => {
+    const uma = decisaoDoEvento("PAYMENT_RECEIVED", AGORA, conta("past_due"), { id: "pay_jan", subscription: SUB }, ["pay_jan", "pay_fev"]);
+    expect(uma.update).toBeNull();
+    expect(uma.motivo).toBe("ignorado: ainda ha cobranca em atraso (pay_fev)");
+    const ultima = decisaoDoEvento("PAYMENT_RECEIVED", AGORA, conta("past_due"), { id: "pay_fev", subscription: SUB }, ["pay_fev"]);
+    expect(ultima.update?.subscription_status).toBe("active");
+  });
+
+  it("sem histórico de atraso (ex.: atraso por estorno): o pagamento libera como antes", () => {
+    const d = decisaoDoEvento("PAYMENT_RECEIVED", AGORA, conta("past_due"), { id: "pay_mar", subscription: SUB }, []);
+    expect(d.update?.subscription_status).toBe("active");
+  });
+
+  it("um novo atraso continua entrando, mesmo com outra cobrança em atraso", () => {
+    const d = decisaoDoEvento("PAYMENT_OVERDUE", AGORA, conta("past_due"), { id: "pay_fev", subscription: SUB }, ["pay_jan"]);
+    expect(d).toEqual({ update: atualizacaoDoEvento("PAYMENT_OVERDUE", AGORA), motivo: null });
+  });
+
+  it("a trava de atraso só vale em past_due", () => {
+    const d = decisaoDoEvento("PAYMENT_RECEIVED", AGORA, conta("active"), { id: "pay_dez", subscription: SUB }, ["pay_jan"]);
+    expect(d.update?.subscription_status).toBe("active");
+  });
+});
+
+describe("cobrancasEmAtraso: o atraso sai do histórico de billing_events", () => {
+  it("entra pelo OVERDUE aplicado, sai pelo pagamento ou pela remoção", () => {
+    expect(
+      cobrancasEmAtraso([
+        { event: "PAYMENT_CONFIRMED", cobranca: "pay_dez", aplicado: true },
+        { event: "PAYMENT_OVERDUE", cobranca: "pay_jan", aplicado: true },
+        { event: "PAYMENT_OVERDUE", cobranca: "pay_fev", aplicado: true },
+        { event: "PAYMENT_OVERDUE", cobranca: "pay_fev", aplicado: true },
+        { event: "PAYMENT_DELETED", cobranca: "pay_mar", aplicado: true },
+      ]),
+    ).toEqual(["pay_jan", "pay_fev"]);
+    expect(
+      cobrancasEmAtraso([
+        { event: "PAYMENT_OVERDUE", cobranca: "pay_jan", aplicado: true },
+        { event: "PAYMENT_RECEIVED", cobranca: "pay_jan", aplicado: true },
+        { event: "PAYMENT_OVERDUE", cobranca: "pay_fev", aplicado: true },
+        { event: "PAYMENT_DELETED", cobranca: "pay_fev", aplicado: true },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("pagamento ignorado (porque ainda havia outra em atraso) também tira a cobrança da lista", () => {
+    expect(
+      cobrancasEmAtraso([
+        { event: "PAYMENT_OVERDUE", cobranca: "pay_jan", aplicado: true },
+        { event: "PAYMENT_OVERDUE", cobranca: "pay_fev", aplicado: true },
+        { event: "PAYMENT_RECEIVED", cobranca: "pay_jan", aplicado: false },
+      ]),
+    ).toEqual(["pay_fev"]);
+  });
+
+  it("OVERDUE que não foi aplicado (ignorado ou com erro) não conta; linha sem cobrança é pulada", () => {
+    expect(
+      cobrancasEmAtraso([
+        { event: "PAYMENT_OVERDUE", cobranca: "pay_jan", aplicado: false },
+        { event: "PAYMENT_OVERDUE", cobranca: null, aplicado: true },
+        { event: "PAYMENT_REFUNDED", cobranca: "pay_dez", aplicado: true },
+      ]),
+    ).toEqual([]);
+  });
+});

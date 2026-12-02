@@ -510,3 +510,103 @@ export function atualizacaoDoEvento(evento: string, agora: Date): AtualizacaoDoE
       return null;
   }
 }
+
+/** A conta como o webhook a encontrou (as colunas que a decisão lê). */
+export interface ContaNoEvento {
+  /** `clients.vitalicio_desde` preenchido. */
+  vitalicio: boolean;
+  subscription_status: string;
+  /** `clients.billing_subscription_id` ATUAL (nulo depois de cancelar). */
+  billing_subscription_id: string | null;
+}
+
+/** De qual cobrança o evento fala (`payment.id` e `payment.subscription`). */
+export interface CobrancaDoEvento {
+  id: string | null;
+  subscription: string | null;
+}
+
+/** Uma linha do histórico de `billing_events` da assinatura, da mais antiga para a mais nova. */
+export interface EventoDoHistorico {
+  event: string;
+  /** `payload.payment.id`. */
+  cobranca: string | null;
+  /** `billing_events.error` nulo: o evento foi aplicado. */
+  aplicado: boolean;
+}
+
+/**
+ * As cobranças da assinatura que estão em atraso e ainda não foram pagas, tiradas do
+ * histórico de `billing_events` (sem chamar o Asaas). Entra quem teve `PAYMENT_OVERDUE`
+ * aplicado; sai quem depois teve `PAYMENT_CONFIRMED`, `PAYMENT_RECEIVED` ou
+ * `PAYMENT_DELETED`, aplicado ou não (o dinheiro entrou, ou a cobrança sumiu, mesmo
+ * que o estado não tenha mudado por causa daquele evento).
+ */
+export function cobrancasEmAtraso(historico: readonly EventoDoHistorico[]): string[] {
+  const abertas: string[] = [];
+  for (const e of historico) {
+    if (!e.cobranca) continue;
+    if (e.event === "PAYMENT_OVERDUE") {
+      if (e.aplicado && !abertas.includes(e.cobranca)) abertas.push(e.cobranca);
+    } else if (e.event === "PAYMENT_CONFIRMED" || e.event === "PAYMENT_RECEIVED" || e.event === "PAYMENT_DELETED") {
+      const i = abertas.indexOf(e.cobranca);
+      if (i >= 0) abertas.splice(i, 1);
+    }
+  }
+  return abertas;
+}
+
+/** O que o webhook faz com um evento: a escrita (ou nada) e o motivo gravado em `billing_events.error`. */
+export interface DecisaoDoEvento {
+  update: AtualizacaoDoEvento | null;
+  /** Por que o evento foi ignorado. `null` = aplicado, ou nada a aplicar. */
+  motivo: string | null;
+}
+
+/**
+ * Decide se um evento do Asaas muda a conta (B4 do relatório de 02/12/2026: um
+ * `PAYMENT_RECEIVED` de dezembro, que o cartão manda uns 32 dias depois, reativou uma
+ * conta CANCELADA). O efeito do evento continua em `atualizacaoDoEvento`; aqui ficam
+ * as travas de QUAL cobrança o evento fala, sem chamar o Asaas:
+ *
+ * 1. Vitalício nunca é reescrito (`ignorado: cliente vitalicio`, como antes).
+ * 2. O evento só vale para a assinatura ATUAL da conta: conta sem assinatura
+ *    (cancelada) ou evento de outra assinatura fica registrado e não muda nada.
+ * 3. Conta em atraso só sai do atraso pelo pagamento da cobrança em atraso
+ *    (`emAtraso`, de `cobrancasEmAtraso`), e só quando não sobra outra em atraso.
+ *    Sem histórico de atraso (lista vazia, por exemplo atraso por estorno), vale o
+ *    comportamento de antes: o pagamento libera.
+ */
+export function decisaoDoEvento(
+  evento: string,
+  agora: Date,
+  conta: ContaNoEvento,
+  cobranca: CobrancaDoEvento,
+  emAtraso: readonly string[],
+): DecisaoDoEvento {
+  if (conta.vitalicio) return { update: null, motivo: "ignorado: cliente vitalicio" };
+  const update = atualizacaoDoEvento(evento, agora);
+  if (!update) return { update: null, motivo: null };
+
+  if (!conta.billing_subscription_id) {
+    return { update: null, motivo: `ignorado: conta sem assinatura (evento da assinatura ${cobranca.subscription ?? "nenhuma"})` };
+  }
+  if (cobranca.subscription !== conta.billing_subscription_id) {
+    return {
+      update: null,
+      motivo: `ignorado: evento de outra assinatura (${cobranca.subscription ?? "nenhuma"}, a atual e ${conta.billing_subscription_id})`,
+    };
+  }
+
+  if (update.subscription_status === "active" && conta.subscription_status === "past_due" && emAtraso.length > 0) {
+    if (!cobranca.id || !emAtraso.includes(cobranca.id)) {
+      return { update: null, motivo: `ignorado: a cobranca em atraso e outra (${emAtraso.join(", ")})` };
+    }
+    const resto = emAtraso.filter((id) => id !== cobranca.id);
+    if (resto.length > 0) {
+      return { update: null, motivo: `ignorado: ainda ha cobranca em atraso (${resto.join(", ")})` };
+    }
+  }
+
+  return { update, motivo: null };
+}

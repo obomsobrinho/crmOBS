@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import { atualizacaoDoEvento } from "@/lib/billing";
+import { cobrancasEmAtraso, decisaoDoEvento, type EventoDoHistorico } from "@/lib/billing";
 import { segredoConfere } from "@/lib/segredo";
 import type { Json } from "@/lib/database.types";
 import { esquemaDoEventoAsaas } from "@/lib/asaas-esquema";
@@ -34,6 +34,52 @@ interface EventoAsaas {
   id?: string;
   event?: string;
   payment?: PagamentoAsaas;
+}
+
+/** As colunas que as três buscas do tenant trazem: o vitalício e o que a decisão do evento lê. */
+const COLUNAS_DO_TENANT = "id, vitalicio_desde, subscription_status, billing_subscription_id";
+
+interface TenantDoEvento {
+  id: string;
+  vitalicio_desde: string | null;
+  subscription_status: string;
+  billing_subscription_id: string | null;
+}
+
+/** Os eventos que dizem se uma cobrança entrou ou saiu do atraso (`cobrancasEmAtraso`). */
+const EVENTOS_DO_ATRASO = ["PAYMENT_OVERDUE", "PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_DELETED"];
+
+/**
+ * As cobranças em atraso da assinatura atual, pelo histórico de `billing_events` do
+ * tenant (sem o evento que está sendo processado). Leitura que falha devolve lista
+ * vazia, ou seja, o comportamento de antes (o pagamento libera): perder o evento
+ * seria pior, porque o reenvio do Asaas bate no UNIQUE e não reprocessa.
+ */
+async function historicoDoAtraso(
+  svc: ReturnType<typeof createServiceClient>,
+  clientId: string,
+  assinatura: string,
+  eventoAtual: number | null,
+): Promise<string[]> {
+  let q = svc
+    .from("billing_events")
+    .select("id, event, error, cobranca:payload->payment->>id")
+    .eq("client_id", clientId)
+    .eq("payload->payment->>subscription", assinatura)
+    .in("event", EVENTOS_DO_ATRASO);
+  if (eventoAtual !== null) q = q.lt("id", eventoAtual);
+  // eslint-disable-next-line no-restricted-syntax -- não é lista de tela: é o histórico de UMA assinatura (uns 3 eventos por mês), dobrado em ordem por `cobrancasEmAtraso`; o teto só protege de um histórico anômalo
+  const { data, error } = await q.order("id", { ascending: true }).limit(500);
+  if (error) {
+    console.error("falha ao ler o histórico de atraso da cobrança:", error.message);
+    return [];
+  }
+  const historico: EventoDoHistorico[] = (data ?? []).map((l) => ({
+    event: l.event,
+    cobranca: typeof l.cobranca === "string" ? l.cobranca : null,
+    aplicado: l.error === null,
+  }));
+  return cobrancasEmAtraso(historico);
 }
 
 export async function POST(req: NextRequest) {
@@ -71,12 +117,14 @@ export async function POST(req: NextRequest) {
   // Acha o tenant: pela assinatura, pelo cliente do gateway, ou pelo
   // externalReference (que guarda o clients.id na criação). Três caminhos
   // porque perder um pagamento por causa de um id é pior que uma query a mais.
-  // Cada busca já traz `vitalicio_desde`: a conta vitalícia nunca é reescrita.
-  let tenant: { id: string; vitalicio_desde: string | null } | null = null;
+  // Cada busca já traz o que a decisão lê (`COLUNAS_DO_TENANT`): o vitalício
+  // (nunca reescrito), o estado e a assinatura ATUAL (evento de assinatura
+  // antiga não muda nada).
+  let tenant: TenantDoEvento | null = null;
   if (pagamento.subscription) {
     const { data } = await svc
       .from("clients")
-      .select("id, vitalicio_desde")
+      .select(COLUNAS_DO_TENANT)
       .eq("billing_subscription_id", pagamento.subscription)
       .maybeSingle();
     tenant = data;
@@ -84,7 +132,7 @@ export async function POST(req: NextRequest) {
   if (!tenant && pagamento.customer) {
     const { data } = await svc
       .from("clients")
-      .select("id, vitalicio_desde")
+      .select(COLUNAS_DO_TENANT)
       .eq("billing_customer_id", pagamento.customer)
       .maybeSingle();
     tenant = data;
@@ -92,7 +140,7 @@ export async function POST(req: NextRequest) {
   if (!tenant && pagamento.externalReference) {
     const { data } = await svc
       .from("clients")
-      .select("id, vitalicio_desde")
+      .select(COLUNAS_DO_TENANT)
       .eq("id", pagamento.externalReference)
       .maybeSingle();
     tenant = data;
@@ -129,17 +177,34 @@ export async function POST(req: NextRequest) {
 
   const agora = new Date();
 
-  // CONTA VITALÍCIA NUNCA É REESCRITA PELO GATEWAY (central do dono, entrega 2):
-  // o evento fica registrado e nada muda. O gatilho `clients_guarda_da_conta`
-  // recusa a escrita no banco também, se algum outro caminho tentar.
-  let erro: string | null = null;
-  const update = atualizacaoDoEvento(evento, agora);
-  if (tenant?.vitalicio_desde) {
-    erro = "ignorado: cliente vitalicio";
-  } else if (update) {
+  // A DECISÃO é pura (`decisaoDoEvento`, lib/billing.ts). CONTA VITALÍCIA NUNCA
+  // É REESCRITA PELO GATEWAY (o gatilho `clients_guarda_da_conta` recusa a
+  // escrita no banco também). Evento de outra assinatura, ou de conta sem
+  // assinatura (cancelada), só fica registrado (B4, 02/12/2026: o RECEIVED
+  // tardio de dezembro reativou uma conta cancelada). Conta em atraso só sai do
+  // atraso pela cobrança que está em atraso, que sai do NOSSO histórico de
+  // eventos (sem chamar o Asaas), lido só quando a conta está em atraso.
+  const conta = {
+    vitalicio: !!tenant?.vitalicio_desde,
+    subscription_status: tenant?.subscription_status ?? "",
+    billing_subscription_id: tenant?.billing_subscription_id ?? null,
+  };
+  const emAtraso =
+    !conta.vitalicio && conta.subscription_status === "past_due" && conta.billing_subscription_id
+      ? await historicoDoAtraso(svc, clientId, conta.billing_subscription_id, registrado?.id ?? null)
+      : [];
+  const decisao = decisaoDoEvento(
+    evento,
+    agora,
+    conta,
+    { id: pagamento.id ?? null, subscription: pagamento.subscription ?? null },
+    emAtraso,
+  );
+  let erro: string | null = decisao.motivo;
+  if (decisao.update) {
     const { error: upErr, data: linhas } = await svc
       .from("clients")
-      .update({ ...update, billing_updated_at: agora.toISOString() })
+      .update({ ...decisao.update, billing_updated_at: agora.toISOString() })
       .eq("id", clientId)
       .select("id");
     if (upErr || !linhas?.length) {

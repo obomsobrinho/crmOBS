@@ -198,10 +198,16 @@ test.describe("Webhook do Asaas nunca rebaixa um vitalício (atualizacaoDoEvento
 
   test("o webhook usa a regra pura e confere o vitalício antes de gravar", () => {
     const fonte = fs.readFileSync(path.join(process.cwd(), "app/api/billing/webhook/route.ts"), "utf8");
-    expect(fonte).toContain("atualizacaoDoEvento(evento, agora)");
+    // A decisão (vitalício, assinatura atual, cobrança em atraso) é pura, em
+    // `decisaoDoEvento` (lib/billing.ts, testada em lib/billing.test.ts); o mapa
+    // continua em `atualizacaoDoEvento`, chamado só por ela.
+    expect(fonte).toContain("decisaoDoEvento(");
+    expect(fonte).toContain("vitalicio: !!tenant?.vitalicio_desde");
+    expect(fonte).toMatch(/if \(decisao\.update\) \{/);
     // As três buscas do tenant já trazem a marca (nenhuma leitura a mais).
-    expect(fonte.split('.select("id, vitalicio_desde")').length - 1).toBe(3);
-    expect(fonte).toMatch(/if \(tenant\?\.vitalicio_desde\) \{\s+erro = "ignorado: cliente vitalicio";\s+\} else if \(update\)/);
+    expect(fonte).toMatch(/const COLUNAS_DO_TENANT = "id, vitalicio_desde, [^"]*";/);
+    expect(fonte.split(".select(COLUNAS_DO_TENANT)").length - 1).toBe(3);
+    expect(fonte).not.toContain("atualizacaoDoEvento");
     expect(fonte).not.toMatch(/case "PAYMENT_/);
   });
 });
