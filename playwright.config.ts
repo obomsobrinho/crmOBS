@@ -72,7 +72,11 @@ export default defineConfig({
     // autenticados reusam.
     // Desde 26/09/2026 também SEMEIA a conversa de teste no tenant de teste
     // (`semente.setup.ts`, ver `e2e/semente.ts`), com autorização do dono.
-    { name: "setup", testMatch: /(auth|semente)\.setup\.ts/ },
+    // `teardown` (02/12/2026, dono): quando tudo que depende de `setup` termina (as
+    // suítes que gravam em produção), `reindex` mede o inchaço dos índices e
+    // reindexa fora do horário de atendimento (`e2e/reindex.teardown.ts`).
+    { name: "setup", testMatch: /(auth|semente)\.setup\.ts/, teardown: "reindex" },
+    { name: "reindex", testMatch: /reindex\.teardown\.ts/ },
     {
       name: "sem-login",
       testMatch: /.*\.design\.spec\.ts/,
