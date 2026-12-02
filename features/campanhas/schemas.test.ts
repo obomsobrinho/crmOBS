@@ -47,6 +47,11 @@ describe("consultas", () => {
     expect(consultaDaPrevia.safeParse({ campos: "a b" }).success).toBe(false);
     expect(motivo(consultaDaPrevia.safeParse({ origem: "x" }))).toBe("recorte inválido");
   });
+  it("prévia: \"Incluir quem já participou\" chega ao filtro (02/12/2026)", () => {
+    expect(consultaDaPrevia.parse({}).filtro.incluirJaContatados).toBe(false);
+    expect(consultaDaPrevia.parse({ contatados: "1" }).filtro.incluirJaContatados).toBe(true);
+    expect(consultaDaPrevia.parse({ contatados: "0" }).filtro.incluirJaContatados).toBe(false);
+  });
 });
 
 describe("corpos", () => {

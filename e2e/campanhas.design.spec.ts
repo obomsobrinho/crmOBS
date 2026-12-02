@@ -223,6 +223,33 @@ test.describe("Campanhas no preview", () => {
     await expect(page.locator('[data-campo="assistente-busca"]')).not.toContainText("·");
   });
 
+  test("importar no assistente sobe a contagem de Buscas da aba Leads (bug de 01/12/2026)", async ({ page }) => {
+    const abas = page.getByRole("tablist", { name: "Seções" });
+    const nBuscas = async () => Number((await page.locator('[data-slot="leads-ver-buscas"] span').innerText()).replace(/\D/g, ""));
+    await page.goto("/design/campanhas?tela=leads");
+    await expect(page.locator('[data-slot="busca-linha"]').first()).toBeVisible();
+    const antes = await nBuscas();
+    await expect(async () => {
+      await abas.getByRole("tab", { name: /Campanhas/ }).click();
+      await expect(page.locator('[data-slot="campanhas-nova"]')).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await page.locator('[data-slot="campanhas-nova"]').click();
+    await page.getByRole("textbox", { name: "Nome da campanha" }).fill("Contagem depois da planilha");
+    await page.locator('[data-slot="assistente-continuar"]').click();
+    await page.locator('[data-slot="assistente-aba-planilha"]').click();
+    await page.locator('[data-slot="planilha-arquivo"]').setInputFiles({
+      name: "contagem.xlsx",
+      mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      buffer: Buffer.from("x"),
+    });
+    await page.locator('[data-slot="planilha-importar"]').click();
+    await expect(page.locator('[data-campo="assistente-busca"]')).toContainText("contagem");
+    // Sai pelo caminho que não relê nada ("Nova busca" do assistente leva à aba Leads).
+    await page.locator('[data-slot="assistente-nova-busca"]').click();
+    await expect(page.locator('[data-slot="leads-ver-buscas"]')).toBeVisible();
+    await expect.poll(nBuscas).toBe(antes + 1);
+  });
+
   test("Leads: Importar planilha ao lado da Nova busca usa a mesma importação e abre a lista nova", async ({ page }) => {
     await page.goto("/design/campanhas?tela=leads");
     await expect(page.locator('[data-slot="leads-nova-busca"]')).toBeVisible();
@@ -268,6 +295,33 @@ test.describe("Campanhas, ajustes de 04/11/2026 (preview)", () => {
     await expect(page.locator('[data-slot="campanhas-lista"]')).toBeVisible();
     const abas = await page.getByRole("tablist", { name: "Seções" }).getByRole("tab").allInnerTexts();
     expect(abas.map((t) => t.split(/\s/)[0])).toEqual(["Campanhas", "Leads"]);
+  });
+
+  test("as tabelas não dividem o cache: Campanhas, Leads e de volta, nos dois sentidos (bug de 01/12/2026)", async ({ page }) => {
+    const abas = page.getByRole("tablist", { name: "Seções" });
+    const buscasTemNome = async () => {
+      await expect(page.locator('[data-slot="busca-linha"]').first()).toBeVisible();
+      for (const t of await page.locator('[data-slot="busca-linha"]').allInnerTexts()) expect(t.trim().length).toBeGreaterThan(0);
+    };
+    // Campanhas primeiro: a aba Leads mostra buscas, nunca as campanhas na tabela.
+    await page.goto("/design/campanhas");
+    await expect(page.locator('[data-slot="campanhas-lista"] li').first()).toBeVisible();
+    await expect(async () => {
+      await abas.getByRole("tab", { name: /Leads/ }).click();
+      await expect(page.locator('[data-slot="busca-linha"]').first()).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await buscasTemNome();
+    await abas.getByRole("tab", { name: /Campanhas/ }).click();
+    await expect(page.locator('[data-slot="campanhas-lista"] li').first()).toBeVisible();
+    await expect(page.getByText("Esta tela não abriu")).toHaveCount(0);
+    // Leads primeiro: Campanhas abre sem cair na tela de erro.
+    await page.goto("/design/campanhas?tela=leads");
+    await buscasTemNome();
+    await expect(async () => {
+      await abas.getByRole("tab", { name: /Campanhas/ }).click();
+      await expect(page.locator('[data-slot="campanhas-lista"] li').first()).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await expect(page.getByText("Esta tela não abriu")).toHaveCount(0);
   });
 
   test("apagar campanha: rodando pede para pausar; parada some da lista depois de confirmar", async ({ page }) => {

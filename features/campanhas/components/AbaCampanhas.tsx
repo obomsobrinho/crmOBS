@@ -170,7 +170,7 @@ function AbaCampanhas({
   const busca = useDebounce(q.trim(), 300);
   const [situacao, setSituacao] = useState<SituacaoDaCampanha | null>(null);
   const ler = useCallback((pagina: number) => fonte.campanhas({ texto: busca, situacao, pagina }), [fonte, busca, situacao]);
-  const tabela = usePaginaDaFonte(`${busca}|${situacao ?? ""}`, ler, versao, inicial);
+  const tabela = usePaginaDaFonte("campanhas", `${busca}|${situacao ?? ""}`, ler, versao, inicial);
   const [apagando, setApagando] = useState<CampanhaDaTabela | null>(null);
   const contagens = totais?.campanhas;
   const todas = somaDe(contagens);

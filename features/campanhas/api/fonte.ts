@@ -154,6 +154,7 @@ export function fonteDasRotas(): FonteDeCampanhas {
           bons: f.soMarcadosComoBons ? 1 : null,
           sem_site: f.soSemSiteProprio ? 1 : null,
           origem: f.quemNaoRespondeuDe,
+          contatados: f.incluirJaContatados ? 1 : null,
           campos: usados && usados.length > 0 ? usados.join(",") : null,
         })}`,
       ),

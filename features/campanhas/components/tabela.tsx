@@ -86,8 +86,14 @@ export function useLeitura<T>(chave: string, ler: () => Promise<T>, inicial: T |
  * (`chave`) volta para a página 1; uma `versao` nova (depois de uma escrita) relê a
  * MESMA página; uma página que ficou além do fim (um filtro que encolheu a lista)
  * volta para a última.
+ *
+ * `tabela` entra na chave: sem ela, Campanhas e Buscas sem filtro caíam na MESMA entrada
+ * do cache (`||1|0`) e uma aba mostrava as linhas da outra (bug de 01/12/2026).
  */
+export type TabelaDaFonte = "campanhas" | "buscas" | "leads" | "leads-da-campanha";
+
 export function usePaginaDaFonte<T>(
+  tabela: TabelaDaFonte,
   chave: string,
   ler: (pagina: number) => Promise<Pagina<T>>,
   versao = 0,
@@ -102,7 +108,7 @@ export function usePaginaDaFonte<T>(
   }
   // O que o servidor leu vale SÓ para a chave que ele leu (o recorte padrão, página 1).
   // Com o cache, passar para outra chave faria a página 2 nascer com os dados da 1.
-  const chaveDaPagina = `${chave}|${pagina}|${versao}`;
+  const chaveDaPagina = `${tabela}|${chave}|${pagina}|${versao}`;
   const [chaveDoServidor] = useState(chaveDaPagina);
   const lida = useLeitura(chaveDaPagina, () => ler(pagina), chaveDaPagina === chaveDoServidor ? inicial : null);
   const total = lida.dados?.total ?? 0;

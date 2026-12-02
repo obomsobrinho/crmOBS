@@ -191,6 +191,7 @@ function Assistente({
   aoSair,
   aoIniciar,
   irParaLeads,
+  aoImportarLista,
 }: {
   campanha: CampanhaEditavel;
   fonte: FonteDeCampanhas;
@@ -206,6 +207,8 @@ function Assistente({
   aoSair: () => void;
   aoIniciar: () => void;
   irParaLeads: () => void;
+  /** Uma planilha importada aqui criou uma lista: a contagem da aba Leads lê de novo. */
+  aoImportarLista: () => void;
 }) {
   const passo = campanha.passo;
   const [aberta, setAberta] = useState<string | null>(passo === 1 ? "nome" : passo === 2 ? "lista" : passo === 3 ? "v0" : null);
@@ -449,6 +452,7 @@ function Assistente({
                           fonte={fonte}
                           aoImportar={(buscaId) => {
                             setListas((n) => n + 1);
+                            aoImportarLista();
                             setOrigemDosContatos("lista");
                             aoMudar({ filtro: { ...campanha.filtro, buscaId } });
                           }}

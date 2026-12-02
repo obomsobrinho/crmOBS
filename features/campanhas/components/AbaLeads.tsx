@@ -356,7 +356,7 @@ function TabelaDeBuscas({
   const busca = useDebounce(q.trim(), 300);
   const [situacao, setSituacao] = useState<SituacaoDaBusca | null>(null);
   const ler = useCallback((pagina: number) => fonte.buscas({ texto: busca, situacao, pagina }), [fonte, busca, situacao]);
-  const tabela = usePaginaDaFonte(`${busca}|${situacao ?? ""}`, ler, versao, inicial);
+  const tabela = usePaginaDaFonte("buscas", `${busca}|${situacao ?? ""}`, ler, versao, inicial);
   const { itens, recarregar } = tabela;
   const buscando = itens.filter((b) => b.situacao === "buscando").map((b) => b.id);
   const chaveBuscando = buscando.join(",");
@@ -647,7 +647,7 @@ function TabelaDeLeads({
   );
   const ler = useCallback((pagina: number) => fonte.leads({ ...recorte, pagina }), [fonte, recorte]);
   const linkDaExportacao = fonte.linkDaExportacao(recorte);
-  const tabela = usePaginaDaFonte(JSON.stringify(recorte), ler, versao);
+  const tabela = usePaginaDaFonte("leads", JSON.stringify(recorte), ler, versao);
   const { mudarItem, setPagina } = tabela;
   // Um pino clicado leva a tabela até a página do lead, no recorte que está na tela.
   useEffect(() => {

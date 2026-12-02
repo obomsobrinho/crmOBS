@@ -281,6 +281,7 @@ export default function CentralDeCampanhas({
             aoMudar={mudarRascunho}
             aoSair={sairDoAssistente}
             aoIniciar={iniciar}
+            aoImportarLista={mudou}
             irParaLeads={() => {
               void salvarAgora();
               setRascunhoEsperando(emEdicao);
