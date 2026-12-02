@@ -3,7 +3,7 @@
 import { useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { fonteDasRotas } from "@/features/campanhas/api/fonte";
-import { VARIANTES_SUGERIDAS } from "@/features/campanhas/regras";
+import { SEQUENCIA_SUGERIDA } from "@/features/campanhas/regras";
 import CentralDeCampanhas from "./CentralDeCampanhas";
 import type { InicialDaCentral, Tela } from "./tipos";
 
@@ -37,7 +37,7 @@ export default function CampanhasAoVivo({
       telaInicial={abrirEmLeads ? TELA_DE_LEADS : TELA_DE_CAMPANHAS}
       agora={agora}
       fonte={fonte}
-      variantesSugeridas={VARIANTES_SUGERIDAS}
+      sequenciaSugerida={SEQUENCIA_SUGERIDA}
       inicial={inicial}
       abrirNovaBusca={abrirNovaBusca}
       rascunhoEsperandoId={rascunhoEsperandoId}

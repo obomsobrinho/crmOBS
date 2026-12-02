@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import {
+  datasDaCampanha,
   PESOS_PROVISORIOS,
   UFS,
   custoMinimoDaBuscaUsd,
@@ -1168,5 +1169,20 @@ test.describe("Rascunho com sequência", () => {
     expect(rascunhoDe("33333333-3333-4333-8333-333333333333", { ...corpo, partes: [texto(0, 6, "fora do teto")] })).toBeNull();
     expect(rascunhoDe("33333333-3333-4333-8333-333333333333", { ...corpo, agenteId: "nao-e-id" })).toBeNull();
     expect(linhaDaParteDe({ tipo: "imagem", variante: 2, ordem: 5, origem: "arquivo", arquivo_path: "c/x" })).toMatchObject({ tipo: "imagem", origem: "arquivo" });
+  });
+});
+
+test.describe("datas do Confirmar (02/12/2026)", () => {
+  test("dentro da janela começa já; depois das 18h e no domingo, no próximo dia de envio às 8h; o fim conta só dias de envio", () => {
+    const quarta10h = Date.parse("2026-12-02T10:00:00-03:00");
+    expect(datasDaCampanha(quarta10h, null, 5)).toEqual({ inicio: quarta10h, imediato: true, ultimoDia: "2026-12-02" });
+    const sexta20h = Date.parse("2026-12-04T20:00:00-03:00");
+    const d = datasDaCampanha(sexta20h, null, 25);
+    expect(d.imediato).toBe(false);
+    expect(d.inicio).toBe(Date.parse("2026-12-05T08:00:00-03:00"));
+    // 25 leads, 10 por dia: sábado, segunda (domingo não envia) e terça.
+    expect(d.ultimoDia).toBe("2026-12-08");
+    const agendada = Date.parse("2026-12-10T08:00:00-03:00");
+    expect(datasDaCampanha(quarta10h, agendada, 0)).toEqual({ inicio: agendada, imediato: false, ultimoDia: null });
   });
 });

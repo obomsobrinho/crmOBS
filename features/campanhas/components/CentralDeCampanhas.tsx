@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AreaRolavel, DISSOLVER_PADRAO } from "@/components/ui/dissolver-rolagem";
 import { numeroBR } from "@/lib/format";
+import { primeirosTextos, type LinhaDaParte } from "@/features/campanhas/sequencia";
 import AbaLeads from "./AbaLeads";
 import AbaCampanhas from "./AbaCampanhas";
 import dynamic from "next/dynamic";
@@ -34,7 +35,7 @@ export default function CentralDeCampanhas({
   telaInicial,
   agora,
   fonte,
-  variantesSugeridas,
+  sequenciaSugerida,
   inicial = null,
   abrirNovaBusca,
   rascunhoEsperandoId = null,
@@ -54,8 +55,8 @@ export default function CentralDeCampanhas({
    * página de verdade depois da Nova busca (`?rascunho=`): a faixa "esperando os contatos" reaparece.
    */
   rascunhoEsperandoId?: string | null;
-  /** O texto pré-preenchido de uma campanha nova (o dono edita). */
-  variantesSugeridas: string[];
+  /** A sequência pré-preenchida de uma campanha nova (o dono edita; `SEQUENCIA_SUGERIDA`). */
+  sequenciaSugerida: LinhaDaParte[];
 }) {
   const [tela, setTela] = useTelaNaUrl(telaInicial);
   // A tela com que a central ABRIU (a URL de um refresh, ou a que a página escolheu).
@@ -138,9 +139,9 @@ export default function CentralDeCampanhas({
           agendadaPara: null,
           conexaoId: conexaoPadrao?.id ?? null,
           filtro: { buscaId: "", soMarcadosComoBons: false, soSemSiteProprio: false, quemNaoRespondeuDe: null, incluirJaContatados: false },
-          variantes: [...variantesSugeridas],
+          variantes: primeirosTextos(sequenciaSugerida),
           agenteId: null,
-          partes: [],
+          partes: sequenciaSugerida.map((p) => ({ ...p })),
           criadaEm: agoraMs,
           salvaEm: agoraMs,
           passo: 1,
@@ -149,7 +150,7 @@ export default function CentralDeCampanhas({
         true,
       );
     },
-    [abrirRascunho, conexaoPadrao, variantesSugeridas],
+    [abrirRascunho, conexaoPadrao, sequenciaSugerida],
   );
 
   const editar = useCallback(
@@ -343,7 +344,11 @@ export default function CentralDeCampanhas({
                   novoRascunho({
                     nome: `${origem.nome}, segunda chance`,
                     conexaoId: origem.conexaoId,
+                    // A sequência inteira (toda variante e parte) e o agente, não só os primeiros
+                    // textos: a segunda chance de uma campanha com documento perdia o documento.
                     variantes: [...origem.variantes],
+                    partes: origem.partes.map((p) => ({ ...p })),
+                    agenteId: origem.agenteId,
                     filtro: { buscaId: "todas", soMarcadosComoBons: false, soSemSiteProprio: false, quemNaoRespondeuDe: origem.id, incluirJaContatados: false },
                     passo: 2,
                   })

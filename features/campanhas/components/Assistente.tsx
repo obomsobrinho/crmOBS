@@ -16,12 +16,13 @@ import { diaIsoSP, diaMesHoraSP, inicioDoDiaSP, somarDias } from "@/lib/fuso";
 import {
   JANELA,
   TETO_DIARIO,
+  datasDaCampanha,
   diasParaEnviar,
   nomeDaLista,
   problemasParaIniciar,
   temListaEscolhida,
 } from "@/features/campanhas/regras";
-import { camposDaSequencia, type LinhaDaParte } from "@/features/campanhas/sequencia";
+import { camposDaSequencia, primeirosTextos, type LinhaDaParte } from "@/features/campanhas/sequencia";
 import { useDebounce } from "@/lib/use-debounce";
 import { Aviso } from "@/components/ui/aviso";
 import ImportarPlanilha from "./ImportarPlanilha";
@@ -49,16 +50,6 @@ export function partesDoRascunho(c: { partes: LinhaDaParte[]; variantes: string[
   return c.variantes.map((texto, variante) => ({ tipo: "texto", texto, variante, ordem: 0 }));
 }
 
-/** O primeiro texto de cada variante (o que a ORIGEM e a lista de campanhas mostram). */
-function primeirosTextos(linhas: LinhaDaParte[]): string[] {
-  const variantes = [...new Set(linhas.map((l) => l.variante))].sort((a, b) => a - b);
-  return variantes.map(
-    (v) =>
-      linhas
-        .filter((l) => l.variante === v && l.tipo === "texto")
-        .sort((a, b) => a.ordem - b.ordem)[0]?.texto ?? "",
-  );
-}
 const PREVIA_VAZIA: PreviaDoFiltro = { total: 0, primeiros: [], origem: null, jaContatados: 0 };
 const HORA = 3_600_000;
 
@@ -237,8 +228,9 @@ function Assistente({
   const dias = diasParaEnviar(quantos);
   const exemplo = previa?.primeiros[0] ?? "Clínica Exemplo";
 
-  const inicio = campanha.agendadaPara ?? agora;
-  const ultimoDia = dias > 0 ? somarDias(diaIsoSP(inicio), dias - 1) : null;
+  // Início e fim pela regra do cron (`datasDaCampanha`): depois das 18h, o próximo dia de envio às 8h.
+  const datas = datasDaCampanha(agora, campanha.agendadaPara, quantos);
+  const ultimoDia = datas.ultimoDia;
   // A mesma regra do servidor ao iniciar (`problemasParaIniciar` com `problemasDaSequencia`).
   const camposDaLista = previa?.campos ?? null;
   const problemasDaMensagem = problemasParaIniciar({ ...campanha, partes, camposDaLista, agora }).filter((p) => p.startsWith("Variante") || p.startsWith("Falta a mensagem") || p.startsWith("No máximo"));
@@ -586,7 +578,7 @@ function Assistente({
                 fonte={fonte}
                 camposDaLista={camposDaLista ?? []}
                 exemplo={{ empresa: exemplo, campos: previa?.camposDoPrimeiro ?? {} }}
-                em={inicio}
+                em={datas.inicio}
               />
               {foraDaFila > 0 && (
                 <Aviso tom="warn" data-bloco="assistente-fora-da-fila">
@@ -604,7 +596,7 @@ function Assistente({
                 <Secao
                   id="r-inicio"
                   titulo="Início"
-                  resumo={campanha.agendadaPara ? diaMesHoraSP(campanha.agendadaPara) : "Hoje, assim que iniciar"}
+                  resumo={datas.imediato ? "Hoje, assim que iniciar" : diaMesHoraSP(datas.inicio)}
                   completa={completos[0]}
                   aberta={false}
                   alternar={() => irPara(1)}
@@ -633,6 +625,14 @@ function Assistente({
                   aberta={false}
                   alternar={() => irPara(3)}
                 />
+                {/* O primeiro texto de cada variante: uma variante esquecida aparece aqui (02/12/2026). */}
+                <li data-slot="confirmar-variantes" className="flex flex-col gap-1 px-5 pb-4 text-apoio text-ink-2">
+                  {primeirosTextos(partes).map((texto, i) => (
+                    <p key={i} className="truncate">
+                      <span className="font-semibold text-ink">Variante {String.fromCharCode(65 + i)}:</span> {texto || "sem texto"}
+                    </p>
+                  ))}
+                </li>
                 <Secao
                   id="r-envio"
                   titulo="Envio"

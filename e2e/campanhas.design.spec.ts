@@ -9,6 +9,13 @@ import { test, expect, type Page } from "@playwright/test";
 
 const ID = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
 
+/** Tira as partes da sequência sugerida até sobrar só a primeira (um texto). */
+async function ficarSoComAPrimeiraParte(page: Page) {
+  const partes = page.locator('[data-slot="editor-parte"]');
+  await expect(partes.first()).toBeVisible();
+  while ((await partes.count()) > 1) await partes.last().getByRole("button", { name: "Remover parte" }).click();
+}
+
 /** UF primeiro, depois a cidade DA LISTA, digitando no combobox. */
 async function escolherCidade(page: Page, uf: string, digitado: string, nome: string) {
   const dialogo = page.locator('[data-slot="nova-busca"]');
@@ -119,7 +126,8 @@ test.describe("Campanhas no preview", () => {
     await page.getByRole("option", { name: "Todas as listas" }).click();
     await expect(page.locator('[data-secao="quem"]')).toContainText(/\d+ leads?, \d+ dias?/);
     await page.locator('[data-slot="assistente-continuar"]').click();
-    // O editor da sequência (01/12/2026): a campanha nova traz as variantes sugeridas como uma parte de texto cada.
+    // A campanha nova traz a sequência sugerida (02/12/2026); aqui fica só o primeiro texto.
+    await ficarSoComAPrimeiraParte(page);
     const texto = page.getByRole("textbox", { name: "Texto da parte 1" });
     // Sem linha de saída automática (27/11/2026, docs/adr/2026-11-27-campaign-exit-line-removed.md).
     await expect(texto).toBeVisible();
@@ -165,6 +173,7 @@ test.describe("Campanhas no preview", () => {
     await page.locator('[data-campo="assistente-busca"]').click();
     await page.getByRole("option", { name: "Todas as listas" }).click();
     await page.locator('[data-slot="assistente-continuar"]').click();
+    await ficarSoComAPrimeiraParte(page);
     const adicionar = page.locator('[data-slot="editor-adicionar"]');
     await adicionar.getByRole("button", { name: "Documento" }).click();
     const partes = page.locator('[data-slot="editor-parte"]');
@@ -178,14 +187,16 @@ test.describe("Campanhas no preview", () => {
     await partes.nth(1).getByRole("button", { name: "Subir" }).click();
     await expect(partes.nth(0)).toHaveAttribute("data-tipo", "documento");
     await expect(page.locator('[data-slot="editor-previa"] p').nth(1)).toContainText("Documento");
-    // Cada variante tem a sua sequência: a B (sugerida) continua com o texto dela só.
-    await page.getByRole("button", { name: "Variante B", exact: true }).click();
+    // Cada variante tem a sua sequência: a B nasce como cópia da A e muda sozinha.
+    await page.locator('[data-slot="editor-nova-variante"]').click();
     await expect(page.getByRole("button", { name: "Variante B", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(partes).toHaveCount(2);
+    await partes.last().getByRole("button", { name: "Remover parte" }).click();
     await expect(partes).toHaveCount(1);
-    // Três variantes já: sem "+ Variante".
-    await expect(page.locator('[data-slot="editor-nova-variante"]')).toHaveCount(0);
+    await page.getByRole("button", { name: "Variante A", exact: true }).click();
+    await expect(partes).toHaveCount(2);
     // No máximo 6 partes por variante.
-    for (let i = 0; i < 5; i++) await adicionar.getByRole("button", { name: "Texto" }).click();
+    for (let i = 0; i < 4; i++) await adicionar.getByRole("button", { name: "Texto" }).click();
     await expect(partes).toHaveCount(6);
     await expect(adicionar).toHaveCount(0);
     await expect(page.getByText("No máximo 6 partes por variante")).toBeVisible();
@@ -757,5 +768,65 @@ test.describe("Campanhas: refresh nunca fica em Carregando (regressão de 30/10/
     }).toPass({ timeout: 20_000 });
     await expect(tabela.getByRole("button", { name: "Tentar de novo" })).toBeVisible();
     await expect(page.locator('[data-slot="buscas-rodape"]')).toHaveCount(0);
+  });
+});
+
+test.describe("Campanha nova e segunda chance (02/12/2026)", () => {
+  test("a campanha nova nasce com UMA variante no formato do chalé: 5 partes, o documento por lead da coluna pdf", async ({ page }) => {
+    await page.goto("/design/campanhas?tela=campanhas");
+    await page.locator('[data-slot="campanhas-nova"]').click();
+    await page.getByRole("textbox", { name: "Nome da campanha" }).fill("Chalés de Lajinha");
+    await page.locator('[data-slot="assistente-continuar"]').click();
+    await page.locator('[data-campo="assistente-busca"]').click();
+    await page.getByRole("option", { name: "Todas as listas" }).click();
+    await page.locator('[data-slot="assistente-continuar"]').click();
+    const partes = page.locator('[data-slot="editor-parte"]');
+    await expect(partes).toHaveCount(5);
+    expect(await partes.evaluateAll((ps) => ps.map((p) => p.getAttribute("data-tipo")))).toEqual(["texto", "texto", "texto", "documento", "texto"]);
+    await expect(page.getByRole("textbox", { name: "Texto da parte 1" })).toHaveValue("{saudacao}, tudo bem?");
+    await expect(page.getByRole("textbox", { name: "Texto da parte 2" })).toHaveValue(/\{destaque\}/);
+    await expect(page.getByRole("textbox", { name: "Texto da parte 3" })).toHaveValue("Está no PDF aqui embaixo 👇🏼");
+    await expect(page.getByRole("button", { name: "Variante A", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Variante B", exact: true })).toHaveCount(0);
+  });
+
+  test("segunda chance copia a sequência inteira e o agente, não só o primeiro texto", async ({ page }) => {
+    await page.goto("/design/campanhas?tela=campanhas");
+    await expect(async () => {
+      await page.getByText("Dentistas de Manhuaçu", { exact: true }).first().click();
+      await expect(page.locator('[data-slot="campanha-reenviar"]')).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await page.locator('[data-slot="campanha-reenviar"]').click();
+    // Abre no passo 2 (Contatos); o agente fica no passo 1.
+    await page.getByRole("button", { name: "Voltar", exact: true }).click();
+    await expect(page.getByRole("button", { name: /Quem atende as respostas/ })).toContainText("Sites para chalés");
+    await page.locator('[data-slot="assistente-continuar"]').click();
+    await page.locator('[data-slot="assistente-continuar"]').click();
+    const partes = page.locator('[data-slot="editor-parte"]');
+    await expect(partes).toHaveCount(5);
+    await expect(partes.nth(3)).toHaveAttribute("data-tipo", "documento");
+  });
+
+  test("Confirmar depois das 18h: começa no próximo dia de envio às 8h, e cada variante mostra o primeiro texto", async ({ page }) => {
+    // Sexta, 04/12/2026, 20h: o próximo dia de envio é sábado, 05/12, às 8h.
+    await page.goto(`/design/campanhas?tela=campanhas&agora=${encodeURIComponent("2026-12-04T20:00:00-03:00")}`);
+    await page.locator('[data-slot="campanhas-nova"]').click();
+    await page.getByRole("textbox", { name: "Nome da campanha" }).fill("Depois das 18h");
+    await page.locator('[data-slot="assistente-continuar"]').click();
+    await page.locator('[data-campo="assistente-busca"]').click();
+    await page.getByRole("option", { name: "Todas as listas" }).click();
+    await page.locator('[data-slot="assistente-continuar"]').click();
+    await ficarSoComAPrimeiraParte(page);
+    await page.getByRole("textbox", { name: "Texto da parte 1" }).fill("{saudacao}, {empresa}! Variante A.");
+    await page.locator('[data-slot="editor-nova-variante"]').click();
+    await page.getByRole("textbox", { name: "Texto da parte 1" }).fill("Oi, {empresa}. Variante B.");
+    await page.locator('[data-slot="assistente-continuar"]').click();
+    await expect(page.locator('[data-secao="r-inicio"]')).toContainText("05/12");
+    await expect(page.locator('[data-secao="r-inicio"]')).toContainText("08:00");
+    await expect(page.locator('[data-secao="r-inicio"]')).not.toContainText("Hoje");
+    const variantes = page.locator('[data-slot="confirmar-variantes"] p');
+    await expect(variantes).toHaveCount(2);
+    await expect(variantes.nth(0)).toContainText("Variante A: {saudacao}, {empresa}! Variante A.");
+    await expect(variantes.nth(1)).toContainText("Variante B: Oi, {empresa}. Variante B.");
   });
 });

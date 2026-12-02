@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import CentralDeCampanhas from "@/features/campanhas/components/CentralDeCampanhas";
 import { ProvedorDeDados } from "@/lib/query/provedor";
 import type { FonteDeCampanhas, InicialDaCentral, Tela } from "@/features/campanhas/components/tipos";
-import { VARIANTES_SUGERIDAS } from "@/features/campanhas/regras";
+import { SEQUENCIA_SUGERIDA } from "@/features/campanhas/regras";
 import { dadosDeMentira } from "./dados";
 import { fonteDeMentira } from "./fonte-de-mentira";
 
@@ -38,7 +38,7 @@ export default function PreviaDeCampanhas({
   // (vazio, travado) não herda o cache do outro.
   return (
     <ProvedorDeDados identidade={`design:${vazio}:${travado}`}>
-      <CentralDeCampanhas telaInicial={tela} agora={agora} fonte={fonte} variantesSugeridas={VARIANTES_SUGERIDAS} inicial={inicial} />
+      <CentralDeCampanhas telaInicial={tela} agora={agora} fonte={fonte} sequenciaSugerida={SEQUENCIA_SUGERIDA} inicial={inicial} />
     </ProvedorDeDados>
   );
 }

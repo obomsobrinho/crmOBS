@@ -208,3 +208,14 @@ export function camposDaLinha(v: unknown): Record<string, string> {
   if (!v || typeof v !== "object" || Array.isArray(v)) return {};
   return Object.fromEntries(Object.entries(v as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === "string"));
 }
+
+/** O primeiro texto de cada variante (o que a ORIGEM e a lista de campanhas mostram). */
+export function primeirosTextos(linhas: LinhaDaParte[]): string[] {
+  const variantes = [...new Set(linhas.map((l) => l.variante))].sort((a, b) => a - b);
+  return variantes.map(
+    (v) =>
+      linhas
+        .filter((l) => l.variante === v && l.tipo === "texto")
+        .sort((a, b) => a.ordem - b.ordem)[0]?.texto ?? "",
+  );
+}

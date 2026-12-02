@@ -448,6 +448,26 @@ export const VARIANTES_SUGERIDAS = [
   "{saudacao}, {empresa}! Tudo bem? Sou o Tony, da OBS. Hoje, quando alguém pergunta preço ou horário pelo WhatsApp, vocês conseguem responder na hora?",
 ];
 
+/**
+ * A sequência com que uma campanha NOVA nasce (dono, 02/12/2026): UMA variante no formato
+ * do chalé, as 5 partes de "Teste chalé Raízes (Franck)" (campanha
+ * `244c9f1b-c4c1-4872-868b-426aaacc5bdb`), copiadas do banco como estavam. No lugar das três
+ * variantes do Tony: editar só a A deixava B e C vendendo o Atenda sem ninguém ver.
+ */
+export const SEQUENCIA_SUGERIDA: LinhaDaParte[] = [
+  { variante: 0, ordem: 0, tipo: "texto", texto: "{saudacao}, tudo bem?" },
+  {
+    variante: 0,
+    ordem: 1,
+    tipo: "texto",
+    texto:
+      "Aqui é o Franck, da OBS, uma agência digital aqui de Mutum.\n{destaque}\n\nVi que vocês ainda não têm um site próprio para apresentar os chalés e facilitar o caminho de quem quer reservar. Então tomei a liberdade de montar uma prévia de como poderia ficar, usando as próprias fotos de vocês.",
+  },
+  { variante: 0, ordem: 2, tipo: "texto", texto: "Está no PDF aqui embaixo \u{1F447}\u{1F3FC}" },
+  { variante: 0, ordem: 3, tipo: "documento", origem: "link", link: "{pdf}", mime: "application/pdf", nome_arquivo: "Prévia do site - {empresa}.pdf" },
+  { variante: 0, ordem: 4, tipo: "texto", texto: "É só uma ideia, sem compromisso! Se gostarem, explico como funcionaria na prática" },
+];
+
 // ── O nome na mensagem ───────────────────────────────────────────────────
 
 /**
@@ -723,6 +743,33 @@ export function proximoEnvioEm(
   const pausa = (PAUSA_MINUTOS[0] + sorteio() * (PAUSA_MINUTOS[1] - PAUSA_MINUTOS[0])) * MINUTO_MS;
   const candidato = Math.max(dentroDaFaixa(abreHoje + enviadosHoje * faixa), agora + pausa);
   return candidato < fechaHoje ? Math.round(candidato) : amanha();
+}
+
+/**
+ * As DATAS DO CONFIRMAR (dono, 02/12/2026): quando a campanha começa e por volta de quando
+ * termina, pela MESMA regra do cron (`proximoEnvioEm` e os dias da janela). Depois das 18h,
+ * num domingo ou agendada, o início é a abertura da janela no próximo dia de envio; o fim
+ * conta só os dias de envio. `imediato` = começa assim que iniciar (dentro da janela, sem agenda).
+ */
+export function datasDaCampanha(
+  agora: number,
+  agendadaPara: number | null,
+  leads: number,
+  janela: JanelaDeEnvio = JANELA,
+): { inicio: number; imediato: boolean; ultimoDia: string | null } {
+  const desde = Math.max(agora, agendadaPara ?? 0);
+  const imediato = agendadaPara === null && dentroDaJanela(agora, janela);
+  const inicio = dentroDaJanela(desde, janela) ? desde : proximoEnvioEm(desde, 0, { janela, sorteio: () => 0 });
+  const dias = diasParaEnviar(leads);
+  let ultimoDia: string | null = null;
+  let dia = diaIsoSP(inicio);
+  for (let n = 0, i = 0; n < dias && i < 400; i++, dia = somarDias(dia, 1)) {
+    if (janela.dias.includes(diaDaSemanaDoDia(dia))) {
+      n++;
+      ultimoDia = dia;
+    }
+  }
+  return { inicio, imediato, ultimoDia };
 }
 
 /** Quanto a previsão é arredondada: o horário exato é sorteado, e a tela não finge precisão. */
