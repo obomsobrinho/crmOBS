@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import { conferirNaSombra } from "@/lib/rota";
-import { corpoDoCadastro } from "@/lib/cadastro-schemas";
+import { conferirNaSombra, erroDaRota } from "@/lib/rota";
+import { aceiteDoCadastro, corpoDoCadastro } from "@/lib/cadastro-schemas";
 import { TRIAL_DAYS, trialEndsAtFrom } from "@/lib/billing";
+import { TERMOS_VERSAO } from "@/features/legal/versao";
 
 // Cadastro self-service: cria o login, o tenant e o vínculo de dono.
 //
@@ -63,6 +64,12 @@ export async function POST(req: NextRequest) {
   if (!EMAIL_RE.test(email)) {
     return NextResponse.json({ error: "e-mail inválido" }, { status: 400 });
   }
+  // Aceite dos Termos de Uso e da Política de Privacidade (02/12/2026): obrigatório, e
+  // recusado ANTES de qualquer escrita (nem conta como tentativa no freio).
+  const aceite = aceiteDoCadastro.safeParse(body);
+  if (!aceite.success) {
+    return erroDaRota(400, aceite.error.issues[0]?.message ?? "", "entrada_invalida");
+  }
 
   const svc = createServiceClient();
   const ip = clientIp(req);
@@ -104,7 +111,13 @@ export async function POST(req: NextRequest) {
     email,
     {
       redirectTo: `${origin}/auth/confirm?next=/definir-senha`,
-      data: { company_name: companyName },
+      // O aceite mora no user_metadata do convite (sem migração): a versão dos textos
+      // aceitos e quando, em ISO.
+      data: {
+        company_name: companyName,
+        termos_versao: TERMOS_VERSAO,
+        termos_aceitos_em: new Date(agora).toISOString(),
+      },
     }
   );
 
