@@ -39,6 +39,14 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 02/12/2026 (tarde, com o dono): PACOTE FINAL NO AR (`92a0b18`), SEM INTERESSE PUBLICADO, BATERIA N8N VERDE
+- Teste local do dono no editor de Campanhas: o rascunho dava 500 (`prospeccao_partes_forma`: arquivo "o mesmo para todos" gravado sem caminho). Corrigido na tela (`deOndeVem`) e no servidor (`paraBanco`); ADR `2026-12-02-campaign-file-part-never-saved-without-file`. Três rodadas de ajuste aprovadas por ele na tela: variantes em abas sobre a sequência, cards compactos, "+" redondo à direita, menu "Inserir campo", arrastar com linha de destino, nome do arquivo com o nome original como dica, prévia num celular (`CelularDaPrevia.tsx`), todos os passos com a mesma largura, Campanha e Contatos sem sanfona, Confirmar como resumo com o celular ao lado.
+- `fechar-entrega` verde (sem login 1.144 com as 3 falhas de relógio da central de sempre), merge `92a0b18` no main, deploy na Vercel conferido (chunk novo, `/login` 200). Nenhuma migração.
+- SEM INTERESSE publicado pelo `/agente` às 15h17 (Tony) e 15h18 (Natasha Chales), com as trocas listadas abaixo. Bancada antes de salvar, nos dois: "Não tenho interesse" e "vou pensar, mais pra frente" saem em 2 mensagens com o Instagram numa linha só, guardrail passa; pergunta de preço segue normal, sem o bloco. Tony 16.819 de 17.000. `conferir-tony` ok; md5 novo de referência sem agenda `8c69c43ee491c8c1e568865d8b4382cc`, com agenda `390bc2ef6d06814732ab059649a2a2f2` (o script compara caminhos e não fixa hash; o registro fica no ADR `2026-12-02-persona-limit-17000`).
+- `npm run test:e2e:n8n` às 15h18: 13 de 13 (o login do atendente é pulado nesse projeto), incluindo os dois cenários de campanha do P6 (robô recebe um pedido de pessoa e depois silêncio; pessoa é atendida com a campanha em mente). Execuções 9484 a 9503 do "OBS Atendimento" conferidas uma a uma: nenhum nó da Evolution rodou; "CRM Envio IA" e "Envio Manual" sem execução.
+- Achado para o dono decidir: o formulário avançado do Tony avisa que PRECEDÊNCIA, QUANDO CHAMAR UM HUMANO, CONDUÇÃO DA CONVERSA, ANTI-MANIPULAÇÃO e OUTPUT "não serão salvos". São os títulos do rabo fixo; nada se perdeu (o save recola o mesmo rabo), mas o aviso assusta. O da Natasha não mostra.
+- Falta: o teste real do dono (campanha para o próprio número). Opcional: `E2E_DATABASE_URL` para o reindex automático.
+
 ### 02/12/2026 (madrugada, sem o dono): PACOTE FINAL DO ATENDA NO BRANCH `claude/midias-por-agente`, NADA NO AR
 Execução de `docs/plano-pacote-final-atenda.md` (spec commitada em `c47f684`). Tudo em commits no branch, um por bloco; sem merge, deploy, push, migração ou mudança no n8n. Escritas em produção da noite: só o P9 (uma linha) e o reindex do P17, ambos fora do horário de atendimento.
 
