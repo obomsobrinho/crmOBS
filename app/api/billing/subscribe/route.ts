@@ -10,6 +10,7 @@ import {
   createCustomer,
   createSubscription,
   deleteSubscription,
+  erroDeCredencialDoAsaas,
   hojeISO,
   openPayment,
   updateSubscription,
@@ -164,7 +165,10 @@ export async function POST(req: NextRequest) {
     });
   } catch (e) {
     if (e instanceof AsaasError) {
-      // 4xx do gateway costuma ser dado inválido (documento, e-mail): vale
+      // 401 e 403 são a nossa credencial: frase nossa, detalhe no log.
+      const credencial = erroDeCredencialDoAsaas(e, "POST /api/billing/subscribe");
+      if (credencial) return NextResponse.json({ error: credencial.error }, { status: credencial.status });
+      // Outro 4xx do gateway costuma ser dado inválido (documento, e-mail): vale
       // mostrar. 5xx é problema do lado deles.
       const status = e.status >= 400 && e.status < 500 ? 400 : 502;
       return NextResponse.json({ error: e.message }, { status });
@@ -205,7 +209,8 @@ export async function DELETE(req: NextRequest) {
     await deleteSubscription(subscriptionId);
   } catch (e) {
     if (e instanceof AsaasError) {
-      return NextResponse.json({ error: e.message }, { status: 502 });
+      const credencial = erroDeCredencialDoAsaas(e, "DELETE /api/billing/subscribe");
+      return NextResponse.json({ error: credencial?.error ?? e.message }, { status: 502 });
     }
     console.error("erro inesperado ao cancelar:", e);
     return NextResponse.json({ error: "erro inesperado ao cancelar" }, { status: 500 });

@@ -28,6 +28,26 @@ export class AsaasError extends Error {
   }
 }
 
+/** A frase da tela quando o Asaas recusa a NOSSA credencial (nunca a mensagem dele). */
+export const FRASE_GATEWAY_FORA =
+  "Não conseguimos falar com o meio de pagamento agora. Tente de novo em alguns minutos.";
+
+/**
+ * 401 e 403 do Asaas são configuração NOSSA (chave errada, desabilitada ou sem
+ * permissão), não dado inválido do cliente (B6 do relatório de 02/12/2026: o dono
+ * veria "A chave de API fornecida é inválida"). Viram 502 com a frase nossa e o
+ * detalhe vai para o log do servidor. Outro erro: `null`, e a rota segue com o
+ * mapeamento que já tinha.
+ */
+export function erroDeCredencialDoAsaas(
+  e: AsaasError,
+  onde: string
+): { status: 502; error: string } | null {
+  if (e.status !== 401 && e.status !== 403) return null;
+  console.error(`o Asaas recusou a credencial (${e.status}) em ${onde}:`, e.code ?? "sem código", e.message);
+  return { status: 502, error: FRASE_GATEWAY_FORA };
+}
+
 export function asaasBaseUrl(): string {
   return envDoServidor("ASAAS_ENV") === "producao" ? PRODUCAO : SANDBOX;
 }
