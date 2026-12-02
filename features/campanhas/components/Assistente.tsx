@@ -262,12 +262,14 @@ function Assistente({
   ].filter(Boolean);
   const jaContatados = previa?.jaContatados ?? 0;
 
+  // O passo Mensagem é mais largo: os cartões e o celular da prévia lado a lado.
+  const largura = passo === 3 ? "max-w-6xl" : "max-w-3xl";
   const dataAgendada = campanha.agendadaPara ? diaIsoSP(campanha.agendadaPara) : "";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-slot="assistente">
       <div className="border-b border-line px-4 py-5 md:px-8">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+        <div className={`mx-auto flex w-full ${largura} flex-col gap-5`}>
           <div>
             <p className="text-rotulo uppercase text-ink-3">Nova campanha</p>
             <h2 className="mt-1 truncate text-titulo text-ink">{campanha.nome.trim() || "Campanha sem nome"}</h2>
@@ -277,10 +279,9 @@ function Assistente({
       </div>
 
       <AreaRolavel tamanho={DISSOLVER_PADRAO} className="min-h-0 flex-1">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8 md:px-8">
+        <div className={`mx-auto flex w-full ${largura} flex-col gap-5 px-4 py-8 md:px-8`}>
           {passo === 1 && (
             <>
-              <Cabecalho titulo="Campanha" />
               <ListaDeSecoes>
                 <Secao
                   id="nome"
@@ -397,16 +398,10 @@ function Assistente({
 
           {passo === 2 && (
             <>
-              <Cabecalho titulo="Contatos" />
-              <ListaDeSecoes>
-                <Secao
-                  id="lista"
-                  titulo="Lista"
-                  resumo={`${resumoDaLista}${origem || semLista ? "" : `, ${recortes.join(", ")}`}`}
-                  completa={quantos > 0}
-                  aberta={aberta === "lista"}
-                  alternar={alternar("lista")}
-                >
+              {/* Sem sanfona (02/12/2026): a lista, o recorte e quem entra estão ligados, então
+                  ficam abertos juntos, e a contagem muda à vista quando um recorte muda. */}
+              <Card variant="conteudo" className="flex flex-col divide-y divide-line-soft" data-slot="assistente-contatos">
+                <section className="px-5 py-5" aria-label="Lista" data-secao="lista">
                   {origem ? (
                     <div className="flex flex-col gap-3">
                       <p className="text-apoio text-ink-2">
@@ -514,21 +509,19 @@ function Assistente({
                       </TabsContent>
                     </Tabs>
                   )}
-                </Secao>
-                <Secao
-                  id="quem"
-                  titulo="Quem entra"
-                  resumo={
-                    semLista
-                      ? "Escolha a lista primeiro"
-                      : quantos === 0
-                      ? "Ninguém ainda"
-                      : `${numeroBR(quantos)} ${plural(quantos, "lead", "leads")}, ${dias} ${plural(dias, "dia", "dias")}`
-                  }
-                  completa={quantos > 0}
-                  aberta={aberta === "quem"}
-                  alternar={alternar("quem")}
-                >
+                </section>
+                <section className="flex flex-col gap-3 px-5 py-5" aria-labelledby="assistente-quem-entra" data-secao="quem">
+                  <div className="flex items-center gap-3">
+                    <Marca feito={quantos > 0} />
+                    <h4 id="assistente-quem-entra" className="text-corpo font-semibold text-ink">
+                      Quem entra
+                    </h4>
+                    {quantos > 0 && (
+                      <span className="ml-auto text-apoio text-ink-2">
+                        {numeroBR(quantos)} {plural(quantos, "lead", "leads")}, {dias} {plural(dias, "dia", "dias")}
+                      </span>
+                    )}
+                  </div>
                   {quantos === 0 ? (
                     <EstadoVazio
                       tamanho="compacto"
@@ -563,14 +556,13 @@ function Assistente({
                       </ul>
                     </div>
                   )}
-                </Secao>
-              </ListaDeSecoes>
+                </section>
+              </Card>
             </>
           )}
 
           {passo === 3 && (
             <>
-              <Cabecalho titulo="Mensagem" />
               <EditorDeSequencia
                 campanhaId={campanha.id}
                 linhas={partes}
@@ -592,57 +584,60 @@ function Assistente({
 
           {passo === 4 && (
             <>
-              <Cabecalho titulo="Confirmar" />
-              <ListaDeSecoes>
-                <Secao id="r-campanha" titulo="Campanha" resumo={`${campanha.nome} · ${numero?.nome ?? "sem número"}`} completa={completos[0]} aberta={false} alternar={() => irPara(1)} />
-                <Secao
-                  id="r-inicio"
-                  titulo="Início"
-                  resumo={datas.imediato ? "Hoje, assim que iniciar" : diaMesHoraSP(datas.inicio)}
-                  completa={completos[0]}
-                  aberta={false}
-                  alternar={() => irPara(1)}
-                />
-                <Secao
-                  id="r-agente"
-                  titulo="Quem atende as respostas"
-                  resumo={quemAtende?.nome ?? "O agente padrão da empresa"}
-                  completa={completos[0]}
-                  aberta={false}
-                  alternar={() => irPara(1)}
-                />
-                <Secao
-                  id="r-contatos"
-                  titulo="Contatos"
-                  resumo={`${numeroBR(quantos)} ${plural(quantos, "lead", "leads")}${foraDaFila > 0 ? `, ${numeroBR(foraDaFila)} fora da fila (campo vazio)` : ""}`}
-                  completa={completos[1]}
-                  aberta={false}
-                  alternar={() => irPara(2)}
-                />
-                <Secao
-                  id="r-mensagem"
-                  titulo="Mensagem"
-                  resumo={`${nVariantes} ${plural(nVariantes, "variante", "variantes")}, ${partes.length} ${plural(partes.length, "parte", "partes")}${nVariantes > 1 ? ", revezando" : ""}`}
-                  completa={completos[2]}
-                  aberta={false}
-                  alternar={() => irPara(3)}
-                />
-                {/* O primeiro texto de cada variante: uma variante esquecida aparece aqui (02/12/2026). */}
-                <li data-slot="confirmar-variantes" className="flex flex-col gap-1 px-5 pb-4 text-apoio text-ink-2">
-                  {primeirosTextos(partes).map((texto, i) => (
-                    <p key={i} className="truncate">
-                      <span className="font-semibold text-ink">Variante {String.fromCharCode(65 + i)}:</span> {texto || "sem texto"}
-                    </p>
-                  ))}
-                </li>
-                <Secao
-                  id="r-envio"
-                  titulo="Envio"
-                  resumo={`${TETO_DIARIO} por dia, ${JANELA.inicioHora}h às ${JANELA.fimHora}h${ultimoDia ? `, termina por volta de ${ultimoDia.slice(8, 10)}/${ultimoDia.slice(5, 7)}` : ""}`}
-                  completa
-                  aberta={false}
-                />
-              </ListaDeSecoes>
+              {/* O RESUMÃO (02/12/2026): só leitura, nada aqui leva a outro passo (para mudar,
+                  "Voltar" ou os passos no topo). Tudo o que vai sair, numa olhada. */}
+              <Card variant="conteudo" className="flex flex-col divide-y divide-line-soft" data-slot="confirmar-resumo">
+                <dl className="grid gap-x-6 gap-y-4 px-5 py-5 sm:grid-cols-2">
+                  <ItemDoResumo id="r-campanha" titulo="Campanha">
+                    {campanha.nome.trim() || "Sem nome"}
+                  </ItemDoResumo>
+                  <ItemDoResumo id="r-numero" titulo="Número que envia">
+                    {numero ? `${numero.nome} · ${rotuloDoNumero(numero.numero)}` : "Sem número"}
+                  </ItemDoResumo>
+                  <ItemDoResumo id="r-inicio" titulo="Início">
+                    {datas.imediato ? "Hoje, assim que iniciar" : diaMesHoraSP(datas.inicio)}
+                  </ItemDoResumo>
+                  <ItemDoResumo id="r-envio" titulo="Envio">
+                    {TETO_DIARIO} por dia, das {JANELA.inicioHora}h às {JANELA.fimHora}h
+                    {ultimoDia ? `, termina por volta de ${ultimoDia.slice(8, 10)}/${ultimoDia.slice(5, 7)}` : ""}
+                  </ItemDoResumo>
+                  <ItemDoResumo id="r-contatos" titulo="Contatos">
+                    {numeroBR(quantos)} {plural(quantos, "lead", "leads")} de {resumoDaLista}
+                    {origem ? "" : `, ${recortes.join(", ")}`}
+                    {foraDaFila > 0 ? `, ${numeroBR(foraDaFila)} fora da fila (campo vazio)` : ""}
+                  </ItemDoResumo>
+                  <ItemDoResumo id="r-agente" titulo="Quem atende as respostas">
+                    {quemAtende?.nome ?? "O agente padrão da empresa"}
+                  </ItemDoResumo>
+                </dl>
+                {/* Cada variante com as mensagens na ordem: uma variante esquecida aparece aqui. */}
+                <div className="flex flex-col gap-3 px-5 py-5" data-secao="r-mensagem">
+                  <p className="text-legenda text-ink-3">
+                    Mensagem: {nVariantes} {plural(nVariantes, "variante", "variantes")}
+                    {nVariantes > 1 ? ", revezando entre os leads" : ""}
+                  </p>
+                  <ul className="flex flex-col gap-2.5" data-slot="confirmar-variantes">
+                    {primeirosTextos(partes).map((texto, i) => {
+                      const daVariante = partes.filter((p) => p.variante === i);
+                      return (
+                        <li key={i} className="flex flex-col gap-0.5 text-apoio">
+                          <p className="truncate text-ink-2">
+                            <span className="font-semibold text-ink">Variante {String.fromCharCode(65 + i)}:</span> {texto || "sem texto"}
+                          </p>
+                          <p className="text-legenda text-ink-3">
+                            {daVariante.length} {plural(daVariante.length, "mensagem", "mensagens")}: {daVariante.map((p) => NOME_DO_TIPO[p.tipo]).join(", ")}
+                          </p>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </Card>
+              {!tudoPronto && (
+                <Aviso tom="warn" data-bloco="assistente-falta">
+                  Falta completar: {PASSOS.slice(0, 3).filter((_, i) => !completos[i]).join(", ")}.
+                </Aviso>
+              )}
               {erro && (
                 <Aviso tom="danger" data-bloco="assistente-erro">
                   {erro}
@@ -654,7 +649,7 @@ function Assistente({
       </AreaRolavel>
 
       <footer className="border-t border-line bg-raised px-4 py-3 md:px-8" data-slot="assistente-rodape">
-        <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-3">
+        <div className={`mx-auto flex w-full ${largura} flex-wrap items-center gap-3`}>
           <span className="flex items-center gap-1.5 text-legenda text-ink-3" aria-live="polite" data-slot="assistente-salvo">
             <CircleCheck size={15} aria-hidden />
             {campanha.salvaEm >= montadoEm ? "Salvo agora" : `Salvo ${haQuanto(campanha.salvaEm, agora)}`}
@@ -684,8 +679,22 @@ function Assistente({
   );
 }
 
-function Cabecalho({ titulo }: { titulo: string }) {
-  return <h3 className="mb-1 text-cartao text-ink">{titulo}</h3>;
+const NOME_DO_TIPO: Record<LinhaDaParte["tipo"], string> = {
+  texto: "texto",
+  audio: "áudio",
+  imagem: "imagem",
+  video: "vídeo",
+  documento: "documento",
+};
+
+/** Uma linha do resumo do Confirmar: rótulo pequeno em cima, o valor embaixo. */
+function ItemDoResumo({ id, titulo, children }: { id: string; titulo: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5" data-secao={id}>
+      <dt className="text-legenda text-ink-3">{titulo}</dt>
+      <dd className="text-apoio text-ink">{children}</dd>
+    </div>
+  );
 }
 
 export default memo(Assistente);

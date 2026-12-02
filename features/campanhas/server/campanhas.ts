@@ -642,7 +642,10 @@ function linhaDaParte(l: {
 /** A parte como a função SQL grava (texto sem arquivo; arquivo sem texto, só o que a origem pede). */
 function paraBanco(p: LinhaDaParte) {
   if (p.tipo === "texto") return { variante: p.variante, ordem: p.ordem, tipo: p.tipo, texto: p.texto ?? "" };
-  const doLink = p.origem !== "arquivo";
+  // Arquivo sem caminho ainda não foi enviado: vai como "ainda por escolher" (link vazio), que o
+  // banco aceita; `origem = 'arquivo'` sem caminho é recusado por `prospeccao_partes_forma`
+  // (o 500 ao salvar o rascunho de 02/12/2026).
+  const doLink = p.origem !== "arquivo" || !p.arquivo_path;
   return {
     variante: p.variante,
     ordem: p.ordem,
