@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { atualizacaoDoEvento, cobrancasEmAtraso, decisaoDoEvento, type ContaNoEvento } from "./billing";
+import {
+  atualizacaoDoEvento,
+  cobrancaEmAberto,
+  cobrancaEstaEmAberto,
+  cobrancasEmAtraso,
+  decisaoDoEvento,
+  type ContaNoEvento,
+} from "./billing";
 
 // B4 do relatório de cobrança no sandbox (docs/relatorio-cobranca-sandbox-2026-12-02.md):
 // um evento de cobrança antiga não reativa conta cancelada nem tira do atraso quem deve
@@ -148,5 +155,45 @@ describe("cobrancasEmAtraso: o atraso sai do histórico de billing_events", () =
         { event: "PAYMENT_REFUNDED", cobranca: "pay_dez", aplicado: true },
       ]),
     ).toEqual([]);
+  });
+});
+
+describe("cobrancaEmAberto: qual fatura mandar pagar (B1)", () => {
+  // Como o Asaas devolve: da mais nova para a mais antiga.
+  const c = (id: string, status: string, dueDate: string) => ({ id, status, dueDate });
+
+  it("o caso do sandbox: março, fevereiro, janeiro em atraso e dezembro pago leva a janeiro", () => {
+    const lista = [
+      c("mar", "PENDING", "2027-03-02"),
+      c("fev", "PENDING", "2027-02-02"),
+      c("jan", "OVERDUE", "2027-01-02"),
+      c("dez", "CONFIRMED", "2026-12-02"),
+    ];
+    expect(cobrancaEmAberto(lista)?.id).toBe("jan");
+  });
+
+  it("sem atraso, a a vencer de menor vencimento (não a primeira da lista)", () => {
+    const lista = [c("mar", "PENDING", "2027-03-02"), c("jan", "PENDING", "2027-01-02"), c("fev", "PENDING", "2027-02-02")];
+    expect(cobrancaEmAberto(lista)?.id).toBe("jan");
+  });
+
+  it("duas em atraso: a mais antiga", () => {
+    const lista = [c("fev", "OVERDUE", "2027-02-02"), c("mar", "PENDING", "2027-03-02"), c("jan", "OVERDUE", "2027-01-02")];
+    expect(cobrancaEmAberto(lista)?.id).toBe("jan");
+  });
+
+  it("nenhuma em aberto (ou lista vazia): null", () => {
+    expect(cobrancaEmAberto([c("dez", "RECEIVED", "2026-12-02"), c("nov", "CONFIRMED", "2026-11-02")])).toBeNull();
+    expect(cobrancaEmAberto([])).toBeNull();
+  });
+
+  it("aberta = OVERDUE ou PENDING", () => {
+    expect(["OVERDUE", "PENDING", "RECEIVED", "CONFIRMED", "REFUNDED"].map((status) => cobrancaEstaEmAberto({ status }))).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
 });

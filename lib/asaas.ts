@@ -1,5 +1,6 @@
 import "server-only";
 import { envDoServidor } from "@/lib/env";
+import { cobrancaEmAberto } from "@/lib/billing";
 
 // Cliente da API do Asaas. SÓ NO SERVIDOR: a chave é um segredo de conta
 // inteira (cria cobrança, move dinheiro), então nunca pode chegar no browser.
@@ -185,13 +186,14 @@ export async function subscriptionPayments(
   return Array.isArray(r?.data) ? r.data : [];
 }
 
-/** Cobrança em aberto mais recente da assinatura (a que a pessoa tem que pagar). */
+/**
+ * A cobrança que a pessoa tem que pagar: a em atraso mais antiga, senão a a
+ * vencer de menor vencimento (`cobrancaEmAberto`, lib/billing.ts). Sem nenhuma
+ * em aberto, a mais recente da lista, como antes.
+ */
 export async function openPayment(id: string): Promise<AsaasPayment | null> {
   const pagamentos = await subscriptionPayments(id);
-  const emAberto = pagamentos.find(
-    (p) => p.status === "PENDING" || p.status === "OVERDUE"
-  );
-  return emAberto ?? pagamentos[0] ?? null;
+  return cobrancaEmAberto(pagamentos) ?? pagamentos[0] ?? null;
 }
 
 /** Data de hoje em YYYY-MM-DD (formato que o Asaas espera). */

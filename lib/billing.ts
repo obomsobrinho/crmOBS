@@ -511,6 +511,35 @@ export function atualizacaoDoEvento(evento: string, agora: Date): AtualizacaoDoE
   }
 }
 
+// ---------------------------------------------------------------------------
+// Qual fatura mandar a pessoa pagar
+// ---------------------------------------------------------------------------
+
+/** O que a escolha lê de uma cobrança do Asaas (`status` e `dueDate` AAAA-MM-DD). */
+export interface CobrancaParaEscolher {
+  status: string;
+  dueDate: string;
+}
+
+/** Cobrança ainda por pagar: em atraso (`OVERDUE`) ou a vencer (`PENDING`). */
+export function cobrancaEstaEmAberto(c: { status: string }): boolean {
+  return c.status === "OVERDUE" || c.status === "PENDING";
+}
+
+/**
+ * A fatura em aberto que a pessoa tem que pagar (B1 do relatório de 02/12/2026: a
+ * lista do Asaas vem da mais nova para a mais antiga, e pegar a primeira em aberto
+ * mandou para a fatura de março com janeiro em atraso). Primeiro a `OVERDUE` mais
+ * antiga; sem atraso, a `PENDING` de menor vencimento. `null` = nenhuma em aberto.
+ */
+export function cobrancaEmAberto<T extends CobrancaParaEscolher>(lista: readonly T[]): T | null {
+  const maisAntiga = (status: string) =>
+    lista
+      .filter((c) => c.status === status)
+      .reduce<T | null>((melhor, c) => (melhor === null || c.dueDate < melhor.dueDate ? c : melhor), null);
+  return maisAntiga("OVERDUE") ?? maisAntiga("PENDING");
+}
+
 /** A conta como o webhook a encontrou (as colunas que a decisão lê). */
 export interface ContaNoEvento {
   /** `clients.vitalicio_desde` preenchido. */
