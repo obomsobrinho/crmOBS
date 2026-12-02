@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import { lerDocumento, lerTrechos, textoDe, type Bloco } from "./documento";
+import { POLITICA_DE_PRIVACIDADE } from "./politica-de-privacidade";
+import { TERMOS_DE_USO } from "./termos-de-uso";
+
+describe("leitura do texto dos documentos", () => {
+  it("negrito e link viram trechos; o resto fica texto", () => {
+    expect(lerTrechos("a **b** c [Política](/privacidade).")).toEqual([
+      { texto: "a " },
+      { texto: "b", negrito: true },
+      { texto: " c " },
+      { texto: "Política", link: "/privacidade" },
+      { texto: "." },
+    ]);
+    expect(lerTrechos("sem marca")).toEqual([{ texto: "sem marca" }]);
+  });
+
+  it("título, seção, parágrafo, lista e tabela", () => {
+    const blocos = lerDocumento(
+      "# T\n\n## 1. S\n\nlinha um\nlinha dois\n\n- a\n- **b**\n\n| X | Y |\n|---|---|\n| 1 | **2** |\n| 3 | 4 |\n"
+    );
+    expect(blocos.map((b) => b.tipo)).toEqual(["titulo", "secao", "paragrafo", "lista", "tabela"]);
+    expect(blocos[2]).toEqual({ tipo: "paragrafo", trechos: [{ texto: "linha um linha dois" }] });
+    expect(blocos[3]).toEqual({ tipo: "lista", itens: [[{ texto: "a" }], [{ texto: "b", negrito: true }]] });
+    expect(blocos[4]).toEqual({
+      tipo: "tabela",
+      cabecalho: [[{ texto: "X" }], [{ texto: "Y" }]],
+      linhas: [
+        [[{ texto: "1" }], [{ texto: "2", negrito: true }]],
+        [[{ texto: "3" }], [{ texto: "4" }]],
+      ],
+    });
+  });
+});
+
+const tudo = (blocos: Bloco[]): string =>
+  blocos
+    .map((b) => {
+      switch (b.tipo) {
+        case "titulo":
+        case "secao":
+          return b.texto;
+        case "paragrafo":
+          return textoDe(b.trechos);
+        case "lista":
+          return b.itens.map(textoDe).join("\n");
+        case "tabela":
+          return [b.cabecalho, ...b.linhas].map((l) => l.map(textoDe).join(" ")).join("\n");
+      }
+    })
+    .join("\n");
+
+describe.each([
+  ["Termos de Uso", TERMOS_DE_USO, "Termos de Uso do Atenda", 12],
+  ["Política de Privacidade", POLITICA_DE_PRIVACIDADE, "Política de Privacidade do Atenda", 9],
+])("%s", (_nome, texto, titulo, secoes) => {
+  const blocos = lerDocumento(texto);
+
+  it("abre pelo título e tem as seções do rascunho, sem o aviso de rascunho", () => {
+    expect(blocos[0]).toEqual({ tipo: "titulo", texto: titulo });
+    expect(blocos.filter((b) => b.tipo === "titulo")).toHaveLength(1);
+    expect(blocos.filter((b) => b.tipo === "secao")).toHaveLength(secoes);
+    expect(texto).not.toMatch(/RASCUNHO|^>/m);
+  });
+
+  it("nenhum travessão, e nenhuma marca de markdown sobra no texto da página", () => {
+    const visivel = tudo(blocos);
+    expect(visivel).not.toMatch(/[–—]/);
+    expect(visivel).not.toMatch(/\*\*|\]\(|^#|^\|/m);
+  });
+
+  it("toda linha de tabela tem as colunas do cabeçalho", () => {
+    for (const b of blocos) {
+      if (b.tipo !== "tabela") continue;
+      for (const linha of b.linhas) expect(linha).toHaveLength(b.cabecalho.length);
+    }
+  });
+
+  it("os campos a confirmar seguem visíveis", () => {
+    expect(tudo(blocos)).toContain("(a confirmar");
+  });
+});
+
+it("os Termos levam à Política pela rota pública", () => {
+  const links = lerDocumento(TERMOS_DE_USO).flatMap((b) =>
+    b.tipo === "paragrafo" ? b.trechos : b.tipo === "lista" ? b.itens.flat() : []
+  );
+  expect(links.filter((t) => t.link).map((t) => t.link)).toEqual(["/privacidade"]);
+});
