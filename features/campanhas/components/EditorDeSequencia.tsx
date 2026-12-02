@@ -219,7 +219,10 @@ export default function EditorDeSequencia({
   // Arrastar: só pelo punho (o cartão inteiro arrastável roubaria a seleção do texto).
   const [pegou, setPegou] = useState<number | null>(null);
   const [arrastando, setArrastando] = useState<number | null>(null);
-  const [sobre, setSobre] = useState<number | null>(null);
+  // Onde o cartão arrastado vai entrar: a posição ENTRE cartões (0 = antes do primeiro,
+  // n = depois do último), pela metade de cima ou de baixo do cartão sob o ponteiro. Uma
+  // linha da marca mostra o lugar; soltar onde ele já está não mostra linha nenhuma.
+  const [destino, setDestino] = useState<number | null>(null);
 
   const trocarDaVariante = (novas: ParteDaSequencia[]) =>
     aoMudar(arrumar([...linhas.filter((l) => l.variante !== v), ...novas.map((p, ordem) => ({ ...p, variante: v, ordem }))]));
@@ -250,7 +253,13 @@ export default function EditorDeSequencia({
   const soltar = () => {
     setPegou(null);
     setArrastando(null);
-    setSobre(null);
+    setDestino(null);
+  };
+  /** O destino só vale quando muda alguma coisa (antes ou depois dele mesmo é ficar onde está). */
+  const destinoValido = arrastando !== null && destino !== null && destino !== arrastando && destino !== arrastando + 1;
+  const soltarNoDestino = () => {
+    if (arrastando !== null && destino !== null && destinoValido) mover(arrastando, destino > arrastando ? destino - 1 : destino);
+    soltar();
   };
 
   const enviarArquivo = async (arquivo: File) => {
@@ -294,7 +303,7 @@ export default function EditorDeSequencia({
         {/* A variante é uma aba sobre a sequência inteira (02/12/2026): a aba diz que tudo
             embaixo é da A; clicar na B troca a sequência toda. */}
         <Tabs value={String(v)} onValueChange={(x) => trocarVariante(Number(x))} className="gap-3">
-          <div className="flex items-end gap-2 border-b border-line-soft">
+          <div className="flex items-start gap-1 border-b border-line-soft">
             <TabsList aria-label="Variantes">
               {Array.from({ length: variantes }, (_, i) => (
                 <TabsTrigger key={i} value={String(i)} data-slot="editor-variante">
@@ -303,20 +312,40 @@ export default function EditorDeSequencia({
               ))}
             </TabsList>
             {variantes < MAXIMO_DE_VARIANTES && (
-              <Button variant="brand-ghost" size="chip" className="mb-1" onClick={novaVariante} data-slot="editor-nova-variante">
-                <Plus size={14} aria-hidden />
-                Nova variante
+              // Só o "+": ao lado das abas, já diz que cria uma variante. Na altura do texto da aba.
+              <Button
+                variant="brand-ghost"
+                size="none"
+                className="size-6 justify-center rounded-md"
+                aria-label="Nova variante"
+                title="Nova variante"
+                onClick={novaVariante}
+                data-slot="editor-nova-variante"
+              >
+                <Plus size={15} aria-hidden />
               </Button>
             )}
             {variantes > 1 && (
-              <Button variant="danger-ghost" size="chip" className="mb-1 ml-auto" onClick={removerVariante}>
+              <Button variant="danger-ghost" size="chip" className="-mt-0.5 ml-auto" onClick={removerVariante}>
                 <Trash2 size={13} aria-hidden />
                 Remover {LETRAS[v]}
               </Button>
             )}
           </div>
           <TabsContent value={String(v)} className="flex flex-col gap-2.5">
-          <ol className="flex flex-col gap-2.5" aria-label={`Sequência da variante ${LETRAS[v]}`}>
+          <ol
+            className="flex flex-col gap-2.5"
+            aria-label={`Sequência da variante ${LETRAS[v]}`}
+            onDragOver={(e) => {
+              if (arrastando === null) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "move";
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              soltarNoDestino();
+            }}
+          >
             {partes.map((p, i) => {
               const Icone = DO_TIPO[p.tipo].icone;
               const recolhida = recolhidas[i] ?? false;
@@ -332,23 +361,20 @@ export default function EditorDeSequencia({
                   }}
                   onDragOver={(e) => {
                     if (arrastando === null) return;
-                    e.preventDefault();
-                    setSobre(i);
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    if (arrastando !== null) mover(arrastando, i);
-                    soltar();
+                    const caixa = e.currentTarget.getBoundingClientRect();
+                    setDestino(e.clientY < caixa.top + caixa.height / 2 ? i : i + 1);
                   }}
                   onDragEnd={soltar}
+                  className="relative"
                   data-slot="editor-parte"
                   data-tipo={p.tipo}
                 >
+                  {destinoValido && destino === i && <LinhaDeDestino lado="antes" />}
+                  {destinoValido && destino === partes.length && i === partes.length - 1 && <LinhaDeDestino lado="depois" />}
                   <Card
                     className={cn(
                       "flex flex-col gap-2 px-3 py-2.5 transition-opacity",
-                      arrastando === i && "opacity-50",
-                      sobre === i && arrastando !== i && "ring-1 ring-[var(--brand-ink)]",
+                      arrastando === i && "opacity-40",
                     )}
                   >
                     <div className="flex items-center gap-2">
@@ -428,14 +454,14 @@ export default function EditorDeSequencia({
                           />
                           {p.tipo === "documento" && (
                             <div className="flex items-center gap-2">
-                              <span className="shrink-0 text-legenda text-ink-3">Nome no WhatsApp</span>
+                              <span className="shrink-0 text-legenda text-ink-3">Nome do arquivo</span>
                               <Input
                                 ref={(el) => {
                                   nomes.current[i] = el;
                                 }}
                                 value={p.nome_arquivo ?? ""}
-                                placeholder="Prévia do site - {empresa}.pdf"
-                                aria-label={`Nome no WhatsApp da mensagem ${i + 1}`}
+                                placeholder="Nome original do arquivo"
+                                aria-label={`Nome do arquivo da mensagem ${i + 1}`}
                                 onChange={(e) => mudarParte(i, { nome_arquivo: e.target.value })}
                               />
                               <MenuDeCampos
@@ -455,14 +481,15 @@ export default function EditorDeSequencia({
             })}
           </ol>
 
-          {/* Só um "+" redondo no canto (02/12/2026); no teto ele fica, apagado, com o porquê ao lado. */}
-          <div className="flex items-center gap-2.5">
+          {/* Só um "+" à direita, no raio dos cartões (02/12/2026); no teto ele fica, apagado,
+              com o porquê ao lado. */}
+          <div className="flex items-center justify-end gap-2.5">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="outline"
-                  size="icon-control"
-                  className="rounded-full text-brand-ink"
+                  size="none"
+                  className="h-9 w-14 justify-center rounded-xl text-brand-ink"
                   aria-label="Adicionar mensagem"
                   disabled={cheio}
                   data-slot="editor-adicionar"
@@ -470,7 +497,7 @@ export default function EditorDeSequencia({
                   <Plus size={16} aria-hidden />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
+              <DropdownMenuContent align="end">
                 {TIPOS.map((t) => (
                   <DropdownMenuItem key={t.tipo} onSelect={() => trocarDaVariante([...partes, parteNova(t.tipo)])}>
                     <t.icone aria-hidden />
@@ -480,7 +507,7 @@ export default function EditorDeSequencia({
               </DropdownMenuContent>
             </DropdownMenu>
             {cheio && (
-              <p className="text-legenda text-ink-3" data-slot="editor-teto">
+              <p className="order-first text-legenda text-ink-3" data-slot="editor-teto">
                 No máximo {MAXIMO_DE_PARTES} mensagens por variante: a sequência inteira sai em um envio.
               </p>
             )}
@@ -511,6 +538,17 @@ export default function EditorDeSequencia({
         }}
       />
     </div>
+  );
+}
+
+/** A linha da marca no vão entre dois cartões: onde o cartão arrastado vai entrar. */
+function LinhaDeDestino({ lado }: { lado: "antes" | "depois" }) {
+  return (
+    <span
+      aria-hidden
+      data-slot="editor-destino"
+      className={cn("pointer-events-none absolute inset-x-0 z-10 h-[3px] rounded-full bg-brand", lado === "antes" ? "-top-[7px]" : "-bottom-[7px]")}
+    />
   );
 }
 

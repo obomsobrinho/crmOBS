@@ -201,8 +201,9 @@ test.describe("Campanhas no preview", () => {
     await expect(page.locator('[data-slot="editor-com-arquivo"]')).toHaveText(/^\d+ de \d+ leads com arquivo$/);
     const [n, m] = ((await page.locator('[data-slot="editor-com-arquivo"]').innerText()).match(/\d+/g) ?? []).map(Number);
     expect(n).toBe(m - 2);
-    // O nome no WhatsApp usa o mesmo menu.
-    const nome = page.getByRole("textbox", { name: "Nome no WhatsApp da mensagem 2" });
+    // O nome do arquivo usa o mesmo menu; vazio, vale o nome original.
+    const nome = page.getByRole("textbox", { name: "Nome do arquivo da mensagem 2" });
+    await expect(nome).toHaveAttribute("placeholder", "Nome original do arquivo");
     await nome.fill("Prévia do site - ");
     await page.getByRole("button", { name: "Inserir campo no nome do arquivo da mensagem 2" }).click();
     await page.getByRole("menuitem").filter({ hasText: "{empresa}" }).click();
@@ -215,8 +216,12 @@ test.describe("Campanhas no preview", () => {
     await partes.nth(1).locator('[data-slot="editor-punho"]').dispatchEvent("pointerdown");
     const dt = await page.evaluateHandle(() => new DataTransfer());
     await partes.nth(1).dispatchEvent("dragstart", { dataTransfer: dt });
-    await partes.nth(0).dispatchEvent("dragover", { dataTransfer: dt });
+    // Sobre a metade de cima do primeiro: a linha de destino aparece antes dele.
+    const caixa = (await partes.nth(0).boundingBox())!;
+    await partes.nth(0).dispatchEvent("dragover", { dataTransfer: dt, clientY: caixa.y + 2 });
+    await expect(partes.nth(0).locator('[data-slot="editor-destino"]')).toBeVisible();
     await partes.nth(0).dispatchEvent("drop", { dataTransfer: dt });
+    await expect(page.locator('[data-slot="editor-destino"]')).toHaveCount(0);
     await expect(partes.nth(0)).toHaveAttribute("data-tipo", "documento");
     await expect(page.locator('[data-slot="previa-balao"]').first()).toHaveAttribute("data-tipo", "documento");
     // E pelo teclado: seta para baixo no punho devolve o documento ao segundo lugar.
