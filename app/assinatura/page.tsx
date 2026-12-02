@@ -60,6 +60,10 @@ export default async function AssinaturaPage({
 
   const planoSugerido = planoDaUrl((await searchParams).plano);
 
+  // Em atraso (carência ou bloqueada) e com assinatura: a tela oferece a fatura
+  // em aberto, não só a troca de plano. Sai do tipo de acesso (`accessState`).
+  const emAtraso = client.access.kind === "carencia" || client.access.kind === "atrasado_bloqueado";
+
   // Acumulado de valor desde o início, para o passo de cancelar. Sem janela de
   // data de propósito: é o "tudo que a IA já fez aqui". Vem do MESMO agregado do
   // /painel (lib/painel-dados.ts: o banco soma, nenhuma linha de mensagem sobe),
@@ -116,6 +120,7 @@ export default async function AssinaturaPage({
         emailPadrao={user?.email ?? ""}
         planoSugerido={planoSugerido}
         frasesAcumuladas={frasesAcumuladas}
+        faturaEmAtraso={temAssinatura && emAtraso}
       />
     </SubscriptionPanel>
   );

@@ -359,6 +359,28 @@ test.describe("Assinatura (/design/assinatura)", () => {
     expect(texto).not.toContain("mais popular");
     expect(texto).not.toContain("recomendado");
     expect(texto).not.toContain("melhor custo");
+    // Teste vencido não tem fatura em atraso para pagar.
+    await expect(page.getByRole("button", { name: "Pagar a fatura em aberto" })).toHaveCount(0);
+  });
+
+  test("em atraso, a tela leva à fatura em aberto sem passar pela troca de plano", async ({ page }) => {
+    // Só leitura: o botão pede a fatura e sai para ela. Aqui a rota é interceptada
+    // (dado falso), o que prova a chamada e o destino, nunca o Asaas.
+    let chamadas = 0;
+    await page.route("**/api/billing/fatura", async (rota) => {
+      chamadas++;
+      await rota.fulfill({ json: { invoiceUrl: "/design/assinatura?pago=1" } });
+    });
+    await page.route("**/api/billing/subscribe", (rota) => rota.abort());
+    await page.goto("/design/assinatura?estado=atraso");
+    await expect(page.getByRole("heading", { name: "Acesso pausado" })).toBeVisible();
+    await expect(page.getByText("Pagamento em atraso", { exact: true })).toBeVisible();
+    // Quem já assina não digita documento de novo, e a troca de plano continua lá.
+    await expect(page.getByLabel("CPF ou CNPJ de quem paga")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Trocar para este plano" })).toBeVisible();
+    await page.getByRole("button", { name: "Pagar a fatura em aberto" }).click();
+    await page.waitForURL(/pago=1/);
+    expect(chamadas).toBe(1);
   });
 });
 

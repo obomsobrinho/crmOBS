@@ -26,6 +26,7 @@ export default function BillingCheckout({
   emailPadrao,
   planoSugerido,
   frasesAcumuladas = [],
+  faturaEmAtraso = false,
 }: {
   /** Plano já contratado, ou null se nunca assinou. */
   planoAtual: PlanKey | null;
@@ -40,6 +41,12 @@ export default function BillingCheckout({
    * Vazio quando não há histórico: frase com zero não segura ninguém.
    */
   frasesAcumuladas?: FraseValor[];
+  /**
+   * Conta em atraso (carência ou bloqueada) com assinatura: mostra o botão que
+   * leva à fatura em aberto (`GET /api/billing/fatura`, só leitura), sem passar
+   * pela troca de plano.
+   */
+  faturaEmAtraso?: boolean;
 }) {
   const router = useRouter();
   const [escolhido, setEscolhido] = useState<PlanKey>(
@@ -50,6 +57,7 @@ export default function BillingCheckout({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [pagando, setPagando] = useState(false);
   const [cancelando, setCancelando] = useState(false);
   const [motivo, setMotivo] = useState("");
 
@@ -86,11 +94,30 @@ export default function BillingCheckout({
         window.location.href = json.invoiceUrl;
         return;
       }
+      // eslint-disable-next-line no-restricted-syntax -- mudança do estado da CONTA (assinatura), que a tela inteira lê no servidor (getMyClient): o mesmo caso de login e troca de conta
       router.refresh();
     } catch {
       setError("falha de conexão. Tente de novo.");
     }
     setLoading(false);
+  }
+
+  // Só leitura: a rota devolve a fatura em aberto e a pessoa sai para pagar lá.
+  async function pagarFatura() {
+    setError(null);
+    setPagando(true);
+    try {
+      const res = await fetch("/api/billing/fatura");
+      const json = (await res.json()) as { error?: string; invoiceUrl?: string };
+      if (res.ok && json.invoiceUrl) {
+        window.location.href = json.invoiceUrl;
+        return;
+      }
+      setError(json.error ?? "não foi possível abrir a fatura.");
+    } catch {
+      setError("falha de conexão. Tente de novo.");
+    }
+    setPagando(false);
   }
 
   async function cancelar() {
@@ -109,6 +136,7 @@ export default function BillingCheckout({
         return;
       }
       setCancelando(false);
+      // eslint-disable-next-line no-restricted-syntax -- cancelar muda o estado da CONTA (bloqueio, plano, botões), que a tela inteira lê no servidor: o mesmo caso de login e troca de conta
       router.refresh();
     } catch {
       setError("falha de conexão. Tente de novo.");
@@ -188,6 +216,17 @@ export default function BillingCheckout({
 
   return (
     <div className="space-y-4">
+      {faturaEmAtraso && (
+        <Button
+          size="field"
+          onClick={pagarFatura}
+          carregando={pagando}
+          className="w-full justify-center max-md:h-11"
+        >
+          {pagando ? "Aguarde…" : "Pagar a fatura em aberto"}
+        </Button>
+      )}
+
       <div>
         <p className="mb-2 text-apoio font-medium">
           {temAssinatura ? "Trocar de plano" : "Escolher plano"}
