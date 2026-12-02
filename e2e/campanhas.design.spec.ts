@@ -124,7 +124,7 @@ test.describe("Campanhas no preview", () => {
     await page.locator('[data-slot="assistente-continuar"]').click();
     await page.locator('[data-campo="assistente-busca"]').click();
     await page.getByRole("option", { name: "Todas as listas" }).click();
-    await expect(page.locator('[data-secao="quem"]')).toContainText(/\d+ leads?, \d+ dias?/);
+    await expect(page.locator('[data-secao="quem"]')).toContainText(/\d+\s?leads?, \d+ dias?/);
     await page.locator('[data-slot="assistente-continuar"]').click();
     // A campanha nova traz a sequência sugerida (02/12/2026); aqui fica só o primeiro texto.
     await ficarSoComAPrimeiraParte(page);
@@ -144,10 +144,10 @@ test.describe("Campanhas no preview", () => {
   test("Número que envia mostra o telefone, nunca o nome da instância; sem número, \"Número indisponível\" (02/12/2026)", async ({ page }) => {
     await page.goto("/design/campanhas?tela=campanhas");
     await page.locator('[data-slot="campanhas-nova"]').click();
-    const secao = page.getByRole("button", { name: /Número que envia/ });
-    await expect(secao).toContainText("OBS · +55 (33) 90000-0001");
-    await secao.click();
-    await page.getByRole("combobox", { name: "Número que envia" }).click();
+    // Sem sanfona (02/12/2026): o seletor já está à vista, com o número escolhido.
+    const seletor = page.getByRole("combobox", { name: "Número que envia" });
+    await expect(seletor).toContainText("OBS · +55 (33) 90000-0001");
+    await seletor.click();
     await expect(page.getByRole("option", { name: "OBS · +55 (33) 90000-0001" })).toBeVisible();
     await expect(page.getByRole("option", { name: "OBS Prospecção · Número indisponível (desconectado)" })).toBeVisible();
   });
@@ -155,7 +155,6 @@ test.describe("Campanhas no preview", () => {
   test("entrega 3: quem atende as respostas lista os agentes da empresa, o padrão primeiro, o desativado sem escolha", async ({ page }) => {
     await page.goto("/design/campanhas?tela=campanhas");
     await page.locator('[data-slot="campanhas-nova"]').click();
-    await page.getByRole("button", { name: /Quem atende as respostas/ }).click();
     const seletor = page.getByRole("combobox", { name: "Quem atende as respostas" });
     await seletor.click();
     const opcoes = page.getByRole("option");
@@ -231,11 +230,11 @@ test.describe("Campanhas no preview", () => {
     await expect(texto).toBeVisible();
     // Cada variante tem a sua sequência: a B nasce como cópia da A e muda sozinha.
     await page.locator('[data-slot="editor-nova-variante"]').click();
-    await expect(page.getByRole("button", { name: "Variante B", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("tab", { name: "Variante B", exact: true })).toHaveAttribute("data-state", "active");
     await expect(partes).toHaveCount(2);
     await partes.last().getByRole("button", { name: /^Remover a mensagem/ }).click();
     await expect(partes).toHaveCount(1);
-    await page.getByRole("button", { name: "Variante A", exact: true }).click();
+    await page.getByRole("tab", { name: "Variante A", exact: true }).click();
     await expect(partes).toHaveCount(2);
     // No máximo 6 mensagens por variante: o "+" fica, apagado, com o porquê.
     for (let i = 3; i <= 6; i++) {
@@ -257,7 +256,7 @@ test.describe("Campanhas no preview", () => {
     await expect(page.locator('[data-slot="assistente-aba-lista"]')).toHaveAttribute("data-state", "active");
     await expect(page.locator('[data-campo="assistente-busca"]')).toContainText("Escolha uma busca ou planilha");
     const quem = page.locator('[data-secao="quem"]');
-    await expect(quem).toContainText("Escolha acima de onde vêm os contatos");
+    await expect(quem).toContainText("Escolha de onde vêm os contatos");
     await expect(quem).not.toContainText(/\d+ leads?/);
     await expect(page.locator('[data-slot="assistente-continuar"]')).toBeDisabled();
     // O modal antigo e o link "Importar uma planilha" sob o Recorte não existem mais.
@@ -832,8 +831,8 @@ test.describe("Campanha nova e segunda chance (02/12/2026)", () => {
     await expect(page.getByRole("textbox", { name: "Texto da mensagem 1" })).toHaveValue("{saudacao}, tudo bem?");
     await expect(page.getByRole("textbox", { name: "Texto da mensagem 2" })).toHaveValue(/\{destaque\}/);
     await expect(page.getByRole("textbox", { name: "Texto da mensagem 3" })).toHaveValue("Está no PDF aqui embaixo 👇🏼");
-    await expect(page.getByRole("button", { name: "Variante A", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Variante B", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: "Variante A", exact: true })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Variante B", exact: true })).toHaveCount(0);
   });
 
   test("segunda chance copia a sequência inteira e o agente, não só o primeiro texto", async ({ page }) => {
@@ -845,7 +844,7 @@ test.describe("Campanha nova e segunda chance (02/12/2026)", () => {
     await page.locator('[data-slot="campanha-reenviar"]').click();
     // Abre no passo 2 (Contatos); o agente fica no passo 1.
     await page.getByRole("button", { name: "Voltar", exact: true }).click();
-    await expect(page.getByRole("button", { name: /Quem atende as respostas/ })).toContainText("Sites para chalés");
+    await expect(page.getByRole("combobox", { name: "Quem atende as respostas" })).toContainText("Sites para chalés");
     await page.locator('[data-slot="assistente-continuar"]').click();
     await page.locator('[data-slot="assistente-continuar"]').click();
     const partes = page.locator('[data-slot="editor-parte"]');

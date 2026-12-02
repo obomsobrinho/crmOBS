@@ -21,6 +21,7 @@ import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Aviso } from "@/components/ui/aviso";
 import { cn } from "@/lib/utils";
@@ -150,10 +151,10 @@ function reordenar<T>(lista: T[], de: number, para: number): T[] {
   return nova;
 }
 
-/** A altura do texto acompanha o que está escrito (3 a 10 linhas): um texto longo não vira rolagem dentro do cartão. */
+/** A altura do texto acompanha o que está escrito (2 a 10 linhas): um texto longo não vira rolagem dentro do cartão. */
 function linhasDoTexto(texto: string): number {
   const linhas = texto.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 70)), 0);
-  return Math.min(10, Math.max(3, linhas));
+  return Math.min(10, Math.max(2, linhas));
 }
 
 /** O que aparece no cabeçalho de um cartão recolhido. */
@@ -289,30 +290,33 @@ export default function EditorDeSequencia({
 
   return (
     <div className="flex flex-col gap-4" data-slot="editor-sequencia">
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Variante">
-        <p className="mr-auto text-apoio text-ink-2">Cada lead recebe todas as mensagens de uma variante, nesta ordem.</p>
-        {Array.from({ length: variantes }, (_, i) => (
-          <Button key={i} variant="alternavel" size="chip" aria-pressed={i === v} onClick={() => trocarVariante(i)}>
-            Variante {LETRAS[i]}
-          </Button>
-        ))}
-        {variantes < MAXIMO_DE_VARIANTES && (
-          <Button variant="outline" size="chip" onClick={novaVariante} data-slot="editor-nova-variante">
-            <Plus size={14} aria-hidden />
-            Nova variante
-          </Button>
-        )}
-        {variantes > 1 && (
-          <Button variant="danger-ghost" size="chip" onClick={removerVariante}>
-            <Trash2 size={14} aria-hidden />
-            Remover {LETRAS[v]}
-          </Button>
-        )}
-      </div>
-
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="flex flex-col gap-3">
-          <ol className="flex flex-col gap-3" aria-label={`Sequência da variante ${LETRAS[v]}`}>
+        {/* A variante é uma aba sobre a sequência inteira (02/12/2026): a aba diz que tudo
+            embaixo é da A; clicar na B troca a sequência toda. */}
+        <Tabs value={String(v)} onValueChange={(x) => trocarVariante(Number(x))} className="gap-3">
+          <div className="flex items-end gap-2 border-b border-line-soft">
+            <TabsList aria-label="Variantes">
+              {Array.from({ length: variantes }, (_, i) => (
+                <TabsTrigger key={i} value={String(i)} data-slot="editor-variante">
+                  Variante {LETRAS[i]}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {variantes < MAXIMO_DE_VARIANTES && (
+              <Button variant="brand-ghost" size="chip" className="mb-1" onClick={novaVariante} data-slot="editor-nova-variante">
+                <Plus size={14} aria-hidden />
+                Nova variante
+              </Button>
+            )}
+            {variantes > 1 && (
+              <Button variant="danger-ghost" size="chip" className="mb-1 ml-auto" onClick={removerVariante}>
+                <Trash2 size={13} aria-hidden />
+                Remover {LETRAS[v]}
+              </Button>
+            )}
+          </div>
+          <TabsContent value={String(v)} className="flex flex-col gap-2.5">
+          <ol className="flex flex-col gap-2.5" aria-label={`Sequência da variante ${LETRAS[v]}`}>
             {partes.map((p, i) => {
               const Icone = DO_TIPO[p.tipo].icone;
               const recolhida = recolhidas[i] ?? false;
@@ -342,19 +346,27 @@ export default function EditorDeSequencia({
                 >
                   <Card
                     className={cn(
-                      "flex flex-col gap-3 border-l-[3px] border-l-brand py-3 pl-3 pr-2 transition-opacity",
+                      "flex flex-col gap-2 px-3 py-2.5 transition-opacity",
                       arrastando === i && "opacity-50",
                       sobre === i && arrastando !== i && "ring-1 ring-[var(--brand-ink)]",
                     )}
                   >
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-surface text-legenda font-semibold text-brand-ink">
+                    <div className="flex items-center gap-2">
+                      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-brand-surface text-legenda font-semibold text-brand-ink">
                         {i + 1}
                       </span>
-                      <Icone size={16} aria-hidden className="shrink-0 text-brand-ink" />
+                      <Icone size={15} aria-hidden className="shrink-0 text-brand-ink" />
                       <span className="shrink-0 text-apoio font-semibold text-ink">{DO_TIPO[p.tipo].rotulo}</span>
                       {recolhida && <span className="min-w-0 flex-1 truncate text-apoio text-ink-3">{resumoDaParte(p)}</span>}
                       <div className="ml-auto flex shrink-0 items-center">
+                        {/* O campo do texto mora no cabeçalho: uma linha a menos por cartão. */}
+                        {p.tipo === "texto" && !recolhida && (
+                          <MenuDeCampos
+                            campos={campos}
+                            rotulo={`Inserir campo no texto da mensagem ${i + 1}`}
+                            aoInserir={(c) => inserir(textos.current[i] ?? null, p.texto ?? "", c, (texto) => mudarParte(i, { texto }))}
+                          />
+                        )}
                         {/* O punho: arrasta com o mouse e responde às setas para cima e para baixo
                             (o arraste do HTML não funciona por teclado). */}
                         <Button
@@ -389,90 +401,76 @@ export default function EditorDeSequencia({
                       </div>
                     </div>
 
-                    {!recolhida && (
-                      <div className="flex flex-col gap-2 pr-1 sm:pl-[34px]">
-                        {p.tipo === "texto" ? (
-                          <>
-                            <Textarea
-                              ref={(el) => {
-                                textos.current[i] = el;
-                              }}
-                              value={p.texto ?? ""}
-                              rows={linhasDoTexto(p.texto ?? "")}
-                              aria-label={`Texto da mensagem ${i + 1}`}
-                              onChange={(e) => mudarParte(i, { texto: e.target.value })}
-                              data-slot="editor-texto"
-                            />
-                            <div className="flex justify-end">
+                    {!recolhida &&
+                      (p.tipo === "texto" ? (
+                        <Textarea
+                          ref={(el) => {
+                            textos.current[i] = el;
+                          }}
+                          value={p.texto ?? ""}
+                          rows={linhasDoTexto(p.texto ?? "")}
+                          aria-label={`Texto da mensagem ${i + 1}`}
+                          onChange={(e) => mudarParte(i, { texto: e.target.value })}
+                          data-slot="editor-texto"
+                        />
+                      ) : (
+                        <div className="flex flex-col gap-2">
+                          <ArquivoDaParte
+                            parte={p}
+                            indice={i}
+                            camposDaLista={camposDaLista}
+                            preenchidos={preenchidos}
+                            daLista={daLista}
+                            enviando={enviando === i}
+                            aoEnviar={() => pedirArquivo(i, p.tipo as Exclude<TipoDeParte, "texto">)}
+                            aoEscolherColuna={(c) => mudarParte(i, { origem: "link", link: `{${c}}`, arquivo_path: null, mime: null })}
+                            aoLimpar={() => limparArquivo(i)}
+                          />
+                          {p.tipo === "documento" && (
+                            <div className="flex items-center gap-2">
+                              <span className="shrink-0 text-legenda text-ink-3">Nome no WhatsApp</span>
+                              <Input
+                                ref={(el) => {
+                                  nomes.current[i] = el;
+                                }}
+                                value={p.nome_arquivo ?? ""}
+                                placeholder="Prévia do site - {empresa}.pdf"
+                                aria-label={`Nome no WhatsApp da mensagem ${i + 1}`}
+                                onChange={(e) => mudarParte(i, { nome_arquivo: e.target.value })}
+                              />
                               <MenuDeCampos
                                 campos={campos}
-                                rotulo={`Inserir campo no texto da mensagem ${i + 1}`}
-                                aoInserir={(c) => inserir(textos.current[i] ?? null, p.texto ?? "", c, (texto) => mudarParte(i, { texto }))}
+                                rotulo={`Inserir campo no nome do arquivo da mensagem ${i + 1}`}
+                                aoInserir={(c) =>
+                                  inserir(nomes.current[i] ?? null, p.nome_arquivo ?? "", c, (nome_arquivo) => mudarParte(i, { nome_arquivo }))
+                                }
                               />
                             </div>
-                          </>
-                        ) : (
-                          <>
-                            <ArquivoDaParte
-                              parte={p}
-                              indice={i}
-                              camposDaLista={camposDaLista}
-                              preenchidos={preenchidos}
-                              daLista={daLista}
-                              enviando={enviando === i}
-                              aoEnviar={() => pedirArquivo(i, p.tipo as Exclude<TipoDeParte, "texto">)}
-                              aoEscolherColuna={(c) => mudarParte(i, { origem: "link", link: `{${c}}`, arquivo_path: null, mime: null })}
-                              aoLimpar={() => limparArquivo(i)}
-                            />
-                            {p.tipo === "documento" && (
-                              <div className="flex flex-col gap-1.5">
-                                <span className="text-legenda text-ink-3">Nome do arquivo no WhatsApp</span>
-                                <div className="flex items-center gap-2">
-                                  <Input
-                                    ref={(el) => {
-                                      nomes.current[i] = el;
-                                    }}
-                                    value={p.nome_arquivo ?? ""}
-                                    placeholder="Prévia do site - {empresa}.pdf"
-                                    aria-label={`Nome no WhatsApp da mensagem ${i + 1}`}
-                                    onChange={(e) => mudarParte(i, { nome_arquivo: e.target.value })}
-                                  />
-                                  <MenuDeCampos
-                                    campos={campos}
-                                    rotulo={`Inserir campo no nome do arquivo da mensagem ${i + 1}`}
-                                    aoInserir={(c) =>
-                                      inserir(nomes.current[i] ?? null, p.nome_arquivo ?? "", c, (nome_arquivo) => mudarParte(i, { nome_arquivo }))
-                                    }
-                                  />
-                                </div>
-                              </div>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    )}
+                          )}
+                        </div>
+                      ))}
                   </Card>
                 </li>
               );
             })}
           </ol>
 
-          {/* Só o "+" (02/12/2026); no teto ele fica, apagado, com o porquê ao lado. */}
-          <div className="flex flex-col gap-1.5">
+          {/* Só um "+" redondo no canto (02/12/2026); no teto ele fica, apagado, com o porquê ao lado. */}
+          <div className="flex items-center gap-2.5">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="outline"
-                  size="primary"
-                  className="w-full justify-center border-dashed text-brand-ink"
+                  size="icon-control"
+                  className="rounded-full text-brand-ink"
                   aria-label="Adicionar mensagem"
                   disabled={cheio}
                   data-slot="editor-adicionar"
                 >
-                  <Plus size={18} aria-hidden />
+                  <Plus size={16} aria-hidden />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="center">
+              <DropdownMenuContent align="start">
                 {TIPOS.map((t) => (
                   <DropdownMenuItem key={t.tipo} onSelect={() => trocarDaVariante([...partes, parteNova(t.tipo)])}>
                     <t.icone aria-hidden />
@@ -482,7 +480,7 @@ export default function EditorDeSequencia({
               </DropdownMenuContent>
             </DropdownMenu>
             {cheio && (
-              <p className="text-center text-legenda text-ink-3" data-slot="editor-teto">
+              <p className="text-legenda text-ink-3" data-slot="editor-teto">
                 No máximo {MAXIMO_DE_PARTES} mensagens por variante: a sequência inteira sai em um envio.
               </p>
             )}
@@ -494,7 +492,8 @@ export default function EditorDeSequencia({
             </p>
           )}
           {erroDoEnvio && <Aviso tom="danger">{erroDoEnvio}</Aviso>}
-        </div>
+          </TabsContent>
+        </Tabs>
 
         <div className="lg:sticky lg:top-0">
           <CelularDaPrevia lead={exemplo.empresa} partes={previa} em={em} />
@@ -560,8 +559,8 @@ function ArquivoDaParte({
 
   if (onde === "vazio")
     return (
-      <div className="flex flex-col gap-2.5 rounded-lg border border-dashed border-line-strong bg-bloco px-3 py-3" data-slot="editor-arquivo-vazio">
-        <p className="text-apoio text-ink-2">Escolha {COM_ARTIGO[tipo]} desta mensagem.</p>
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-line-strong bg-bloco px-3 py-2" data-slot="editor-arquivo-vazio">
+        <p className="mr-auto text-apoio text-ink-2">Escolha {COM_ARTIGO[tipo]} desta mensagem.</p>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="chip" carregando={enviando} onClick={aoEnviar}>
             <Upload size={14} aria-hidden />
@@ -579,8 +578,8 @@ function ArquivoDaParte({
   const Icone = onde === "lead" ? Link2 : DO_TIPO[tipo].icone;
   const cheios = coluna ? preenchidos[coluna] : undefined;
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line-soft bg-bloco px-3 py-2.5" data-slot="editor-arquivo" data-origem={onde}>
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-raised text-brand-ink">
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line-soft bg-bloco px-3 py-2" data-slot="editor-arquivo" data-origem={onde}>
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-raised text-brand-ink">
         <Icone size={17} aria-hidden />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
