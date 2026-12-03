@@ -127,7 +127,7 @@ export interface AsaasSubscription {
 
 /**
  * Uma cobrança gerada pela assinatura. `invoiceUrl` é a página do Asaas onde a
- * pessoa escolhe Pix, boleto ou cartão e paga: é para lá que o app manda o
+ * pessoa escolhe a forma e paga: é para lá que o app manda o
  * cliente. Confirmado no sandbox (GET /subscriptions/{id}/payments).
  */
 export interface AsaasPayment {
@@ -147,6 +147,10 @@ export interface AsaasPayment {
  * tenant), não o lead que manda mensagem no WhatsApp dela (isso é
  * `dados_cliente`). O `externalReference` guarda o `clients.id` para o webhook
  * conseguir voltar ao tenant mesmo se algum id se perder.
+ *
+ * `notificationDisabled: true` desliga TODAS as notificações de cobrança do Asaas
+ * (e-mail, SMS, voz, WhatsApp) para este cliente (decisão do dono, 02/12/2026): o
+ * aviso de atraso sai do próprio Atenda. Campo do `POST /v3/customers` na doc atual.
  */
 export function createCustomer(params: {
   name: string;
@@ -155,13 +159,19 @@ export function createCustomer(params: {
   externalReference: string;
   mobilePhone?: string;
 }): Promise<AsaasCustomer> {
-  return call<AsaasCustomer>("/customers", { method: "POST", body: params });
+  return call<AsaasCustomer>("/customers", {
+    method: "POST",
+    body: { ...params, notificationDisabled: true },
+  });
 }
 
 /**
- * Cria a assinatura mensal. `billingType: UNDEFINED` deixa a pessoa escolher
- * entre Pix, boleto e cartão na hora de pagar, que é o motivo de o Asaas ter
- * sido escolhido.
+ * Cria a assinatura mensal. `billingType: UNDEFINED` deixa a pessoa escolher a
+ * forma na fatura do Asaas. O dono quer só Pix ou cartão (02/12/2026), mas a
+ * assinatura aceita UM valor (`UNDEFINED`, `BOLETO`, `CREDIT_CARD`, `PIX`, doc de
+ * `POST /v3/subscriptions`): não existe "Pix ou cartão". Com `UNDEFINED` a fatura
+ * ainda oferece boleto; as opções reais estão no relatório de 02/12/2026 e a
+ * escolha é do dono. A tela já não promete boleto.
  */
 export function createSubscription(params: {
   customer: string;
