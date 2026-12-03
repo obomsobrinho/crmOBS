@@ -42,17 +42,14 @@ export const SELO_DO_PLANO: Record<PlanKey, string> = {
 export const PLANO_EM_DESTAQUE: PlanKey = "profissional";
 
 /**
- * O que todo plano tem, com o MESMO texto da seção de planos do site (`obm2.0`,
- * `src/content/atenda.ts`, `plans.included`). Só recurso que o app já faz.
+ * O que todo plano tem, na tabela de preços: só o que pesa na escolha (dono, 03/12/2026:
+ * a lista inteira do site "enchia linguiça"; no máximo 7 linhas por cartão, funil e painel
+ * numa linha só). Textos do site (`obm2.0`, `src/content/atenda.ts`, `plans.included`).
  */
 export const INCLUSO_EM_TODOS = [
-  "1 número de WhatsApp",
   "IA que responde só com o que você ensinou",
-  "Tom de voz e objetivo do atendimento do seu jeito",
   "Pedido de ajuda com aviso no seu WhatsApp",
-  "Suas orientações viram regra para a próxima vez",
-  "Funil com cada cliente na etapa certa",
-  "Painel com os resultados do atendimento",
+  "Funil e painel do atendimento",
 ] as const;
 
 /**
@@ -74,7 +71,7 @@ export interface LinhaDoPlano {
 
 /**
  * As linhas de um cartão da tabela de preços (decisão do dono, 03/12/2026): as MESMAS
- * linhas, na mesma ordem, nos três planos. Primeiro o que cresce, com o número de cada
+ * linhas, na mesma ordem, nos três planos, sete no máximo. Primeiro o que cresce, com o número de cada
  * plano (clientes atendidos por mês, do teto real de IA, e atendentes), depois os recursos
  * a mais (`tem` falso no plano que não os tem), depois o que vem em todos. Textos do site;
  * números do código.

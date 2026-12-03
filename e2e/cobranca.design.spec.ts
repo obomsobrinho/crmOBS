@@ -36,7 +36,14 @@ test.describe("Perfil, Plano e pagamento (/design/perfil)", () => {
       (await cartao(k).locator('[data-slot="linhas-do-plano"] li').allInnerTexts()).map((t) => t.replace(/\s*\(não incluso\)/, ""));
     const [e, p, a] = [await textos("essencial"), await textos("profissional"), await textos("avancado")];
     expect(p.length).toBe(e.length);
+    expect(e.length).toBeLessThanOrEqual(7);
     expect(a.slice(2)).toEqual(e.slice(2));
+    expect(e.at(-1)).toBe("Funil e painel do atendimento");
+    // O cabeçalho do site, centralizado, com o contato no WhatsApp.
+    const cabeca = page.locator('[data-slot="cabeca-dos-planos"]');
+    await expect(cabeca.getByRole("heading", { name: "Confira o plano que melhor se encaixa na sua operação." })).toBeVisible();
+    await expect(cabeca.getByRole("link", { name: "entre em contato" })).toHaveAttribute("href", /^https:\/\/wa\.me\//);
+    await expect(cabeca).toContainText("levar seu atendimento ao próximo nível");
     expect(a[0]).toBe("Até 3.000 clientes atendidos por mês");
     expect(e[0]).toBe("Até 400 clientes atendidos por mês");
     await expect(cartao("essencial").locator('li[data-tem="nao"]')).toHaveCount(2);
@@ -140,6 +147,7 @@ test.describe("Modal de cobrança (/design/regularizar)", () => {
     await page.goto("/design/regularizar?estado=encerrado");
     const modal = page.locator('[data-slot="modal-cobranca"]');
     await expect(modal.getByText("Passo 1 de 2")).toBeVisible();
+    await expect(modal.getByRole("heading", { name: "Confira o plano que melhor se encaixa na sua operação." })).toBeVisible();
     await expect(modal.locator('[data-slot="cartao-plano"]')).toHaveCount(3);
     await modal.getByRole("button", { name: "Escolher o Avançado" }).click();
     await expect(modal.getByText("Passo 2 de 2")).toBeVisible();

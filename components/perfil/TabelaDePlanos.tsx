@@ -2,6 +2,7 @@
 
 import { Check, X } from "lucide-react";
 import { PLAN_ORDER, type PlanKey } from "@/lib/billing";
+import { BRAND } from "@/lib/brand";
 import {
   LINHA_DO_ATENDENTE_EXTRA,
   PLANO_EM_DESTAQUE,
@@ -12,6 +13,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 // A TABELA DE PREÇOS (decisões do dono, 03/12/2026): o formato da seção de planos do site
 // (página /atenda): três cartões de vidro lado a lado (`.cartao-vidro`, app/globals.css),
@@ -23,6 +25,29 @@ import { Button } from "@/components/ui/button";
 // outros têm botão contornado. No celular os cartões empilham com o "Mais vendido"
 // primeiro. O plano da assinatura viva é marcado no cartão dele. Usada pelo Perfil e pelo
 // passo 1 do modal de cobrança.
+
+/**
+ * O cabeçalho da escolha de planos, centralizado, igual no Perfil e no /regularizar (dono,
+ * 03/12/2026, texto do site com "seu atendimento" no lugar de "sua clínica"). "entre em
+ * contato" abre o WhatsApp da OBS (`BRAND.whatsappAjuda`, o mesmo número do site).
+ */
+export function CabecaDosPlanos({ passo }: { passo?: string }) {
+  return (
+    <div className="mx-auto max-w-2xl space-y-2 text-center" data-slot="cabeca-dos-planos">
+      {passo && <p className="text-legenda text-ink-2">{passo}</p>}
+      <DialogTitle className="text-balance">Confira o plano que melhor se encaixa na sua operação.</DialogTitle>
+      <DialogDescription className="text-balance">
+        Se tiver dúvidas,{" "}
+        <Button asChild variant="link" size="none" className="inline font-semibold">
+          <a href={BRAND.whatsappAjuda} target="_blank" rel="noreferrer">
+            entre em contato
+          </a>
+        </Button>{" "}
+        com nossos especialistas. Estamos prontos para ajudar você a levar seu atendimento ao próximo nível.
+      </DialogDescription>
+    </div>
+  );
+}
 
 export default function TabelaDePlanos({
   atual,

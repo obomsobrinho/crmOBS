@@ -15,7 +15,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import FormularioDeAssinatura from "@/components/perfil/FormularioDeAssinatura";
-import TabelaDePlanos from "@/components/perfil/TabelaDePlanos";
+import TabelaDePlanos, { CabecaDosPlanos } from "@/components/perfil/TabelaDePlanos";
 
 // O MODAL DE COBRANÇA por cima do app (decisão do dono, 02/12/2026): substitui a ida a
 // `/assinatura`. Numa tela travada (`/regularizar`) ele não fecha, mas sempre tem saída
@@ -179,15 +179,10 @@ function ConteudoDoDono({
     );
   }
 
-  const titulo = access.kind === "teste_encerrado" ? "Seu teste grátis terminou" : "Sua assinatura foi cancelada";
   if (passo === 1) {
     return (
       <div className="space-y-5" data-slot="modal-cobranca-passo-1">
-        <Cabeca
-          passo="Passo 1 de 2"
-          titulo={titulo}
-          texto="Escolha um plano para a IA voltar a responder. Tudo o que você configurou está guardado."
-        />
+        <CabecaDosPlanos passo="Passo 1 de 2" />
         <TabelaDePlanos
           atual={null}
           rotuloDoBotao={(k) => `Escolher o ${resumoDoPlano(k).nome}`}

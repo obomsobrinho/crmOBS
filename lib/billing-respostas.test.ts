@@ -55,7 +55,14 @@ describe("linhasDoPlano (as mesmas linhas, na mesma ordem, nos três planos)", (
     const tem = (ls: typeof e, t: string) => ls.find((l) => l.texto === t)?.tem;
     expect([tem(e, "Transferir conversas entre atendentes"), tem(p, "Transferir conversas entre atendentes"), tem(a, "Transferir conversas entre atendentes")]).toEqual([false, true, true]);
     expect([tem(e, "Suporte prioritário"), tem(p, "Suporte prioritário"), tem(a, "Suporte prioritário")]).toEqual([false, false, true]);
-    expect(tem(e, "Painel com os resultados do atendimento")).toBe(true);
+    expect(e.map((l) => l.texto).slice(2)).toEqual([
+      "Transferir conversas entre atendentes",
+      "Suporte prioritário",
+      "IA que responde só com o que você ensinou",
+      "Pedido de ajuda com aviso no seu WhatsApp",
+      "Funil e painel do atendimento",
+    ]);
+    expect(tem(e, "Funil e painel do atendimento")).toBe(true);
   });
 
   it("selos exatos do dono", () => {

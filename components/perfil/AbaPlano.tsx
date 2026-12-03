@@ -32,7 +32,7 @@ import FormularioDeAssinatura from "./FormularioDeAssinatura";
 import HistoricoDePagamentos from "./HistoricoDePagamentos";
 import CancelarAssinatura from "./CancelarAssinatura";
 import { SecaoTitulo } from "./pecas";
-import TabelaDePlanos from "./TabelaDePlanos";
+import TabelaDePlanos, { CabecaDosPlanos } from "./TabelaDePlanos";
 import type { DadosDoPerfil } from "./tipos";
 
 // A aba "Plano e pagamento" do Perfil (só o dono). De cima para baixo: o plano atual (com
@@ -229,9 +229,8 @@ export default function AbaPlano({ dados, fonte }: { dados: DadosDoPerfil; fonte
       {/* A escolha de planos, só quando pedida. */}
       <Dialog open={escolhendo} onOpenChange={setEscolhendo}>
         <DialogContent tamanho="gestao" className="max-w-4xl" data-slot="escolher-plano">
-          <div className="space-y-1 p-5 pb-3">
-            <DialogTitle>{assinatura ? "Trocar de plano" : "Escolher plano"}</DialogTitle>
-            <DialogDescription>A diferença entre eles é o tamanho da equipe e o uso de IA do mês.</DialogDescription>
+          <div className="p-5 pb-3">
+            <CabecaDosPlanos />
           </div>
           <AreaRolavel className="min-h-0 flex-1 px-5 pb-5">
             <TabelaDePlanos
