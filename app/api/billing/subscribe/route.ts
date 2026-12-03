@@ -187,7 +187,15 @@ export async function POST(req: NextRequest) {
     const pagarAgora = vencimento <= hoje;
     const [, pagamento] = await Promise.all([
       alinharMarcasDoMes(svc, mine.id, agoraMs()),
-      pagarAgora ? openPayment(assinatura.id) : null,
+      // A assinatura já existe e está salva: falhar ao listar a fatura não pode virar erro (a
+      // pessoa clicaria de novo e cairia na troca de plano). Sem a fatura, a tela só confirma
+      // e o Perfil mostra o botão de pagar.
+      pagarAgora
+        ? openPayment(assinatura.id).catch((e: unknown) => {
+            console.error("assinatura criada, mas falhou ao listar a fatura:", assinatura.id, e instanceof Error ? e.message : e);
+            return null;
+          })
+        : null,
     ]);
     return NextResponse.json({
       ok: true,

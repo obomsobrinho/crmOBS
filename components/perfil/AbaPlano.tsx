@@ -215,7 +215,7 @@ export default function AbaPlano({ dados, fonte }: { dados: DadosDoPerfil; fonte
       </section>
 
       {/* 3. Dados de pagamento: só depois de existir pagador no gateway; recolhidos. */}
-      {resumo?.pagador && <DadosDePagamento resumo={resumo} fonte={fonte} />}
+      {resumo?.pagador && <DadosDePagamento resumo={resumo} fonte={fonte} aoSalvar={tentarDeNovo} />}
 
       {/* 4. Histórico */}
       <section>
@@ -411,8 +411,16 @@ function Situacao({
   );
 }
 
-function DadosDePagamento({ resumo, fonte }: { resumo: ResumoDaCobranca; fonte: FonteDaCobranca }) {
-  const router = useRouter();
+function DadosDePagamento({
+  resumo,
+  fonte,
+  aoSalvar,
+}: {
+  resumo: ResumoDaCobranca;
+  fonte: FonteDaCobranca;
+  /** Relê o resumo do Asaas: a forma e o pagador moram lá, e um `router.refresh()` não os relê. */
+  aoSalvar: () => void;
+}) {
   const formaAtual = resumo.assinatura?.forma ?? null;
   const [forma, setForma] = useState<FormaDePagamento | null>(formaAtual);
   const [nome, setNome] = useState(resumo.pagador?.nome ?? "");
@@ -441,8 +449,7 @@ function DadosDePagamento({ resumo, fonte }: { resumo: ResumoDaCobranca; fonte: 
       setSalvo(true);
       setDoc("");
       setAberto(false);
-      // eslint-disable-next-line no-restricted-syntax -- a forma e o pagador moram no gateway e a aba os relê do servidor: o mesmo caso de uma mudança de estado da CONTA
-      router.refresh();
+      aoSalvar();
     } catch (e) {
       setErro(e instanceof Error ? e.message : "não foi possível salvar.");
     }

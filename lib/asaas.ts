@@ -263,7 +263,9 @@ export function deleteSubscription(id: string): Promise<{ deleted: boolean }> {
 export async function subscriptionPayments(
   id: string
 ): Promise<AsaasPayment[]> {
-  const r = await call<{ data?: AsaasPayment[] }>(`/subscriptions/${id}/payments`);
+  // `limit=100` (o máximo da doc): sem ele o Asaas devolve só as 10 mais novas, e a cobrança
+  // em atraso mais antiga, o fim do período pago e as pendentes sairiam da conta.
+  const r = await call<{ data?: AsaasPayment[] }>(`/subscriptions/${id}/payments?limit=100`);
   return Array.isArray(r?.data) ? r.data : [];
 }
 
