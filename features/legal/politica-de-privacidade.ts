@@ -63,7 +63,7 @@ O Atenda depende de fornecedores para funcionar. Cada um recebe só o necessári
 
 As mensagens chegam às pessoas pelo próprio WhatsApp. O WhatsApp e a empresa de pagamentos tratam os dados também conforme as suas próprias políticas de privacidade, pelas quais a OBS não responde.
 
-Um fornecedor fica fora do Brasil: o de inteligência artificial (Estados Unidos). Nesses casos, a transferência internacional acontece com base no contrato de tratamento de dados firmado com o fornecedor (a confirmar: assinatura do contrato com o fornecedor de inteligência artificial) e, para os dados de quem assina o Atenda, também por ser necessária à execução do contrato (art. 33, IX, da LGPD). Os países de destino estão na tabela acima. O fornecedor de inteligência artificial recebe apenas o necessário para gerar cada resposta, não usa esses dados para treinar os seus modelos e os guarda por até 30 dias para monitorar abuso.
+Um fornecedor fica fora do Brasil: o de inteligência artificial (Estados Unidos). Nesse caso, a transferência internacional acontece com base no contrato de tratamento de dados firmado com o fornecedor (a confirmar: assinatura do contrato com o fornecedor de inteligência artificial) e, para os dados de quem assina o Atenda, também por ser necessária à execução do contrato (art. 33, IX, da LGPD). Os países de destino estão na tabela acima. O fornecedor de inteligência artificial recebe apenas o necessário para gerar cada resposta, não usa esses dados para treinar os seus modelos e os guarda por até 30 dias para monitorar abuso.
 
 Os dados podem ser entregues a autoridades quando a lei exigir; o conteúdo das conversas, só com ordem judicial.
 
