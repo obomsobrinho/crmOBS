@@ -43,8 +43,9 @@ global de acesso livre.
 
 - Páginas públicas `/termos` e `/privacidade`, aceite obrigatório no cadastro (`termos_versao`, `termos_aceitos_em`, `termos_ip` no `app_metadata`, gravado só pelo servidor em `/api/signup` com `registroDoAceite`; falhou, o usuário é apagado como na falha do tenant; decisão do dono, 03/12/2026), links no rodapé das telas de entrada. Valores dos campos "a confirmar" aprovados pelo dono em 03/12/2026.
 - **No merge que publica:** pôr em `TERMOS_VERSAO` (`features/legal/versao.ts`) o dia do deploy. É ao mesmo tempo a versão aceita e a "Última atualização" das duas páginas (`comDataDaVersao`).
-- Ainda a confirmar na Política (aparece na página): a assinatura do contrato de tratamento de dados com a OpenAI (o dono vai assinar). Sem ela, a página vai ao ar com "(a confirmar)" visível. A VPS da Hostinger (Evolution e n8n) é no Brasil (dono, 03/12/2026); o único fornecedor fora do Brasil é o de IA (EUA).
-- Em aberto com o dono: reaceite quando a versão sobe; aceite de quem já tinha conta e de atendente convidado.
+- Nada "a confirmar" nas páginas. A transferência para o fornecedor de IA (EUA, o único fora do Brasil; a VPS da Hostinger é no Brasil) se apoia no contrato de tratamento de dados que a OpenAI publica (incorporado ao contrato de serviço dela) e no art. 33, IX.
+- Sem reaceite, por decisão do dono (03/12/2026, "direto, como o mercado"): a cláusula 13 dos Termos cobre contas antigas (mudança publicada na página com a nova data, as relevantes avisadas, uso continuado é aceite). Atendente convidado: nada.
+- Prompt base mudou ("desta empresa" no lugar de "da empresa (pelo nome)"; IDENTIDADE sem "pessoa real do time"). `conferir-tony` ok (16.940 de 17.000). **Antes do deploy:** `npm run test:e2e:ia` (pago; cobre `e2e/armadilhas.ia.spec.ts`, `e2e/agenda.ia.spec.ts`, `e2e/horarios.ia.spec.ts`) e, para o atendimento, `npm run test:e2e:n8n`.
 - O texto de cancelamento (acesso até o fim do período pago, depois modo leitura) depende do branch `claude/cobranca-correcoes`: os dois entram juntos, ou a cobrança antes. Merge com ela: um conflito trivial em `docs/adr/README.md` (manter as linhas das duas).
 
 ### 02/12/2026 (tarde, com o dono): PACOTE FINAL NO AR (`92a0b18`), SEM INTERESSE PUBLICADO, BATERIA N8N VERDE

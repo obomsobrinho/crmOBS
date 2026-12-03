@@ -2,8 +2,10 @@
 // (no imports): the signup screen, the signup route and the pages read it from here.
 //
 // The signup records it in the user's `app_metadata` (`registroDoAceite` below), which
-// only the server (service_role) writes, no migration. Bump it when a text change in
-// `termos-de-uso.ts` or `politica-de-privacidade.ts` must be accepted again. It is also
+// only the server (service_role) writes, no migration. Bump it whenever
+// `termos-de-uso.ts` or `politica-de-privacidade.ts` changes. There is no reaceite flow
+// (owner, 03/12/2026): existing accounts are covered by the change clause of the Terms
+// (published here with the new date, relevant changes notified, use means acceptance). It is also
 // the "Última atualização" both pages show (`comDataDaVersao`, documento.ts): set it to
 // the day the texts go live, in the merge that publishes them.
 export const TERMOS_VERSAO = "2026-12-03";

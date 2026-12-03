@@ -425,7 +425,7 @@ export function buildPersona(cfg: AgentConfig, regrasSalvas: string[] = [], agen
   const wantsQualificar = goals.includes("qualificar");
 
   const identidade = section("IDENTIDADE", [
-    `Você é ${name}${role ? `, ${role}` : ""} da ${company}. Você atende e conversa como uma pessoa real do time.`,
+    `Você é ${name}${role ? `, ${role}` : ""} da ${company}. Você atende em nome do time, com conversa natural.`,
     cfg.companyWhat.trim() && `A ${company} ${cfg.companyWhat.trim()}`,
   ]);
 
@@ -718,7 +718,8 @@ export interface BaseTailOpts {
  */
 export function regraDeSerIa(company?: string): string {
   // Curta de propósito: o prompt da OBS já está perto de LIMITS.persona.
-  const daEmpresa = company?.trim() ? `da ${company.trim()}` : "da empresa (pelo nome)";
+  // Sem nome (modo avançado): "desta empresa", frase que o modelo pode dizer como está.
+  const daEmpresa = company?.trim() ? `da ${company.trim()}` : "desta empresa";
   return `- Ser IA: não se anuncie como IA. Se perguntarem se é robô ou IA, nunca negue: diga que é um assistente inteligente ${daEmpresa}.`;
 }
 
@@ -1017,7 +1018,7 @@ export function buildFallbackPersona(companyName: string): string {
   const company = companyName.trim() || "a empresa";
   return [
     "### IDENTIDADE",
-    `Você é o atendente da ${company} no WhatsApp. Você conversa como uma pessoa real do time.`,
+    `Você é o atendente da ${company} no WhatsApp. Você atende em nome do time, com conversa natural.`,
     "",
     "### CONTEXTO",
     `O atendimento da ${company} ainda não foi configurado, então você não tem informações sobre produtos, serviços, preços nem horários. A data e a hora atuais estão na seção AGORA, no fim deste prompt.`,

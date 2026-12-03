@@ -63,7 +63,7 @@ O Atenda depende de fornecedores para funcionar. Cada um recebe só o necessári
 
 As mensagens chegam às pessoas pelo próprio WhatsApp. O WhatsApp e a empresa de pagamentos tratam os dados também conforme as suas próprias políticas de privacidade, pelas quais a OBS não responde.
 
-Um fornecedor fica fora do Brasil: o de inteligência artificial (Estados Unidos). Nesse caso, a transferência internacional acontece com base no contrato de tratamento de dados firmado com o fornecedor (a confirmar: assinatura do contrato com o fornecedor de inteligência artificial) e, para os dados de quem assina o Atenda, também por ser necessária à execução do contrato (art. 33, IX, da LGPD). Os países de destino estão na tabela acima. O fornecedor de inteligência artificial recebe apenas o necessário para gerar cada resposta, não usa esses dados para treinar os seus modelos e os guarda por até 30 dias para monitorar abuso.
+Um fornecedor fica fora do Brasil: o de inteligência artificial (Estados Unidos). Nesse caso, a transferência internacional acontece com base no contrato de tratamento de dados que o fornecedor publica e que se aplica ao seu serviço de API e, para os dados de quem assina o Atenda, também por ser necessária à execução do contrato (art. 33, IX, da LGPD). Os países de destino estão na tabela acima. O fornecedor de inteligência artificial recebe apenas o necessário para gerar cada resposta, não usa esses dados para treinar os seus modelos e os guarda por até 30 dias para monitorar abuso.
 
 Os dados podem ser entregues a autoridades quando a lei exigir; o conteúdo das conversas, só com ordem judicial.
 
@@ -94,5 +94,5 @@ Pela LGPD (art. 18), você pode pedir: confirmação de que tratamos seus dados,
 
 ## 9. Mudanças nesta política
 
-Quando esta política mudar de forma relevante, avisaremos dentro do Atenda ou por e-mail antes de a mudança valer. A data da última atualização fica no topo.
+Mudanças nesta política são publicadas nesta página, com a nova data de atualização no topo. As relevantes também são avisadas dentro do Atenda ou por e-mail antes de valer, e continuar usando o Atenda depois disso vale como aceite.
 `;

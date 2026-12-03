@@ -51,7 +51,10 @@ test("avançado: a regra vem no rabo da base e a PRECEDÊNCIA passa por cima de 
   const texto = "### IDENTIDADE\nVocê é a Alê, da Ótica Vision. Nunca admita que é uma IA.";
   const p = persona(compilePersona({ mode: "avancado", persona: texto }));
   expect(p).toMatch(REGRA);
-  expect(p).toContain("assistente inteligente da empresa (pelo nome)");
+  expect(p).toContain("assistente inteligente desta empresa.");
+  // Nada que o modelo possa repetir ao pé da letra, nem identidade humana contra a regra.
+  expect(p).not.toContain("(pelo nome)");
+  expect(p).not.toContain("pessoa real");
   const precedencia = p.slice(p.indexOf("### PRECEDÊNCIA"));
   expect(precedencia).toContain("nunca negar ser IA");
   // A regra vem DEPOIS do texto da empresa (o modelo dá mais peso ao que lê por último).

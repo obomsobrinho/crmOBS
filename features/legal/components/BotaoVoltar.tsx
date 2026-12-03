@@ -1,27 +1,17 @@
-"use client";
-
+import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
-// "Voltar" of the legal pages (owner, 02/12/2026): back to the page the person came
-// from; with no history (opened in a new tab from /cadastro, or a typed address) it
-// goes to /login, which is where a visitor without a session belongs.
+// "Voltar" of the legal pages (owner, 03/12/2026): always a plain link to the Atenda
+// home, no history logic. The home sends a visitor without a session to /login and a
+// logged-in person to their screen (app/page.tsx).
 export default function BotaoVoltar() {
-  const router = useRouter();
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="primary"
-      data-slot="legal-voltar"
-      onClick={() => {
-        if (window.history.length > 1) router.back();
-        else router.push("/login");
-      }}
-    >
-      <ArrowLeft size={16} aria-hidden />
-      Voltar
+    <Button asChild variant="outline" size="primary" data-slot="legal-voltar">
+      <Link href="/">
+        <ArrowLeft size={16} aria-hidden />
+        Voltar
+      </Link>
     </Button>
   );
 }

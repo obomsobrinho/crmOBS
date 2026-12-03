@@ -91,7 +91,7 @@ Cada parte mantém em sigilo as informações da outra que receber por causa des
 
 ## 13. Mudanças nestes termos
 
-Mudanças relevantes nestes termos serão avisadas dentro do Atenda ou por e-mail com pelo menos 30 dias de antecedência. Se não concordar, você pode cancelar sem multa antes de a mudança valer. Continuar usando o Atenda depois dessa data vale como aceite. Mudanças exigidas por lei ou por ordem de autoridade podem valer em prazo menor.
+Mudanças nestes termos são publicadas nesta página, com a nova data de atualização no topo. As relevantes também são avisadas dentro do Atenda ou por e-mail com pelo menos 30 dias de antecedência. Se não concordar, você pode cancelar sem multa antes de a mudança valer. Continuar usando o Atenda depois dessa data vale como aceite. Mudanças exigidas por lei ou por ordem de autoridade podem valer em prazo menor.
 
 ## 14. Cessão
 
@@ -113,7 +113,7 @@ Estes termos seguem a lei brasileira. Fica eleito o foro da comarca de Mutum/MG,
 - **2. Instruções.** Estes termos, as configurações que você faz no Atenda e os pedidos que você envia por escrito (e-mail ou WhatsApp do suporte) são as suas instruções. A OBS trata os dados só para prestar o serviço, conforme essas instruções, e avisa você se entender que alguma instrução contraria a lei.
 - **3. Acesso pela OBS.** Só o responsável pela OBS acessa o conteúdo da sua conta, e só para dar suporte a pedido seu, investigar falha ou incidente de segurança, ou cumprir ordem judicial. Toda alteração ou exportação feita pela OBS na sua conta fica registrada. Quem acessar mantém sigilo.
 - **4. Suboperadores.** Você autoriza a OBS a usar os fornecedores descritos na Política de Privacidade. Antes de incluir um novo fornecedor que receba os dados das pessoas atendidas, a OBS avisa você com 15 dias de antecedência; se não concordar, você pode cancelar sem multa. A OBS exige dos fornecedores obrigações de proteção de dados compatíveis com as deste anexo.
-- **5. Transferência internacional.** Um fornecedor fica fora do Brasil: o de inteligência artificial (Estados Unidos), conforme a Política de Privacidade. A transferência acontece com base no contrato de tratamento de dados firmado com o fornecedor (a confirmar: assinatura do contrato com o fornecedor de inteligência artificial).
+- **5. Transferência internacional.** Um fornecedor fica fora do Brasil: o de inteligência artificial (Estados Unidos), conforme a Política de Privacidade. A transferência acontece com base no contrato de tratamento de dados que o fornecedor publica e que se aplica ao seu serviço de API, e no art. 33, IX, da LGPD.
 - **6. Segurança.** A OBS mantém medidas técnicas e administrativas para proteger os dados, incluindo isolamento entre empresas no próprio banco de dados, acesso por login e registro das alterações e exportações feitas pela OBS nas contas.
 - **7. Incidentes.** Se a OBS souber de um incidente de segurança que atinja os dados da sua conta, avisa você sem demora e em até 48 horas, com o que se sabe até o momento (o que aconteceu, quais dados, quais pessoas, o que foi feito), para que você possa avaliar e, se for o caso, comunicar a ANPD e as pessoas atingidas.
 - **8. Pedidos das pessoas atendidas.** Se uma pessoa atendida pela sua empresa pedir à OBS acesso, correção ou exclusão dos dados dela, a OBS encaminha o pedido a você e ajuda a atendê-lo no que estiver ao alcance do sistema.

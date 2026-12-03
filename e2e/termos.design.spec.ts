@@ -89,21 +89,16 @@ test("layout de leitura: folha larga e sumário ao lado no computador, sumário 
   await expect(page.locator("#secao-16")).toBeInViewport();
 });
 
-test("Voltar volta para a página anterior e, sem histórico, vai para o login", async ({ page }) => {
+// Voltar é sempre um link simples para o início do Atenda (dono, 03/12/2026): sem
+// histórico. Sem sessão, o início manda para o login.
+test("Voltar é um link para o início do Atenda, que sem sessão leva ao login", async ({ page }) => {
   await page.goto("/cadastro");
   await page.goto("/privacidade");
   await expect(page.getByRole("link", { name: "Entrar" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Voltar" }).click();
-  await expect(page).toHaveURL(/\/cadastro$/);
-
-  // The checkbox link opens the Terms in a NEW tab: no history there.
-  const [aba] = await Promise.all([
-    page.waitForEvent("popup"),
-    page.locator('label[for="aceite"]').getByRole("link", { name: "Termos de Uso" }).click(),
-  ]);
-  await aba.waitForLoadState();
-  await aba.getByRole("button", { name: "Voltar" }).click();
-  await expect(aba).toHaveURL(/\/login$/);
+  const voltar = page.getByRole("link", { name: "Voltar", exact: true });
+  await expect(voltar).toHaveAttribute("href", "/");
+  await voltar.click();
+  await expect(page).toHaveURL(/\/login$/);
 });
 
 test("os Termos levam à Política", async ({ page }) => {

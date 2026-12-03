@@ -115,23 +115,28 @@ describe("Última atualização = versão aceita no cadastro", () => {
   });
 });
 
-// Aprovado pelo dono em 03/12/2026: só a assinatura do contrato com o fornecedor de IA
-// segue a confirmar, na Política.
-describe("campos a confirmar", () => {
-  it("os Termos têm só a mesma assinatura do contrato, no anexo, com o mesmo mecanismo da Política", () => {
-    expect(TERMOS_DE_USO.match(/\(a confirmar/g)).toHaveLength(1);
-    const contrato =
-      "com base no contrato de tratamento de dados firmado com o fornecedor (a confirmar: assinatura do contrato com o fornecedor de inteligência artificial)";
+// Dono, 03/12/2026: nada mais a confirmar. A transferência se apoia no contrato de
+// tratamento de dados que o fornecedor publica (incorporado ao contrato de serviço dele).
+describe("textos fechados", () => {
+  it("nenhum campo a confirmar nas duas páginas", () => {
+    for (const texto of [TERMOS_DE_USO, POLITICA_DE_PRIVACIDADE]) expect(texto).not.toContain("(a confirmar");
+  });
+  it("Termos e Política dizem o mesmo mecanismo de transferência, sem cláusulas-padrão da ANPD", () => {
+    const contrato = "com base no contrato de tratamento de dados que o fornecedor publica e que se aplica ao seu serviço de API";
     expect(TERMOS_DE_USO).toContain(contrato);
     expect(POLITICA_DE_PRIVACIDADE).toContain(contrato);
+    expect(TERMOS_DE_USO).toContain("art. 33, IX, da LGPD");
+    expect(POLITICA_DE_PRIVACIDADE).toContain("art. 33, IX, da LGPD");
     expect(TERMOS_DE_USO).not.toContain("mecanismo de transferência previsto no art. 33");
+  });
+  it("mudanças: publicadas na página com a nova data, as relevantes avisadas, uso continuado é aceite", () => {
+    for (const texto of [TERMOS_DE_USO, POLITICA_DE_PRIVACIDADE]) {
+      expect(texto).toContain("são publicadas nesta página, com a nova data de atualização no topo");
+      expect(texto).toMatch(/[Cc]ontinuar usando o Atenda depois (dessa data|disso) vale como aceite/);
+    }
   });
   it("a Política conta que o aceite guarda versão, data e IP", () => {
     expect(POLITICA_DE_PRIVACIDADE).toContain("a versão destes documentos que você aceitou e o endereço de IP de onde aceitou");
-  });
-  it("a Política tem só a assinatura do contrato com o fornecedor de IA", () => {
-    expect(POLITICA_DE_PRIVACIDADE.match(/\(a confirmar/g)).toHaveLength(1);
-    expect(POLITICA_DE_PRIVACIDADE).toContain("(a confirmar: assinatura do contrato com o fornecedor de inteligência artificial)");
   });
   it("só o fornecedor de IA fica fora do Brasil", () => {
     expect(POLITICA_DE_PRIVACIDADE).toContain("| Entrega das mensagens | ligar o Atenda ao WhatsApp e encaminhar as mensagens | Brasil |");
