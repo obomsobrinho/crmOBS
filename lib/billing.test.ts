@@ -5,6 +5,9 @@ import {
   cobrancaEstaEmAberto,
   cobrancasEmAtraso,
   decisaoDoEvento,
+  eventoAindaPorAplicar,
+  eventoDoHistorico,
+  fimDoAcessoAoCancelar,
   fimDoPeriodoPago,
   formaDePagamento,
   podeAtualizarPendentes,
@@ -297,5 +300,130 @@ describe("situacaoDaCobranca (histórico do Perfil)", () => {
     expect(situacaoDaCobranca("OVERDUE")).toBe("vencida");
     expect(situacaoDaCobranca("REFUNDED")).toBe("estornada");
     expect(situacaoDaCobranca("CHARGEBACK_REQUESTED")).toBe("outra");
+  });
+});
+
+// Decisões do dono de 03/12/2026 (as 5 perguntas da revisão da branch de cobrança).
+
+describe("fimDoAcessoAoCancelar: uma regra para a tela e para o cancelamento", () => {
+  const base = { trialEndsAt: null, graceUntil: null, fimDoPeriodoPagoIso: null, agora: AGORA };
+
+  it("cancelar no teste (nada pago) mantém o acesso até o fim do teste", () => {
+    const fimDoTeste = "2026-12-07T15:00:00.000Z";
+    expect(fimDoAcessoAoCancelar({ ...base, kind: "em_teste", trialEndsAt: fimDoTeste })).toEqual({
+      ate: fimDoTeste,
+      motivo: "teste",
+    });
+  });
+
+  it("em dia: o fim do período pago", () => {
+    const pago = "2026-12-25T03:00:00.000Z";
+    expect(fimDoAcessoAoCancelar({ ...base, kind: "ativo", fimDoPeriodoPagoIso: pago })).toEqual({ ate: pago, motivo: "periodo_pago" });
+  });
+
+  it("no teste com período pago depois do teste: vale o mais tarde", () => {
+    const r = fimDoAcessoAoCancelar({
+      ...base,
+      kind: "em_teste",
+      trialEndsAt: "2026-12-07T15:00:00.000Z",
+      fimDoPeriodoPagoIso: "2027-01-07T03:00:00.000Z",
+    });
+    expect(r).toEqual({ ate: "2027-01-07T03:00:00.000Z", motivo: "periodo_pago" });
+  });
+
+  it("reativou e cancelou de novo: o período pago do cancelamento anterior continua", () => {
+    const anterior = "2026-12-20T03:00:00.000Z";
+    expect(fimDoAcessoAoCancelar({ ...base, kind: "cancelado_no_periodo", graceUntil: anterior })).toEqual({
+      ate: anterior,
+      motivo: "periodo_pago",
+    });
+  });
+
+  it("carência não é período pago, e data no passado não vale: trava na hora", () => {
+    expect(fimDoAcessoAoCancelar({ ...base, kind: "carencia", graceUntil: "2026-12-05T03:00:00.000Z" })).toBeNull();
+    expect(fimDoAcessoAoCancelar({ ...base, kind: "atrasado_bloqueado", fimDoPeriodoPagoIso: "2026-11-25T03:00:00.000Z" })).toBeNull();
+    expect(fimDoAcessoAoCancelar({ ...base, kind: "ativo" })).toBeNull();
+  });
+
+  it("o fim do teste só conta em teste; o grace_until só no cancelado no período", () => {
+    expect(fimDoAcessoAoCancelar({ ...base, kind: "ativo", trialEndsAt: "2026-12-07T15:00:00.000Z" })).toBeNull();
+    expect(fimDoAcessoAoCancelar({ ...base, kind: "carencia", graceUntil: "2026-12-20T03:00:00.000Z" })).toBeNull();
+  });
+
+  it("o que o cancelamento grava deixa a conta em cancelado_no_periodo até lá", () => {
+    const r = fimDoAcessoAoCancelar({ ...base, kind: "em_teste", trialEndsAt: "2026-12-07T15:00:00.000Z" });
+    const a = accessState(
+      { subscription_status: "canceled", trial_ends_at: null, grace_until: r?.ate ?? null, vitalicio_desde: null, bloqueado_em: null, desativada_em: null },
+      AGORA,
+    );
+    expect(a).toMatchObject({ kind: "cancelado_no_periodo", blocked: false });
+  });
+});
+
+describe("decisaoDoEvento: estorno depois de cancelar corta o acesso", () => {
+  it("REFUNDED da assinatura cancelada: canceled sem grace_until (modo leitura na hora)", () => {
+    const d = decisaoDoEvento(
+      "PAYMENT_REFUNDED",
+      AGORA,
+      conta("canceled", { billing_subscription_id: null }),
+      { id: "pay_dez", subscription: "sub_cancelada" },
+      [],
+    );
+    expect(d).toEqual({ update: { subscription_status: "canceled", grace_until: null }, motivo: null });
+    const a = accessState(
+      { subscription_status: "canceled", trial_ends_at: null, grace_until: null, vitalicio_desde: null, bloqueado_em: null, desativada_em: null },
+      AGORA,
+    );
+    expect(a).toMatchObject({ kind: "cancelado", blocked: true });
+  });
+
+  it("reativou (assinatura nova) e veio o estorno da antiga: corta também", () => {
+    const d = decisaoDoEvento("PAYMENT_REFUNDED", AGORA, conta("canceled"), { id: "pay_dez", subscription: "sub_antiga" }, []);
+    expect(d.update).toEqual({ subscription_status: "canceled", grace_until: null });
+  });
+
+  it("estorno de cobrança avulsa, ou de conta não cancelada, segue a regra de antes", () => {
+    const avulsa = decisaoDoEvento("PAYMENT_REFUNDED", AGORA, conta("canceled", { billing_subscription_id: null }), { id: "p", subscription: null }, []);
+    expect(avulsa.update).toBeNull();
+    const ativa = decisaoDoEvento("PAYMENT_REFUNDED", AGORA, conta("active"), { id: "p", subscription: "sub_antiga" }, []);
+    expect(ativa.update).toBeNull();
+  });
+
+  it("vitalício continua intocado no estorno", () => {
+    const d = decisaoDoEvento(
+      "PAYMENT_REFUNDED",
+      AGORA,
+      conta("canceled", { vitalicio: true, billing_subscription_id: null }),
+      { id: "p", subscription: "sub_cancelada" },
+      [],
+    );
+    expect(d).toEqual({ update: null, motivo: "ignorado: cliente vitalicio" });
+  });
+});
+
+describe("cobrança avulsa paga não destrava conta em atraso (decisão de 03/12/2026)", () => {
+  it("CONFIRMED ou RECEIVED sem assinatura: past_due continua, e o motivo fica registrado", () => {
+    for (const evento of ["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED"]) {
+      const d = decisaoDoEvento(evento, AGORA, conta("past_due"), { id: "pay_avulsa", subscription: null }, ["pay_jan"]);
+      expect(d.update).toBeNull();
+      expect(d.motivo).toBe(`ignorado: evento de outra assinatura (nenhuma, a atual e ${SUB})`);
+    }
+  });
+});
+
+describe("webhook: evento gravado e nunca processado é aplicado no reenvio", () => {
+  it("reenvio de evento processado é só repetido; sem processed_at, aplica", () => {
+    expect(eventoAindaPorAplicar({ processed_at: "2026-12-02T21:00:00.000Z" })).toBe(false);
+    expect(eventoAindaPorAplicar({ processed_at: null })).toBe(true);
+    expect(eventoAindaPorAplicar(null)).toBe(false);
+  });
+
+  it("linha sem processed_at não conta como aplicada no histórico do atraso", () => {
+    const linha = { event: "PAYMENT_OVERDUE", cobranca: "pay_jan", error: null };
+    expect(eventoDoHistorico({ ...linha, processed_at: null }).aplicado).toBe(false);
+    expect(eventoDoHistorico({ ...linha, processed_at: "2026-12-02T21:00:00.000Z" }).aplicado).toBe(true);
+    expect(eventoDoHistorico({ ...linha, error: "ignorado: x", processed_at: "2026-12-02T21:00:00.000Z" }).aplicado).toBe(false);
+    expect(cobrancasEmAtraso([eventoDoHistorico({ ...linha, processed_at: null })])).toEqual([]);
+    expect(eventoDoHistorico({ ...linha, cobranca: 5, processed_at: null }).cobranca).toBeNull();
   });
 });

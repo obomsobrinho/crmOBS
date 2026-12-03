@@ -68,12 +68,18 @@ export function resumoFicticio(e: EstadoFicticio): ResumoDaCobranca {
   const assinatura = { valor: 347, proximoVencimento: "2026-12-25", forma: "PIX" as const };
   switch (e) {
     case "ativo":
-      return { assinatura, pagador: PAGADOR, fatura: null };
+      return {
+        assinatura,
+        pagador: PAGADOR,
+        fatura: null,
+        acessoAoCancelar: { ate: "2026-12-25T03:00:00.000Z", motivo: "periodo_pago" },
+      };
     case "teste-assinado":
       return {
         assinatura: { ...assinatura, proximoVencimento: "2026-12-07" },
         pagador: PAGADOR,
         fatura: { valor: 347, vencimento: "2026-12-07", vencida: false },
+        acessoAoCancelar: { ate: "2026-12-07T15:00:00.000Z", motivo: "teste" },
       };
     case "carencia":
     case "atraso":
@@ -81,12 +87,13 @@ export function resumoFicticio(e: EstadoFicticio): ResumoDaCobranca {
         assinatura: { ...assinatura, proximoVencimento: "2026-11-25" },
         pagador: PAGADOR,
         fatura: { valor: 347, vencimento: "2026-11-25", vencida: true },
+        acessoAoCancelar: null,
       };
     case "cancelado-periodo":
     case "cancelado":
-      return { assinatura: null, pagador: PAGADOR, fatura: null };
+      return { assinatura: null, pagador: PAGADOR, fatura: null, acessoAoCancelar: null };
     default:
-      return { assinatura: null, pagador: null, fatura: null };
+      return { assinatura: null, pagador: null, fatura: null, acessoAoCancelar: null };
   }
 }
 

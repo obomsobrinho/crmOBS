@@ -4,6 +4,7 @@ import { corpoDaContaDeCobranca } from "@/lib/billing-schemas";
 import { createServiceClient } from "@/lib/supabase/service";
 import { cobrancaEmAberto, formaDePagamento } from "@/lib/billing";
 import {
+  acessoAoCancelar,
   digitosDoDocumento,
   documentoCompleto,
   documentoEscondido,
@@ -83,6 +84,13 @@ export async function GET() {
           }
         : null,
       fatura: faturaEmAberto(cobrancaEmAberto(cobrancas)),
+      acessoAoCancelar: assinatura
+        ? acessoAoCancelar(
+            cobrancas,
+            { kind: r.mine.access.kind, trialEndsAt: r.mine.trialEndsAt, graceUntil: r.mine.graceUntil },
+            new Date(),
+          )
+        : null,
     };
     return NextResponse.json(resumo);
   } catch (e) {

@@ -2,16 +2,15 @@ import { NextResponse, type NextRequest } from "next/server";
 import { lerCorpo, sessaoDaRota } from "@/lib/rota";
 import { corpoDaAssinatura, corpoDoCancelamento } from "@/lib/billing-schemas";
 import { createServiceClient } from "@/lib/supabase/service";
-import { digitosDoDocumento, documentoCompleto } from "@/lib/billing-respostas";
+import { acessoAoCancelar, digitosDoDocumento, documentoCompleto } from "@/lib/billing-respostas";
 import {
   PLANS,
-  fimDoPeriodoPago,
   formaDePagamento,
   planFor,
   podeAtualizarPendentes,
   primeiroVencimento,
 } from "@/lib/billing";
-import { diaIsoSP, inicioDoDiaSPIso } from "@/lib/fuso";
+import { diaIsoSP } from "@/lib/fuso";
 import { alinharMarcasDoMes } from "@/lib/consumo-ia";
 import { agoraMs } from "@/lib/periodo";
 import {
@@ -247,13 +246,19 @@ export async function DELETE(req: NextRequest) {
     );
   }
 
-  // Quem cancela mantém o acesso até o fim do período já pago (decisão do dono,
-  // 02/12/2026): lido do Asaas ANTES de remover, gravado em `grace_until`, e
-  // `accessState` libera até lá. Falhar a leitura não cancela (nunca cortar um mês pago).
+  // Quem cancela mantém o acesso até o fim do período já pago, ou do teste em curso
+  // (decisões do dono, 02 e 03/12/2026): `acessoAoCancelar`, a MESMA conta que o resumo do
+  // Perfil mostra antes do clique, lida do Asaas ANTES de remover e gravada em
+  // `grace_until`; `accessState` libera até lá. Falhar a leitura não cancela (nunca cortar
+  // um mês pago).
   let acessoAte: string | null = null;
   try {
-    const fim = fimDoPeriodoPago(await subscriptionPayments(subscriptionId));
-    acessoAte = fim ? inicioDoDiaSPIso(fim) : null;
+    const acesso = acessoAoCancelar(
+      await subscriptionPayments(subscriptionId),
+      { kind: mine.access.kind, trialEndsAt: mine.trialEndsAt, graceUntil: mine.graceUntil },
+      new Date(),
+    );
+    acessoAte = acesso?.ate ?? null;
     await deleteSubscription(subscriptionId);
   } catch (e) {
     if (e instanceof AsaasError) {

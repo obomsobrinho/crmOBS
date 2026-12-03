@@ -230,7 +230,7 @@ export default function AbaPlano({ dados, fonte }: { dados: DadosDoPerfil; fonte
         <CancelarAssinatura
           fonte={fonte}
           frasesAcumuladas={dados.frasesAcumuladas}
-          ate={kind === "ativo" ? assinatura.proximoVencimento : null}
+          acesso={resumo?.acessoAoCancelar ?? null}
         />
       )}
 
@@ -359,7 +359,7 @@ function Situacao({
       selo = { texto: "Cancelada", tom: "estado-aviso" };
       titulo = plano ? `Plano ${plano.name}, cancelado` : "Assinatura cancelada";
       apoio = graceUntil
-        ? `O acesso continua até ${dataLongaSP(graceUntil)}, o fim do período já pago. Para continuar depois, reative escolhendo um plano: a primeira cobrança vence nesse dia.`
+        ? `O acesso continua até ${dataLongaSP(graceUntil)}. Para continuar depois, reative escolhendo um plano: a primeira cobrança vence nesse dia.`
         : null;
       break;
     case "cancelado":

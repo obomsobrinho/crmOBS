@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { FraseValor } from "@/lib/valor";
 import type { FonteDaCobranca } from "@/lib/cobranca-fonte";
-import { dataLongaDoDia } from "@/lib/fuso";
+import { dataLongaSP } from "@/lib/fuso";
+import type { AcessoAoCancelar } from "@/lib/billing";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -13,17 +14,18 @@ import { Textarea } from "@/components/ui/textarea";
 // Cancelar, no fim da aba "Plano e pagamento". O diálogo traz o acumulado de valor (o
 // antídoto que já existia em /assinatura: números reais, nunca inflados), o motivo
 // opcional e o botão principal é MANTER. Cancelar mantém o acesso até o fim do período já
-// pago (decisão do dono, 02/12/2026; `fimDoPeriodoPago` no servidor).
+// pago ou do teste em curso (decisões do dono, 02 e 03/12/2026). A data vem do servidor
+// (`acessoAoCancelar`, a mesma conta que o cancelamento grava): a tela nunca promete outra.
 
 export default function CancelarAssinatura({
   fonte,
   frasesAcumuladas,
-  ate,
+  acesso,
 }: {
   fonte: FonteDaCobranca;
   frasesAcumuladas: FraseValor[];
-  /** Próximo vencimento (AAAA-MM-DD) de uma conta em dia: até quando o acesso segue. */
-  ate: string | null;
+  /** O que o cancelamento gravaria agora; `null` = trava na hora. */
+  acesso: AcessoAoCancelar | null;
 }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
@@ -31,9 +33,9 @@ export default function CancelarAssinatura({
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
-  const frasePeriodo = ate
-    ? `Você continua usando até ${dataLongaDoDia(ate)}, o fim do período pago. Nada é apagado.`
-    : "Você continua usando até o fim do período já pago. Nada é apagado.";
+  const frasePeriodo = acesso
+    ? `Você continua usando até ${dataLongaSP(acesso.ate)}, ${acesso.motivo === "teste" ? "o fim do teste" : "o fim do período pago"}. Nada é apagado.`
+    : "Não há período pago pela frente: ao cancelar, a conta fica em modo leitura na hora. Nada é apagado.";
 
   async function cancelar() {
     setErro(null);
@@ -76,8 +78,8 @@ export default function CancelarAssinatura({
             </div>
           )}
           <DialogDescription>
-            A cobrança para. {frasePeriodo} Depois a conta fica em modo leitura, com as conversas e configurações
-            guardadas.
+            A cobrança para. {frasePeriodo}
+            {acesso && " Depois a conta fica em modo leitura, com as conversas e configurações guardadas."}
           </DialogDescription>
           <div className="space-y-1.5">
             <label htmlFor="motivo" className="text-apoio font-medium">
@@ -102,7 +104,7 @@ export default function CancelarAssinatura({
               carregando={enviando}
               className="border-danger-line text-danger-ink hover:bg-danger-surface"
             >
-              {enviando ? "Cancelando…" : "Cancelar no fim do período"}
+              {enviando ? "Cancelando…" : acesso ? "Cancelar no fim do período" : "Cancelar agora"}
             </Button>
             <Button size="field" onClick={() => setAberto(false)}>
               Manter a assinatura

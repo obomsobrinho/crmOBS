@@ -172,7 +172,7 @@ export function linhasDaAssinatura(
   } else if (kind === "atrasado_bloqueado") {
     linhas.push({ chave: "carencia", rotulo: "A carência terminou em", quando: conta.grace_until, vazio: "Sem data" });
   } else if (kind === "cancelado_no_periodo") {
-    linhas.push({ chave: "periodo_pago", rotulo: "Cancelada, acesso pago até", quando: conta.grace_until, vazio: "Sem data" });
+    linhas.push({ chave: "periodo_pago", rotulo: "Cancelada, acesso até", quando: conta.grace_until, vazio: "Sem data" });
   }
   if (conta.vitalicio_desde) {
     linhas.push({ chave: "vitalicio", rotulo: "Vitalício desde", quando: conta.vitalicio_desde, vazio: "" });

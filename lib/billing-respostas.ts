@@ -1,10 +1,16 @@
 import {
   cobrancaEstaEmAberto,
+  fimDoAcessoAoCancelar,
+  fimDoPeriodoPago,
   formaDePagamento,
   situacaoDaCobranca,
+  type AccessKind,
+  type AcessoAoCancelar,
+  type CobrancaParaEscolher,
   type FormaDePagamento,
   type SituacaoDaCobranca,
 } from "./billing";
+import { inicioDoDiaSPIso } from "./fuso";
 
 // O que as rotas de cobrança do Perfil devolvem ao browser (`/api/billing/conta`,
 // `/api/billing/pagamentos`, `/api/billing/fatura`) e como uma resposta do Asaas vira
@@ -82,6 +88,30 @@ export interface ResumoDaCobranca {
     documento: string | null;
   } | null;
   fatura: FaturaEmAberto | null;
+  /**
+   * O que o cancelamento gravaria agora (`acessoAoCancelar`, a MESMA conta do `DELETE`):
+   * a tela promete exatamente esta data. `null` = cancelar trava na hora.
+   */
+  acessoAoCancelar: AcessoAoCancelar | null;
+}
+
+/**
+ * Até quando vai o acesso de quem cancelar AGORA, a partir das cobranças da assinatura e
+ * da conta (`fimDoAcessoAoCancelar`, lib/billing.ts). Uma função para o `DELETE` (que
+ * grava em `grace_until`) e para o resumo do Perfil (que mostra a data): as duas nunca
+ * divergem. O dia de `fimDoPeriodoPago` vale a partir da meia-noite de São Paulo.
+ */
+export function acessoAoCancelar(
+  cobrancas: readonly CobrancaParaEscolher[],
+  conta: { kind: AccessKind; trialEndsAt: string | null; graceUntil: string | null },
+  agora: Date,
+): AcessoAoCancelar | null {
+  const fim = fimDoPeriodoPago(cobrancas);
+  return fimDoAcessoAoCancelar({
+    ...conta,
+    fimDoPeriodoPagoIso: fim ? inicioDoDiaSPIso(fim) : null,
+    agora,
+  });
 }
 
 /** Só dígitos de um CPF ou CNPJ digitado (a máscara sai). */

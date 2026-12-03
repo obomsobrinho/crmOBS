@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { documentoEscondido, faturaEmAberto, linhaDoHistorico } from "./billing-respostas";
+import { acessoAoCancelar, documentoEscondido, faturaEmAberto, linhaDoHistorico } from "./billing-respostas";
 import { conversasDoTeto, LIMITE_POR_PLANO } from "./custo-ia";
 import { linhasDoPlano, SELO_DO_PLANO } from "./planos-na-tela";
 
@@ -67,5 +67,25 @@ describe("linhasDoPlano (as mesmas linhas, na mesma ordem, nos três planos)", (
 
   it("selos exatos do dono", () => {
     expect(SELO_DO_PLANO).toEqual({ essencial: "Para começar", profissional: "Mais vendido", avancado: "Mais completo" });
+  });
+});
+
+describe("acessoAoCancelar (a mesma data na tela e no cancelamento)", () => {
+  const agora = new Date("2026-12-02T21:00:00.000Z");
+  const semNada = { trialEndsAt: null, graceUntil: null };
+
+  it("em dia: o dia da última paga mais um mês, à meia-noite de São Paulo", () => {
+    const r = acessoAoCancelar([{ status: "RECEIVED", dueDate: "2026-11-25" }, { status: "PENDING", dueDate: "2026-12-25" }], { kind: "ativo", ...semNada }, agora);
+    expect(r).toEqual({ ate: "2026-12-25T03:00:00.000Z", motivo: "periodo_pago" });
+  });
+
+  it("no teste sem nada pago: o fim do teste", () => {
+    const r = acessoAoCancelar([{ status: "PENDING", dueDate: "2026-12-07" }], { kind: "em_teste", trialEndsAt: "2026-12-07T15:00:00.000Z", graceUntil: null }, agora);
+    expect(r).toEqual({ ate: "2026-12-07T15:00:00.000Z", motivo: "teste" });
+  });
+
+  it("em atraso com a última paga já vencida: trava na hora", () => {
+    const r = acessoAoCancelar([{ status: "RECEIVED", dueDate: "2026-10-25" }, { status: "OVERDUE", dueDate: "2026-11-25" }], { kind: "carencia", ...semNada }, agora);
+    expect(r).toBeNull();
   });
 });

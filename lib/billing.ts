@@ -454,8 +454,8 @@ export function accessState(row: BillingRow, now: Date = new Date()): AccessStat
   }
 
   if (status === "canceled") {
-    // Quem cancela mantém o acesso até o fim do período já pago (`grace_until`,
-    // gravado no cancelamento por `fimDoPeriodoPago`); depois, modo leitura.
+    // Quem cancela mantém o acesso até o fim do período já pago ou do teste (`grace_until`,
+    // gravado no cancelamento por `fimDoAcessoAoCancelar`); depois, modo leitura.
     if (grace !== null && t < grace) {
       const left = Math.ceil((grace - t) / DAY_MS);
       return {
@@ -464,7 +464,7 @@ export function accessState(row: BillingRow, now: Date = new Date()): AccessStat
         reason: null,
         trialDaysLeft: null,
         warn: `Sua assinatura foi cancelada. O acesso continua por mais ${left} ${plural(left, "dia", "dias")}.`,
-        message: "Assinatura cancelada, acesso liberado até o fim do período já pago.",
+        message: "Assinatura cancelada, acesso liberado até o fim do período já pago ou do teste.",
       };
     }
     return {
@@ -497,7 +497,8 @@ export function accessState(row: BillingRow, now: Date = new Date()): AccessStat
 
 /** O que o webhook grava em `clients` para um evento (sem `billing_updated_at`). */
 export interface AtualizacaoDoEvento {
-  subscription_status: "active" | "past_due";
+  /** `canceled` só no estorno depois de cancelar (`decisaoDoEvento`), que corta o período. */
+  subscription_status: "active" | "past_due" | "canceled";
   grace_until: string | null;
   trial_ends_at?: null;
 }
@@ -578,6 +579,46 @@ export function fimDoPeriodoPago(lista: readonly CobrancaParaEscolher[]): string
   const [a, m, d] = ultima.split("-").map(Number);
   const ultimoDia = new Date(Date.UTC(a, m + 1, 0)).getUTCDate();
   return new Date(Date.UTC(a, m, Math.min(d, ultimoDia))).toISOString().slice(0, 10);
+}
+
+/** Até quando a conta segue com acesso depois de cancelar, e por quê (a tela diz qual). */
+export interface AcessoAoCancelar {
+  /** Instante ISO em que o acesso pleno acaba (vai para `grace_until`). */
+  ate: string;
+  motivo: "periodo_pago" | "teste";
+}
+
+/**
+ * O fim do acesso de quem cancela (decisões do dono, 02 e 03/12/2026): o mais tarde, no
+ * futuro, entre o fim do período já pago (`fimDoPeriodoPagoIso`, de `fimDoPeriodoPago` à
+ * meia-noite de São Paulo), o fim do teste em curso (só `em_teste`) e o período pago de um
+ * cancelamento anterior que ainda corre (só `cancelado_no_periodo`, de quem reativou e
+ * cancelou de novo). É UMA regra para o servidor (o `DELETE` grava em `grace_until`) e para
+ * a tela (o resumo do Perfil mostra a mesma data). `null` = nada a manter: modo leitura na
+ * hora. O fim da carência de `past_due` nunca entra: carência não é período pago.
+ */
+export function fimDoAcessoAoCancelar(c: {
+  kind: AccessKind;
+  trialEndsAt: string | null;
+  graceUntil: string | null;
+  fimDoPeriodoPagoIso: string | null;
+  agora: Date;
+}): AcessoAoCancelar | null {
+  const candidatos: [string | null, AcessoAoCancelar["motivo"]][] = [
+    [c.fimDoPeriodoPagoIso, "periodo_pago"],
+    [c.kind === "cancelado_no_periodo" ? c.graceUntil : null, "periodo_pago"],
+    [c.kind === "em_teste" ? c.trialEndsAt : null, "teste"],
+  ];
+  let melhor: AcessoAoCancelar | null = null;
+  let limite = c.agora.getTime();
+  for (const [iso, motivo] of candidatos) {
+    const t = parse(iso);
+    if (t !== null && t > limite) {
+      melhor = { ate: new Date(t).toISOString(), motivo };
+      limite = t;
+    }
+  }
+  return melhor;
 }
 
 // ---------------------------------------------------------------------------
@@ -678,8 +719,36 @@ export interface EventoDoHistorico {
   event: string;
   /** `payload.payment.id`. */
   cobranca: string | null;
-  /** `billing_events.error` nulo: o evento foi aplicado. */
+  /** Processado (`processed_at`) e sem `billing_events.error`: o evento foi aplicado. */
   aplicado: boolean;
+}
+
+/**
+ * Uma linha de `billing_events` como o histórico a lê. Uma linha sem `processed_at` foi
+ * gravada e nunca processada (a função caiu no meio): NÃO conta como aplicada, e o reenvio
+ * do Asaas a processa (`eventoAindaPorAplicar`).
+ */
+export function eventoDoHistorico(l: {
+  event: string;
+  cobranca: unknown;
+  error: string | null;
+  processed_at: string | null;
+}): EventoDoHistorico {
+  return {
+    event: l.event,
+    cobranca: typeof l.cobranca === "string" ? l.cobranca : null,
+    aplicado: l.processed_at !== null && l.error === null,
+  };
+}
+
+/**
+ * O reenvio de um evento que já está em `billing_events` (o UNIQUE de `asaas_event_id`
+ * recusou o insert): só é repetido de verdade quando a linha foi processada. Sem
+ * `processed_at`, a primeira entrega gravou e morreu antes de aplicar, e este reenvio aplica
+ * (decisão do dono, 03/12/2026). Com o envio sequencial do Asaas, uma entrega por vez.
+ */
+export function eventoAindaPorAplicar(linha: { processed_at: string | null } | null): boolean {
+  return linha !== null && linha.processed_at === null;
 }
 
 const EVENTOS_QUE_TIRAM_DO_ATRASO: readonly string[] = ["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_DELETED"];
@@ -739,6 +808,19 @@ export function decisaoDoEvento(
   if (conta.vitalicio) return { update: null, motivo: "ignorado: cliente vitalicio" };
   const update = atualizacaoDoEvento(evento, agora);
   if (!update) return { update: null, motivo: null };
+
+  // Estorno depois de cancelar (decisão do dono, 03/12/2026): o dinheiro voltou, então não
+  // sobra período pago, e o acesso acaba na hora (fica `canceled`, sem `grace_until`). Vale
+  // para a cobrança de uma assinatura que não é a atual (a cancelada); cobrança avulsa
+  // (`subscription` nulo) não mexe na conta, em nenhum sentido.
+  if (
+    evento === "PAYMENT_REFUNDED" &&
+    conta.subscription_status === "canceled" &&
+    cobranca.subscription !== null &&
+    cobranca.subscription !== conta.billing_subscription_id
+  ) {
+    return { update: { subscription_status: "canceled", grace_until: null }, motivo: null };
+  }
 
   if (!conta.billing_subscription_id) {
     return { update: null, motivo: `ignorado: conta sem assinatura (evento da assinatura ${cobranca.subscription ?? "nenhuma"})` };
