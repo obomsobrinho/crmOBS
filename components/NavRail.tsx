@@ -23,6 +23,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { TELAS_TRAVADAS_NO_BLOQUEIO } from "@/lib/billing";
 import { BRAND } from "@/lib/brand";
 import {
   HandHelping,
@@ -41,6 +42,7 @@ import {
   ChevronRight,
   MessageSquarePlus,
   Ellipsis,
+  Lock,
   type LucideIcon,
 } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -142,6 +144,7 @@ export default function NavRail({
   whatsappConnected = true,
   numeroAvisos = null,
   agendaAtiva = false,
+  travadas = false,
 }: {
   clientName: string;
   /**
@@ -164,6 +167,11 @@ export default function NavRail({
   numeroAvisos?: string | null;
   /** Agenda ligada (`clients.agenda_config.ativa`, decidido no servidor): mostra "Agenda". */
   agendaAtiva?: boolean;
+  /**
+   * Conta bloqueada (modo leitura): as telas de `TELAS_TRAVADAS_NO_BLOQUEIO` ganham o
+   * cadeado, com o texto para o leitor de tela (o clique leva ao modal de cobrança).
+   */
+  travadas?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -301,6 +309,7 @@ export default function NavRail({
     const active = atual === href || atual.startsWith(href + "/");
     const unread = href === "/inbox" && unreadConvos > 0;
     const esperando = href === "/pedidos" && pedidosAbertos > 0;
+    const travada = travadas && TELAS_TRAVADAS_NO_BLOQUEIO.includes(href);
     const item = (
       <Button
         asChild
@@ -317,6 +326,12 @@ export default function NavRail({
           <Icon size={18} strokeWidth={1.8} className="shrink-0" />
           {!collapsed && (
             <span className="min-w-0 flex-1 truncate">{label}</span>
+          )}
+          {travada && (
+            <span data-slot="rail-cadeado" className={collapsed ? "absolute right-0 bottom-0" : "ml-auto"}>
+              <Lock size={collapsed ? 11 : 14} className="text-ink-3" aria-hidden />
+              <span className="sr-only">, travado até regularizar</span>
+            </span>
           )}
           {/* Expandido, pílula com o número; recolhido, só o ponto. A
               pílula encolhida virava um círculo escuro sem nada legível

@@ -9,11 +9,11 @@ import type { KnowledgeDoc } from "@/lib/crm";
 import { envDoServidor } from "@/lib/env";
 
 // O assistente de montagem. Tela cheia, sem o menu, e por isso FORA do route
-// group `(app)`, como `/connect` e `/assinatura`.
+// group `(app)`, como `/connect`.
 //
 // ⚠️ QUATRO GUARDAS, e nenhuma delas é decoração:
 //
-// 1. `requireActiveTenant` manda conta bloqueada para `/assinatura`. Fica aqui,
+// 1. `requireActiveTenant` manda conta bloqueada para `/regularizar`. Fica aqui,
 //    e não num layout, porque layout de Server Component não conhece a rota.
 // 2. Atendente vai para `/inbox`: configurar o agente é do dono, e o `PUT`
 //    responde 403 de qualquer forma. Sem esta linha ele veria a tela inteira e

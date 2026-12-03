@@ -14,6 +14,8 @@ import { ProvedorDeSessao } from "@/lib/sessao";
 import AvisoGlobal from "@/components/AvisoGlobal";
 import PonteDoRealtime from "@/lib/realtime/PonteDoRealtime";
 import NovidadesModal from "@/components/NovidadesModal";
+import ModalNaConversa from "@/components/ModalNaConversa";
+import { planFor } from "@/lib/billing";
 import { notaAtual, novidadeParaMostrar } from "@/lib/novidades";
 import { inicioDoDiaSP } from "@/lib/fuso";
 
@@ -89,6 +91,8 @@ export default async function AppLayout({
         numeroAvisos={client.avisos}
         // No mesmo select da sessão (`getMyClient`), sem viagem a mais.
         agendaAtiva={client.agendaAtiva}
+        // Conta bloqueada: cadeado nas telas travadas (`TELAS_TRAVADAS_NO_BLOQUEIO`).
+        travadas={client.access.blocked}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col md:gap-3">
         {/* Estado da conta: bloqueio (leitura só) ou aviso (trial acabando,
@@ -123,6 +127,13 @@ export default async function AppLayout({
           mostra e grava o "já vi". Conta criada depois da nota não vê. */}
       <NovidadesModal nota={novidadeDoUsuario(client.criadaEm, client.novidadesVista)} dono={client.role === "dono"} />
       <AvisoGlobal />
+      {/* Conta bloqueada em Conversas: o modal de cobrança que fecha (as telas travadas
+          têm o seu em `/regularizar`, que não fecha). */}
+      <ModalNaConversa
+        access={client.access}
+        papel={client.role}
+        plano={planFor(client.billingPlan)?.key ?? null}
+      />
       {/* Os eventos do canal do tenant entram no cache aqui, uma vez por aba, em qualquer
           tela (docs/plano-dados-e-estado.md, 2.7): nunca numa tela, que perderia os
           eventos de quando a pessoa está em outra. */}

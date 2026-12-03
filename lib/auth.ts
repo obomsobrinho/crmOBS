@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { accessState, type AccessState } from "@/lib/billing";
+import { ROTA_DA_COBRANCA, accessState, type AccessState } from "@/lib/billing";
 import { montagemState, type MontagemState } from "@/lib/onboarding";
 import { ehAdminPeloAmbiente } from "@/lib/admin-acesso";
 import { CHAVE_DA_NOVIDADE_VISTA } from "@/lib/novidades";
@@ -192,13 +192,13 @@ export async function requireActiveTenant(): Promise<MyClient> {
   const client = await getMyClient();
   if (!client) redirect("/login");
   barrarContaDesativada(client);
-  if (client.access.blocked) redirect("/assinatura");
+  if (client.access.blocked) redirect(ROTA_DA_COBRANCA);
   return client;
 }
 
 /**
  * Porta das PÁGINAS para a conta desativada (o layout do app, `/montagem`,
- * `/assinatura`, `/connect`, a entrada e `requireActiveTenant`): manda para a
+ * `/connect`, a entrada e `requireActiveTenant`): manda para a
  * tela clara, nunca um erro. As rotas fecham em `sessaoDaRota` (403).
  */
 export function barrarContaDesativada(client: MyClient | null): void {

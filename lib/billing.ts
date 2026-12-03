@@ -295,10 +295,24 @@ export type AccessKind =
   /** Estado que o código não conhece: NÃO bloqueia. */
   | "desconhecido";
 
+/**
+ * Para onde vai a conta bloqueada que abre uma tela travada (decisão do dono, 02/12/2026):
+ * uma rota DENTRO da casca do app, com o modal de cobrança que não fecha por cima. Antes
+ * era `/assinatura`, que agora só redireciona para o Perfil.
+ */
+export const ROTA_DA_COBRANCA = "/regularizar";
+
+/**
+ * As telas que a conta bloqueada não abre: as de `requireActiveTenant` (Agente,
+ * Conhecimento, Equipe) e as de `GuardaDaTela ativa` (Painel, Pipeline). O menu põe o
+ * cadeado nelas; mudar uma das três listas é mudar as outras.
+ */
+export const TELAS_TRAVADAS_NO_BLOQUEIO: readonly string[] = ["/painel", "/pipeline", "/agente", "/conhecimento", "/equipe"];
+
 export interface AccessState {
   /** O tipo de acesso; rótulos e filtros mapeiam daqui. */
   kind: AccessKind;
-  /** true = o app é bloqueado no servidor e a pessoa vai para /assinatura. */
+  /** true = modo leitura: as telas travadas mandam para `ROTA_DA_COBRANCA`. */
   blocked: boolean;
   reason: BlockReason | null;
   /** Dias inteiros restantes do teste (só em trialing com data marcada). */
