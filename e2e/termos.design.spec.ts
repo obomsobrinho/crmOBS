@@ -58,7 +58,7 @@ test("a tabela vira um bloco por linha no celular e tabela no computador", async
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(page.locator('[data-slot="documento-tabela"]').first()).toBeHidden();
   await expect(page.locator('[data-slot="documento-tabela-celular"]').first()).toBeVisible();
-  await expect(page.locator('[data-slot="documento-tabela-celular"]').last()).toContainText("Asaas");
+  await expect(page.locator('[data-slot="documento-tabela-celular"]').last()).toContainText("Entrega das mensagens");
 });
 
 test("layout de leitura: folha larga e sumário ao lado no computador, sumário recolhido no celular", async ({ page }) => {
@@ -67,7 +67,7 @@ test("layout de leitura: folha larga e sumário ao lado no computador, sumário 
   const folha = page.locator("article#documento");
   expect((await folha.boundingBox())!.width).toBeGreaterThan(700);
   const sumario = page.locator('[data-slot="legal-sumario"]');
-  await expect(sumario.getByRole("link")).toHaveCount(12);
+  await expect(sumario.getByRole("link")).toHaveCount(17);
   await expect(sumario.locator('[aria-current="true"]')).toHaveText("1. O que é o Atenda");
   // Rolando até uma seção, o sumário marca a seção que está sendo lida.
   await page.evaluate(() => document.getElementById("secao-6")!.scrollIntoView());
@@ -82,9 +82,9 @@ test("layout de leitura: folha larga e sumário ao lado no computador, sumário 
   const celular = page.locator('[data-slot="legal-sumario-celular"]');
   await expect(celular).toBeVisible();
   await celular.getByText("Neste documento").click();
-  await celular.getByRole("link", { name: "12. Lei e foro" }).click();
+  await celular.getByRole("link", { name: "16. Lei e foro" }).click();
   await expect(celular).not.toHaveAttribute("open", "");
-  await expect(page.locator("#secao-12")).toBeInViewport();
+  await expect(page.locator("#secao-16")).toBeInViewport();
 });
 
 test("Voltar volta para a página anterior e, sem histórico, vai para o login", async ({ page }) => {

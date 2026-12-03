@@ -51,7 +51,7 @@ const tudo = (blocos: Bloco[]): string =>
     .join("\n");
 
 describe.each([
-  ["Termos de Uso", TERMOS_DE_USO, "Termos de Uso do Atenda", 12],
+  ["Termos de Uso", TERMOS_DE_USO, "Termos de Uso do Atenda", 17],
   ["Política de Privacidade", POLITICA_DE_PRIVACIDADE, "Política de Privacidade do Atenda", 9],
 ])("%s", (_nome, texto, titulo, secoes) => {
   const blocos = lerDocumento(texto);
@@ -107,4 +107,40 @@ it("sem a linha de atualização, o corpo começa logo depois do título", () =>
     { id: "secao-1", texto: "1. A" },
     { id: "secao-2", texto: "2. B" },
   ]);
+});
+
+describe("revisão jurídica de 03/12/2026", () => {
+  const ambos = [TERMOS_DE_USO, POLITICA_DE_PRIVACIDADE];
+
+  it("nenhum fornecedor pelo nome (decisão D8): só categoria e país", () => {
+    for (const texto of ambos) {
+      expect(texto).not.toMatch(/Asaas|OpenAI|Supabase|Vercel|Hostinger|Meta\b/);
+    }
+    for (const categoria of ["Hospedagem", "Banco de dados e login", "Inteligência artificial", "Pagamentos", "Entrega das mensagens"]) {
+      expect(POLITICA_DE_PRIVACIDADE).toContain(`| ${categoria} |`);
+    }
+  });
+
+  it("o responsável é a pessoa física, com OBS como nome comercial, e sem a cidade deduzida", () => {
+    for (const texto of ambos) {
+      expect(texto).toContain("Franck Antonny Felizardo Faria");
+      expect(texto).toContain("O Bom Sobrinho (OBS)");
+      expect(texto).toContain("(a confirmar: cidade, UF e CEP)");
+      expect(texto).not.toMatch(/Mutum|razão social|CNPJ \(a confirmar\)/);
+    }
+  });
+
+  it("nada que o sistema ainda não faz: acesso até o fim do período, aviso antes de apagar, mídia de 60 dias, registro de IP de 6 meses", () => {
+    for (const texto of ambos) {
+      expect(texto).not.toMatch(/até o fim do período já pago|avisamos por e-mail|60 dias de mídia|6 meses/);
+    }
+    expect(POLITICA_DE_PRIVACIDADE).not.toMatch(/Arquivos de mídia das conversas:/);
+  });
+
+  it("os Termos trazem o anexo de tratamento de dados e as cláusulas que faltavam", () => {
+    for (const secao of ["## Anexo de Tratamento de Dados", "## 11. Propriedade intelectual", "## 12. Confidencialidade", "## 14. Cessão", "## 15. Disposições gerais"]) {
+      expect(TERMOS_DE_USO).toContain(secao);
+    }
+    expect(TERMOS_DE_USO).not.toContain("siga os termos");
+  });
 });

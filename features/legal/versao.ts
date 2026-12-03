@@ -4,7 +4,7 @@
 // The signup records it in the invite's `user_metadata` (`termos_versao`, plus
 // `termos_aceitos_em` in ISO), no migration. Bump it when a text change in
 // `termos-de-uso.ts` or `politica-de-privacidade.ts` must be accepted again.
-export const TERMOS_VERSAO = "2026-12-02";
+export const TERMOS_VERSAO = "2026-12-03";
 
 /** The two public pages. */
 export const ROTA_TERMOS = "/termos";
