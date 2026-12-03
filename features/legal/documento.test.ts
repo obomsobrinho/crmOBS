@@ -131,6 +131,8 @@ describe("campos a confirmar", () => {
       .filter((l) => /^\| (Hospedagem|Banco de dados|Inteligência|Pagamentos|Entrega)/.test(l))
       .map((l) => l.split("|").at(-2)!.trim());
     expect(paises.filter((p) => !p.startsWith("Brasil"))).toEqual(["Estados Unidos"]);
+    expect(POLITICA_DE_PRIVACIDADE).toContain("Um fornecedor fica fora do Brasil: o de inteligência artificial (Estados Unidos).");
+    expect(POLITICA_DE_PRIVACIDADE).not.toContain("Alguns fornecedores ficam fora do Brasil");
   });
   it("os valores aprovados", () => {
     expect(TERMOS_DE_USO).toContain("avisará com pelo menos 60 dias de antecedência");
