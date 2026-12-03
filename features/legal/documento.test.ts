@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lerDocumento, lerTrechos, textoDe, type Bloco } from "./documento";
+import { lerDocumento, lerTrechos, partesDoDocumento, textoDe, type Bloco } from "./documento";
 import { POLITICA_DE_PRIVACIDADE } from "./politica-de-privacidade";
 import { TERMOS_DE_USO } from "./termos-de-uso";
 
@@ -76,6 +76,16 @@ describe.each([
     }
   });
 
+  it("a página de leitura: título e atualização no cabeçalho, uma âncora por seção, nada perdido", () => {
+    const partes = partesDoDocumento(texto);
+    expect(partes.titulo).toBe(titulo);
+    expect(textoDe(partes.atualizacao ?? [])).toMatch(/^Última atualização:/);
+    expect(partes.secoes).toHaveLength(secoes);
+    expect(partes.secoes[0]!.id).toBe("secao-1");
+    expect(new Set(partes.secoes.map((s) => s.id)).size).toBe(secoes);
+    expect(partes.corpo).toEqual(blocos.slice(2));
+  });
+
   it("os campos a confirmar seguem visíveis", () => {
     expect(tudo(blocos)).toContain("(a confirmar");
   });
@@ -86,4 +96,15 @@ it("os Termos levam à Política pela rota pública", () => {
     b.tipo === "paragrafo" ? b.trechos : b.tipo === "lista" ? b.itens.flat() : []
   );
   expect(links.filter((t) => t.link).map((t) => t.link)).toEqual(["/privacidade"]);
+});
+
+it("sem a linha de atualização, o corpo começa logo depois do título", () => {
+  const partes = partesDoDocumento("# T\n\nIntro.\n\n## 1. A\n\ntexto\n\n## 2. B\n");
+  expect(partes.titulo).toBe("T");
+  expect(partes.atualizacao).toBeNull();
+  expect(partes.corpo[0]).toEqual({ tipo: "paragrafo", trechos: [{ texto: "Intro." }] });
+  expect(partes.secoes).toEqual([
+    { id: "secao-1", texto: "1. A" },
+    { id: "secao-2", texto: "2. B" },
+  ]);
 });

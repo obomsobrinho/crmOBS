@@ -9,5 +9,5 @@ export const metadata: Metadata = { title: `Política de Privacidade | ${BRAND.n
 // company too). Listed in `proxy.ts` as public. The text lives in
 // `features/legal/politica-de-privacidade.ts`.
 export default function PrivacidadePage() {
-  return <PaginaLegal texto={POLITICA_DE_PRIVACIDADE} />;
+  return <PaginaLegal texto={POLITICA_DE_PRIVACIDADE} documento="privacidade" />;
 }

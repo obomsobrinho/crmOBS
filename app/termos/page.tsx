@@ -9,5 +9,5 @@ export const metadata: Metadata = { title: `Termos de Uso | ${BRAND.name}` };
 // company too). Listed in `proxy.ts` as public. The text lives in
 // `features/legal/termos-de-uso.ts`.
 export default function TermosPage() {
-  return <PaginaLegal texto={TERMOS_DE_USO} />;
+  return <PaginaLegal texto={TERMOS_DE_USO} documento="termos" />;
 }

@@ -1,11 +1,13 @@
 import { Fragment } from "react";
 import Link from "next/link";
-import { lerDocumento, type Trecho } from "@/features/legal/documento";
+import { idDaSecao, type Bloco, type Trecho } from "@/features/legal/documento";
 
-// Draws one legal text (Terms of Use or Privacy Policy) from its content file. No hook,
-// no state: a Server Component. The text lives in `features/legal/*.ts`, never here.
+// Draws the body of one legal text (Terms of Use or Privacy Policy) on the reading sheet.
+// No hook, no state: a Server Component. The text lives in `features/legal/*.ts`, never
+// here; `partesDoDocumento` (documento.ts) already took the title and the update line to
+// the page header.
 
-function Trechos({ trechos }: { trechos: Trecho[] }) {
+export function Trechos({ trechos }: { trechos: Trecho[] }) {
   return trechos.map((t, i) => {
     if (t.link) {
       return (
@@ -25,24 +27,33 @@ function Trechos({ trechos }: { trechos: Trecho[] }) {
   });
 }
 
-export default function DocumentoLegal({ texto }: { texto: string }) {
-  const blocos = lerDocumento(texto);
+export default function DocumentoLegal({ blocos }: { blocos: Bloco[] }) {
+  let secao = 0;
   return (
-    <div data-slot="documento-legal" className="space-y-4 text-corpo text-ink-2">
+    // 68 characters a line and 27px between lines: long text reads comfortably on the
+    // computer (prototype of 02/12/2026, section 5).
+    <div data-slot="documento-legal" className="max-w-[68ch] space-y-3.5 text-base/[27px] text-ink max-md:text-base/[26px]">
       {blocos.map((b, i) => {
         switch (b.tipo) {
           case "titulo":
             return (
-              <h1 key={i} className="text-pagina text-ink">
-                {b.texto}
-              </h1>
-            );
-          case "secao":
-            return (
-              <h2 key={i} className="pt-4 text-titulo text-ink">
+              <h2 key={i} className="text-titulo text-ink">
                 {b.texto}
               </h2>
             );
+          case "secao": {
+            const id = idDaSecao(secao++);
+            return (
+              <h2
+                key={i}
+                id={id}
+                data-secao={id}
+                className="scroll-mt-24 pt-5 text-[20px]/7 font-bold tracking-[-0.01em] text-ink first:pt-0"
+              >
+                {b.texto}
+              </h2>
+            );
+          }
           case "paragrafo":
             return (
               <p key={i}>
@@ -51,7 +62,7 @@ export default function DocumentoLegal({ texto }: { texto: string }) {
             );
           case "lista":
             return (
-              <ul key={i} className="list-disc space-y-2 pl-5 marker:text-ink-3">
+              <ul key={i} className="list-disc space-y-1.5 pl-5 marker:text-ink-3">
                 {b.itens.map((item, j) => (
                   <li key={j}>
                     <Trechos trechos={item} />
@@ -79,7 +90,7 @@ export default function DocumentoLegal({ texto }: { texto: string }) {
                     {b.linhas.map((linha, j) => (
                       <tr key={j} className="border-b border-line last:border-b-0">
                         {linha.map((c, k) => (
-                          <td key={k} className="px-3 py-2.5 align-top first:pl-0">
+                          <td key={k} className="px-3 py-2.5 align-top text-ink-2 first:pl-0">
                             <Trechos trechos={c} />
                           </td>
                         ))}

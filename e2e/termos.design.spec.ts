@@ -61,6 +61,49 @@ test("a tabela vira um bloco por linha no celular e tabela no computador", async
   await expect(page.locator('[data-slot="documento-tabela-celular"]').last()).toContainText("Asaas");
 });
 
+test("layout de leitura: folha larga e sumário ao lado no computador, sumário recolhido no celular", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/termos");
+  const folha = page.locator("article#documento");
+  expect((await folha.boundingBox())!.width).toBeGreaterThan(700);
+  const sumario = page.locator('[data-slot="legal-sumario"]');
+  await expect(sumario.getByRole("link")).toHaveCount(12);
+  await expect(sumario.locator('[aria-current="true"]')).toHaveText("1. O que é o Atenda");
+  // Rolando até uma seção, o sumário marca a seção que está sendo lida.
+  await page.evaluate(() => document.getElementById("secao-6")!.scrollIntoView());
+  await expect(sumario.locator('[aria-current="true"]')).toHaveText("6. Seus dados e os dados dos seus clientes");
+  // A troca entre os documentos marca o atual.
+  await expect(page.locator('[data-slot="legal-troca"] [aria-current="page"]')).toHaveText("Termos de Uso");
+  // Nenhum resumo "Em poucas palavras" (texto legal que o dono ainda não revisou).
+  await expect(page.getByText("Em poucas palavras")).toHaveCount(0);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(sumario).toBeHidden();
+  const celular = page.locator('[data-slot="legal-sumario-celular"]');
+  await expect(celular).toBeVisible();
+  await celular.getByText("Neste documento").click();
+  await celular.getByRole("link", { name: "12. Lei e foro" }).click();
+  await expect(celular).not.toHaveAttribute("open", "");
+  await expect(page.locator("#secao-12")).toBeInViewport();
+});
+
+test("Voltar volta para a página anterior e, sem histórico, vai para o login", async ({ page }) => {
+  await page.goto("/cadastro");
+  await page.goto("/privacidade");
+  await expect(page.getByRole("link", { name: "Entrar" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Voltar" }).click();
+  await expect(page).toHaveURL(/\/cadastro$/);
+
+  // The checkbox link opens the Terms in a NEW tab: no history there.
+  const [aba] = await Promise.all([
+    page.waitForEvent("popup"),
+    page.locator('label[for="aceite"]').getByRole("link", { name: "Termos de Uso" }).click(),
+  ]);
+  await aba.waitForLoadState();
+  await aba.getByRole("button", { name: "Voltar" }).click();
+  await expect(aba).toHaveURL(/\/login$/);
+});
+
 test("os Termos levam à Política", async ({ page }) => {
   await page.goto("/termos");
   await page.locator('[data-slot="documento-legal"]').getByRole("link", { name: "Política de Privacidade" }).click();

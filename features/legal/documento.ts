@@ -101,6 +101,51 @@ export function lerDocumento(markdown: string): Bloco[] {
   return blocos;
 }
 
+/** One section of the summary: the anchor of its heading and its text. */
+export interface Secao {
+  id: string;
+  texto: string;
+}
+
+/** The reading page's parts: what goes in its header and what goes on the sheet. */
+export interface PartesDoDocumento {
+  titulo: string;
+  /** The "Última atualização" line right after the title, shown in the header. */
+  atualizacao: Trecho[] | null;
+  /** Everything else, in order, for the sheet. */
+  corpo: Bloco[];
+  /** The `## ` sections, in order; the n-th one's heading gets `secoes[n].id`. */
+  secoes: Secao[];
+}
+
+const ATUALIZACAO = /^última atualização/i;
+
+/** Anchor of the n-th section (0-based), the same in the summary and on the heading. */
+export const idDaSecao = (n: number) => `secao-${n + 1}`;
+
+/** Splits the text into the reading page's header, sheet and summary. No text changes. */
+export function partesDoDocumento(markdown: string): PartesDoDocumento {
+  const blocos = lerDocumento(markdown);
+  let titulo = "";
+  let atualizacao: Trecho[] | null = null;
+  let i = 0;
+  const primeiro = blocos[0];
+  if (primeiro?.tipo === "titulo") {
+    titulo = primeiro.texto;
+    i++;
+  }
+  const seguinte = blocos[i];
+  if (seguinte?.tipo === "paragrafo" && ATUALIZACAO.test(textoDe(seguinte.trechos))) {
+    atualizacao = seguinte.trechos;
+    i++;
+  }
+  const corpo = blocos.slice(i);
+  const secoes = corpo
+    .filter((b): b is Extract<Bloco, { tipo: "secao" }> => b.tipo === "secao")
+    .map((b, n) => ({ id: idDaSecao(n), texto: b.texto }));
+  return { titulo, atualizacao, corpo, secoes };
+}
+
 /** The plain text of a piece list (for tests and labels). */
 export function textoDe(trechos: Trecho[]): string {
   return trechos.map((t) => t.texto).join("");
