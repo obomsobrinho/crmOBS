@@ -9,6 +9,18 @@ import { Button } from "@/components/ui/button";
 import { cardVariants } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import LinksLegais from "@/features/legal/components/LinksLegais";
+import {
+  FRASE_ACEITE_OBRIGATORIO,
+  NOME_PRIVACIDADE,
+  NOME_TERMOS,
+  NOVA_ABA,
+  ROTA_PRIVACIDADE,
+  ROTA_TERMOS,
+} from "@/features/legal/versao";
+
+const CLASSE_LINK_ACEITE = "font-medium text-brand-ink hover:underline";
 
 // Cadastro público. O formulário NÃO pede senha de propósito: a senha nunca
 // passa pelo nosso servidor. A pessoa recebe um link por e-mail e escolhe a
@@ -17,6 +29,7 @@ import { Input } from "@/components/ui/input";
 export default function CadastroPage() {
   const [companyName, setCompanyName] = useState("");
   const [email, setEmail] = useState("");
+  const [aceite, setAceite] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [enviado, setEnviado] = useState(false);
@@ -24,12 +37,17 @@ export default function CadastroPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    // Sem o aceite não envia (a rota também recusa, pelo esquema `aceiteDoCadastro`).
+    if (!aceite) {
+      setError(FRASE_ACEITE_OBRIGATORIO);
+      return;
+    }
     setLoading(true);
     try {
       const res = await fetch("/api/signup", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ companyName, email }),
+        body: JSON.stringify({ companyName, email, aceitouTermos: true }),
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) {
@@ -74,6 +92,8 @@ export default function CadastroPage() {
               Voltar para o login
             </Link>
           </div>
+
+          <LinksLegais novaAba />
         </div>
       </div>
     );
@@ -135,6 +155,31 @@ export default function CadastroPage() {
           </p>
         </div>
 
+        {/* Aceite obrigatório (02/12/2026): os dois textos abrem em nova aba para o
+            formulário não se perder. */}
+        <div className="relative flex items-start gap-2.5">
+          <Checkbox
+            id="aceite"
+            aria-required
+            checked={aceite}
+            onCheckedChange={(v) => {
+              setAceite(v === true);
+              if (v === true) setError((e) => (e === FRASE_ACEITE_OBRIGATORIO ? null : e));
+            }}
+            className="mt-0.5"
+          />
+          <label htmlFor="aceite" className="cursor-pointer text-apoio text-ink-2">
+            Li e aceito os{" "}
+            <Link href={ROTA_TERMOS} {...NOVA_ABA} className={CLASSE_LINK_ACEITE}>
+              {NOME_TERMOS}
+            </Link>{" "}
+            e a{" "}
+            <Link href={ROTA_PRIVACIDADE} {...NOVA_ABA} className={CLASSE_LINK_ACEITE}>
+              {NOME_PRIVACIDADE}
+            </Link>
+          </label>
+        </div>
+
         {error && <p className="text-apoio text-danger-ink">{error}</p>}
 
         <Button
@@ -155,6 +200,8 @@ export default function CadastroPage() {
             Entrar
           </Link>
         </div>
+
+        <LinksLegais novaAba />
       </form>
     </div>
   );

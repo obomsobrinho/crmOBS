@@ -39,6 +39,15 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 03/12/2026: TERMOS DE USO E POLÍTICA DE PRIVACIDADE NO BRANCH `claude/termos-privacidade`, NADA NO AR
+
+- Páginas públicas `/termos` e `/privacidade`, aceite obrigatório no cadastro (`termos_versao`, `termos_aceitos_em`, `termos_ip` no `app_metadata`, gravado só pelo servidor em `/api/signup` com `registroDoAceite`; falhou, o usuário é apagado como na falha do tenant; decisão do dono, 03/12/2026), links no rodapé das telas de entrada. Valores dos campos "a confirmar" aprovados pelo dono em 03/12/2026.
+- **No merge que publica:** pôr em `TERMOS_VERSAO` (`features/legal/versao.ts`) o dia do deploy. É ao mesmo tempo a versão aceita e a "Última atualização" das duas páginas (`comDataDaVersao`).
+- Nada "a confirmar" nas páginas. A transferência para o fornecedor de IA (EUA, o único fora do Brasil; a VPS da Hostinger é no Brasil) se apoia no contrato de tratamento de dados que a OpenAI publica (incorporado ao contrato de serviço dela) e no art. 33, IX.
+- Sem reaceite, por decisão do dono (03/12/2026, "direto, como o mercado"): a cláusula 13 dos Termos cobre contas antigas (mudança publicada na página com a nova data, as relevantes avisadas, uso continuado é aceite). Atendente convidado: nada.
+- Prompt base mudou ("desta empresa" no lugar de "da empresa (pelo nome)"; IDENTIDADE sem "pessoa real do time"). `conferir-tony` ok (16.940 de 17.000). **Antes do deploy:** `npm run test:e2e:ia` (pago; cobre `e2e/armadilhas.ia.spec.ts`, `e2e/agenda.ia.spec.ts`, `e2e/horarios.ia.spec.ts`) e, para o atendimento, `npm run test:e2e:n8n`.
+- O texto de cancelamento (acesso até o fim do período pago, depois modo leitura) depende do branch `claude/cobranca-correcoes`: os dois entram juntos, ou a cobrança antes. Merge com ela: um conflito trivial em `docs/adr/README.md` (manter as linhas das duas).
+
 ### 02/12/2026 (tarde, com o dono): PACOTE FINAL NO AR (`92a0b18`), SEM INTERESSE PUBLICADO, BATERIA N8N VERDE
 - Teste local do dono no editor de Campanhas: o rascunho dava 500 (`prospeccao_partes_forma`: arquivo "o mesmo para todos" gravado sem caminho). Corrigido na tela (`deOndeVem`) e no servidor (`paraBanco`); ADR `2026-12-02-campaign-file-part-never-saved-without-file`. Três rodadas de ajuste aprovadas por ele na tela: variantes em abas sobre a sequência, cards compactos, "+" redondo à direita, menu "Inserir campo", arrastar com linha de destino, nome do arquivo com o nome original como dica, prévia num celular (`CelularDaPrevia.tsx`), todos os passos com a mesma largura, Campanha e Contatos sem sanfona, Confirmar como resumo com o celular ao lado.
 - `fechar-entrega` verde (sem login 1.144 com as 3 falhas de relógio da central de sempre), merge `92a0b18` no main, deploy na Vercel conferido (chunk novo, `/login` 200). Nenhuma migração.

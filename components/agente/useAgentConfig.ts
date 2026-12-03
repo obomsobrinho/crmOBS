@@ -181,9 +181,8 @@ export function useAgentConfig({
    *
    * ⚠️ Dado do cliente NÃO entra nisso: nome, endereço, site e horário são dele,
    * e não do segmento. Antes o spread de `p.config` (que é EMPTY_CONFIG mais
-   * seis campos) zerava horário, endereço, site e o aviso de handoff, e devolvia
-   * `neverAdmitAi` ao default. Um modelo não tem opinião sobre o horário de
-   * ninguém.
+   * seis campos) zerava horário, endereço, site e o aviso de handoff. Um modelo
+   * não tem opinião sobre o horário de ninguém.
    */
   function applyPreset(p: AgentPreset) {
     setCfg((c) => ({
@@ -197,7 +196,6 @@ export function useAgentConfig({
       hoursNote: c.hoursNote,
       hoursConfirmed: c.hoursConfirmed,
       handoffNotice: c.handoffNotice,
-      neverAdmitAi: c.neverAdmitAi,
     }));
     setDrafts({ dontDo: "", escalateWhen: "" });
     setPresetAplicado(p.id);

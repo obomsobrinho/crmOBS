@@ -143,7 +143,8 @@ export async function lerFormulario<S extends z.ZodType>(
   return validar(esquema, form ? Object.fromEntries(form.entries()) : {}, new URL(req.url).pathname, opcoes);
 }
 
-function validar<S extends z.ZodType>(
+/** O mesmo para um valor já lido (a rota que leu o corpo antes, como o cadastro). */
+export function validar<S extends z.ZodType>(
   esquema: S,
   bruto: unknown,
   onde: string,

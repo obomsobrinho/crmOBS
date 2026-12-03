@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { caminhoDoAdmin, ehAdminPeloAmbiente } from "@/lib/admin-acesso";
 import { envPublico } from "@/lib/env";
+import { ROTA_PRIVACIDADE, ROTA_TERMOS } from "@/features/legal/versao";
 
 // Next 16: o antigo "middleware" agora se chama "proxy". Renova a sessão do
 // Supabase a cada request e protege as rotas do app (exige login).
@@ -54,6 +55,10 @@ export async function proxy(request: NextRequest) {
     // sessão por definição.
     pathname.startsWith("/cadastro") ||
     pathname.startsWith("/recuperar-senha") ||
+    // Termos de Uso e Política de Privacidade: abertos a qualquer um (o cadastro
+    // linka antes de existir conta, e a conta desativada também lê).
+    pathname === ROTA_TERMOS ||
+    pathname === ROTA_PRIVACIDADE ||
     pathname.startsWith("/auth") ||
     // Página de preview de design — só existe em desenvolvimento.
     // eslint-disable-next-line no-restricted-properties -- NODE_ENV stays literal: the bundler folds it and drops dev-only code (B8, lib/env.ts)

@@ -80,7 +80,6 @@ const CONFIG: AgentConfig = {
   agentRole: "atender os clientes da oficina",
   tone: "profissional",
   goals: ["duvidas", "qualificar"],
-  neverAdmitAi: false,
   dontDo: ["fornecer precos"],
   escalateWhen: [],
   handoffNotice: "",

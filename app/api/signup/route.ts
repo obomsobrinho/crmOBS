@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import { conferirNaSombra } from "@/lib/rota";
-import { corpoDoCadastro } from "@/lib/cadastro-schemas";
+import { conferirNaSombra, validar } from "@/lib/rota";
+import { aceiteDoCadastro, corpoDoCadastro } from "@/lib/cadastro-schemas";
 import { TRIAL_DAYS, trialEndsAtFrom } from "@/lib/billing";
+import { registroDoAceite } from "@/features/legal/versao";
 
 // Cadastro self-service: cria o login, o tenant e o vínculo de dono.
 //
@@ -35,10 +36,14 @@ const RETENCAO_MS = 7 * DIA_MS;
 const NOME_MIN = 2;
 const NOME_MAX = 80;
 
+const IP_DESCONHECIDO = "desconhecido";
+
+// O IP do cliente: na Vercel, o primeiro salto de `x-forwarded-for` (a própria Vercel
+// escreve o cabeçalho); `x-real-ip` como reserva. Serve ao freio e ao registro do aceite.
 function clientIp(req: NextRequest): string {
   const fwd = req.headers.get("x-forwarded-for");
   if (fwd) return fwd.split(",")[0]!.trim();
-  return req.headers.get("x-real-ip")?.trim() || "desconhecido";
+  return req.headers.get("x-real-ip")?.trim() || IP_DESCONHECIDO;
 }
 
 export async function POST(req: NextRequest) {
@@ -46,6 +51,10 @@ export async function POST(req: NextRequest) {
   try {
     body = await req.json();
   } catch {
+    return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
+  }
+  // `null`, number or array parse as JSON but are not a body: same 400, never a 500.
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
     return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
   }
   // Modo sombra (2.9 do plano de dados): só registra o que fugir do esquema, nunca recusa.
@@ -63,6 +72,10 @@ export async function POST(req: NextRequest) {
   if (!EMAIL_RE.test(email)) {
     return NextResponse.json({ error: "e-mail inválido" }, { status: 400 });
   }
+  // Aceite dos Termos de Uso e da Política de Privacidade (02/12/2026): obrigatório, e
+  // recusado ANTES de qualquer escrita (nem conta como tentativa no freio).
+  const aceite = validar(aceiteDoCadastro, body, "/api/signup", { motivo: true });
+  if ("erro" in aceite) return aceite.erro;
 
   const svc = createServiceClient();
   const ip = clientIp(req);
@@ -104,6 +117,8 @@ export async function POST(req: NextRequest) {
     email,
     {
       redirectTo: `${origin}/auth/confirm?next=/definir-senha`,
+      // Só o nome da empresa (o template "Invite user" lê). O aceite NÃO mora aqui:
+      // user_metadata o próprio usuário reescreve pelo navegador.
       data: { company_name: companyName },
     }
   );
@@ -118,6 +133,27 @@ export async function POST(req: NextRequest) {
     console.error("falha ao criar o usuário no cadastro:", authErr?.message);
     return NextResponse.json(
       { error: "não foi possível enviar o e-mail de confirmação. Tente de novo." },
+      { status: 500 }
+    );
+  }
+
+  // Aceite dos Termos e da Política no app_metadata (dono, 03/12/2026): só o servidor
+  // escreve, com a versão, a hora e o IP de onde veio. Sem esse registro a conta não
+  // nasce: o usuário é apagado, como quando o tenant falha.
+  const { error: aceiteErr } = await svc.auth.admin.updateUserById(criado.user.id, {
+    app_metadata: registroDoAceite(agora, ip === IP_DESCONHECIDO ? null : ip),
+  });
+  if (aceiteErr) {
+    const { error: delErr } = await svc.auth.admin.deleteUser(criado.user.id);
+    if (delErr)
+      console.error(
+        "cadastro falhou e o usuário órfão não pôde ser apagado:",
+        criado.user.id,
+        delErr.message
+      );
+    console.error("falha ao gravar o aceite dos termos:", aceiteErr.message);
+    return NextResponse.json(
+      { error: "não foi possível criar sua conta. Tente de novo." },
       { status: 500 }
     );
   }

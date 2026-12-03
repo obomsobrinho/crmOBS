@@ -51,6 +51,8 @@ const ROTAS = [
   "/login",
   "/cadastro",
   "/recuperar-senha",
+  "/termos",
+  "/privacidade",
 ];
 
 const ACIONAVEIS =

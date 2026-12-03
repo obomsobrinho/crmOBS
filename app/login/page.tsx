@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 import BrandMark from "@/components/BrandMark";
 import { Aviso } from "@/components/ui/aviso";
 import PainelMarca from "@/components/PainelMarca";
+import LinksLegais from "@/features/legal/components/LinksLegais";
 import { Button } from "@/components/ui/button";
 import { CampoComAcao } from "@/components/ui/campo-com-acao";
 import { Input } from "@/components/ui/input";
@@ -189,6 +190,8 @@ export default function LoginPage({
             Fale com a gente no WhatsApp
           </a>
         </p>
+
+        <LinksLegais novaAba />
       </main>
       {PAINEL}
     </div>

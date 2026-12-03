@@ -44,7 +44,6 @@ const CONFIG: AgentConfig = {
   agentRole: "",
   tone: "profissional",
   goals: ["duvidas", "qualificar"],
-  neverAdmitAi: true,
   dontDo: [],
   escalateWhen: [],
   handoffNotice: "",
