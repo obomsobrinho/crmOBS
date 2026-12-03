@@ -4,7 +4,6 @@ import { Check, X } from "lucide-react";
 import { PLAN_ORDER, type PlanKey } from "@/lib/billing";
 import { BRAND } from "@/lib/brand";
 import {
-  LINHA_DO_ATENDENTE_EXTRA,
   PLANO_EM_DESTAQUE,
   SELO_DO_PLANO,
   linhasDoPlano,
@@ -33,10 +32,10 @@ import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
  */
 export function CabecaDosPlanos({ passo }: { passo?: string }) {
   return (
-    <div className="mx-auto max-w-2xl space-y-2 text-center" data-slot="cabeca-dos-planos">
+    <div className="mx-auto max-w-3xl space-y-2 text-center" data-slot="cabeca-dos-planos">
       {passo && <p className="text-legenda text-ink-2">{passo}</p>}
-      <DialogTitle className="text-balance">Confira o plano que melhor se encaixa na sua operação.</DialogTitle>
-      <DialogDescription className="text-balance">
+      <DialogTitle className="text-titulo font-bold text-balance md:text-pagina">Confira o plano que melhor se encaixa na sua operação.</DialogTitle>
+      <DialogDescription className="mx-auto max-w-xl text-balance">
         Se tiver dúvidas,{" "}
         <Button asChild variant="link" size="none" className="inline font-semibold">
           <a href={BRAND.whatsappAjuda} target="_blank" rel="noreferrer">
@@ -61,7 +60,7 @@ export default function TabelaDePlanos({
 }) {
   return (
     <div data-slot="tabela-de-planos">
-      <div className="grid gap-6 pt-4 md:grid-cols-3 md:items-stretch md:gap-4 md:pt-8 md:pb-6">
+      <div className="grid gap-6 pt-4 md:grid-cols-3 md:items-stretch md:gap-4 md:pt-6 md:pb-3">
         {PLAN_ORDER.map((k) => {
           const p = resumoDoPlano(k);
           const destaque = k === PLANO_EM_DESTAQUE;
@@ -75,7 +74,7 @@ export default function TabelaDePlanos({
               data-atual={eAtual || undefined}
               className={cn(
                 "cartao-vidro flex flex-col p-5",
-                destaque && "cartao-vidro-destaque z-10 max-md:order-first md:-my-4 md:px-6 md:py-9",
+                destaque && "cartao-vidro-destaque z-10 max-md:order-first md:-my-3 md:px-6 md:py-8",
               )}
             >
               <Badge
@@ -89,23 +88,23 @@ export default function TabelaDePlanos({
                 {SELO_DO_PLANO[k]}
               </Badge>
               <div className="flex items-center justify-between gap-2">
-                <h3 className={destaque ? "text-titulo font-semibold" : "text-cartao"}>{p.nome}</h3>
+                <h3 className="text-titulo font-bold">{p.nome}</h3>
                 {eAtual && (
                   <Badge variant="estado-bom" data-slot="plano-atual">
                     Seu plano
                   </Badge>
                 )}
               </div>
-              <p className="mt-2 flex items-baseline gap-1">
+              <p className="mt-1 flex items-baseline gap-1">
                 <span className="text-pagina tabular-nums">R$ {p.preco}</span>
                 <span className="text-apoio text-ink-2">/mês</span>
               </p>
-              <ul className="mt-5 flex-1 space-y-2.5" data-slot="linhas-do-plano">
+              <ul className="mt-4 flex-1 space-y-2" data-slot="linhas-do-plano">
                 {linhasDoPlano(k).map((l) => (
                   <li
                     key={l.texto}
                     data-tem={l.tem ? "sim" : "nao"}
-                    className={cn("flex gap-2.5 text-apoio", l.tem ? "text-ink" : "text-ink-3 opacity-60")}
+                    className={cn("flex gap-2 text-apoio font-normal", l.tem ? "text-ink-2" : "text-ink-3 opacity-60")}
                   >
                     {l.tem ? (
                       <span className="mt-px flex size-[18px] shrink-0 items-center justify-center rounded-full bg-human-surface text-human-ink">
@@ -124,7 +123,7 @@ export default function TabelaDePlanos({
                 ))}
               </ul>
               <Button
-                className="mt-6 w-full justify-center rounded-full"
+                className="mt-5 w-full justify-center rounded-full"
                 size="field"
                 variant={destaque ? "premium" : "outline"}
                 disabled={eAtual}
@@ -136,7 +135,6 @@ export default function TabelaDePlanos({
           );
         })}
       </div>
-      <p className="mt-4 text-center text-legenda text-ink-2">{LINHA_DO_ATENDENTE_EXTRA}</p>
     </div>
   );
 }

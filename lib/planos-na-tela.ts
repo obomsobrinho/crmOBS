@@ -1,4 +1,4 @@
-import { EXTRA_SEAT_BRL_FROM_4, EXTRA_SEAT_BRL_UP_TO_3, PLANS, type PlanKey } from "./billing";
+import { PLANS, type PlanKey } from "./billing";
 import { conversasDoTeto, LIMITE_POR_PLANO } from "./custo-ia";
 import { numeroBR, plural } from "./format";
 
@@ -85,11 +85,6 @@ export function linhasDoPlano(k: PlanKey): LinhaDoPlano[] {
     ...INCLUSO_EM_TODOS.map((texto) => ({ texto, tem: true })),
   ];
 }
-
-/** A linha do atendente extra, dos preços de `lib/billing.ts`. */
-export const LINHA_DO_ATENDENTE_EXTRA =
-  `Atendente além do incluído: R$ ${EXTRA_SEAT_BRL_UP_TO_3} por mês cada, a partir do 4º extra, R$ ${EXTRA_SEAT_BRL_FROM_4}. ` +
-  "Ao descer de plano, ninguém da equipe é removido.";
 
 /** O que a confirmação da troca de plano diz que muda, e quando. */
 export function oQueMudaNaTroca(de: PlanKey | null, para: PlanKey): string[] {

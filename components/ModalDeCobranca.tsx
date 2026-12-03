@@ -238,7 +238,7 @@ export default function ModalDeCobranca({
     <Dialog open onOpenChange={(aberto) => !aberto && fechavel && onFechar?.()}>
       <DialogContent
         tamanho="gestao"
-        className="max-w-md has-[[data-slot=tabela-de-planos]]:max-w-4xl"
+        className="max-w-md has-[[data-slot=tabela-de-planos]]:max-w-5xl md:has-[[data-slot=tabela-de-planos]]:max-h-[94vh]"
         data-slot="modal-cobranca"
         data-kind={access.kind}
         onEscapeKeyDown={(e) => !fechavel && e.preventDefault()}

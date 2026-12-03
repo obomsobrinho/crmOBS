@@ -228,7 +228,7 @@ export default function AbaPlano({ dados, fonte }: { dados: DadosDoPerfil; fonte
 
       {/* A escolha de planos, só quando pedida. */}
       <Dialog open={escolhendo} onOpenChange={setEscolhendo}>
-        <DialogContent tamanho="gestao" className="max-w-4xl" data-slot="escolher-plano">
+        <DialogContent tamanho="gestao" className="max-w-5xl md:max-h-[94vh]" data-slot="escolher-plano">
           <div className="p-5 pb-3">
             <CabecaDosPlanos />
           </div>

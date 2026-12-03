@@ -167,3 +167,22 @@ test.describe("Modal de cobrança (/design/regularizar)", () => {
     await expect(modal.getByRole("link", { name: "Falar com a gente" })).toBeVisible();
   });
 });
+
+test.describe("A escolha de planos cabe sem rolar no computador", () => {
+  for (const [w, h] of [[1280, 720], [1366, 768], [1440, 900]] as const) {
+    test(`${w}x${h}: Perfil e /regularizar sem rolagem no modal`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      const semRolar = async (modal: string) => {
+        const area = page.locator(`${modal} [data-slot="area-rolavel"]`).first();
+        await expect(page.locator(`${modal} [data-slot="cartao-plano"]`)).toHaveCount(3);
+        const [sh, ch] = await area.evaluate((e) => [e.scrollHeight, e.clientHeight]);
+        expect(sh).toBeLessThanOrEqual(ch + 1);
+      };
+      await page.goto("/design/perfil?aba=plano");
+      await page.getByRole("button", { name: "Trocar de plano" }).click();
+      await semRolar('[data-slot="escolher-plano"]');
+      await page.goto("/design/regularizar?estado=encerrado");
+      await semRolar('[data-slot="modal-cobranca"]');
+    });
+  }
+});
