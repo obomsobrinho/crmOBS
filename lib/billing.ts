@@ -577,6 +577,84 @@ export function fimDoPeriodoPago(lista: readonly CobrancaParaEscolher[]): string
   return new Date(Date.UTC(a, m, Math.min(d, ultimoDia))).toISOString().slice(0, 10);
 }
 
+// ---------------------------------------------------------------------------
+// Forma de pagamento, primeiro vencimento e troca de plano (decisões de 02/12/2026)
+// ---------------------------------------------------------------------------
+
+/**
+ * Só Pix ou cartão (decisão do dono, 02/12/2026): a pessoa escolhe na NOSSA tela e a
+ * assinatura nasce com esse `billingType` (enum da doc de `POST /v3/subscriptions`:
+ * `UNDEFINED`, `BOLETO`, `CREDIT_CARD`, `PIX`). Com uma forma fixa a fatura do Asaas não
+ * oferece boleto.
+ */
+export type FormaDePagamento = "PIX" | "CREDIT_CARD";
+
+export const FORMAS_DE_PAGAMENTO: readonly FormaDePagamento[] = ["PIX", "CREDIT_CARD"];
+
+export const ROTULO_DA_FORMA: Readonly<Record<FormaDePagamento, string>> = {
+  PIX: "Pix",
+  CREDIT_CARD: "Cartão de crédito",
+};
+
+/** A forma que o Asaas devolveu, ou `null` (boleto, indefinida, ausente: nada é chutado). */
+export function formaDePagamento(v: unknown): FormaDePagamento | null {
+  return v === "PIX" || v === "CREDIT_CARD" ? v : null;
+}
+
+/**
+ * Dia (`AAAA-MM-DD`, civil de São Paulo) da primeira cobrança de uma assinatura nova: o
+ * mais tarde entre hoje e o fim do que a pessoa já tem. Quem assina durante o teste paga
+ * só no dia em que o teste acaba (decisão do dono, 02/12/2026); quem cancelou e ainda está
+ * no período pago volta a pagar quando esse período acaba. O chamador passa cada data só
+ * quando ela vale para o `kind` da conta (o fim da carência de `past_due` NÃO é período
+ * pago e nunca entra aqui).
+ */
+export function primeiroVencimento(c: {
+  hoje: string;
+  fimDoTeste?: string | null;
+  fimDoPeriodoPago?: string | null;
+}): string {
+  return [c.fimDoTeste, c.fimDoPeriodoPago].reduce<string>(
+    (maior, d) => (d && d > maior ? d : maior),
+    c.hoje
+  );
+}
+
+/**
+ * Troca de plano: o valor novo vale só da próxima cobrança em diante, sem diferença
+ * proporcional (decisão do dono, 02/12/2026). O `PUT /v3/subscriptions/{id}` tem
+ * `updatePendingPayments`, mas a doc diz que ele atualiza TODAS as cobranças pendentes já
+ * geradas, sem distinguir a do período atual. Então só pede a atualização quando toda
+ * cobrança em aberto vence DEPOIS de hoje (é cobrança futura). Com uma em atraso ou
+ * vencendo hoje (a do período em curso), não pede: a cobrança atual fica com o valor
+ * antigo e o valor novo entra nas cobranças que o Asaas gerar daqui para a frente.
+ */
+export function podeAtualizarPendentes(
+  lista: readonly CobrancaParaEscolher[],
+  hoje: string
+): boolean {
+  return lista.filter(cobrancaEstaEmAberto).every((c) => c.dueDate > hoje);
+}
+
+/** Como a cobrança aparece no histórico do Perfil (texto, nunca só cor). */
+export type SituacaoDaCobranca = "paga" | "em_aberto" | "vencida" | "estornada" | "outra";
+
+export function situacaoDaCobranca(status: string): SituacaoDaCobranca {
+  if (STATUS_PAGO.has(status)) return "paga";
+  if (status === "PENDING") return "em_aberto";
+  if (status === "OVERDUE") return "vencida";
+  if (status === "REFUNDED" || status === "REFUND_IN_PROGRESS" || status === "REFUND_REQUESTED") return "estornada";
+  return "outra";
+}
+
+export const ROTULO_DA_SITUACAO: Readonly<Record<SituacaoDaCobranca, string>> = {
+  paga: "Paga",
+  em_aberto: "Em aberto",
+  vencida: "Vencida",
+  estornada: "Estornada",
+  outra: "Outra situação",
+};
+
 /** A conta como o webhook a encontrou (as colunas que a decisão lê). */
 export interface ContaNoEvento {
   /** `clients.vitalicio_desde` preenchido. */

@@ -1,6 +1,6 @@
 import "server-only";
 import { envDoServidor } from "@/lib/env";
-import { cobrancaEmAberto } from "@/lib/billing";
+import { cobrancaEmAberto, type FormaDePagamento } from "@/lib/billing";
 import { diaIsoSP } from "@/lib/fuso";
 
 // Cliente da API do Asaas. SÓ NO SERVIDOR: a chave é um segredo de conta
@@ -113,6 +113,7 @@ export interface AsaasCustomer {
   id: string;
   name: string;
   cpfCnpj: string;
+  email?: string | null;
 }
 
 export interface AsaasSubscription {
@@ -122,6 +123,8 @@ export interface AsaasSubscription {
   cycle: string;
   status: string;
   nextDueDate: string;
+  billingType?: string;
+  description?: string | null;
   externalReference: string | null;
 }
 
@@ -140,6 +143,12 @@ export interface AsaasPayment {
   subscription: string | null;
   customer: string;
   externalReference: string | null;
+  billingType?: string;
+  description?: string | null;
+  paymentDate?: string | null;
+  /** Comprovante de uma cobrança paga (doc de `GET /v3/payments`). */
+  transactionReceiptUrl?: string | null;
+  creditCard?: { creditCardNumber?: string | null } | null;
 }
 
 /**
@@ -166,12 +175,9 @@ export function createCustomer(params: {
 }
 
 /**
- * Cria a assinatura mensal. `billingType: UNDEFINED` deixa a pessoa escolher a
- * forma na fatura do Asaas. O dono quer só Pix ou cartão (02/12/2026), mas a
- * assinatura aceita UM valor (`UNDEFINED`, `BOLETO`, `CREDIT_CARD`, `PIX`, doc de
- * `POST /v3/subscriptions`): não existe "Pix ou cartão". Com `UNDEFINED` a fatura
- * ainda oferece boleto; as opções reais estão no relatório de 02/12/2026 e a
- * escolha é do dono. A tela já não promete boleto.
+ * Cria a assinatura mensal com a forma que a pessoa escolheu na nossa tela (Pix ou
+ * cartão, decisão do dono de 02/12/2026; `billingType` da doc de
+ * `POST /v3/subscriptions`). Com forma fixa a fatura do Asaas não oferece boleto.
  */
 export function createSubscription(params: {
   customer: string;
@@ -179,26 +185,70 @@ export function createSubscription(params: {
   nextDueDate: string; // YYYY-MM-DD
   description: string;
   externalReference: string;
+  billingType: FormaDePagamento;
 }): Promise<AsaasSubscription> {
   return call<AsaasSubscription>("/subscriptions", {
     method: "POST",
     body: {
-      billingType: "UNDEFINED",
       cycle: "MONTHLY",
       ...params,
     },
   });
 }
 
-/** Troca de plano: muda o valor da assinatura existente. */
+/** A assinatura como o Asaas a guarda (valor, próximo vencimento, forma). */
+export function getSubscription(id: string): Promise<AsaasSubscription> {
+  return call<AsaasSubscription>(`/subscriptions/${id}`);
+}
+
+/**
+ * Troca de plano ou de forma de pagamento na assinatura existente.
+ * `updatePendingPayments: true` leva a mudança também às cobranças pendentes JÁ
+ * geradas (todas, diz a doc); quem decide quando pedir é `podeAtualizarPendentes`
+ * (lib/billing.ts).
+ */
 export function updateSubscription(
   id: string,
-  params: { value?: number; description?: string }
+  params: {
+    value?: number;
+    description?: string;
+    billingType?: FormaDePagamento;
+    updatePendingPayments?: boolean;
+  }
 ): Promise<AsaasSubscription> {
   return call<AsaasSubscription>(`/subscriptions/${id}`, {
     method: "PUT",
     body: params,
   });
+}
+
+/** O pagador como o Asaas o guarda (nome, e-mail, documento). */
+export function getCustomer(id: string): Promise<AsaasCustomer> {
+  return call<AsaasCustomer>(`/customers/${id}`);
+}
+
+/** Troca os dados de quem paga (`PUT /v3/customers/{id}`: nome, e-mail, CPF/CNPJ). */
+export function updateCustomer(
+  id: string,
+  params: { name?: string; email?: string; cpfCnpj?: string }
+): Promise<AsaasCustomer> {
+  return call<AsaasCustomer>(`/customers/${id}`, { method: "PUT", body: params });
+}
+
+/**
+ * Cobranças de um pagador, da mais recente para a mais antiga, uma página de cada vez
+ * (`GET /v3/payments` com `customer`, `offset` e `limit`; o máximo da doc é 100).
+ * Por pagador, e não por assinatura, para o histórico continuar depois de cancelar e
+ * assinar de novo.
+ */
+export async function customerPayments(
+  customer: string,
+  offset: number,
+  limit: number
+): Promise<{ itens: AsaasPayment[]; temMais: boolean }> {
+  const q = new URLSearchParams({ customer, offset: String(offset), limit: String(limit) });
+  const r = await call<{ data?: AsaasPayment[]; hasMore?: boolean }>(`/payments?${q}`);
+  return { itens: Array.isArray(r?.data) ? r.data : [], temMais: r?.hasMore === true };
 }
 
 /** Cancelamento pedido pelo cliente. */

@@ -6,6 +6,10 @@ import {
   cobrancasEmAtraso,
   decisaoDoEvento,
   fimDoPeriodoPago,
+  formaDePagamento,
+  podeAtualizarPendentes,
+  primeiroVencimento,
+  situacaoDaCobranca,
   accessState,
   type BillingRow,
   type ContaNoEvento,
@@ -244,5 +248,54 @@ describe("cancelamento: acesso até o fim do período já pago (P4)", () => {
     for (const grace of ["2026-12-02T03:00:00.000Z", null]) {
       expect(accessState(linha("canceled", grace), AGORA)).toMatchObject({ kind: "cancelado", blocked: true, reason: "canceled" });
     }
+  });
+});
+
+describe("forma de pagamento (02/12/2026: só Pix ou cartão)", () => {
+  it("aceita só PIX e CREDIT_CARD; o resto é null, nunca chutado", () => {
+    expect(formaDePagamento("PIX")).toBe("PIX");
+    expect(formaDePagamento("CREDIT_CARD")).toBe("CREDIT_CARD");
+    for (const v of ["BOLETO", "UNDEFINED", "pix", null, undefined, 1]) expect(formaDePagamento(v)).toBeNull();
+  });
+});
+
+describe("primeiroVencimento (assinar no teste paga no fim do teste)", () => {
+  it("sem nada pela frente, vence hoje", () => {
+    expect(primeiroVencimento({ hoje: "2026-12-02" })).toBe("2026-12-02");
+  });
+  it("no teste, vence no dia em que o teste acaba", () => {
+    expect(primeiroVencimento({ hoje: "2026-12-02", fimDoTeste: "2026-12-07" })).toBe("2026-12-07");
+  });
+  it("cancelada no período pago, volta a pagar quando o período acaba", () => {
+    expect(primeiroVencimento({ hoje: "2026-12-02", fimDoPeriodoPago: "2026-12-20" })).toBe("2026-12-20");
+  });
+  it("data que já passou nunca puxa o vencimento para trás", () => {
+    expect(primeiroVencimento({ hoje: "2026-12-02", fimDoTeste: "2026-11-30", fimDoPeriodoPago: null })).toBe("2026-12-02");
+  });
+});
+
+describe("podeAtualizarPendentes (troca de plano sem mexer na cobrança atual)", () => {
+  const hoje = "2026-12-02";
+  it("só cobranças futuras em aberto: atualiza", () => {
+    expect(podeAtualizarPendentes([{ status: "PENDING", dueDate: "2026-12-10" }, { status: "RECEIVED", dueDate: "2026-11-10" }], hoje)).toBe(true);
+  });
+  it("nenhuma em aberto: atualizar não mexe em nada", () => {
+    expect(podeAtualizarPendentes([{ status: "RECEIVED", dueDate: "2026-11-10" }], hoje)).toBe(true);
+    expect(podeAtualizarPendentes([], hoje)).toBe(true);
+  });
+  it("uma vencendo hoje ou em atraso (a do período em curso): não atualiza", () => {
+    expect(podeAtualizarPendentes([{ status: "PENDING", dueDate: hoje }], hoje)).toBe(false);
+    expect(podeAtualizarPendentes([{ status: "OVERDUE", dueDate: "2026-11-25" }, { status: "PENDING", dueDate: "2026-12-25" }], hoje)).toBe(false);
+  });
+});
+
+describe("situacaoDaCobranca (histórico do Perfil)", () => {
+  it("paga, em aberto, vencida, estornada e o resto", () => {
+    expect(situacaoDaCobranca("RECEIVED")).toBe("paga");
+    expect(situacaoDaCobranca("CONFIRMED")).toBe("paga");
+    expect(situacaoDaCobranca("PENDING")).toBe("em_aberto");
+    expect(situacaoDaCobranca("OVERDUE")).toBe("vencida");
+    expect(situacaoDaCobranca("REFUNDED")).toBe("estornada");
+    expect(situacaoDaCobranca("CHARGEBACK_REQUESTED")).toBe("outra");
   });
 });

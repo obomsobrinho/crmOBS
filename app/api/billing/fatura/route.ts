@@ -34,7 +34,8 @@ export async function GET() {
     if (!pagamento || !cobrancaEstaEmAberto(pagamento) || !pagamento.invoiceUrl) {
       return erroDaRota(404, "não encontramos fatura em aberto. Se você acabou de pagar, o acesso volta em instantes.");
     }
-    return NextResponse.json({ invoiceUrl: pagamento.invoiceUrl });
+    // Valor e vencimento vão junto: o modal de cobrança mostra a fatura antes de mandar pagar.
+    return NextResponse.json({ invoiceUrl: pagamento.invoiceUrl, valor: pagamento.value, vencimento: pagamento.dueDate });
   } catch (e) {
     if (e instanceof AsaasError) {
       const credencial = erroDeCredencialDoAsaas(e, "GET /api/billing/fatura");

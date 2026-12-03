@@ -78,6 +78,17 @@ export function limiteDerivadoDoPlano(conversas: number): number {
   return conversas * d.turnosPorConversa * d.tokensPorTurno * d.margem;
 }
 
+/**
+ * O caminho de volta de `limiteDerivadoDoPlano`: quantas conversas por mês um teto de tokens
+ * comporta pela mesma derivação, arredondado para a centena. É o número da frase "IA para
+ * cerca de N conversas" dos planos (decisão do dono, 02/12/2026: a tela mostra só o que o
+ * sistema aplica, e o que se aplica é o teto). 13, 33 e 100 mi viram 400, 1.000 e 3.000.
+ */
+export function conversasDoTeto(limite: number): number {
+  const d = DERIVACAO_DO_LIMITE;
+  return Math.round(limite / (d.turnosPorConversa * d.tokensPorTurno * d.margem) / 100) * 100;
+}
+
 /** A chave do plano, ou `null` (nunca um plano chutado). */
 export function chaveDoPlano(v: string | null | undefined): PlanKey | null {
   return (PLAN_ORDER as readonly string[]).includes(v ?? "") ? (v as PlanKey) : null;
