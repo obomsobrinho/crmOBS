@@ -348,9 +348,18 @@ test.describe("Assinatura (/design/assinatura)", () => {
     }
     await expect(page.getByText("R$ 197")).toBeVisible();
     await expect(page.getByText("R$ 597")).toBeVisible();
-    // Documento é exigência do gateway para Pix e boleto, e a tela diz isso.
-    await expect(page.getByLabel("CPF ou CNPJ de quem paga")).toBeVisible();
-    await expect(page.getByText(/Exigido para emitir Pix e boleto/)).toBeVisible();
+    // Documento é exigência do gateway para emitir a cobrança, e a tela diz isso.
+    // Só Pix ou cartão (dono, 02/12/2026): a tela não promete boleto.
+    const doc = page.getByLabel("CPF ou CNPJ de quem paga");
+    await expect(doc).toBeVisible();
+    await expect(page.getByText(/Exigido para emitir a cobrança/)).toBeVisible();
+    await expect(page.getByText("Pix ou cartão. Você escolhe na próxima tela.")).toBeVisible();
+    // Máscara enquanto digita: CPF até 11 dígitos, CNPJ com 14.
+    await doc.pressSequentially("12345678901");
+    await expect(doc).toHaveValue("123.456.789-01");
+    await doc.fill("");
+    await doc.pressSequentially("12345678000195");
+    await expect(doc).toHaveValue("12.345.678/0001-95");
     await expect(
       page.getByRole("button", { name: "Ir para o pagamento" })
     ).toBeVisible();
@@ -381,6 +390,15 @@ test.describe("Assinatura (/design/assinatura)", () => {
     await page.getByRole("button", { name: "Pagar a fatura em aberto" }).click();
     await page.waitForURL(/pago=1/);
     expect(chamadas).toBe(1);
+  });
+
+  test("cancelar avisa que o acesso vai até o fim do período já pago (P4, 02/12/2026)", async ({ page }) => {
+    await page.route("**/api/billing/subscribe", (rota) => rota.abort());
+    await page.goto("/design/assinatura?estado=atraso");
+    await page.getByRole("button", { name: "Cancelar assinatura" }).click();
+    await expect(
+      page.getByText(/Você continua com acesso completo até o fim do\s+período já pago; depois a conta fica em modo leitura/)
+    ).toBeVisible();
   });
 });
 
