@@ -90,7 +90,7 @@ export default function BillingCheckout({
       }
       if (json.invoiceUrl) {
         // Sai do app para a página de pagamento do Asaas, onde a pessoa escolhe
-        // Pix, boleto ou cartão.
+        // Pix ou cartão.
         window.location.href = json.invoiceUrl;
         return;
       }
@@ -298,7 +298,7 @@ export default function BillingCheckout({
               onChange={(e) => setCpfCnpj(e.target.value)}
             />
             <p className="text-legenda text-ink-2">
-              Exigido para emitir Pix e boleto. Fica só com o meio de pagamento.
+              Exigido para emitir a cobrança. Fica só com o meio de pagamento.
             </p>
           </div>
 
@@ -339,7 +339,7 @@ export default function BillingCheckout({
       </div>
 
       <p className="text-center text-legenda text-ink-2">
-        Pix, boleto ou cartão. Você escolhe na próxima tela.
+        Pix ou cartão. Você escolhe na próxima tela.
       </p>
 
       {temAssinatura && (

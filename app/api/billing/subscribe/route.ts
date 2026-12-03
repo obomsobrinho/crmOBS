@@ -25,7 +25,7 @@ import {
 // tenant certo. Se a pessoa pagasse fora, sobraria casar por e-mail digitado no
 // checkout, que é um texto que ela controla, e daria conta liberada errada.
 //
-// Devolve `invoiceUrl`, a página do Asaas onde ela escolhe Pix, boleto ou cartão.
+// Devolve `invoiceUrl`, a página do Asaas onde ela paga (Pix ou cartão; ver createSubscription).
 // Write via service_role: `clients` não dá UPDATE a `authenticated`.
 
 const CPF_CNPJ_RE = /^\d{11}$|^\d{14}$/;
@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Primeira assinatura: precisa do documento, que é exigência do Asaas para
-    // emitir Pix e boleto. Não é escolha nossa. O documento vai para o gateway
+    // emitir a cobrança. Não é escolha nossa. O documento vai para o gateway
     // e NÃO é gravado no nosso banco.
     const cpfCnpj = (body.cpfCnpj ?? "").replace(/\D/g, "");
     if (!CPF_CNPJ_RE.test(cpfCnpj)) {
