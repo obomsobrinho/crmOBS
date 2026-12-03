@@ -1,12 +1,26 @@
 // The version of the Terms of Use and the Privacy Policy a signup accepts. Pure module
 // (no imports): the signup screen, the signup route and the pages read it from here.
 //
-// The signup records it in the invite's `user_metadata` (`termos_versao`, plus
-// `termos_aceitos_em` in ISO), no migration. Bump it when a text change in
+// The signup records it in the user's `app_metadata` (`registroDoAceite` below), which
+// only the server (service_role) writes, no migration. Bump it when a text change in
 // `termos-de-uso.ts` or `politica-de-privacidade.ts` must be accepted again. It is also
 // the "Última atualização" both pages show (`comDataDaVersao`, documento.ts): set it to
 // the day the texts go live, in the merge that publishes them.
 export const TERMOS_VERSAO = "2026-12-03";
+
+/**
+ * The acceptance as the signup stores it in `app_metadata` (owner, 03/12/2026): never in
+ * `user_metadata`, which the user can rewrite from the browser (`auth.updateUser`).
+ * `ip` is the client address the signup route reads (`x-forwarded-for` first hop on
+ * Vercel); an unknown address is `null`, never a made-up value.
+ */
+export function registroDoAceite(agoraMs: number, ip: string | null) {
+  return {
+    termos_versao: TERMOS_VERSAO,
+    termos_aceitos_em: new Date(agoraMs).toISOString(),
+    termos_ip: ip,
+  };
+}
 
 /** The two public pages. */
 export const ROTA_TERMOS = "/termos";

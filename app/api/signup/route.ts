@@ -3,7 +3,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { conferirNaSombra, validar } from "@/lib/rota";
 import { aceiteDoCadastro, corpoDoCadastro } from "@/lib/cadastro-schemas";
 import { TRIAL_DAYS, trialEndsAtFrom } from "@/lib/billing";
-import { TERMOS_VERSAO } from "@/features/legal/versao";
+import { registroDoAceite } from "@/features/legal/versao";
 
 // Cadastro self-service: cria o login, o tenant e o vínculo de dono.
 //
@@ -36,10 +36,14 @@ const RETENCAO_MS = 7 * DIA_MS;
 const NOME_MIN = 2;
 const NOME_MAX = 80;
 
+const IP_DESCONHECIDO = "desconhecido";
+
+// O IP do cliente: na Vercel, o primeiro salto de `x-forwarded-for` (a própria Vercel
+// escreve o cabeçalho); `x-real-ip` como reserva. Serve ao freio e ao registro do aceite.
 function clientIp(req: NextRequest): string {
   const fwd = req.headers.get("x-forwarded-for");
   if (fwd) return fwd.split(",")[0]!.trim();
-  return req.headers.get("x-real-ip")?.trim() || "desconhecido";
+  return req.headers.get("x-real-ip")?.trim() || IP_DESCONHECIDO;
 }
 
 export async function POST(req: NextRequest) {
@@ -113,13 +117,9 @@ export async function POST(req: NextRequest) {
     email,
     {
       redirectTo: `${origin}/auth/confirm?next=/definir-senha`,
-      // O aceite mora no user_metadata do convite (sem migração): a versão dos textos
-      // aceitos e quando, em ISO.
-      data: {
-        company_name: companyName,
-        termos_versao: TERMOS_VERSAO,
-        termos_aceitos_em: new Date(agora).toISOString(),
-      },
+      // Só o nome da empresa (o template "Invite user" lê). O aceite NÃO mora aqui:
+      // user_metadata o próprio usuário reescreve pelo navegador.
+      data: { company_name: companyName },
     }
   );
 
@@ -133,6 +133,27 @@ export async function POST(req: NextRequest) {
     console.error("falha ao criar o usuário no cadastro:", authErr?.message);
     return NextResponse.json(
       { error: "não foi possível enviar o e-mail de confirmação. Tente de novo." },
+      { status: 500 }
+    );
+  }
+
+  // Aceite dos Termos e da Política no app_metadata (dono, 03/12/2026): só o servidor
+  // escreve, com a versão, a hora e o IP de onde veio. Sem esse registro a conta não
+  // nasce: o usuário é apagado, como quando o tenant falha.
+  const { error: aceiteErr } = await svc.auth.admin.updateUserById(criado.user.id, {
+    app_metadata: registroDoAceite(agora, ip === IP_DESCONHECIDO ? null : ip),
+  });
+  if (aceiteErr) {
+    const { error: delErr } = await svc.auth.admin.deleteUser(criado.user.id);
+    if (delErr)
+      console.error(
+        "cadastro falhou e o usuário órfão não pôde ser apagado:",
+        criado.user.id,
+        delErr.message
+      );
+    console.error("falha ao gravar o aceite dos termos:", aceiteErr.message);
+    return NextResponse.json(
+      { error: "não foi possível criar sua conta. Tente de novo." },
       { status: 500 }
     );
   }

@@ -9,7 +9,7 @@ import {
   textoDe,
   type Bloco,
 } from "./documento";
-import { TERMOS_VERSAO } from "./versao";
+import { TERMOS_VERSAO, registroDoAceite } from "./versao";
 import { POLITICA_DE_PRIVACIDADE } from "./politica-de-privacidade";
 import { TERMOS_DE_USO } from "./termos-de-uso";
 
@@ -118,8 +118,16 @@ describe("Última atualização = versão aceita no cadastro", () => {
 // Aprovado pelo dono em 03/12/2026: só a assinatura do contrato com o fornecedor de IA
 // segue a confirmar, na Política.
 describe("campos a confirmar", () => {
-  it("os Termos não têm nenhum", () => {
-    expect(TERMOS_DE_USO).not.toContain("(a confirmar");
+  it("os Termos têm só a mesma assinatura do contrato, no anexo, com o mesmo mecanismo da Política", () => {
+    expect(TERMOS_DE_USO.match(/\(a confirmar/g)).toHaveLength(1);
+    const contrato =
+      "com base no contrato de tratamento de dados firmado com o fornecedor (a confirmar: assinatura do contrato com o fornecedor de inteligência artificial)";
+    expect(TERMOS_DE_USO).toContain(contrato);
+    expect(POLITICA_DE_PRIVACIDADE).toContain(contrato);
+    expect(TERMOS_DE_USO).not.toContain("mecanismo de transferência previsto no art. 33");
+  });
+  it("a Política conta que o aceite guarda versão, data e IP", () => {
+    expect(POLITICA_DE_PRIVACIDADE).toContain("a versão destes documentos que você aceitou e o endereço de IP de onde aceitou");
   });
   it("a Política tem só a assinatura do contrato com o fornecedor de IA", () => {
     expect(POLITICA_DE_PRIVACIDADE.match(/\(a confirmar/g)).toHaveLength(1);
@@ -211,5 +219,17 @@ describe("revisão jurídica de 03/12/2026", () => {
       expect(TERMOS_DE_USO).toContain(secao);
     }
     expect(TERMOS_DE_USO).not.toContain("siga os termos");
+  });
+});
+
+describe("registro do aceite (app_metadata, dono 03/12/2026)", () => {
+  it("versão, hora em ISO e IP; IP desconhecido fica null", () => {
+    const agora = Date.UTC(2026, 11, 3, 15, 0, 0);
+    expect(registroDoAceite(agora, "203.0.113.7")).toEqual({
+      termos_versao: TERMOS_VERSAO,
+      termos_aceitos_em: "2026-12-03T15:00:00.000Z",
+      termos_ip: "203.0.113.7",
+    });
+    expect(registroDoAceite(agora, null).termos_ip).toBeNull();
   });
 });

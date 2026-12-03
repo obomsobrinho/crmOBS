@@ -26,7 +26,7 @@ Se você conversou com uma empresa que usa o Atenda e quer exercer seus direitos
 
 ## 2. Dados de quem assina o Atenda
 
-- **Cadastro:** nome da empresa e e-mail, e a data e a versão destes documentos que você aceitou. A senha é criada por você num link enviado ao seu e-mail, trafega por conexão criptografada e é guardada só de forma irreversível (hash): ninguém da OBS consegue lê-la.
+- **Cadastro:** nome da empresa e e-mail, e a data, a versão destes documentos que você aceitou e o endereço de IP de onde aceitou, guardados enquanto a conta existir, como prova do aceite. A senha é criada por você num link enviado ao seu e-mail, trafega por conexão criptografada e é guardada só de forma irreversível (hash): ninguém da OBS consegue lê-la.
 - **Equipe:** e-mail e papel (dono ou atendente) de quem você convida.
 - **Cobrança:** nome, e-mail de cobrança e CPF ou CNPJ de quem paga. O CPF ou CNPJ passa pelo Atenda só para ser enviado à empresa de pagamentos e **não fica guardado no banco do Atenda**. Guardamos o identificador da assinatura, os avisos de pagamento que a empresa de pagamentos nos envia, como chegam, e o motivo do cancelamento, se você informar um.
 - **Segurança do cadastro:** endereço de IP e e-mail de cada tentativa de cadastro, guardados por cerca de 7 dias, para barrar abuso.
