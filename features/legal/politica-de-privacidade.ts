@@ -59,7 +59,7 @@ O Atenda depende de fornecedores para funcionar. Cada um recebe só o necessári
 | Banco de dados e login | guardar os dados, os arquivos e os logins | Brasil (São Paulo) |
 | Inteligência artificial | gerar as respostas automáticas, transcrever áudios, descrever imagens e indexar a base de conhecimento; recebe as mensagens recentes da conversa e trechos da base de conhecimento | Estados Unidos |
 | Pagamentos | cobrar a assinatura | Brasil |
-| Entrega das mensagens | ligar o Atenda ao WhatsApp e encaminhar as mensagens | (a confirmar) |
+| Entrega das mensagens | ligar o Atenda ao WhatsApp e encaminhar as mensagens | Brasil |
 
 As mensagens chegam às pessoas pelo próprio WhatsApp. O WhatsApp e a empresa de pagamentos tratam os dados também conforme as suas próprias políticas de privacidade, pelas quais a OBS não responde.
 

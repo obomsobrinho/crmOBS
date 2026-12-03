@@ -43,7 +43,7 @@ global de acesso livre.
 
 - Páginas públicas `/termos` e `/privacidade`, aceite obrigatório no cadastro (`termos_versao`, `termos_aceitos_em` no `user_metadata`), links no rodapé das telas de entrada. Valores dos campos "a confirmar" aprovados pelo dono em 03/12/2026.
 - **No merge que publica:** pôr em `TERMOS_VERSAO` (`features/legal/versao.ts`) o dia do deploy. É ao mesmo tempo a versão aceita e a "Última atualização" das duas páginas (`comDataDaVersao`).
-- Ainda a confirmar na Política (aparecem na página): o país da VPS da Hostinger (Evolution e n8n, linha "Entrega das mensagens"; o dono lê no hPanel) e a assinatura do contrato de tratamento de dados com a OpenAI (o dono vai assinar). Sem os dois, a página vai ao ar com "(a confirmar)" visível.
+- Ainda a confirmar na Política (aparece na página): a assinatura do contrato de tratamento de dados com a OpenAI (o dono vai assinar). Sem ela, a página vai ao ar com "(a confirmar)" visível. A VPS da Hostinger (Evolution e n8n) é no Brasil (dono, 03/12/2026); o único fornecedor fora do Brasil é o de IA (EUA).
 - Em aberto com o dono: onde guardar o aceite (`user_metadata`, que o usuário altera, contra `app_metadata` ou tabela com IP); reaceite quando a versão sobe; aceite de quem já tinha conta e de atendente convidado.
 - O texto de cancelamento (acesso até o fim do período pago, depois modo leitura) depende do branch `claude/cobranca-correcoes`: os dois entram juntos, ou a cobrança antes. Merge com ela: um conflito trivial em `docs/adr/README.md` (manter as linhas das duas).
 

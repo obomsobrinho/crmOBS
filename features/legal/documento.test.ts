@@ -115,15 +115,22 @@ describe("Última atualização = versão aceita no cadastro", () => {
   });
 });
 
-// Aprovado pelo dono em 03/12/2026: só dois campos seguem a confirmar, os dois na Política.
+// Aprovado pelo dono em 03/12/2026: só a assinatura do contrato com o fornecedor de IA
+// segue a confirmar, na Política.
 describe("campos a confirmar", () => {
   it("os Termos não têm nenhum", () => {
     expect(TERMOS_DE_USO).not.toContain("(a confirmar");
   });
-  it("a Política tem só o país da entrega das mensagens e a assinatura do contrato com o fornecedor de IA", () => {
-    expect(POLITICA_DE_PRIVACIDADE.match(/\(a confirmar/g)).toHaveLength(2);
-    expect(POLITICA_DE_PRIVACIDADE).toContain("| Entrega das mensagens | ligar o Atenda ao WhatsApp e encaminhar as mensagens | (a confirmar) |");
+  it("a Política tem só a assinatura do contrato com o fornecedor de IA", () => {
+    expect(POLITICA_DE_PRIVACIDADE.match(/\(a confirmar/g)).toHaveLength(1);
     expect(POLITICA_DE_PRIVACIDADE).toContain("(a confirmar: assinatura do contrato com o fornecedor de inteligência artificial)");
+  });
+  it("só o fornecedor de IA fica fora do Brasil", () => {
+    expect(POLITICA_DE_PRIVACIDADE).toContain("| Entrega das mensagens | ligar o Atenda ao WhatsApp e encaminhar as mensagens | Brasil |");
+    const paises = POLITICA_DE_PRIVACIDADE.split("\n")
+      .filter((l) => /^\| (Hospedagem|Banco de dados|Inteligência|Pagamentos|Entrega)/.test(l))
+      .map((l) => l.split("|").at(-2)!.trim());
+    expect(paises.filter((p) => !p.startsWith("Brasil"))).toEqual(["Estados Unidos"]);
   });
   it("os valores aprovados", () => {
     expect(TERMOS_DE_USO).toContain("avisará com pelo menos 60 dias de antecedência");
