@@ -1,0 +1,48 @@
+# Billing lives in the Perfil and in a modal; Pix or card is chosen in the app
+- Date: 2026-12-02
+- Status: Accepted (branch `claude/cobranca-correcoes`, waiting for the owner's approval on screen)
+- Area: billing
+
+## Context
+The design of 02/12/2026 (owner's vault, `assets/atenda/design-perfil-assinatura-2026-12-02/`) replaced
+the `/assinatura` page. Points raised by the owner on that page: the blocked screen was a dead end, the
+plan list promised items nothing enforces (conversations per month, funnels, report per attendant,
+priority support), boleto was offered, the payment method was chosen only inside Asaas, a trial
+subscriber paid on the day of subscribing, and a plan change could reprice the charge already issued.
+
+## Decision
+- `/assinatura` is no longer a screen: it redirects to `/perfil?aba=plano` (keeping a valid `?plano=`),
+  so old links and the site still work. The Perfil has three tabs (Você, Empresa, Plano e pagamento; the
+  last one owner-only, `?aba=` in the URL through nuqs) and the plan tab holds situation, usage, plans,
+  payment data, history (10 per page, `GET /api/billing/pagamentos`) and cancel.
+- A blocked company lands on `/regularizar` (`ROTA_DA_COBRANCA`, `lib/billing.ts`) from
+  `requireActiveTenant` and `GuardaDaTela`: placeholder blocks behind a billing modal that does not
+  close, with exits to Conversas (read-only) and the Perfil. In Conversas the same modal shows once per
+  tab session and closes; in the Perfil it never opens. The menu marks the locked screens
+  (`TELAS_TRAVADAS_NO_BLOQUEIO`) with a lock. Read-only mode is unchanged: `/inbox` and `/perfil` stay open.
+- The owner sees in the modal what the gateway says is missing (`GET /api/billing/conta`, owner-only,
+  no `ativa`): an open invoice to pay, a payment on its way, or, with no subscription, plan then payment
+  method in two steps. An attendant is told the owner settles it; a manual block points to
+  `BRAND.whatsappAjuda`.
+- No boleto. The subscription is born with `billingType` `PIX` or `CREDIT_CARD` chosen on our screen
+  (`FormaDePagamento`); `PUT /api/billing/conta` changes it later, and also the payer's name, e-mail and
+  CPF/CNPJ (sent to Asaas, never stored by us).
+- First due date = `primeiroVencimento` (`lib/billing.ts`): the latest of today, the end of the trial
+  (`em_teste`) and the end of the paid period (`cancelado_no_periodo`, which is how a canceled account
+  reactivates). When it is today the owner goes straight to the invoice; otherwise the screen says when.
+- Plan change: the new value applies from the next charge, no proration. `updatePendingPayments` updates
+  EVERY pending charge (Asaas doc), so it is sent only when every open charge is due after today
+  (`podeAtualizarPendentes`); a charge due today or overdue keeps its value. `billing_plan` changes at
+  once, so an upgrade frees the attendant limit immediately and a downgrade lowers it (nobody removed).
+- Plans show only what the system enforces: attendants, one WhatsApp number and AI for about N
+  conversations, N from the monthly cap (`conversasDoTeto`, `lib/custo-ia.ts`). Text in
+  `lib/planos-na-tela.ts`.
+
+## Consequences
+- `BillingCheckout`, `SubscriptionPanel`, `/design/assinatura` and `/design/cancelamento` were removed.
+  Previews: `/design/perfil?estado=&papel=&aba=` and `/design/regularizar?estado=&papel=&onde=`, fake
+  data only (`app/design/perfil/ficticio.ts`), proven in `e2e/cobranca.design.spec.ts`.
+- Not done by decision: the late-payment notice by e-mail or phone, an owner phone field (needs a
+  column), an editable company name, a summary of the legal pages.
+- Open: a card subscription whose first invoice is opened before the due date may be charged at once
+  (Asaas behavior not verified in sandbox).
