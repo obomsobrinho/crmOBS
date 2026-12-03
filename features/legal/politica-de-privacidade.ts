@@ -75,7 +75,7 @@ O Atenda não usa cookies de publicidade nem ferramentas de análise de terceiro
 
 - **Conta ativa:** enquanto a assinatura existir, os dados ficam guardados para o serviço funcionar, incluindo os arquivos de mídia das conversas.
 - **Tentativas de cadastro:** cerca de 7 dias.
-- **Conta cancelada:** a conta fica em modo leitura e os dados continuam guardados, para o caso de você voltar, até o dono da conta pedir a exclusão.
+- **Conta cancelada:** o acesso continua completo até o fim do período já pago; depois, a conta fica em modo leitura e os dados continuam guardados, para o caso de você voltar, até o dono da conta pedir a exclusão.
 - **Exclusão da conta:** a pedido do dono da conta pelo e-mail abaixo. Antes de apagar, oferecemos uma cópia dos dados num arquivo. A exclusão remove conversas, contatos, arquivos, a conexão com o WhatsApp, os logins e a assinatura na empresa de pagamentos. Ficam só os registros de pagamento com o nome da empresa, pelo prazo que a lei fiscal exige (em regra, 5 anos), e um registro de que a exclusão aconteceu, com o nome da empresa e sem conteúdo das conversas.
 
 ## 7. Segurança

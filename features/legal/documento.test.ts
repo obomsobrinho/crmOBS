@@ -131,11 +131,23 @@ describe("revisão jurídica de 03/12/2026", () => {
     expect(TERMOS_DE_USO).toContain("foro da comarca de Mutum/MG");
   });
 
-  it("nada que o sistema ainda não faz: acesso até o fim do período, aviso antes de apagar, mídia de 60 dias, registro de IP de 6 meses", () => {
+  it("nada que o sistema ainda não faz: aviso antes de apagar, mídia de 60 dias, registro de IP de 6 meses", () => {
     for (const texto of ambos) {
-      expect(texto).not.toMatch(/até o fim do período já pago|avisamos por e-mail|60 dias de mídia|6 meses/);
+      expect(texto).not.toMatch(/avisamos por e-mail|60 dias de mídia|6 meses/);
     }
     expect(POLITICA_DE_PRIVACIDADE).not.toMatch(/Arquivos de mídia das conversas:/);
+  });
+
+  // Cancelar mantém o acesso até o fim do período já pago, depois modo leitura e nada
+  // mais cobrado (dono, 03/12/2026; o cancelamento da branch de cobrança, `cancelado_no_periodo`).
+  it("cancelamento: os dois textos dizem o mesmo, e nenhum diz modo leitura na hora", () => {
+    expect(TERMOS_DE_USO).toContain(
+      "ao cancelar, você continua com acesso completo até o fim do período já pago. Depois disso, a conta entra em modo leitura e nada mais é cobrado."
+    );
+    expect(POLITICA_DE_PRIVACIDADE).toContain(
+      "o acesso continua completo até o fim do período já pago; depois, a conta fica em modo leitura"
+    );
+    for (const texto of ambos) expect(texto).not.toMatch(/modo leitura a partir desse momento/);
   });
 
   it("os Termos trazem o anexo de tratamento de dados e as cláusulas que faltavam", () => {
