@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { PLANS, PLAN_ORDER, type PlanKey } from "@/lib/billing";
 import type { FraseValor } from "@/lib/valor";
+import { mascaraCpfCnpj } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -295,7 +296,7 @@ export default function BillingCheckout({
               inputMode="numeric"
               autoComplete="off"
               value={cpfCnpj}
-              onChange={(e) => setCpfCnpj(e.target.value)}
+              onChange={(e) => setCpfCnpj(mascaraCpfCnpj(e.target.value))}
             />
             <p className="text-legenda text-ink-2">
               Exigido para emitir a cobrança. Fica só com o meio de pagamento.

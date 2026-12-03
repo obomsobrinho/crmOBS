@@ -82,3 +82,26 @@ export function mascaraTelefoneBR(v: string): string {
   const corte = resto.length === 9 ? 5 : 4;
   return `(${ddd}) ${resto.slice(0, corte)}-${resto.slice(corte)}`;
 }
+
+/**
+ * Máscara de CPF ou CNPJ enquanto a pessoa digita (`/assinatura`, pedido do dono em
+ * 02/12/2026): até 11 dígitos é CPF (`000.000.000-00`), de 12 a 14 vira CNPJ
+ * (`00.000.000/0000-00`). Só formata: quem envia manda os dígitos, como antes.
+ */
+export function mascaraCpfCnpj(v: string): string {
+  const d = v.replace(/\D/g, "").slice(0, 14);
+  const partes = (cortes: number[], seps: string[]) => {
+    let out = "";
+    let i = 0;
+    cortes.forEach((fim, k) => {
+      const pedaco = d.slice(i, fim);
+      if (!pedaco) return;
+      out += (k > 0 ? seps[k - 1] : "") + pedaco;
+      i = fim;
+    });
+    return out;
+  };
+  return d.length <= 11
+    ? partes([3, 6, 9, 11], [".", ".", "-"])
+    : partes([2, 5, 8, 12, 14], [".", ".", "/", "-"]);
+}
