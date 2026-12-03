@@ -161,7 +161,8 @@ export function extraSeatsPriceBRL(n: number): number {
 
 export const PLAN_ORDER: PlanKey[] = ["essencial", "profissional", "avancado"];
 
-function isPlanKey(v: unknown): v is PlanKey {
+/** A chave de um plano que existe (da URL, do banco), sem chutar: outro valor é `false`. */
+export function isPlanKey(v: unknown): v is PlanKey {
   return v === "essencial" || v === "profissional" || v === "avancado";
 }
 
@@ -324,18 +325,6 @@ export interface AccessState {
 }
 
 const DAY_MS = 86_400_000;
-
-const STATUS_LABELS: Record<string, string> = {
-  trialing: "Teste gratuito",
-  active: "Assinatura ativa",
-  past_due: "Pagamento em atraso",
-  canceled: "Assinatura cancelada",
-};
-
-/** Rótulo em pt-BR de um estado de assinatura. */
-export function statusLabel(status: string): string {
-  return STATUS_LABELS[status] ?? "Estado desconhecido";
-}
 
 /** Data de fim do teste a partir de agora, em ISO (para gravar no banco). */
 export function trialEndsAtFrom(now: Date, days: number = TRIAL_DAYS): string {
@@ -693,6 +682,11 @@ export interface EventoDoHistorico {
   aplicado: boolean;
 }
 
+const EVENTOS_QUE_TIRAM_DO_ATRASO: readonly string[] = ["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_DELETED"];
+
+/** Os eventos que `cobrancasEmAtraso` lê: o webhook busca no histórico só estes. */
+export const EVENTOS_DO_ATRASO: readonly string[] = ["PAYMENT_OVERDUE", ...EVENTOS_QUE_TIRAM_DO_ATRASO];
+
 /**
  * As cobranças da assinatura que estão em atraso e ainda não foram pagas, tiradas do
  * histórico de `billing_events` (sem chamar o Asaas). Entra quem teve `PAYMENT_OVERDUE`
@@ -706,7 +700,7 @@ export function cobrancasEmAtraso(historico: readonly EventoDoHistorico[]): stri
     if (!e.cobranca) continue;
     if (e.event === "PAYMENT_OVERDUE") {
       if (e.aplicado && !abertas.includes(e.cobranca)) abertas.push(e.cobranca);
-    } else if (e.event === "PAYMENT_CONFIRMED" || e.event === "PAYMENT_RECEIVED" || e.event === "PAYMENT_DELETED") {
+    } else if (EVENTOS_QUE_TIRAM_DO_ATRASO.includes(e.event)) {
       const i = abertas.indexOf(e.cobranca);
       if (i >= 0) abertas.splice(i, 1);
     }

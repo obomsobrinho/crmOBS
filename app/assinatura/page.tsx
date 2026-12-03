@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { isPlanKey } from "@/lib/billing";
 
 // `/assinatura` deixou de ser tela (decisão do dono, 02/12/2026): pagar, trocar de plano e
 // cancelar acontecem na aba "Plano e pagamento" do Perfil. O endereço continua vivo porque
@@ -11,6 +12,5 @@ export default async function AssinaturaPage({
 }) {
   const v = (await searchParams).plano;
   const plano = Array.isArray(v) ? v[0] : v;
-  const valido = plano === "essencial" || plano === "profissional" || plano === "avancado";
-  redirect(valido ? `/perfil?aba=plano&plano=${plano}` : "/perfil?aba=plano");
+  redirect(isPlanKey(plano) ? `/perfil?aba=plano&plano=${plano}` : "/perfil?aba=plano");
 }

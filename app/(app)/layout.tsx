@@ -129,11 +129,13 @@ export default async function AppLayout({
       <AvisoGlobal />
       {/* Conta bloqueada em Conversas: o modal de cobrança que fecha (as telas travadas
           têm o seu em `/regularizar`, que não fecha). */}
-      <ModalNaConversa
-        access={client.access}
-        papel={client.role}
-        plano={planFor(client.billingPlan)?.key ?? null}
-      />
+      {client.access.blocked && (
+        <ModalNaConversa
+          access={client.access}
+          papel={client.role}
+          plano={planFor(client.billingPlan)?.key ?? null}
+        />
+      )}
       {/* Os eventos do canal do tenant entram no cache aqui, uma vez por aba, em qualquer
           tela (docs/plano-dados-e-estado.md, 2.7): nunca numa tela, que perderia os
           eventos de quando a pessoa está em outra. */}

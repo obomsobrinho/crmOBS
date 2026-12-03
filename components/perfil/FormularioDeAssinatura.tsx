@@ -7,6 +7,7 @@ import { FORMAS_DE_PAGAMENTO, ROTULO_DA_FORMA, type FormaDePagamento, type PlanK
 import { dataLongaDoDia } from "@/lib/fuso";
 import { mascaraCpfCnpj } from "@/lib/format";
 import { resumoDoPlano } from "@/lib/planos-na-tela";
+import { digitosDoDocumento, documentoCompleto } from "@/lib/billing-respostas";
 import type { FonteDaCobranca } from "@/lib/cobranca-fonte";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,7 +29,6 @@ export default function FormularioDeAssinatura({
   nomePadrao,
   emailPadrao,
   temPagador,
-  onAssinou,
 }: {
   plano: PlanKey;
   fonte: FonteDaCobranca;
@@ -36,8 +36,6 @@ export default function FormularioDeAssinatura({
   emailPadrao: string;
   /** Já existe pagador no Asaas: documento e e-mail não são pedidos de novo. */
   temPagador: boolean;
-  /** A assinatura saiu e a primeira cobrança vence mais adiante. */
-  onAssinou?: (vencimento: string | null) => void;
 }) {
   const router = useRouter();
   const p = resumoDoPlano(plano);
@@ -49,8 +47,8 @@ export default function FormularioDeAssinatura({
   const [erro, setErro] = useState<string | null>(null);
   const [pronto, setPronto] = useState<string | null>(null);
 
-  const digitos = doc.replace(/\D/g, "");
-  const docOk = digitos.length === 11 || digitos.length === 14;
+  const digitos = digitosDoDocumento(doc);
+  const docOk = documentoCompleto(digitos);
   const podeEnviar = temPagador || (docOk && email.trim() !== "");
 
   async function assinar() {
@@ -64,7 +62,6 @@ export default function FormularioDeAssinatura({
         return;
       }
       setPronto(r.vencimento);
-      onAssinou?.(r.vencimento);
       // eslint-disable-next-line no-restricted-syntax -- assinar muda o estado da CONTA (plano, cobrança), que a tela inteira lê no servidor (getMyClient): o mesmo caso de login e troca de conta
       router.refresh();
     } catch (e) {

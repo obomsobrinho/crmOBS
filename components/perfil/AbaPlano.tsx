@@ -13,7 +13,7 @@ import {
   type FormaDePagamento,
   type PlanKey,
 } from "@/lib/billing";
-import type { ResumoDaCobranca } from "@/lib/billing-respostas";
+import { digitosDoDocumento, documentoCompleto, type ResumoDaCobranca } from "@/lib/billing-respostas";
 import type { FonteDaCobranca } from "@/lib/cobranca-fonte";
 import { BRAND } from "@/lib/brand";
 import { dataLongaDoDia, dataLongaSP, diaMes } from "@/lib/fuso";
@@ -34,6 +34,14 @@ import CancelarAssinatura from "./CancelarAssinatura";
 import { SecaoTitulo } from "./pecas";
 import TabelaDePlanos, { CabecaDosPlanos } from "./TabelaDePlanos";
 import type { DadosDoPerfil } from "./tipos";
+import { estadoDoConsumo, type EstadoDoConsumo } from "@/lib/custo-ia";
+
+/** O tom da barra de uso pelo estado do teto (o mesmo corte de 80% do resto do produto). */
+const TOM_DO_CONSUMO: Record<EstadoDoConsumo, "marca" | "aviso" | "perigo"> = {
+  normal: "marca",
+  aviso: "aviso",
+  parado: "perigo",
+};
 
 // A aba "Plano e pagamento" do Perfil (só o dono). De cima para baixo: o plano atual
 // (compacto: nome, selo, preço, próxima cobrança e forma, com o botão à direita), uso do plano, dados de pagamento
@@ -196,7 +204,7 @@ export default function AbaPlano({ dados, fonte }: { dados: DadosDoPerfil; fonte
                 <Medidor
                   className="mt-2"
                   valor={dados.iaPercentual}
-                  tom={dados.iaPercentual >= 100 ? "perigo" : dados.iaPercentual >= 80 ? "aviso" : "marca"}
+                  tom={TOM_DO_CONSUMO[estadoDoConsumo(dados.iaPercentual, 100)]}
                   rotulo="Uso de IA do mês"
                 />
               </>
@@ -415,13 +423,13 @@ function DadosDePagamento({ resumo, fonte }: { resumo: ResumoDaCobranca; fonte: 
   const [salvo, setSalvo] = useState(false);
   const [aberto, setAberto] = useState(false);
 
-  const digitos = doc.replace(/\D/g, "");
-  const docIncompleto = digitos.length > 0 && digitos.length !== 11 && digitos.length !== 14;
+  const digitos = digitosDoDocumento(doc);
+  const docIncompleto = digitos.length > 0 && !documentoCompleto(digitos);
   const mudou: { forma?: FormaDePagamento; name?: string; email?: string; cpfCnpj?: string } = {};
   if (forma && forma !== formaAtual) mudou.forma = forma;
   if (nome.trim() && nome.trim() !== resumo.pagador?.nome) mudou.name = nome.trim();
   if (email.trim() && email.trim() !== (resumo.pagador?.email ?? "")) mudou.email = email.trim();
-  if (digitos.length === 11 || digitos.length === 14) mudou.cpfCnpj = digitos;
+  if (documentoCompleto(digitos)) mudou.cpfCnpj = digitos;
   const temMudanca = Object.keys(mudou).length > 0;
 
   async function salvar() {

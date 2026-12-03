@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { lerCorpo, sessaoDaRota } from "@/lib/rota";
 import { corpoDaAssinatura, corpoDoCancelamento } from "@/lib/billing-schemas";
 import { createServiceClient } from "@/lib/supabase/service";
+import { digitosDoDocumento, documentoCompleto } from "@/lib/billing-respostas";
 import {
   PLANS,
   fimDoPeriodoPago,
@@ -36,8 +37,6 @@ import {
 // ou cartão), e `pagarAgora`: falso quando a primeira cobrança vence mais adiante (quem
 // assina no teste paga no dia em que o teste acaba), e a tela não manda ninguém pagar antes.
 // Write via service_role: `clients` não dá UPDATE a `authenticated`.
-
-const CPF_CNPJ_RE = /^\d{11}$|^\d{14}$/;
 
 export async function POST(req: NextRequest) {
   const r = await sessaoDaRota({ dono: "só o dono pode contratar ou trocar o plano", revalidar: true });
@@ -113,8 +112,8 @@ export async function POST(req: NextRequest) {
       // Primeira assinatura: precisa do documento, que é exigência do Asaas para
       // emitir a cobrança. Não é escolha nossa. O documento vai para o gateway
       // e NÃO é gravado no nosso banco.
-      const cpfCnpj = (body.cpfCnpj ?? "").replace(/\D/g, "");
-      if (!CPF_CNPJ_RE.test(cpfCnpj)) {
+      const cpfCnpj = digitosDoDocumento(body.cpfCnpj);
+      if (!documentoCompleto(cpfCnpj)) {
         return NextResponse.json(
           { error: "informe um CPF (11 dígitos) ou CNPJ (14 dígitos)" },
           { status: 400 }
@@ -183,15 +182,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    await alinharMarcasDoMes(svc, mine.id, agoraMs());
-    const pagamento = await openPayment(assinatura.id);
+    // A fatura só interessa quando a primeira cobrança vence hoje: a tela só manda pagar
+    // com `pagarAgora` (quem assina no teste paga mais adiante e não precisa da listagem).
+    const pagarAgora = vencimento <= hoje;
+    const [, pagamento] = await Promise.all([
+      alinharMarcasDoMes(svc, mine.id, agoraMs()),
+      pagarAgora ? openPayment(assinatura.id) : null,
+    ]);
     return NextResponse.json({
       ok: true,
       plan: plano.key,
       subscriptionId: assinatura.id,
       invoiceUrl: pagamento?.invoiceUrl ?? null,
       vencimento,
-      pagarAgora: vencimento <= hoje,
+      pagarAgora,
     });
   } catch (e) {
     if (e instanceof AsaasError) {

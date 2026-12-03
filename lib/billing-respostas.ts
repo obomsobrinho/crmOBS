@@ -84,12 +84,22 @@ export interface ResumoDaCobranca {
   fatura: FaturaEmAberto | null;
 }
 
+/** Só dígitos de um CPF ou CNPJ digitado (a máscara sai). */
+export function digitosDoDocumento(v: string | null | undefined): string {
+  return (v ?? "").replace(/\D/g, "");
+}
+
+/** Dígitos de um CPF (11) ou CNPJ (14) completo: o que o Asaas aceita. */
+export function documentoCompleto(digitos: string): boolean {
+  return /^\d{11}$|^\d{14}$/.test(digitos);
+}
+
 /**
  * CPF ou CNPJ com o começo e o fim escondidos (`***.456.789-**`,
  * `**.345.678/0001-**`). Outro tamanho: `null`, nunca um formato chutado.
  */
 export function documentoEscondido(cpfCnpj: string | null | undefined): string | null {
-  const d = (cpfCnpj ?? "").replace(/\D/g, "");
+  const d = digitosDoDocumento(cpfCnpj);
   if (d.length === 11) return `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**`;
   if (d.length === 14) return `**.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-**`;
   return null;

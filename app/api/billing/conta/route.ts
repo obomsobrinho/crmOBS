@@ -4,6 +4,8 @@ import { corpoDaContaDeCobranca } from "@/lib/billing-schemas";
 import { createServiceClient } from "@/lib/supabase/service";
 import { cobrancaEmAberto, formaDePagamento } from "@/lib/billing";
 import {
+  digitosDoDocumento,
+  documentoCompleto,
   documentoEscondido,
   faturaEmAberto,
   type ResumoDaCobranca,
@@ -26,8 +28,6 @@ import {
 // PUT  = trocar a forma de pagamento (Pix ou cartão) e os dados de quem paga.
 //
 // Só o dono. O documento nunca é gravado aqui nem volta inteiro para a tela.
-
-const CPF_CNPJ_RE = /^\d{11}$|^\d{14}$/;
 
 async function idsDaConta(clientId: string) {
   const { data, error } = await createServiceClient()
@@ -113,8 +113,8 @@ export async function PUT(req: NextRequest) {
     dados.email = email;
   }
   if (typeof body.cpfCnpj === "string" && body.cpfCnpj.trim() !== "") {
-    const doc = body.cpfCnpj.replace(/\D/g, "");
-    if (!CPF_CNPJ_RE.test(doc)) return erroDaRota(400, "CPF ou CNPJ incompleto");
+    const doc = digitosDoDocumento(body.cpfCnpj);
+    if (!documentoCompleto(doc)) return erroDaRota(400, "CPF ou CNPJ incompleto");
     dados.cpfCnpj = doc;
   }
   if (!forma && Object.keys(dados).length === 0) return erroDaRota(400, "nada para mudar");

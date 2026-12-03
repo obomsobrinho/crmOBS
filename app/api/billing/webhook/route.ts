@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import { cobrancasEmAtraso, decisaoDoEvento, type EventoDoHistorico } from "@/lib/billing";
+import { EVENTOS_DO_ATRASO, cobrancasEmAtraso, decisaoDoEvento, type EventoDoHistorico } from "@/lib/billing";
 import { segredoConfere } from "@/lib/segredo";
-import type { Json } from "@/lib/database.types";
+import type { Json, Tables } from "@/lib/database.types";
 import { esquemaDoEventoAsaas } from "@/lib/asaas-esquema";
 import { conferirNaSombra } from "@/lib/rota";
 import { envDoServidor } from "@/lib/env";
@@ -39,15 +39,10 @@ interface EventoAsaas {
 /** As colunas que as três buscas do tenant trazem: o vitalício e o que a decisão do evento lê. */
 const COLUNAS_DO_TENANT = "id, vitalicio_desde, subscription_status, billing_subscription_id";
 
-interface TenantDoEvento {
-  id: string;
-  vitalicio_desde: string | null;
-  subscription_status: string;
-  billing_subscription_id: string | null;
-}
-
-/** Os eventos que dizem se uma cobrança entrou ou saiu do atraso (`cobrancasEmAtraso`). */
-const EVENTOS_DO_ATRASO = ["PAYMENT_OVERDUE", "PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_DELETED"];
+type TenantDoEvento = Pick<
+  Tables<"clients">,
+  "id" | "vitalicio_desde" | "subscription_status" | "billing_subscription_id"
+>;
 
 /**
  * As cobranças em atraso da assinatura atual, pelo histórico de `billing_events` do

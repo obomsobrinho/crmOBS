@@ -3,14 +3,14 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { getMyClient } from "@/lib/auth";
 import { fetchMembers, memberName } from "@/lib/team";
-import { formatarNumero } from "@/lib/avisos";
+import { ehGrupo, formatarNumero } from "@/lib/avisos";
 import { percentualDaIaNoMes } from "@/lib/consumo-ia";
 import { agoraMs } from "@/lib/periodo";
 import { frasesDeValor, type FraseValor } from "@/lib/valor";
 import { resumoDeValorAgregado } from "@/lib/painel-agregado";
 import { carregarAgregadoDoPainel } from "@/lib/painel-dados";
 import { horarioDaConfig } from "@/lib/horarios";
-import type { PlanKey } from "@/lib/billing";
+import { isPlanKey, type PlanKey } from "@/lib/billing";
 import { estadoDaIa, estadoDoConsumo, type EstadoDaIa } from "@/lib/custo-ia";
 import Perfil from "@/components/perfil/Perfil";
 import type { DadosDoPerfil } from "@/components/perfil/tipos";
@@ -27,7 +27,7 @@ export const dynamic = "force-dynamic";
 
 function planoDaUrl(v: string | string[] | undefined): PlanKey | null {
   const s = Array.isArray(v) ? v[0] : v;
-  return s === "essencial" || s === "profissional" || s === "avancado" ? s : null;
+  return isPlanKey(s) ? s : null;
 }
 
 function capitalizar(nome: string): string {
@@ -39,7 +39,7 @@ function capitalizar(nome: string): string {
 
 function textoDosAvisos(jid: string | null): string | null {
   if (!jid) return null;
-  if (jid.endsWith("@g.us")) return "Um grupo do WhatsApp";
+  if (ehGrupo(jid)) return "Um grupo do WhatsApp";
   return formatarNumero(jid.split("@")[0] ?? jid);
 }
 
@@ -112,7 +112,7 @@ export default async function PerfilPage({
       cadastradaEm: usuario.user?.created_at ?? null,
       // O cadastro não guarda telefone de pessoa (nem `auth.users.phone`, nem metadados): o
       // único número que existe é o que recebe os avisos, e só quando é número, não grupo.
-      whatsappDosAvisos: dono && client.avisos && !client.avisos.endsWith("@g.us") ? textoDosAvisos(client.avisos) : null,
+      whatsappDosAvisos: dono && client.avisos && !ehGrupo(client.avisos) ? textoDosAvisos(client.avisos) : null,
     },
     empresa: {
       nome: client.name,
