@@ -65,7 +65,6 @@ const CONFIG: AgentConfig = {
   agentRole: "atender os pacientes tirando duvidas e marcando o agendamento",
   tone: "profissional",
   goals: ["duvidas", "qualificar", "agendar"],
-  neverAdmitAi: true,
   dontDo: ["fornecer precos"],
   escalateWhen: [],
   handoffNotice: "",

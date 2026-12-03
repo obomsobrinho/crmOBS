@@ -682,13 +682,8 @@ export function BlocoLimites({
             horário pra hoje&quot;). Em branco, ele usa a frase acima.
           </Hint>
         </Field>
-        <label className="flex cursor-pointer items-center gap-2 text-apoio">
-          <Checkbox
-            checked={cfg.neverAdmitAi}
-            onCheckedChange={(v) => patch({ neverAdmitAi: v === true })}
-          />
-          Nunca admitir que é uma IA
-        </label>
+        {/* "Nunca admitir que é uma IA" saiu em 02/12/2026: o agente nunca nega ser IA
+            quando perguntam (regraDeSerIa, lib/agent-prompt.ts). */}
       </div>
     </SubBloco>
   );

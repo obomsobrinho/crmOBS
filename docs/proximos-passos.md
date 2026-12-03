@@ -508,7 +508,7 @@ isso é o mínimo real, e não uma estimativa.
 | `hours`, `hoursNote` | não | O que ele sabe | alimentam a frase de valor do painel, não o atendimento |
 | `goals` | não | O que ele pode fazer | já vem `["duvidas"]`, e o modelo preenche |
 | `notify_group_jid` | não | O que ele pode fazer | só aparece com "Agendar" marcado |
-| `dontDo`, `escalateWhen`, `handoffNotice`, `neverAdmitAi` | não | O que ele pode fazer | o modelo preenche |
+| `dontDo`, `escalateWhen`, `handoffNotice` | não | O que ele pode fazer | o modelo preenche |
 | modo avançado + persona crua | **nunca** | fora das abas | assistente é guiado por definição |
 
 **Decisões tomadas no caminho (todas do dono)**
