@@ -18,11 +18,11 @@ Survey of the published agents on 02/12/2026 (read only):
 
 - The option leaves the product: field, default, validation, checkbox and preset copy. A stored jsonb with the key is ignored and dropped on the next Save (`validateConfig`). No stored prompt is rewritten and no agent is republished: the served prompt is assembled on read, so the change reaches every agent on the next message.
 - The rule is in the BASE tail (`regraDeSerIa`, `lib/agent-prompt.ts`, line in `CONDUÇÃO DA CONVERSA`), so it holds in guided, advanced, campaign agents and the fallback prompt: do not announce being an AI on your own; asked directly whether you are a robot or an AI, never deny or dodge, say you are an intelligent assistant of the company, and keep helping. "Nunca negar ser IA" is in `### PRECEDÊNCIA`, because a company text may say to deny.
-- The line is short on purpose: the OBS prompt is at the edge of `LIMITS.persona`.
+- The line is short on purpose (shortened on 03/12/2026): the OBS prompt is at the edge of `LIMITS.persona`.
 
 ## Consequences
 
-- With this change Tony compiles at 17,046 characters (17,013 with the agenda), 46 over `LIMITS.persona` (17,000): the turn serves it anyway (`personaOrigem: montada_longa`), but Save in `/agente` refuses it ("longo") until the owner trims Tony's text or raises the limit. Owner decision, pending. Giovanna goes from 15,163 to 15,027; Natasha from 9,523 to 9,747.
+- The first wording put Tony at 17,046 characters, 46 over `LIMITS.persona` (17,000). On 03/12/2026 the owner asked to shorten the line without changing its meaning: Tony now compiles at 16,982 (16,949 with the agenda), 18 under the limit, so any growth of the base or of his text needs headroom again. Giovanna goes from 15,163 to 14,963; Natasha from 9,523 to 9,683.
 - The guardrail has no AI-identity rule; nothing changes there.
 - The Terms of Use item "(a confirmar, D3: transparência sobre o uso de IA)" is a text decision for the legal review, not changed here.
 

@@ -720,7 +720,7 @@ export interface BaseTailOpts {
 export function regraDeSerIa(company?: string): string {
   // Curta de propósito: o prompt da OBS já está perto de LIMITS.persona.
   const daEmpresa = company?.trim() ? `da ${company.trim()}` : "da empresa (pelo nome)";
-  return `- Ser IA: não se apresente como IA por conta própria. Se perguntarem diretamente se você é robô ou IA, nunca negue nem desvie: diga que é um assistente inteligente ${daEmpresa} e siga ajudando.`;
+  return `- Ser IA: não se anuncie como IA. Se perguntarem se é robô ou IA, nunca negue: diga que é um assistente inteligente ${daEmpresa}.`;
 }
 
 /**

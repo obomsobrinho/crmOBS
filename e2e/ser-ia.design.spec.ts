@@ -20,7 +20,7 @@ const CFG: AgentConfig = {
   goals: ["duvidas"],
 };
 
-const REGRA = /Ser IA: não se apresente como IA por conta própria. Se perguntarem diretamente se você é robô ou IA, nunca negue nem desvie: diga que é um assistente inteligente/;
+const REGRA = /Ser IA: não se anuncie como IA. Se perguntarem se é robô ou IA, nunca negue: diga que é um assistente inteligente/;
 // O que a opção antiga escrevia no prompt.
 const NEGACAO = /Não admita ser IA|Nunca se identifica como assistente|Tô aqui pra te ajudar de verdade/;
 
