@@ -9,7 +9,7 @@ export const TERMOS_DE_USO = `# Termos de Uso do Atenda
 
 **Última atualização:** (a confirmar, data da publicação)
 
-Estes termos valem entre **Franck Antonny Felizardo Faria**, pessoa física, inscrito no CPF sob o nº 125.075.006-70, com endereço na Rua dos Eucaliptos, nº 55, Jardim da Ponte, (a confirmar: cidade, UF e CEP), que oferece o Atenda com o nome comercial **O Bom Sobrinho (OBS)** ("OBS" ou "nós"), e a empresa ou o profissional que cria uma conta no Atenda ("você" ou "cliente"). Ao criar a conta, você declara que tem poderes para aceitar estes termos em nome da empresa.
+Estes termos valem entre **Franck Antonny Felizardo Faria**, pessoa física, inscrito no CPF sob o nº 125.075.006-70, com endereço na Rua dos Eucaliptos, nº 55, Jardim da Ponte, Mutum/MG, CEP 36955-000, que oferece o Atenda com o nome comercial **O Bom Sobrinho (OBS)** ("OBS" ou "nós"), e a empresa ou o profissional que cria uma conta no Atenda ("você" ou "cliente"). Ao criar a conta, você declara que tem poderes para aceitar estes termos em nome da empresa.
 
 ## 1. O que é o Atenda
 
@@ -105,7 +105,7 @@ A OBS pode transferir estes termos, com os direitos e as obrigações deles, a u
 
 ## 16. Lei e foro
 
-Estes termos seguem a lei brasileira. Fica eleito o foro da comarca de (a confirmar), domicílio da OBS, para resolver qualquer questão sobre eles. Se você for consumidor nos termos da lei, pode propor a ação no foro do seu domicílio.
+Estes termos seguem a lei brasileira. Fica eleito o foro da comarca de Mutum/MG, domicílio da OBS, para resolver qualquer questão sobre eles. Se você for consumidor nos termos da lei, pode propor a ação no foro do seu domicílio.
 
 ## Anexo de Tratamento de Dados
 

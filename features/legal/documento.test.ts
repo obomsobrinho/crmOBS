@@ -121,13 +121,14 @@ describe("revisão jurídica de 03/12/2026", () => {
     }
   });
 
-  it("o responsável é a pessoa física, com OBS como nome comercial, e sem a cidade deduzida", () => {
+  it("o responsável é a pessoa física, com OBS como nome comercial, com o endereço completo e o foro de Mutum/MG", () => {
     for (const texto of ambos) {
       expect(texto).toContain("Franck Antonny Felizardo Faria");
       expect(texto).toContain("O Bom Sobrinho (OBS)");
-      expect(texto).toContain("(a confirmar: cidade, UF e CEP)");
-      expect(texto).not.toMatch(/Mutum|razão social|CNPJ \(a confirmar\)/);
+      expect(texto).toContain("Jardim da Ponte, Mutum/MG, CEP 36955-000");
+      expect(texto).not.toMatch(/razão social|CNPJ \(a confirmar\)|cidade, UF e CEP/);
     }
+    expect(TERMOS_DE_USO).toContain("foro da comarca de Mutum/MG");
   });
 
   it("nada que o sistema ainda não faz: acesso até o fim do período, aviso antes de apagar, mídia de 60 dias, registro de IP de 6 meses", () => {

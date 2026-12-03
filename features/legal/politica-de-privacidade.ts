@@ -9,7 +9,7 @@ export const POLITICA_DE_PRIVACIDADE = `# Política de Privacidade do Atenda
 
 **Última atualização:** (a confirmar, data da publicação)
 
-O Atenda é um sistema de atendimento pelo WhatsApp, com respostas automáticas por inteligência artificial, oferecido por **Franck Antonny Felizardo Faria**, pessoa física, CPF nº 125.075.006-70, endereço Rua dos Eucaliptos, nº 55, Jardim da Ponte, (a confirmar: cidade, UF e CEP), com o nome comercial **O Bom Sobrinho (OBS)**. Nesta política, "OBS" quer dizer essa pessoa. Contato: obomsobrinho@gmail.com e WhatsApp (33) 98403-3279.
+O Atenda é um sistema de atendimento pelo WhatsApp, com respostas automáticas por inteligência artificial, oferecido por **Franck Antonny Felizardo Faria**, pessoa física, CPF nº 125.075.006-70, endereço Rua dos Eucaliptos, nº 55, Jardim da Ponte, Mutum/MG, CEP 36955-000, com o nome comercial **O Bom Sobrinho (OBS)**. Nesta política, "OBS" quer dizer essa pessoa. Contato: obomsobrinho@gmail.com e WhatsApp (33) 98403-3279.
 
 Esta política explica quais dados pessoais o Atenda trata, para quê, com quem eles são compartilhados e quais são os seus direitos pela Lei Geral de Proteção de Dados (Lei 13.709/2018, "LGPD").
 
