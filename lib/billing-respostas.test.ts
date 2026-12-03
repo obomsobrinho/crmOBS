@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { documentoEscondido, faturaEmAberto, linhaDoHistorico } from "./billing-respostas";
 import { conversasDoTeto, LIMITE_POR_PLANO } from "./custo-ia";
-import { degrauDoPlano } from "./planos-na-tela";
+import { linhasDoPlano, SELO_DO_PLANO } from "./planos-na-tela";
 
 describe("linhaDoHistorico", () => {
   const base = { id: "pay_1", value: 347, dueDate: "2026-12-07", invoiceUrl: "https://fatura", transactionReceiptUrl: "https://recibo" };
@@ -40,17 +40,24 @@ describe("conversasDoTeto (a frase dos planos sai do teto real)", () => {
   });
 });
 
-describe("degrauDoPlano (a tabela de preços só soma o que o sistema aplica)", () => {
-  it("o primeiro plano lista tudo; os outros, só o que muda sobre o anterior", () => {
-    const e = degrauDoPlano("essencial");
-    expect(e.titulo).toBe("Tudo que está incluso:");
-    expect(e.itens).toContain("1 número de WhatsApp");
-    expect(e.itens).toContain("Agente que responde sozinho");
-    expect(degrauDoPlano("profissional")).toEqual({
-      titulo: "Tudo do Essencial e mais:",
-      itens: ["Até 3 atendentes além de você", "IA com fôlego para cerca de 1.000 conversas por mês"],
-    });
-    expect(degrauDoPlano("avancado").titulo).toBe("Tudo do Profissional e mais:");
-    expect(degrauDoPlano("avancado").itens).toHaveLength(2);
+describe("linhasDoPlano (a tabela de preços acumula: plano maior nunca tem menos linhas)", () => {
+  it("começa pelo que cresce, com o texto do site e os números do código", () => {
+    const e = linhasDoPlano("essencial");
+    expect(e[0]).toEqual({ texto: "Até 400 clientes atendidos por mês", destaque: true });
+    expect(e[1]).toEqual({ texto: "1 atendente além do dono", destaque: true });
+    expect(e.map((l) => l.texto)).toContain("Painel com os resultados do atendimento");
+    const p = linhasDoPlano("profissional");
+    const a = linhasDoPlano("avancado");
+    expect(p.length).toBeGreaterThan(e.length);
+    expect(a.length).toBeGreaterThan(p.length);
+    expect(p[0].texto).toBe("Até 1.000 clientes atendidos por mês");
+    expect(p.find((l) => l.texto === "Transferir conversas entre atendentes")?.destaque).toBe(true);
+    expect(a.find((l) => l.texto === "Transferir conversas entre atendentes")?.destaque).toBe(false);
+    expect(a.find((l) => l.texto === "Suporte prioritário")?.destaque).toBe(true);
+    expect(a.find((l) => l.texto === "1 número de WhatsApp")?.destaque).toBe(false);
+  });
+
+  it("selos exatos do dono", () => {
+    expect(SELO_DO_PLANO).toEqual({ essencial: "Para começar", profissional: "Mais vendido", avancado: "Mais completo" });
   });
 });

@@ -190,7 +190,6 @@ function ConteudoDoDono({
         />
         <TabelaDePlanos
           atual={null}
-          destaque={escolhido}
           rotuloDoBotao={(k) => `Escolher o ${resumoDoPlano(k).nome}`}
           aoEscolher={(k) => {
             setEscolhido(k);

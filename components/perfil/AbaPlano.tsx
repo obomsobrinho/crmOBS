@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { Check, ChevronDown, ExternalLink } from "lucide-react";
 import {
   FORMAS_DE_PAGAMENTO,
-  PLAN_ORDER,
   ROTULO_DA_FORMA,
   billableSeats,
   planFor,
@@ -116,9 +115,6 @@ export default function AbaPlano({ dados, fonte }: { dados: DadosDoPerfil; fonte
   }
 
   const assentos = seatState(plano, billableSeats(dados.empresa.membros));
-  const sugerido: PlanKey =
-    dados.planoSugerido ??
-    (chavePlano ? (PLAN_ORDER[PLAN_ORDER.indexOf(chavePlano) + 1] ?? chavePlano) : "profissional");
   const itensDoPlano = chavePlano ? resumoDoPlano(chavePlano).itens : null;
 
   return (
@@ -260,7 +256,6 @@ export default function AbaPlano({ dados, fonte }: { dados: DadosDoPerfil; fonte
           <AreaRolavel className="min-h-0 flex-1 px-5 pb-5">
             <TabelaDePlanos
               atual={assinatura ? chavePlano : null}
-              destaque={sugerido}
               rotuloDoBotao={(k) => (assinatura ? `Mudar para ${resumoDoPlano(k).nome}` : `Assinar ${resumoDoPlano(k).nome}`)}
               aoEscolher={escolher}
             />

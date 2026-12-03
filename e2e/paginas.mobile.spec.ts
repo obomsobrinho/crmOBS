@@ -39,12 +39,15 @@ test("perfil: a aba de cobrança vira \"Plano\" e o modal de cobrança cabe na t
   expect(caixa!.width).toBeLessThanOrEqual(375);
 });
 
-test("cobrança: a tabela de preços empilha os planos e não vaza para o lado", async ({ page }) => {
+test("cobrança: a tabela de preços empilha, com o \"Mais vendido\" primeiro, sem vazar para o lado", async ({ page }) => {
   await page.goto("/design/regularizar?estado=encerrado");
   const cartoes = page.locator('[data-slot="cartao-plano"]');
   await expect(cartoes).toHaveCount(3);
-  const [a, b] = [await cartoes.nth(0).boundingBox(), await cartoes.nth(1).boundingBox()];
-  expect(b!.y).toBeGreaterThan(a!.y + a!.height - 1);
-  expect(a!.x + a!.width).toBeLessThanOrEqual(375);
+  const caixa = (k: string) => page.locator(`[data-plano="${k}"]`).boundingBox();
+  const [pro, ess, ava] = [await caixa("profissional"), await caixa("essencial"), await caixa("avancado")];
+  expect(ess!.y).toBeGreaterThan(pro!.y + pro!.height - 1);
+  expect(ava!.y).toBeGreaterThan(ess!.y + ess!.height - 1);
+  await expect(page.locator('[data-plano="profissional"]').getByRole("button", { name: "Escolher o Profissional" })).toBeVisible();
+  expect(pro!.x + pro!.width).toBeLessThanOrEqual(375);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });

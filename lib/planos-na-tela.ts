@@ -48,22 +48,64 @@ export const EM_TODOS_OS_PLANOS = [
   "Painel",
 ] as const;
 
+/** O selo de cada plano na tabela de preços (decisão do dono, 03/12/2026, texto exato). */
+export const SELO_DO_PLANO: Record<PlanKey, string> = {
+  essencial: "Para começar",
+  profissional: "Mais vendido",
+  avancado: "Mais completo",
+};
+
+/** O plano em destaque na tabela (o "Mais vendido"), maior e com o único botão cheio. */
+export const PLANO_EM_DESTAQUE: PlanKey = "profissional";
+
 /**
- * O DEGRAU de cada plano na tabela de preços (ajuste do dono, 03/12/2026): o primeiro lista
- * tudo o que vem incluso; os outros, "Tudo do <anterior> e mais:" só com o que muda (mais
- * atendentes e mais IA). Sai dos mesmos números de `resumoDoPlano`, nada além do que o
- * sistema aplica.
+ * O que todo plano tem, com o MESMO texto da seção de planos do site (`obm2.0`,
+ * `src/content/atenda.ts`, `plans.included`). Só recurso que o app já faz.
  */
-export function degrauDoPlano(k: PlanKey): { titulo: string; itens: string[] } {
+export const INCLUSO_EM_TODOS = [
+  "1 número de WhatsApp",
+  "IA que responde só com o que você ensinou",
+  "Tom de voz e objetivo do atendimento do seu jeito",
+  "Pedido de ajuda com aviso no seu WhatsApp",
+  "Suas orientações viram regra para a próxima vez",
+  "Funil com cada cliente na etapa certa",
+  "Painel com os resultados do atendimento",
+] as const;
+
+/** Os recursos a mais de `PLANS.features`, com o texto do site. */
+const EXTRAS: { chave: "atribuicao" | "suportePrioritario"; texto: string }[] = [
+  { chave: "atribuicao", texto: "Transferir conversas entre atendentes" },
+  { chave: "suportePrioritario", texto: "Suporte prioritário" },
+];
+
+export interface LinhaDoPlano {
+  texto: string;
+  /** Cresce ou é novo em relação ao plano anterior (no primeiro: o que cresce). */
+  destaque: boolean;
+}
+
+/**
+ * As linhas de um cartão da tabela de preços (decisão do dono, 03/12/2026): a lista é
+ * ACUMULADA, então um plano maior nunca tem menos linhas que o anterior. Primeiro o que
+ * cresce (clientes atendidos por mês, do teto real de IA, e atendentes), depois os recursos
+ * a mais, depois o que vem em todos. O que muda ou é novo em relação ao plano anterior vem
+ * em destaque. Textos do site; números do código.
+ */
+export function linhasDoPlano(k: PlanKey): LinhaDoPlano[] {
   const p = resumoDoPlano(k);
   const anterior = PLAN_ORDER[PLAN_ORDER.indexOf(k) - 1];
-  if (!anterior) return { titulo: "Tudo que está incluso:", itens: [...p.itens, ...EM_TODOS_OS_PLANOS] };
-  const a = resumoDoPlano(anterior);
-  const itens: string[] = [];
-  if (p.atendentes !== a.atendentes) itens.push(p.itens[0]);
-  if (p.numeros !== a.numeros) itens.push(p.itens[1]);
-  if (p.conversasDeIa !== a.conversasDeIa) itens.push(p.itens[2]);
-  return { titulo: `Tudo do ${a.nome} e mais:`, itens };
+  const a = anterior ? resumoDoPlano(anterior) : null;
+  const linhas: LinhaDoPlano[] = [
+    { texto: `Até ${numeroBR(p.conversasDeIa)} clientes atendidos por mês`, destaque: !a || a.conversasDeIa !== p.conversasDeIa },
+    { texto: `${p.atendentes} ${plural(p.atendentes, "atendente", "atendentes")} além do dono`, destaque: !a || a.atendentes !== p.atendentes },
+  ];
+  for (const e of EXTRAS) {
+    if (PLANS[k].features[e.chave]) {
+      linhas.push({ texto: e.texto, destaque: !anterior || !PLANS[anterior].features[e.chave] });
+    }
+  }
+  for (const t of INCLUSO_EM_TODOS) linhas.push({ texto: t, destaque: false });
+  return linhas;
 }
 
 /** A linha do atendente extra, dos preços de `lib/billing.ts`. */
