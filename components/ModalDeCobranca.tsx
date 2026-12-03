@@ -28,17 +28,24 @@ const LINHAS_DO_QUE_SEGUE = [
   "Nada foi apagado: contatos, funil e o agente estão guardados.",
 ];
 
-function Saidas({ fechavel }: { fechavel: boolean }) {
+/** As ações secundárias, numa linha só e centradas: o Perfil (quando há o que ver lá) e
+ * a saída para Conversas, que nunca falta. */
+function Saidas({ fechavel, perfil = false }: { fechavel: boolean; perfil?: boolean }) {
   return (
-    <div className="flex flex-col items-center gap-1">
+    <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2" data-slot="modal-saidas">
+      {perfil && (
+        <Button asChild variant="link" size="link">
+          <Link href="/perfil?aba=plano">Ver plano e pagamento</Link>
+        </Button>
+      )}
       {fechavel ? (
         <DialogClose asChild>
-          <Button variant="ghost" size="control">
+          <Button variant="link" size="link" className="text-ink-2">
             Continuar em Conversas, só leitura
           </Button>
         </DialogClose>
       ) : (
-        <Button asChild variant="ghost" size="control">
+        <Button asChild variant="link" size="link" className="text-ink-2">
           <Link href="/inbox">Ir para Conversas, só leitura</Link>
         </Button>
       )}
@@ -61,7 +68,7 @@ function OQueSegue() {
 
 function Cabeca({ titulo, texto, passo }: { titulo: string; texto: string; passo?: string }) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       {passo ? (
         <p className="text-legenda text-ink-2">{passo}</p>
       ) : (
@@ -95,19 +102,16 @@ function ConteudoDoDono({
 
   if (erro) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-5">
         <Cabeca titulo="Seu atendimento está pausado" texto={access.message ?? ""} />
         <ErroDoBloco frase="Não conseguimos ler a cobrança agora." aoTentar={tentarDeNovo} />
-        <Button asChild variant="outline" size="field" className="w-full justify-center">
-          <Link href="/perfil?aba=plano">Ver plano e pagamento</Link>
-        </Button>
-        <Saidas fechavel={fechavel} />
+        <Saidas fechavel={fechavel} perfil />
       </div>
     );
   }
   if (!resumo) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-5">
         <Cabeca titulo="Seu atendimento está pausado" texto={access.message ?? ""} />
         <p role="status" className="text-apoio text-ink-2">
           Carregando a cobrança…
@@ -131,37 +135,32 @@ function ConteudoDoDono({
       setIndo(false);
     }
     return (
-      <div className="space-y-4" data-slot="modal-cobranca-pagar">
+      <div className="space-y-5" data-slot="modal-cobranca-pagar">
         <Cabeca
           titulo="Seu atendimento está pausado"
           texto={
             fatura.vencida
-              ? `A fatura de ${dataLongaDoDia(fatura.vencimento)} venceu. Pague para a IA voltar a responder.`
-              : `A fatura vence em ${dataLongaDoDia(fatura.vencimento)}. Pague para a IA voltar a responder.`
+              ? "A fatura venceu. Pague para a IA voltar a responder; nada foi apagado."
+              : "Pague a fatura para a IA voltar a responder; nada foi apagado."
           }
         />
-        <div className="flex items-center justify-between gap-3 rounded-lg bg-bloco p-4">
-          <div className="min-w-0">
+        <div className="flex items-center justify-between gap-4 rounded-lg border border-line-soft bg-bloco p-4" data-slot="modal-fatura">
+          <div className="min-w-0 space-y-0.5">
             <p className="text-apoio font-semibold">{plano ? `Plano ${plano.name}` : "Assinatura"}</p>
-            <p className="text-legenda text-ink-2">
+            <p className={fatura.vencida ? "text-legenda text-danger-ink" : "text-legenda text-ink-2"}>
               {fatura.vencida ? "Venceu" : "Vence"} em {dataLongaDoDia(fatura.vencimento)}
             </p>
           </div>
-          <p className="text-titulo font-semibold tabular-nums">{reais(fatura.valor)}</p>
+          <p className="shrink-0 text-titulo font-semibold tabular-nums">{reais(fatura.valor)}</p>
         </div>
-        <OQueSegue />
-        {erroPagar && <p className="text-apoio text-danger-ink">{erroPagar}</p>}
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <Button size="field" className="w-full justify-center" onClick={pagar} carregando={indo}>
             <ExternalLink size={15} />
             {indo ? "Aguarde…" : `Pagar ${reais(fatura.valor)} agora`}
           </Button>
-          <Button asChild variant="outline" size="field" className="w-full justify-center">
-            <Link href="/perfil?aba=plano">Ver plano e pagamento</Link>
-          </Button>
+          {erroPagar && <p className="text-center text-apoio text-danger-ink">{erroPagar}</p>}
         </div>
-        <Saidas fechavel={fechavel} />
-        <p className="text-center text-legenda text-ink-2">Quando o pagamento cair, tudo volta sozinho.</p>
+        <Saidas fechavel={fechavel} perfil />
       </div>
     );
   }
@@ -169,15 +168,12 @@ function ConteudoDoDono({
   if (resumo.assinatura) {
     // Assinatura viva e nenhuma fatura em aberto: pagamento a caminho.
     return (
-      <div className="space-y-4">
+      <div className="space-y-5">
         <Cabeca
           titulo="Estamos esperando o pagamento"
           texto="Não há fatura em aberto. Se você acabou de pagar, o acesso volta em instantes."
         />
-        <Button asChild variant="outline" size="field" className="w-full justify-center">
-          <Link href="/perfil?aba=plano">Ver plano e pagamento</Link>
-        </Button>
-        <Saidas fechavel={fechavel} />
+        <Saidas fechavel={fechavel} perfil />
       </div>
     );
   }
@@ -185,7 +181,7 @@ function ConteudoDoDono({
   const titulo = access.kind === "teste_encerrado" ? "Seu teste grátis terminou" : "Sua assinatura foi cancelada";
   if (passo === 1) {
     return (
-      <div className="space-y-4" data-slot="modal-cobranca-passo-1">
+      <div className="space-y-5" data-slot="modal-cobranca-passo-1">
         <Cabeca
           passo="Passo 1 de 2"
           titulo={titulo}
@@ -217,9 +213,6 @@ function ConteudoDoDono({
             );
           })}
         </div>
-        <Button asChild variant="link" size="link">
-          <Link href="/perfil?aba=plano#planos">Comparar os planos no Perfil</Link>
-        </Button>
         <Button size="field" className="w-full justify-center" onClick={() => setPasso(2)}>
           Continuar com o {resumoDoPlano(escolhido).nome}
         </Button>
@@ -229,7 +222,7 @@ function ConteudoDoDono({
   }
 
   return (
-    <div className="space-y-4" data-slot="modal-cobranca-passo-2">
+    <div className="space-y-5" data-slot="modal-cobranca-passo-2">
       <Cabeca
         passo="Passo 2 de 2"
         titulo={`Plano ${resumoDoPlano(escolhido).nome}`}
@@ -286,7 +279,7 @@ export default function ModalDeCobranca({
         )}
         <AreaRolavel className="min-h-0 flex-1 p-6 max-md:p-4">
           {access.kind === "bloqueado" ? (
-            <div className="space-y-4" data-slot="modal-cobranca-bloqueio">
+            <div className="space-y-5" data-slot="modal-cobranca-bloqueio">
               <Cabeca
                 titulo="Sua conta está em modo leitura"
                 texto={`A equipe ${BRAND.name} bloqueou o acesso desta conta. Fale com a gente para entender e liberar.`}
@@ -300,7 +293,7 @@ export default function ModalDeCobranca({
               <Saidas fechavel={fechavel} />
             </div>
           ) : !dono ? (
-            <div className="space-y-4" data-slot="modal-cobranca-atendente">
+            <div className="space-y-5" data-slot="modal-cobranca-atendente">
               <Cabeca
                 titulo="Seu atendimento está pausado"
                 texto={`${access.message ?? ""} Quem é dono da conta regulariza no Perfil, em Plano e pagamento.`}

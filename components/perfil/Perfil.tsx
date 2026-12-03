@@ -17,6 +17,7 @@ import ChangePassword from "@/components/ChangePassword";
 import LogoutButton from "@/components/LogoutButton";
 import ThemeToggle from "@/components/ThemeToggle";
 import AbaPlano from "./AbaPlano";
+import { CartaoDeDado, SecaoTitulo } from "./pecas";
 import type { DadosDoPerfil } from "./tipos";
 
 // O Perfil (design aprovado em 02/12/2026): cabeçalho de identidade e três abas, Você,
@@ -27,18 +28,6 @@ import type { DadosDoPerfil } from "./tipos";
 const ABAS = ["voce", "empresa", "plano"] as const;
 
 const NAO_INFORMADO = "Não informado";
-
-function Linha({ rotulo, valor, acao }: { rotulo: string; valor: string; acao?: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 first:border-t-0">
-      <span className="text-apoio text-ink-2">{rotulo}</span>
-      <span className="flex items-center gap-3 text-apoio font-medium">
-        {valor}
-        {acao}
-      </span>
-    </div>
-  );
-}
 
 export default function Perfil({
   dados,
@@ -100,52 +89,80 @@ export default function Perfil({
 
           <AreaRolavel className="min-h-0 flex-1">
             <div className="px-6 py-5 max-md:px-4">
-              <TabsContent value="voce" className="max-w-xl space-y-5">
-                <Card variant="secao" className="p-0">
-                  <Linha rotulo="Nome" valor={dados.pessoa.nome} />
-                  <Linha rotulo="E-mail de acesso" valor={dados.pessoa.email || NAO_INFORMADO} />
-                  <Linha rotulo="Aparência" valor="" acao={<ThemeToggle />} />
-                  <Linha rotulo="Sessão" valor="" acao={<LogoutButton />} />
-                </Card>
-                <ChangePassword email={dados.pessoa.email} />
+              <TabsContent value="voce" className="space-y-6">
+                <section>
+                  <SecaoTitulo titulo="Seus dados" />
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <CartaoDeDado rotulo="Nome" valor={dados.pessoa.nome} />
+                    <CartaoDeDado rotulo="E-mail de acesso" valor={dados.pessoa.email || NAO_INFORMADO} />
+                  </div>
+                </section>
+                <section>
+                  <SecaoTitulo titulo="Preferências" />
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <CartaoDeDado rotulo="Aparência" slot="perfil-aparencia">
+                      <div className="-mx-3 -my-2">
+                        <ThemeToggle linha />
+                      </div>
+                    </CartaoDeDado>
+                    <CartaoDeDado rotulo="Sessão" valor="Conectado neste aparelho">
+                      <LogoutButton />
+                    </CartaoDeDado>
+                  </div>
+                </section>
+                <section>
+                  <SecaoTitulo titulo="Segurança" />
+                  <ChangePassword email={dados.pessoa.email} />
+                </section>
               </TabsContent>
 
-              <TabsContent value="empresa" className="max-w-xl space-y-5">
-                <Card variant="secao" className="p-0">
-                  <Linha rotulo="Nome da empresa" valor={dados.empresa.nome} />
-                  <Linha
-                    rotulo="WhatsApp do atendimento"
-                    valor={dados.empresa.temWhatsapp ? "Configurado" : "Ainda não configurado"}
-                  />
-                  <Linha rotulo="Para onde vão os avisos" valor={dados.empresa.avisos ?? "Não definido"} />
-                  <Linha
-                    rotulo="Equipe"
-                    valor={`${dados.empresa.membros} ${plural(dados.empresa.membros, "pessoa", "pessoas")} com acesso`}
-                    acao={
+              <TabsContent value="empresa" className="space-y-6">
+                <section>
+                  <SecaoTitulo titulo="Empresa" />
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <CartaoDeDado rotulo="Nome da empresa" valor={dados.empresa.nome} />
+                    <CartaoDeDado
+                      rotulo="Conta criada em"
+                      valor={dados.empresa.criadaEm ? dataLongaSP(dados.empresa.criadaEm) : NAO_INFORMADO}
+                    />
+                  </div>
+                </section>
+                <section>
+                  <SecaoTitulo titulo="Atendimento" />
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <CartaoDeDado
+                      rotulo="WhatsApp do atendimento"
+                      valor={
+                        <Badge variant={dados.empresa.temWhatsapp ? "estado-bom" : "estado-neutro"}>
+                          {dados.empresa.temWhatsapp ? "Configurado" : "Ainda não configurado"}
+                        </Badge>
+                      }
+                    />
+                    <CartaoDeDado rotulo="Para onde vão os avisos" valor={dados.empresa.avisos ?? "Não definido"} />
+                  </div>
+                </section>
+                <section>
+                  <SecaoTitulo titulo="Equipe e plano" />
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <CartaoDeDado
+                      rotulo="Equipe"
+                      valor={`${dados.empresa.membros} ${plural(dados.empresa.membros, "pessoa", "pessoas")} com acesso`}
+                    >
                       <Button asChild variant="link" size="link">
                         <Link href="/equipe">Ver equipe</Link>
                       </Button>
-                    }
-                  />
-                  <Linha
-                    rotulo="Plano"
-                    valor={
-                      plano
-                        ? dono || !dados.empresa.donoEmail
-                          ? `Plano ${plano.name}`
-                          : `Plano ${plano.name}, cuidado por ${dados.empresa.donoEmail}`
-                        : "Nenhum plano escolhido"
-                    }
-                    acao={
-                      dono ? (
+                    </CartaoDeDado>
+                    <CartaoDeDado rotulo="Plano" valor={plano ? `Plano ${plano.name}` : "Nenhum plano escolhido"}>
+                      {dono ? (
                         <Button variant="link" size="link" onClick={() => setAba("plano")}>
-                          Ver plano
+                          Ver plano e pagamento
                         </Button>
-                      ) : null
-                    }
-                  />
-                  <Linha rotulo="Conta criada em" valor={dados.empresa.criadaEm ? dataLongaSP(dados.empresa.criadaEm) : NAO_INFORMADO} />
-                </Card>
+                      ) : dados.empresa.donoEmail ? (
+                        <p className="text-apoio text-ink-2">Cuidado por {dados.empresa.donoEmail}</p>
+                      ) : null}
+                    </CartaoDeDado>
+                  </div>
+                </section>
               </TabsContent>
 
               {dono && (

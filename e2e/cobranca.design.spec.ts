@@ -5,13 +5,25 @@ import { expect, test } from "@playwright/test";
 // gateway. Prova texto e regra de escrita, não o Asaas.
 
 test.describe("Perfil, Plano e pagamento (/design/perfil)", () => {
-  test("planos mostram só o que o sistema aplica, sem boleto e sem vitrine", async ({ page }) => {
+  test("mostra só o plano atual, com o que vem em todos os planos dentro do cartão", async ({ page }) => {
     await page.goto("/design/perfil?aba=plano");
-    const planos = page.locator("#planos");
+    const atual = page.locator('[data-slot="plano-situacao"]');
+    await expect(atual.getByText("Plano Profissional")).toBeVisible();
+    await expect(atual.getByText("IA com fôlego para cerca de 1.000 conversas por mês")).toBeVisible();
+    await expect(atual.locator('[data-slot="em-todos-os-planos"]')).toContainText("Agente que responde sozinho");
+    await expect(atual.getByText("Próxima cobrança")).toBeVisible();
+    // Os outros planos só quando pedidos (mostrar sempre incentiva a troca).
+    await expect(page.locator('[data-slot="cartao-plano"]')).toHaveCount(0);
+    await expect(page.getByText("Essencial")).toHaveCount(0);
+  });
+
+  test("a escolha de planos mostra só o que o sistema aplica, sem boleto e sem vitrine", async ({ page }) => {
+    await page.goto("/design/perfil?aba=plano");
+    await page.getByRole("button", { name: "Trocar de plano" }).click();
+    const planos = page.locator('[data-slot="planos"]');
+    await expect(planos.locator('[data-slot="cartao-plano"]')).toHaveCount(3);
     await expect(planos.getByText("Até 1 atendente além de você")).toBeVisible();
-    await expect(planos.getByText("IA com fôlego para cerca de 1.000 conversas por mês")).toBeVisible();
     await expect(planos.getByText("Seu plano").first()).toBeVisible();
-    await expect(page.getByText("Próxima cobrança")).toBeVisible();
     const texto = (await page.locator("body").innerText()).toLowerCase();
     for (const proibido of ["boleto", "funis", "relatório por atendente", "suporte prioritário", "mais popular", "—", "–"]) {
       expect(texto).not.toContain(proibido);
@@ -20,6 +32,7 @@ test.describe("Perfil, Plano e pagamento (/design/perfil)", () => {
 
   test("trocar de plano diz que o valor novo vale só na próxima cobrança", async ({ page }) => {
     await page.goto("/design/perfil?aba=plano");
+    await page.getByRole("button", { name: "Trocar de plano" }).click();
     await page.getByRole("button", { name: "Mudar para Avançado" }).click();
     const dialogo = page.getByRole("dialog");
     await expect(dialogo.getByText(/Na próxima cobrança: R\$ 597 por mês, sem diferença proporcional/)).toBeVisible();
@@ -29,6 +42,7 @@ test.describe("Perfil, Plano e pagamento (/design/perfil)", () => {
 
   test("no teste, assinar escolhe Pix ou cartão e a primeira cobrança vence no fim do teste", async ({ page }) => {
     await page.goto("/design/perfil?aba=plano&estado=teste");
+    await page.getByRole("button", { name: "Escolher plano" }).click();
     await page.getByRole("button", { name: "Assinar Profissional" }).click();
     const dialogo = page.getByRole("dialog");
     await expect(dialogo.getByText(/vence no dia em que o teste acaba/)).toBeVisible();
@@ -42,6 +56,16 @@ test.describe("Perfil, Plano e pagamento (/design/perfil)", () => {
     await doc.pressSequentially("12345678000195");
     await expect(doc).toHaveValue("12.345.678/0001-95");
     await expect(dialogo.getByRole("button", { name: "Assinar o Profissional, R$ 347 por mês" })).toBeVisible();
+  });
+
+  test("dados de pagamento começam recolhidos e abrem ao clicar", async ({ page }) => {
+    await page.goto("/design/perfil?aba=plano");
+    const dados = page.locator('[data-slot="dados-pagamento"]');
+    await expect(dados).toContainText("Pix, financeiro@oticavision.com");
+    await expect(dados.getByLabel("E-mail de cobrança")).toHaveCount(0);
+    await dados.getByRole("button", { name: /Alterar/ }).click();
+    await expect(dados.getByLabel("E-mail de cobrança")).toBeVisible();
+    await expect(dados.getByRole("button", { name: "Cartão de crédito" })).toBeVisible();
   });
 
   test("em atraso, a aba leva à fatura em aberto", async ({ page }) => {
