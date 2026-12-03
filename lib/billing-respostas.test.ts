@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { documentoEscondido, faturaEmAberto, linhaDoHistorico } from "./billing-respostas";
 import { conversasDoTeto, LIMITE_POR_PLANO } from "./custo-ia";
+import { degrauDoPlano } from "./planos-na-tela";
 
 describe("linhaDoHistorico", () => {
   const base = { id: "pay_1", value: 347, dueDate: "2026-12-07", invoiceUrl: "https://fatura", transactionReceiptUrl: "https://recibo" };
@@ -36,5 +37,20 @@ describe("conversasDoTeto (a frase dos planos sai do teto real)", () => {
     expect(conversasDoTeto(LIMITE_POR_PLANO.essencial)).toBe(400);
     expect(conversasDoTeto(LIMITE_POR_PLANO.profissional)).toBe(1000);
     expect(conversasDoTeto(LIMITE_POR_PLANO.avancado)).toBe(3000);
+  });
+});
+
+describe("degrauDoPlano (a tabela de preços só soma o que o sistema aplica)", () => {
+  it("o primeiro plano lista tudo; os outros, só o que muda sobre o anterior", () => {
+    const e = degrauDoPlano("essencial");
+    expect(e.titulo).toBe("Tudo que está incluso:");
+    expect(e.itens).toContain("1 número de WhatsApp");
+    expect(e.itens).toContain("Agente que responde sozinho");
+    expect(degrauDoPlano("profissional")).toEqual({
+      titulo: "Tudo do Essencial e mais:",
+      itens: ["Até 3 atendentes além de você", "IA com fôlego para cerca de 1.000 conversas por mês"],
+    });
+    expect(degrauDoPlano("avancado").titulo).toBe("Tudo do Profissional e mais:");
+    expect(degrauDoPlano("avancado").itens).toHaveLength(2);
   });
 });

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Check, ExternalLink, Lock, X } from "lucide-react";
-import { PLAN_ORDER, planFor, type AccessState, type PlanKey } from "@/lib/billing";
+import { planFor, type AccessState, type PlanKey } from "@/lib/billing";
 import { BRAND } from "@/lib/brand";
 import { fonteDaCobranca, type FonteDaCobranca } from "@/lib/cobranca-fonte";
 import { dataLongaDoDia } from "@/lib/fuso";
@@ -15,6 +15,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import FormularioDeAssinatura from "@/components/perfil/FormularioDeAssinatura";
+import TabelaDePlanos from "@/components/perfil/TabelaDePlanos";
 
 // O MODAL DE COBRANÇA por cima do app (decisão do dono, 02/12/2026): substitui a ida a
 // `/assinatura`. Numa tela travada (`/regularizar`) ele não fecha, mas sempre tem saída
@@ -187,35 +188,15 @@ function ConteudoDoDono({
           titulo={titulo}
           texto="Escolha um plano para a IA voltar a responder. Tudo o que você configurou está guardado."
         />
-        <div role="group" aria-label="Planos" className="space-y-2">
-          {PLAN_ORDER.map((k) => {
-            const p = resumoDoPlano(k);
-            return (
-              <Button
-                key={k}
-                type="button"
-                variant="alternavel"
-                size="linha-alta"
-                aria-pressed={escolhido === k}
-                onClick={() => setEscolhido(k)}
-                className="w-full"
-                data-slot="modal-plano"
-              >
-                <span className="flex items-center justify-between gap-3">
-                  <span className="text-apoio font-semibold">{p.nome}</span>
-                  <span className="text-apoio font-semibold tabular-nums">
-                    R$ {p.preco}
-                    <span className="font-normal text-ink-2">/mês</span>
-                  </span>
-                </span>
-                <span className="text-legenda font-normal text-ink-2">{p.linhaCurta}</span>
-              </Button>
-            );
-          })}
-        </div>
-        <Button size="field" className="w-full justify-center" onClick={() => setPasso(2)}>
-          Continuar com o {resumoDoPlano(escolhido).nome}
-        </Button>
+        <TabelaDePlanos
+          atual={null}
+          destaque={escolhido}
+          rotuloDoBotao={(k) => `Escolher o ${resumoDoPlano(k).nome}`}
+          aoEscolher={(k) => {
+            setEscolhido(k);
+            setPasso(2);
+          }}
+        />
         <Saidas fechavel={fechavel} />
       </div>
     );
@@ -263,7 +244,7 @@ export default function ModalDeCobranca({
     <Dialog open onOpenChange={(aberto) => !aberto && fechavel && onFechar?.()}>
       <DialogContent
         tamanho="gestao"
-        className="max-w-md"
+        className="max-w-md has-[[data-slot=tabela-de-planos]]:max-w-4xl"
         data-slot="modal-cobranca"
         data-kind={access.kind}
         onEscapeKeyDown={(e) => !fechavel && e.preventDefault()}

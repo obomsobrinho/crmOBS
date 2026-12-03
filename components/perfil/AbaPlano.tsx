@@ -19,7 +19,7 @@ import type { FonteDaCobranca } from "@/lib/cobranca-fonte";
 import { BRAND } from "@/lib/brand";
 import { dataLongaDoDia, dataLongaSP, diaMes } from "@/lib/fuso";
 import { mascaraCpfCnpj, plural, reais } from "@/lib/format";
-import { EM_TODOS_OS_PLANOS, LINHA_DO_ATENDENTE_EXTRA, oQueMudaNaTroca, resumoDoPlano } from "@/lib/planos-na-tela";
+import { EM_TODOS_OS_PLANOS, oQueMudaNaTroca, resumoDoPlano } from "@/lib/planos-na-tela";
 import { useCarga } from "@/lib/use-carga";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ import FormularioDeAssinatura from "./FormularioDeAssinatura";
 import HistoricoDePagamentos from "./HistoricoDePagamentos";
 import CancelarAssinatura from "./CancelarAssinatura";
 import { SecaoTitulo } from "./pecas";
+import TabelaDePlanos from "./TabelaDePlanos";
 import type { DadosDoPerfil } from "./tipos";
 
 // A aba "Plano e pagamento" do Perfil (só o dono). De cima para baixo: o plano atual (com
@@ -251,54 +252,18 @@ export default function AbaPlano({ dados, fonte }: { dados: DadosDoPerfil; fonte
 
       {/* A escolha de planos, só quando pedida. */}
       <Dialog open={escolhendo} onOpenChange={setEscolhendo}>
-        <DialogContent tamanho="gestao" className="max-w-3xl" data-slot="escolher-plano">
+        <DialogContent tamanho="gestao" className="max-w-4xl" data-slot="escolher-plano">
           <div className="space-y-1 p-5 pb-3">
             <DialogTitle>{assinatura ? "Trocar de plano" : "Escolher plano"}</DialogTitle>
             <DialogDescription>A diferença entre eles é o tamanho da equipe e o uso de IA do mês.</DialogDescription>
           </div>
           <AreaRolavel className="min-h-0 flex-1 px-5 pb-5">
-            <div className="grid gap-3 md:grid-cols-3" data-slot="planos">
-              {PLAN_ORDER.map((k) => {
-                const p = resumoDoPlano(k);
-                const atual = !!assinatura && chavePlano === k;
-                return (
-                  <Card
-                    key={k}
-                    variant="secao"
-                    data-slot="cartao-plano"
-                    data-plano={k}
-                    className={atual ? "flex flex-col border-brand-line bg-brand-surface" : "flex flex-col"}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-cartao">{p.nome}</h3>
-                      {atual && <Badge variant="sugestao">Seu plano</Badge>}
-                    </div>
-                    <p className="mt-2">
-                      <span className="text-pagina tabular-nums">R$ {p.preco}</span>{" "}
-                      <span className="text-apoio text-ink-2">por mês</span>
-                    </p>
-                    <ul className="mt-3 flex-1 space-y-2">
-                      {p.itens.map((item) => (
-                        <li key={item} className="flex gap-2 text-apoio">
-                          <Check size={15} className="mt-0.5 shrink-0 text-brand-ink" />
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    <Button
-                      className="mt-4 w-full justify-center"
-                      size="field"
-                      variant={!atual && k === sugerido ? "brand" : "outline"}
-                      disabled={atual}
-                      onClick={() => escolher(k)}
-                    >
-                      {atual ? "Seu plano" : assinatura ? `Mudar para ${p.nome}` : `Assinar ${p.nome}`}
-                    </Button>
-                  </Card>
-                );
-              })}
-            </div>
-            <p className="mt-3 text-legenda text-ink-2">{LINHA_DO_ATENDENTE_EXTRA}</p>
+            <TabelaDePlanos
+              atual={assinatura ? chavePlano : null}
+              destaque={sugerido}
+              rotuloDoBotao={(k) => (assinatura ? `Mudar para ${resumoDoPlano(k).nome}` : `Assinar ${resumoDoPlano(k).nome}`)}
+              aoEscolher={escolher}
+            />
           </AreaRolavel>
         </DialogContent>
       </Dialog>

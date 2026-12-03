@@ -14,18 +14,21 @@ test.describe("Perfil, Plano e pagamento (/design/perfil)", () => {
     await expect(atual.getByText("Próxima cobrança")).toBeVisible();
     // Os outros planos só quando pedidos (mostrar sempre incentiva a troca).
     await expect(page.locator('[data-slot="cartao-plano"]')).toHaveCount(0);
-    await expect(page.getByText("Essencial")).toHaveCount(0);
+    await expect(page.getByText("Essencial", { exact: true })).toHaveCount(0);
   });
 
-  test("a escolha de planos mostra só o que o sistema aplica, sem boleto e sem vitrine", async ({ page }) => {
+  test("a tabela de preços mostra só o que o sistema aplica, sem boleto e sem selo de venda", async ({ page }) => {
     await page.goto("/design/perfil?aba=plano");
     await page.getByRole("button", { name: "Trocar de plano" }).click();
-    const planos = page.locator('[data-slot="planos"]');
+    const planos = page.locator('[data-slot="tabela-de-planos"]');
     await expect(planos.locator('[data-slot="cartao-plano"]')).toHaveCount(3);
-    await expect(planos.getByText("Até 1 atendente além de você")).toBeVisible();
-    await expect(planos.getByText("Seu plano").first()).toBeVisible();
+    // Cada plano soma ao anterior; o atual tem o selo e o próximo degrau fica em destaque.
+    await expect(planos.getByText("Tudo que está incluso:")).toBeVisible();
+    await expect(planos.getByText("Tudo do Essencial e mais:")).toBeVisible();
+    await expect(planos.locator('[data-plano="profissional"]')).toContainText("Seu plano");
+    await expect(planos.locator('[data-destaque]')).toHaveAttribute("data-plano", "avancado");
     const texto = (await page.locator("body").innerText()).toLowerCase();
-    for (const proibido of ["boleto", "funis", "relatório por atendente", "suporte prioritário", "mais popular", "—", "–"]) {
+    for (const proibido of ["boleto", "funis", "relatório por atendente", "suporte prioritário", "mais popular", "mais vendido", "anual", "desconto", "economize", "—", "–"]) {
       expect(texto).not.toContain(proibido);
     }
   });
@@ -119,9 +122,10 @@ test.describe("Modal de cobrança (/design/regularizar)", () => {
     await page.goto("/design/regularizar?estado=encerrado");
     const modal = page.locator('[data-slot="modal-cobranca"]');
     await expect(modal.getByText("Passo 1 de 2")).toBeVisible();
-    await expect(modal.locator('[data-slot="modal-plano"]')).toHaveCount(3);
-    await modal.getByRole("button", { name: "Continuar com o Profissional" }).click();
+    await expect(modal.locator('[data-slot="cartao-plano"]')).toHaveCount(3);
+    await modal.getByRole("button", { name: "Escolher o Avançado" }).click();
     await expect(modal.getByText("Passo 2 de 2")).toBeVisible();
+    await expect(modal.getByRole("heading", { name: "Plano Avançado" })).toBeVisible();
     await expect(modal.getByRole("button", { name: /Pix/ })).toBeVisible();
     await expect(modal.getByRole("button", { name: /Cartão de crédito/ })).toBeVisible();
     expect((await modal.innerText()).toLowerCase()).not.toContain("boleto");

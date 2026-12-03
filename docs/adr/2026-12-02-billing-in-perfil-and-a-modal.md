@@ -35,6 +35,7 @@ subscriber paid on the day of subscribing, and a plan change could reprice the c
   (`podeAtualizarPendentes`); a charge due today or overdue keeps its value. `billing_plan` changes at
   once, so an upgrade frees the attendant limit immediately and a downgrade lowers it (nobody removed).
 - The plan tab shows ONLY the current plan (its items and "Em todos os planos" inside the same card) and the pay button; "Trocar de plano" (or "Escolher plano") opens the three plans in a dialog, because showing every plan all the time pushes a change (owner, 02/12/2026). Payment data starts collapsed, with no helper lines under the fields. The three Perfil tabs share the same card pattern (`components/perfil/pecas.tsx`).
+- The plans appear as a pricing table (owner, 03/12/2026, after his references): side by side cards (stacked on a phone), name, big price, one button, and "Tudo do <previous> e mais:" with only what grows (`degrauDoPlano`, `lib/planos-na-tela.ts`). The highlighted card is the next step up (or `?plano=`), with the only filled button; the only badge is "Seu plano". No sales badge, discount, yearly plan or "for whom" line until the owner writes them. One component, `components/perfil/TabelaDePlanos.tsx`, in the Perfil dialog and in step 1 of the billing modal.
 - Plans show only what the system enforces: attendants, one WhatsApp number and AI for about N
   conversations, N from the monthly cap (`conversasDoTeto`, `lib/custo-ia.ts`). Text in
   `lib/planos-na-tela.ts`.

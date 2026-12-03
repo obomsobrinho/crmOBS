@@ -1,4 +1,4 @@
-import { EXTRA_SEAT_BRL_FROM_4, EXTRA_SEAT_BRL_UP_TO_3, PLANS, type PlanKey } from "./billing";
+import { EXTRA_SEAT_BRL_FROM_4, EXTRA_SEAT_BRL_UP_TO_3, PLAN_ORDER, PLANS, type PlanKey } from "./billing";
 import { conversasDoTeto, LIMITE_POR_PLANO } from "./custo-ia";
 import { numeroBR, plural } from "./format";
 
@@ -18,8 +18,6 @@ export interface ResumoDoPlano {
   conversasDeIa: number;
   /** As linhas do cartão, na ordem. */
   itens: string[];
-  /** Uma linha só, para a lista curta do modal. */
-  linhaCurta: string;
 }
 
 export function resumoDoPlano(k: PlanKey): ResumoDoPlano {
@@ -38,7 +36,6 @@ export function resumoDoPlano(k: PlanKey): ResumoDoPlano {
       `${p.numbers} número de WhatsApp`,
       `IA com fôlego para cerca de ${numeroBR(conversas)} conversas por mês`,
     ],
-    linhaCurta: `Até ${atendentes} além de você, IA para cerca de ${numeroBR(conversas)} conversas`,
   };
 }
 
@@ -50,6 +47,24 @@ export const EM_TODOS_OS_PLANOS = [
   "Pipeline",
   "Painel",
 ] as const;
+
+/**
+ * O DEGRAU de cada plano na tabela de preços (ajuste do dono, 03/12/2026): o primeiro lista
+ * tudo o que vem incluso; os outros, "Tudo do <anterior> e mais:" só com o que muda (mais
+ * atendentes e mais IA). Sai dos mesmos números de `resumoDoPlano`, nada além do que o
+ * sistema aplica.
+ */
+export function degrauDoPlano(k: PlanKey): { titulo: string; itens: string[] } {
+  const p = resumoDoPlano(k);
+  const anterior = PLAN_ORDER[PLAN_ORDER.indexOf(k) - 1];
+  if (!anterior) return { titulo: "Tudo que está incluso:", itens: [...p.itens, ...EM_TODOS_OS_PLANOS] };
+  const a = resumoDoPlano(anterior);
+  const itens: string[] = [];
+  if (p.atendentes !== a.atendentes) itens.push(p.itens[0]);
+  if (p.numeros !== a.numeros) itens.push(p.itens[1]);
+  if (p.conversasDeIa !== a.conversasDeIa) itens.push(p.itens[2]);
+  return { titulo: `Tudo do ${a.nome} e mais:`, itens };
+}
 
 /** A linha do atendente extra, dos preços de `lib/billing.ts`. */
 export const LINHA_DO_ATENDENTE_EXTRA =
