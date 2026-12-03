@@ -6,7 +6,7 @@ import { numeroBR, plural } from "./format";
 // aplica. Atendentes (o limite do convite, `seatState`), 1 número de WhatsApp (a
 // arquitetura só tem um) e a IA do mês pelo teto real (`LIMITE_POR_PLANO`, devolvido em
 // conversas por `conversasDoTeto`). Conversas por mês, funis e relatório por atendente de
-// `PLANS` NÃO aparecem: nada os aplica. A exceção pendente são os dois recursos do site em
+// `PLANS` NÃO aparecem: nada os aplica. A exceção são os dois recursos do site em
 // `RECURSOS_A_MAIS`. Puro, para o Perfil, o modal de cobrança e os testes lerem a mesma frase.
 
 export interface ResumoDoPlano {
@@ -54,9 +54,9 @@ export const INCLUSO_EM_TODOS = [
 
 /**
  * OS RECURSOS QUE SÓ ALGUNS PLANOS TÊM, com o texto do site. ÚNICO lugar para mudar quem
- * tem o quê na tabela. Decisão pendente do dono (03/12/2026): hoje nada no código trava
- * nenhum dos dois por plano (a transferência existe em todo plano; suporte prioritário é
- * compromisso, não software), e ficam como no site até ele decidir.
+ * tem o quê na tabela. Confirmado pelo dono (03/12/2026): transferir no Profissional e no
+ * Avançado, suporte prioritário só no Avançado por enquanto. Nada no código trava nenhum
+ * dos dois por plano (a transferência existe em todo plano; suporte é compromisso, não software).
  */
 export const RECURSOS_A_MAIS: readonly { texto: string; planos: readonly PlanKey[] }[] = [
   { texto: "Transferir conversas entre atendentes", planos: ["profissional", "avancado"] },

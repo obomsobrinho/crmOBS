@@ -35,8 +35,8 @@ import { SecaoTitulo } from "./pecas";
 import TabelaDePlanos, { CabecaDosPlanos } from "./TabelaDePlanos";
 import type { DadosDoPerfil } from "./tipos";
 
-// A aba "Plano e pagamento" do Perfil (só o dono). De cima para baixo: o plano atual (com
-// o que vem em todos os planos e o botão de pagar), uso do plano, dados de pagamento
+// A aba "Plano e pagamento" do Perfil (só o dono). De cima para baixo: o plano atual
+// (compacto: nome, selo, preço, próxima cobrança e forma, com o botão à direita), uso do plano, dados de pagamento
 // (recolhidos), histórico e cancelar. Os outros planos só aparecem quando a pessoa pede
 // ("Trocar de plano" abre a escolha num modal; ajuste do dono, 02/12/2026: mostrar todos
 // sempre incentiva a troca). O estado da conta vem de `accessState().kind` (sessão); o que
@@ -122,7 +122,7 @@ export default function AbaPlano({ dados, fonte }: { dados: DadosDoPerfil; fonte
       <section>
         <SecaoTitulo titulo="Seu plano" />
         <Card variant="secao" className="p-0" data-slot="plano-situacao" data-kind={kind}>
-          <div className="flex flex-wrap items-start justify-between gap-4 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3">
             <Situacao
               kind={kind}
               plano={plano}
@@ -132,7 +132,7 @@ export default function AbaPlano({ dados, fonte }: { dados: DadosDoPerfil; fonte
               resumo={resumo}
               blockedMessage={access.message}
             />
-            <div className="flex w-full flex-col gap-2 sm:w-56">
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-44">
               {fatura && <PagarFatura fonte={fonte} valor={fatura.valor} />}
               {kind === "bloqueado" && (
                 <Button asChild variant="outline" size="field" className="justify-center">
@@ -373,25 +373,28 @@ function Situacao({
       titulo = plano ? `Plano ${plano.name}` : "Nenhum plano escolhido";
   }
 
+  // Compacto (dono, 03/12/2026): nome, selo e preço numa linha; a cobrança numa linha só.
   return (
-    <div className="min-w-0 flex-1">
-      <Badge variant={selo.tom}>{selo.texto}</Badge>
-      <p className="mt-2 text-cartao" data-slot="plano-situacao-titulo">
-        {titulo}
-      </p>
-      {kind === "ativo" && plano && (
-        <p className="mt-1">
-          <span className="text-pagina tabular-nums">R$ {plano.priceBRL}</span>{" "}
-          <span className="text-apoio text-ink-2">por mês</span>
+    <div className="min-w-0 flex-1 space-y-1">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p className="text-cartao font-semibold" data-slot="plano-situacao-titulo">
+          {titulo}
         </p>
-      )}
-      {apoio && <p className="mt-1 max-w-prose text-apoio text-ink-2">{apoio}</p>}
+        <Badge variant={selo.tom}>{selo.texto}</Badge>
+        {kind === "ativo" && plano && (
+          <p className="flex items-baseline gap-1">
+            <span className="text-titulo font-semibold tabular-nums">R$ {plano.priceBRL}</span>
+            <span className="text-apoio text-ink-2">/mês</span>
+          </p>
+        )}
+      </div>
+      {apoio && <p className="max-w-prose text-apoio text-ink-2">{apoio}</p>}
       {linhas.length > 0 && (
-        <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2">
+        <dl className="flex flex-wrap gap-x-5 gap-y-1 text-apoio" data-slot="plano-situacao-cobranca">
           {linhas.map((l) => (
             <div key={l.rotulo}>
-              <dt className="text-legenda text-ink-2">{l.rotulo}</dt>
-              <dd className="text-apoio font-semibold">{l.valor}</dd>
+              <dt className="inline text-ink-2">{l.rotulo}</dt>{" "}
+              <dd className="inline font-semibold">{l.valor}</dd>
             </div>
           ))}
         </dl>

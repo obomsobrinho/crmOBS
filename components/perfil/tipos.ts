@@ -1,4 +1,5 @@
 import type { AccessState, PlanKey } from "@/lib/billing";
+import type { EstadoDaIa } from "@/lib/custo-ia";
 import type { FraseValor } from "@/lib/valor";
 
 /** O que a página `/perfil` lê no servidor e entrega às abas (tudo serializável). */
@@ -8,6 +9,10 @@ export interface DadosDoPerfil {
     nome: string;
     email: string;
     papel: string | null;
+    /** Quando a pessoa entrou no sistema (`auth.users.created_at`). */
+    cadastradaEm: string | null;
+    /** Só do dono: o número que recebe os avisos (`clients.notify_group_jid`), se for número. */
+    whatsappDosAvisos: string | null;
   };
   empresa: {
     nome: string;
@@ -20,6 +25,8 @@ export interface DadosDoPerfil {
     membros: number;
     /** E-mail do dono, para o atendente saber quem cuida do plano. */
     donoEmail: string | null;
+    /** O atendimento automático (`estadoDaIa`, lib/custo-ia.ts); null = o uso do mês não foi lido. */
+    ia: EstadoDaIa | null;
   };
   conta: {
     access: AccessState;

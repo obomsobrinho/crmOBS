@@ -144,15 +144,16 @@ export function dadosFicticios(e: EstadoFicticio, papel: "dono" | "atendente"): 
   const { access, row } = acessoFicticio(e);
   return {
     pessoa: papel === "dono"
-      ? { nome: "Ana Dona", email: "ana.dona@oticavision.com", papel: "dono" }
-      : { nome: "Bruno Atendente", email: "bruno@oticavision.com", papel: "atendente" },
+      ? { nome: "Ana Dona", email: "ana.dona@oticavision.com", papel: "dono", cadastradaEm: "2026-09-18T13:00:00.000Z", whatsappDosAvisos: "+55 11 98765-4321" }
+      : { nome: "Bruno Atendente", email: "bruno@oticavision.com", papel: "atendente", cadastradaEm: "2026-10-02T14:30:00.000Z", whatsappDosAvisos: null },
     empresa: {
       nome: "Ótica Vision",
       criadaEm: "2026-09-18T13:00:00.000Z",
       temWhatsapp: true,
-      avisos: "Um grupo do WhatsApp",
+      avisos: "+55 11 98765-4321",
       membros: 3,
       donoEmail: "ana.dona@oticavision.com",
+      ia: e === "carencia" ? "aviso" : "ativa",
     },
     conta: { access, plano: planoFicticio(e), trialEndsAt: row.trial_ends_at, graceUntil: row.grace_until },
     iaPercentual: e === "teste" ? 18 : 41,

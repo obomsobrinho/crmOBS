@@ -119,6 +119,50 @@ test.describe("Perfil, Plano e pagamento (/design/perfil)", () => {
     await expect(page.getByRole("tab", { name: /Plano/ })).toHaveCount(0);
     await expect(page.getByRole("tab", { name: "Você" })).toHaveAttribute("aria-selected", "true");
   });
+
+  test("o cartão Seu plano é compacto: nome, selo e preço numa linha, a cobrança na outra, o botão à direita", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto("/design/perfil?aba=plano");
+    const cartao = page.locator('[data-slot="plano-situacao"]');
+    const titulo = cartao.locator('[data-slot="plano-situacao-titulo"]');
+    const cobranca = cartao.locator('[data-slot="plano-situacao-cobranca"]');
+    const botao = cartao.getByRole("button", { name: "Trocar de plano" });
+    await expect(botao).toBeEnabled();
+    await expect(cobranca).toContainText("Próxima cobrança");
+    await expect(cobranca).toContainText("Pix");
+    const [c, t, b] = [await cartao.boundingBox(), await titulo.boundingBox(), await botao.boundingBox()];
+    expect(c!.height).toBeLessThanOrEqual(80);
+    // O preço na mesma linha do nome.
+    const preco = await cartao.getByText("R$ 347", { exact: true }).boundingBox();
+    expect(Math.abs(preco!.y + preco!.height / 2 - (t!.y + t!.height / 2))).toBeLessThan(6);
+    // O botão encostado à direita do bloco, não solto embaixo.
+    expect(c!.x + c!.width - (b!.x + b!.width)).toBeLessThan(24);
+    expect(b!.y).toBeLessThan(t!.y + 30);
+  });
+
+  test("Você mostra a data de cadastro e, só para o dono, o WhatsApp dos avisos", async ({ page }) => {
+    await page.goto("/design/perfil?aba=voce");
+    await expect(page.locator('[data-slot="perfil-cadastro"]')).toContainText("18 de setembro de 2026");
+    await expect(page.locator('[data-slot="perfil-whatsapp-avisos"]')).toContainText("+55 11 98765-4321");
+    // Endereço, idade e sexo dependem de decisão (dado pessoal novo): não aparecem.
+    await expect(page.getByText(/Endereço|Idade|Sexo/)).toHaveCount(0);
+    await page.goto("/design/perfil?aba=voce&papel=atendente");
+    await expect(page.locator('[data-slot="perfil-cadastro"]')).toContainText("2 de outubro de 2026");
+    await expect(page.locator('[data-slot="perfil-whatsapp-avisos"]')).toHaveCount(0);
+  });
+
+  test("Empresa mostra o atendimento automático, e a conta em modo leitura vem antes do agente", async ({ page }) => {
+    await page.goto("/design/perfil?aba=empresa");
+    const ia = page.locator('[data-slot="perfil-estado-ia"]');
+    await expect(ia).toContainText("Agente ativo");
+    await expect(ia.getByRole("link", { name: "Abrir o agente" })).toHaveAttribute("href", "/agente");
+    await expect(ia).not.toContainText(/pausad/i);
+    await page.goto("/design/perfil?aba=empresa&estado=atraso");
+    await expect(ia).toContainText("Parado: conta em modo leitura");
+    await page.goto("/design/perfil?aba=empresa&papel=atendente");
+    await expect(ia).toContainText("Agente ativo");
+    await expect(ia.getByRole("link")).toHaveCount(0);
+  });
 });
 
 test.describe("Modal de cobrança (/design/regularizar)", () => {

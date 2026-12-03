@@ -11,6 +11,7 @@ import { resumoDeValorAgregado } from "@/lib/painel-agregado";
 import { carregarAgregadoDoPainel } from "@/lib/painel-dados";
 import { horarioDaConfig } from "@/lib/horarios";
 import type { PlanKey } from "@/lib/billing";
+import { estadoDaIa, estadoDoConsumo, type EstadoDaIa } from "@/lib/custo-ia";
 import Perfil from "@/components/perfil/Perfil";
 import type { DadosDoPerfil } from "@/components/perfil/tipos";
 
@@ -40,6 +41,18 @@ function textoDosAvisos(jid: string | null): string | null {
   if (!jid) return null;
   if (jid.endsWith("@g.us")) return "Um grupo do WhatsApp";
   return formatarNumero(jid.split("@")[0] ?? jid);
+}
+
+/**
+ * O estado do atendimento automático, pela regra da central (`estadoDaIa`): desativado na
+ * chave (ou nunca publicado) vem antes do consumo. Sem a leitura do uso do mês, null: não
+ * dá para dizer se a IA está parada no limite.
+ */
+function iaDaEmpresa(publicada: boolean, ligada: boolean, percentual: number | null): EstadoDaIa | null {
+  if (!publicada || !ligada) return "desligada";
+  if (percentual === null) return null;
+  // O percentual é usados/limite*100: o mesmo corte de `estadoDoConsumo` com limite 100.
+  return estadoDaIa({ publicada, ligada, consumo: estadoDoConsumo(percentual, 100) });
 }
 
 async function acumuladoDeValor(clientId: string, avisos: string | null): Promise<FraseValor[]> {
@@ -77,20 +90,30 @@ export default async function PerfilPage({
   const dono = client.role === "dono";
   const supabase = await createClient();
 
-  const [{ data: claims }, membros, iaPercentual, frasesAcumuladas, params] = await Promise.all([
-    supabase.auth.getClaims(),
+  // `getUser` (e não `getClaims`) porque a data de cadastro da pessoa não vem no token: uma
+  // ida ao Auth, em paralelo com as outras leituras, só nesta página.
+  const [{ data: usuario }, membros, iaPercentual, frasesAcumuladas, params] = await Promise.all([
+    supabase.auth.getUser(),
     fetchMembers(supabase),
     percentualDaIaNoMes(createServiceClient(), client.id, agoraMs()),
     dono ? acumuladoDeValor(client.id, client.avisos) : Promise.resolve([]),
     searchParams,
   ]);
 
-  const email = (claims?.claims?.email as string | undefined) ?? "";
+  const email = usuario.user?.email ?? "";
   const donoDaConta = membros.find((m) => m.role === "dono");
 
   const dados: DadosDoPerfil = {
     // O cadastro não guarda nome de pessoa: o nome sai do e-mail, como na Equipe.
-    pessoa: { nome: capitalizar(memberName(email)) || email, email, papel: client.role },
+    pessoa: {
+      nome: capitalizar(memberName(email)) || email,
+      email,
+      papel: client.role,
+      cadastradaEm: usuario.user?.created_at ?? null,
+      // O cadastro não guarda telefone de pessoa (nem `auth.users.phone`, nem metadados): o
+      // único número que existe é o que recebe os avisos, e só quando é número, não grupo.
+      whatsappDosAvisos: dono && client.avisos && !client.avisos.endsWith("@g.us") ? textoDosAvisos(client.avisos) : null,
+    },
     empresa: {
       nome: client.name,
       criadaEm: client.criadaEm,
@@ -98,6 +121,7 @@ export default async function PerfilPage({
       avisos: textoDosAvisos(client.avisos),
       membros: membros.length,
       donoEmail: donoDaConta?.email ?? null,
+      ia: iaDaEmpresa(!!client.agentPublishedAt, client.agentEnabled, iaPercentual),
     },
     conta: {
       access: client.access,

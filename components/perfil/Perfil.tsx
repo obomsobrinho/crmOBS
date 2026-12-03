@@ -4,6 +4,7 @@ import Link from "next/link";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { Building2, CreditCard, User } from "lucide-react";
 import { planFor } from "@/lib/billing";
+import type { EstadoDaIa } from "@/lib/custo-ia";
 import { fonteDaCobranca, type FonteDaCobranca } from "@/lib/cobranca-fonte";
 import { dataLongaSP } from "@/lib/fuso";
 import { plural } from "@/lib/format";
@@ -28,6 +29,27 @@ import type { DadosDoPerfil } from "./tipos";
 const ABAS = ["voce", "empresa", "plano"] as const;
 
 const NAO_INFORMADO = "Não informado";
+
+/**
+ * O atendimento automático da empresa (dono, 03/12/2026), na aba Empresa, junto do WhatsApp
+ * e dos avisos: é da empresa, igual para todo mundo. A conta em modo leitura vem antes
+ * (`access.blocked`: o `processTurn` não responde), depois `estadoDaIa` (lib/custo-ia.ts).
+ * Vocabulário do switch: "Agente ativo" / "Desativado", nunca "pausado".
+ */
+function EstadoDoAtendimento({ ia, bloqueada }: { ia: EstadoDaIa | null; bloqueada: boolean }) {
+  const [tom, texto]: [React.ComponentProps<typeof Badge>["variant"], string] = bloqueada
+    ? ["estado-perigo", "Parado: conta em modo leitura"]
+    : ia === "ativa"
+      ? ["estado-bom", "Agente ativo"]
+      : ia === "aviso"
+        ? ["estado-aviso", "Agente ativo, perto do limite do mês"]
+        : ia === "parada"
+          ? ["estado-perigo", "Parado no limite de IA do mês"]
+          : ia === "desligada"
+            ? ["estado-neutro", "Desativado"]
+            : ["estado-neutro", "Não conseguimos ler agora"];
+  return <Badge variant={tom}>{texto}</Badge>;
+}
 
 export default function Perfil({
   dados,
@@ -95,6 +117,16 @@ export default function Perfil({
                   <div className="grid gap-3 md:grid-cols-2">
                     <CartaoDeDado rotulo="Nome" valor={dados.pessoa.nome} />
                     <CartaoDeDado rotulo="E-mail de acesso" valor={dados.pessoa.email || NAO_INFORMADO} />
+                    <CartaoDeDado
+                      rotulo="Cadastro em"
+                      slot="perfil-cadastro"
+                      valor={dados.pessoa.cadastradaEm ? dataLongaSP(dados.pessoa.cadastradaEm) : NAO_INFORMADO}
+                    />
+                    {dados.pessoa.whatsappDosAvisos && (
+                      <CartaoDeDado rotulo="WhatsApp dos avisos" slot="perfil-whatsapp-avisos" valor={dados.pessoa.whatsappDosAvisos}>
+                        <p className="text-apoio text-ink-2">Recebe os pedidos de ajuda da IA.</p>
+                      </CartaoDeDado>
+                    )}
                   </div>
                 </section>
                 <section>
@@ -139,6 +171,17 @@ export default function Perfil({
                       }
                     />
                     <CartaoDeDado rotulo="Para onde vão os avisos" valor={dados.empresa.avisos ?? "Não definido"} />
+                    <CartaoDeDado
+                      rotulo="Atendimento automático"
+                      slot="perfil-estado-ia"
+                      valor={<EstadoDoAtendimento ia={dados.empresa.ia} bloqueada={dados.conta.access.blocked} />}
+                    >
+                      {dono && (
+                        <Button asChild variant="link" size="link">
+                          <Link href="/agente">Abrir o agente</Link>
+                        </Button>
+                      )}
+                    </CartaoDeDado>
                   </div>
                 </section>
                 <section>
