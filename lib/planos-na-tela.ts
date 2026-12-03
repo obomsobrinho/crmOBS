@@ -1,13 +1,13 @@
-import { EXTRA_SEAT_BRL_FROM_4, EXTRA_SEAT_BRL_UP_TO_3, PLAN_ORDER, PLANS, type PlanKey } from "./billing";
+import { EXTRA_SEAT_BRL_FROM_4, EXTRA_SEAT_BRL_UP_TO_3, PLANS, type PlanKey } from "./billing";
 import { conversasDoTeto, LIMITE_POR_PLANO } from "./custo-ia";
 import { numeroBR, plural } from "./format";
 
 // O QUE CADA PLANO MOSTRA NA TELA (decisão do dono, 02/12/2026): só o que o sistema
 // aplica. Atendentes (o limite do convite, `seatState`), 1 número de WhatsApp (a
 // arquitetura só tem um) e a IA do mês pelo teto real (`LIMITE_POR_PLANO`, devolvido em
-// conversas por `conversasDoTeto`). Conversas por mês, funis, relatório por atendente e
-// suporte prioritário de `PLANS` NÃO aparecem: nada os aplica. Puro, para o Perfil, o
-// modal de cobrança e os testes lerem a mesma frase.
+// conversas por `conversasDoTeto`). Conversas por mês, funis e relatório por atendente de
+// `PLANS` NÃO aparecem: nada os aplica. A exceção pendente são os dois recursos do site em
+// `RECURSOS_A_MAIS`. Puro, para o Perfil, o modal de cobrança e os testes lerem a mesma frase.
 
 export interface ResumoDoPlano {
   key: PlanKey;
@@ -16,14 +16,11 @@ export interface ResumoDoPlano {
   atendentes: number;
   numeros: number;
   conversasDeIa: number;
-  /** As linhas do cartão, na ordem. */
-  itens: string[];
 }
 
 export function resumoDoPlano(k: PlanKey): ResumoDoPlano {
   const p = PLANS[k];
   const conversas = conversasDoTeto(LIMITE_POR_PLANO[k]);
-  const atendentes = `${p.seats} ${plural(p.seats, "atendente", "atendentes")}`;
   return {
     key: k,
     nome: p.name,
@@ -31,22 +28,8 @@ export function resumoDoPlano(k: PlanKey): ResumoDoPlano {
     atendentes: p.seats,
     numeros: p.numbers,
     conversasDeIa: conversas,
-    itens: [
-      `Até ${atendentes} além de você`,
-      `${p.numbers} número de WhatsApp`,
-      `IA com fôlego para cerca de ${numeroBR(conversas)} conversas por mês`,
-    ],
   };
 }
-
-/** O que existe em todos os planos (nada aqui é travado por plano). */
-export const EM_TODOS_OS_PLANOS = [
-  "Conversas e contatos",
-  "Agente que responde sozinho",
-  "Pedidos de ajuda",
-  "Pipeline",
-  "Painel",
-] as const;
 
 /** O selo de cada plano na tabela de preços (decisão do dono, 03/12/2026, texto exato). */
 export const SELO_DO_PLANO: Record<PlanKey, string> = {
@@ -55,7 +38,7 @@ export const SELO_DO_PLANO: Record<PlanKey, string> = {
   avancado: "Mais completo",
 };
 
-/** O plano em destaque na tabela (o "Mais vendido"), maior e com o único botão cheio. */
+/** O plano em destaque na tabela (o "Mais vendido"), maior e com o botão premium. */
 export const PLANO_EM_DESTAQUE: PlanKey = "profissional";
 
 /**
@@ -72,40 +55,38 @@ export const INCLUSO_EM_TODOS = [
   "Painel com os resultados do atendimento",
 ] as const;
 
-/** Os recursos a mais de `PLANS.features`, com o texto do site. */
-const EXTRAS: { chave: "atribuicao" | "suportePrioritario"; texto: string }[] = [
-  { chave: "atribuicao", texto: "Transferir conversas entre atendentes" },
-  { chave: "suportePrioritario", texto: "Suporte prioritário" },
+/**
+ * OS RECURSOS QUE SÓ ALGUNS PLANOS TÊM, com o texto do site. ÚNICO lugar para mudar quem
+ * tem o quê na tabela. Decisão pendente do dono (03/12/2026): hoje nada no código trava
+ * nenhum dos dois por plano (a transferência existe em todo plano; suporte prioritário é
+ * compromisso, não software), e ficam como no site até ele decidir.
+ */
+export const RECURSOS_A_MAIS: readonly { texto: string; planos: readonly PlanKey[] }[] = [
+  { texto: "Transferir conversas entre atendentes", planos: ["profissional", "avancado"] },
+  { texto: "Suporte prioritário", planos: ["avancado"] },
 ];
 
 export interface LinhaDoPlano {
   texto: string;
-  /** Cresce ou é novo em relação ao plano anterior (no primeiro: o que cresce). */
-  destaque: boolean;
+  /** O plano tem (check verde) ou não tem (X, linha apagada). */
+  tem: boolean;
 }
 
 /**
- * As linhas de um cartão da tabela de preços (decisão do dono, 03/12/2026): a lista é
- * ACUMULADA, então um plano maior nunca tem menos linhas que o anterior. Primeiro o que
- * cresce (clientes atendidos por mês, do teto real de IA, e atendentes), depois os recursos
- * a mais, depois o que vem em todos. O que muda ou é novo em relação ao plano anterior vem
- * em destaque. Textos do site; números do código.
+ * As linhas de um cartão da tabela de preços (decisão do dono, 03/12/2026): as MESMAS
+ * linhas, na mesma ordem, nos três planos. Primeiro o que cresce, com o número de cada
+ * plano (clientes atendidos por mês, do teto real de IA, e atendentes), depois os recursos
+ * a mais (`tem` falso no plano que não os tem), depois o que vem em todos. Textos do site;
+ * números do código.
  */
 export function linhasDoPlano(k: PlanKey): LinhaDoPlano[] {
   const p = resumoDoPlano(k);
-  const anterior = PLAN_ORDER[PLAN_ORDER.indexOf(k) - 1];
-  const a = anterior ? resumoDoPlano(anterior) : null;
-  const linhas: LinhaDoPlano[] = [
-    { texto: `Até ${numeroBR(p.conversasDeIa)} clientes atendidos por mês`, destaque: !a || a.conversasDeIa !== p.conversasDeIa },
-    { texto: `${p.atendentes} ${plural(p.atendentes, "atendente", "atendentes")} além do dono`, destaque: !a || a.atendentes !== p.atendentes },
+  return [
+    { texto: `Até ${numeroBR(p.conversasDeIa)} clientes atendidos por mês`, tem: true },
+    { texto: `${p.atendentes} ${plural(p.atendentes, "atendente", "atendentes")} além do dono`, tem: true },
+    ...RECURSOS_A_MAIS.map((r) => ({ texto: r.texto, tem: r.planos.includes(k) })),
+    ...INCLUSO_EM_TODOS.map((texto) => ({ texto, tem: true })),
   ];
-  for (const e of EXTRAS) {
-    if (PLANS[k].features[e.chave]) {
-      linhas.push({ texto: e.texto, destaque: !anterior || !PLANS[anterior].features[e.chave] });
-    }
-  }
-  for (const t of INCLUSO_EM_TODOS) linhas.push({ texto: t, destaque: false });
-  return linhas;
 }
 
 /** A linha do atendente extra, dos preços de `lib/billing.ts`. */

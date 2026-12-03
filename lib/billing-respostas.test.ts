@@ -40,21 +40,22 @@ describe("conversasDoTeto (a frase dos planos sai do teto real)", () => {
   });
 });
 
-describe("linhasDoPlano (a tabela de preços acumula: plano maior nunca tem menos linhas)", () => {
-  it("começa pelo que cresce, com o texto do site e os números do código", () => {
+describe("linhasDoPlano (as mesmas linhas, na mesma ordem, nos três planos)", () => {
+  it("o que cresce traz o número de cada plano; o que o plano não tem vem marcado", () => {
     const e = linhasDoPlano("essencial");
-    expect(e[0]).toEqual({ texto: "Até 400 clientes atendidos por mês", destaque: true });
-    expect(e[1]).toEqual({ texto: "1 atendente além do dono", destaque: true });
-    expect(e.map((l) => l.texto)).toContain("Painel com os resultados do atendimento");
     const p = linhasDoPlano("profissional");
     const a = linhasDoPlano("avancado");
-    expect(p.length).toBeGreaterThan(e.length);
-    expect(a.length).toBeGreaterThan(p.length);
+    expect(p.length).toBe(e.length);
+    expect(a.length).toBe(e.length);
+    expect(e.slice(2).map((l) => l.texto)).toEqual(a.slice(2).map((l) => l.texto));
+    expect(e[0]).toEqual({ texto: "Até 400 clientes atendidos por mês", tem: true });
+    expect(e[1]).toEqual({ texto: "1 atendente além do dono", tem: true });
     expect(p[0].texto).toBe("Até 1.000 clientes atendidos por mês");
-    expect(p.find((l) => l.texto === "Transferir conversas entre atendentes")?.destaque).toBe(true);
-    expect(a.find((l) => l.texto === "Transferir conversas entre atendentes")?.destaque).toBe(false);
-    expect(a.find((l) => l.texto === "Suporte prioritário")?.destaque).toBe(true);
-    expect(a.find((l) => l.texto === "1 número de WhatsApp")?.destaque).toBe(false);
+    expect(a[1].texto).toBe("6 atendentes além do dono");
+    const tem = (ls: typeof e, t: string) => ls.find((l) => l.texto === t)?.tem;
+    expect([tem(e, "Transferir conversas entre atendentes"), tem(p, "Transferir conversas entre atendentes"), tem(a, "Transferir conversas entre atendentes")]).toEqual([false, true, true]);
+    expect([tem(e, "Suporte prioritário"), tem(p, "Suporte prioritário"), tem(a, "Suporte prioritário")]).toEqual([false, false, true]);
+    expect(tem(e, "Painel com os resultados do atendimento")).toBe(true);
   });
 
   it("selos exatos do dono", () => {

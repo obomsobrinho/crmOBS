@@ -1528,3 +1528,94 @@ select:focus-visible,
   fill: var(--ink-3);
   stroke-dasharray: 6 6;
 }
+
+/* VIDRO E BOTÃO PREMIUM DA TABELA DE PREÇOS (decisão do dono, 03/12/2026), trazidos do site
+   (`obm2.0`, `src/app/globals.css`, `.glass-card` e `.btn-premium`, que lá vivem só no tema
+   escuro). Fora de camada de propósito: vencem o fundo, a borda e o raio dos utilitários.
+   No escuro o vidro é o do site (branco 4% sobre o fundo, borda branca 12%, sombra funda);
+   no claro o mesmo desenho invertido, para não sumir no branco do diálogo: um véu branco
+   quase opaco sobre um leve tom da marca, borda de tinta 8% e sombra macia. O fio de luz no
+   topo (`::before`) é igual nos dois. Usado só por `components/perfil/TabelaDePlanos.tsx`. */
+.cartao-vidro {
+  position: relative;
+  border-radius: 1.25rem;
+  border: 1px solid oklch(0 0 0 / 8%);
+  background:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.7)),
+    color-mix(in srgb, var(--brand-fill) 4%, var(--raised));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 24px 50px -28px rgba(23, 12, 48, 0.28);
+}
+.cartao-vidro::before {
+  content: "";
+  position: absolute;
+  inset: 0 1.25rem auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.9), transparent);
+  pointer-events: none;
+}
+[data-theme="dark"] .cartao-vidro {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.04) 46%);
+  box-shadow: 0 24px 50px -20px rgba(0, 0, 0, 0.45);
+}
+[data-theme="dark"] .cartao-vidro::before {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+}
+/* O cartão em destaque ("Mais vendido"): o mesmo vidro com o roxo da marca por cima,
+   como o `.glass-card-accent` do site. */
+.cartao-vidro.cartao-vidro-destaque {
+  border: 2px solid var(--brand-line);
+  background:
+    linear-gradient(to bottom, color-mix(in srgb, var(--brand-fill) 10%, transparent), transparent 60%),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.8)),
+    var(--raised);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--brand-fill) 12%, transparent),
+    0 28px 60px -28px color-mix(in srgb, var(--brand-fill) 45%, transparent);
+}
+[data-theme="dark"] .cartao-vidro.cartao-vidro-destaque {
+  border-color: rgba(168, 85, 247, 0.4);
+  background: linear-gradient(to bottom, rgba(107, 33, 232, 0.16), rgba(255, 255, 255, 0.04) 60%);
+  box-shadow:
+    0 0 0 1px rgba(168, 85, 247, 0.25),
+    0 24px 50px -20px rgba(0, 0, 0, 0.5),
+    0 0 40px -14px rgba(168, 85, 247, 0.35);
+}
+
+/* O botão premium do site ("está virando algo nosso", o dono): fundo branco, tinta escura,
+   pílula, e o anel de 2px em gradiente verde, roxo, roxo, verde que corre devagar. Duas
+   camadas de fundo (padding-box branca, border-box em gradiente) em vez de pseudo-elemento,
+   como no site. Igual nos dois temas: é marca, não superfície. As cores são as do site e
+   moram só aqui. Variante `premium` de `components/ui/button.tsx`. */
+@keyframes botao-premium-corre {
+  from {
+    background-position: 0 0, 0% 50%;
+  }
+  to {
+    background-position: 0 0, 200% 50%;
+  }
+}
+.botao-premium {
+  border: 2px solid transparent;
+  border-radius: 9999px;
+  color: #0e0d14;
+  background-image:
+    linear-gradient(#ffffff, #ffffff),
+    linear-gradient(90deg, #25d366, #a855f7, #8b46f6, #25d366);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  background-size: 100% 100%, 200% 100%;
+  background-position: 0 0, 0% 50%;
+  box-shadow: 0 10px 24px -14px rgba(139, 70, 246, 0.7);
+  animation: botao-premium-corre 4s linear infinite;
+}
+.botao-premium:hover:not(:disabled) {
+  box-shadow: 0 12px 28px -12px rgba(139, 70, 246, 0.85);
+}
+@media (prefers-reduced-motion: reduce) {
+  .botao-premium {
+    animation: none;
+  }
+}

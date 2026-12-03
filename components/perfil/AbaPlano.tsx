@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, ExternalLink } from "lucide-react";
+import { ChevronDown, ExternalLink } from "lucide-react";
 import {
   FORMAS_DE_PAGAMENTO,
   ROTULO_DA_FORMA,
@@ -18,7 +18,7 @@ import type { FonteDaCobranca } from "@/lib/cobranca-fonte";
 import { BRAND } from "@/lib/brand";
 import { dataLongaDoDia, dataLongaSP, diaMes } from "@/lib/fuso";
 import { mascaraCpfCnpj, plural, reais } from "@/lib/format";
-import { EM_TODOS_OS_PLANOS, oQueMudaNaTroca, resumoDoPlano } from "@/lib/planos-na-tela";
+import { oQueMudaNaTroca, resumoDoPlano } from "@/lib/planos-na-tela";
 import { useCarga } from "@/lib/use-carga";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -115,7 +115,6 @@ export default function AbaPlano({ dados, fonte }: { dados: DadosDoPerfil; fonte
   }
 
   const assentos = seatState(plano, billableSeats(dados.empresa.membros));
-  const itensDoPlano = chavePlano ? resumoDoPlano(chavePlano).itens : null;
 
   return (
     <div className="space-y-6" data-slot="aba-plano">
@@ -154,25 +153,6 @@ export default function AbaPlano({ dados, fonte }: { dados: DadosDoPerfil; fonte
                 </Button>
               )}
             </div>
-          </div>
-          {itensDoPlano && (
-            <ul className="grid gap-2 border-t border-line-soft px-4 py-3 sm:grid-cols-3" data-slot="plano-itens">
-              {itensDoPlano.map((item) => (
-                <li key={item} className="flex gap-2 text-apoio">
-                  <Check size={15} className="mt-0.5 shrink-0 text-brand-ink" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-soft px-4 py-3 text-apoio" data-slot="em-todos-os-planos">
-            <span className="font-semibold">Em todos os planos:</span>
-            {EM_TODOS_OS_PLANOS.map((t) => (
-              <span key={t} className="flex items-center gap-1.5 text-ink-2">
-                <Check size={14} className="text-brand-ink" />
-                {t}
-              </span>
-            ))}
           </div>
         </Card>
       </section>

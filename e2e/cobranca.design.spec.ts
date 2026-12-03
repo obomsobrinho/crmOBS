@@ -5,35 +5,43 @@ import { expect, test } from "@playwright/test";
 // gateway. Prova texto e regra de escrita, não o Asaas.
 
 test.describe("Perfil, Plano e pagamento (/design/perfil)", () => {
-  test("mostra só o plano atual, com o que vem em todos os planos dentro do cartão", async ({ page }) => {
+  test("mostra só o plano atual, sem a lista do que ele inclui (ela mora em Trocar de plano)", async ({ page }) => {
     await page.goto("/design/perfil?aba=plano");
     const atual = page.locator('[data-slot="plano-situacao"]');
     await expect(atual.getByText("Plano Profissional")).toBeVisible();
-    await expect(atual.getByText("IA com fôlego para cerca de 1.000 conversas por mês")).toBeVisible();
-    await expect(atual.locator('[data-slot="em-todos-os-planos"]')).toContainText("Agente que responde sozinho");
     await expect(atual.getByText("Próxima cobrança")).toBeVisible();
+    await expect(atual.locator("li")).toHaveCount(0);
+    await expect(atual.getByText(/Em todos os planos/)).toHaveCount(0);
     // Os outros planos só quando pedidos (mostrar sempre incentiva a troca).
     await expect(page.locator('[data-slot="cartao-plano"]')).toHaveCount(0);
     await expect(page.getByText("Essencial", { exact: true })).toHaveCount(0);
   });
 
-  test("a tabela de preços segue o site: selos, destaque no meio e lista acumulada", async ({ page }) => {
+  test("a tabela de preços segue o site: vidro, selos, destaque no meio e as mesmas linhas nos três", async ({ page }) => {
     await page.goto("/design/perfil?aba=plano");
     await page.getByRole("button", { name: "Trocar de plano" }).click();
     const planos = page.locator('[data-slot="tabela-de-planos"]');
     const cartao = (k: string) => planos.locator(`[data-plano="${k}"]`);
     await expect(planos.locator('[data-slot="cartao-plano"]')).toHaveCount(3);
-    // Selos exatos do dono e o "Mais vendido" no meio, com o único botão cheio.
+    // Selos exatos do dono e o "Mais vendido" no meio, com o botão premium; os outros contornados.
     await expect(cartao("essencial").locator('[data-slot="selo-do-plano"]')).toHaveText("Para começar");
     await expect(cartao("profissional").locator('[data-slot="selo-do-plano"]')).toHaveText("Mais vendido");
     await expect(cartao("avancado").locator('[data-slot="selo-do-plano"]')).toHaveText("Mais completo");
     await expect(planos.locator("[data-destaque]")).toHaveAttribute("data-plano", "profissional");
-    // Plano maior nunca tem menos linhas; começa pelo que cresce, e o novo vem em destaque.
-    const linhas = async (k: string) => cartao(k).locator('[data-slot="linhas-do-plano"] li').count();
-    expect(await linhas("profissional")).toBeGreaterThan(await linhas("essencial"));
-    expect(await linhas("avancado")).toBeGreaterThan(await linhas("profissional"));
-    await expect(cartao("avancado").locator("li").first()).toHaveText("Até 3.000 clientes atendidos por mês");
-    await expect(cartao("avancado").locator("li[data-novo]", { hasText: "Suporte prioritário" })).toHaveCount(1);
+    await expect(planos.locator(".cartao-vidro")).toHaveCount(3);
+    await expect(cartao("profissional").getByRole("button")).toHaveAttribute("data-variant", "premium");
+    await expect(cartao("essencial").getByRole("button")).toHaveAttribute("data-variant", "outline");
+    // As mesmas linhas nos três, na mesma ordem; cada um com o seu número; o que falta vem com X.
+    const textos = async (k: string) =>
+      (await cartao(k).locator('[data-slot="linhas-do-plano"] li').allInnerTexts()).map((t) => t.replace(/\s*\(não incluso\)/, ""));
+    const [e, p, a] = [await textos("essencial"), await textos("profissional"), await textos("avancado")];
+    expect(p.length).toBe(e.length);
+    expect(a.slice(2)).toEqual(e.slice(2));
+    expect(a[0]).toBe("Até 3.000 clientes atendidos por mês");
+    expect(e[0]).toBe("Até 400 clientes atendidos por mês");
+    await expect(cartao("essencial").locator('li[data-tem="nao"]')).toHaveCount(2);
+    await expect(cartao("profissional").locator('li[data-tem="nao"]', { hasText: "Suporte prioritário" })).toHaveCount(1);
+    await expect(cartao("avancado").locator('li[data-tem="nao"]')).toHaveCount(0);
     // Com assinatura, o plano atual é marcado no cartão dele.
     await expect(cartao("profissional").locator('[data-slot="plano-atual"]')).toHaveText("Seu plano");
     await expect(cartao("profissional").getByRole("button", { name: "Seu plano atual" })).toBeDisabled();

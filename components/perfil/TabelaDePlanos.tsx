@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { PLAN_ORDER, type PlanKey } from "@/lib/billing";
 import {
   LINHA_DO_ATENDENTE_EXTRA,
@@ -12,16 +12,17 @@ import {
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cardVariants } from "@/components/ui/card";
 
-// A TABELA DE PREÇOS (decisão do dono, 03/12/2026): o formato da seção de planos do site
-// (página /atenda): três cartões lado a lado, selo, nome, preço grande "/mês", a lista com
-// check e o botão no pé. O do meio ("Mais vendido") é maior, com moldura e fundo da marca e
-// o único botão cheio; os outros têm botão contornado. A lista é ACUMULADA (um plano maior
-// nunca tem menos linhas) e o que cresce ou é novo sobre o anterior vem em negrito, com os
-// textos do site e os números do código (`linhasDoPlano`, `lib/planos-na-tela.ts`). No
-// celular os cartões empilham com o "Mais vendido" primeiro. O plano da assinatura viva é
-// marcado no cartão dele. Usada pelo Perfil e pelo passo 1 do modal de cobrança.
+// A TABELA DE PREÇOS (decisões do dono, 03/12/2026): o formato da seção de planos do site
+// (página /atenda): três cartões de vidro lado a lado (`.cartao-vidro`, app/globals.css),
+// selo, nome, preço grande "/mês", a lista e o botão no pé. A lista tem as MESMAS linhas
+// nos três, na mesma ordem (`linhasDoPlano`, `lib/planos-na-tela.ts`): o que o plano tem
+// leva o check verde num círculo verde-claro (tokens `human`), o que não tem leva um X e
+// a linha fica apagada; as linhas com número mostram o número de cada plano. O do meio
+// ("Mais vendido") é maior, com o vidro tingido da marca e o botão premium do site; os
+// outros têm botão contornado. No celular os cartões empilham com o "Mais vendido"
+// primeiro. O plano da assinatura viva é marcado no cartão dele. Usada pelo Perfil e pelo
+// passo 1 do modal de cobrança.
 
 export default function TabelaDePlanos({
   atual,
@@ -35,7 +36,7 @@ export default function TabelaDePlanos({
 }) {
   return (
     <div data-slot="tabela-de-planos">
-      <div className="grid gap-5 pt-4 md:grid-cols-3 md:items-stretch md:gap-4 md:pt-8 md:pb-6">
+      <div className="grid gap-6 pt-4 md:grid-cols-3 md:items-stretch md:gap-4 md:pt-8 md:pb-6">
         {PLAN_ORDER.map((k) => {
           const p = resumoDoPlano(k);
           const destaque = k === PLANO_EM_DESTAQUE;
@@ -48,10 +49,8 @@ export default function TabelaDePlanos({
               data-destaque={destaque || undefined}
               data-atual={eAtual || undefined}
               className={cn(
-                cardVariants({ variant: destaque ? "conteudo" : "secao" }),
-                "relative flex flex-col p-5",
-                destaque &&
-                  "z-10 border-2 border-brand-line bg-brand-surface max-md:order-first md:-my-4 md:px-6 md:py-9",
+                "cartao-vidro flex flex-col p-5",
+                destaque && "cartao-vidro-destaque z-10 max-md:order-first md:-my-4 md:px-6 md:py-9",
               )}
             >
               <Badge
@@ -80,18 +79,29 @@ export default function TabelaDePlanos({
                 {linhasDoPlano(k).map((l) => (
                   <li
                     key={l.texto}
-                    data-novo={l.destaque || undefined}
-                    className={cn("flex gap-2.5 text-apoio", l.destaque ? "font-semibold text-ink" : "text-ink-2")}
+                    data-tem={l.tem ? "sim" : "nao"}
+                    className={cn("flex gap-2.5 text-apoio", l.tem ? "text-ink" : "text-ink-3 opacity-60")}
                   >
-                    <Check size={15} strokeWidth={2.5} className="mt-0.5 shrink-0 text-brand-ink" />
-                    <span>{l.texto}</span>
+                    {l.tem ? (
+                      <span className="mt-px flex size-[18px] shrink-0 items-center justify-center rounded-full bg-human-surface text-human-ink">
+                        <Check size={12} strokeWidth={3} aria-hidden />
+                      </span>
+                    ) : (
+                      <span className="mt-px flex size-[18px] shrink-0 items-center justify-center text-ink-3">
+                        <X size={14} strokeWidth={2.5} aria-hidden />
+                      </span>
+                    )}
+                    <span>
+                      {l.texto}
+                      {!l.tem && <span className="sr-only"> (não incluso)</span>}
+                    </span>
                   </li>
                 ))}
               </ul>
               <Button
-                className="mt-6 w-full justify-center"
+                className="mt-6 w-full justify-center rounded-full"
                 size="field"
-                variant={destaque ? "brand" : "outline"}
+                variant={destaque ? "premium" : "outline"}
                 disabled={eAtual}
                 onClick={() => aoEscolher(k)}
               >
