@@ -11,6 +11,7 @@ import {
   limiaresDaEmpresa,
   limiteDaEmpresa,
   mesSP,
+  percentualDoLimite,
   podeAvisarConsumo,
   tokensCurto,
   tokensUsados,
@@ -175,6 +176,34 @@ export async function estadoDaEmpresaNoMes(
     console.error("falha ao ler o estado da IA do mês:", e);
     return "normal";
   }
+}
+
+/**
+ * Quanto do teto de IA do mês a empresa já usou, em % (o "Uso do plano" do Perfil; nunca
+ * em tokens na tela). UMA leitura pela chave primária, com o teto pela chave estrangeira;
+ * sem linha do mês, nada foi gasto (0). Erro = `null`: a tela diz que não conseguiu ler,
+ * nunca mostra um número chutado.
+ */
+export async function percentualDaIaNoMes(
+  svc: Supa,
+  clientId: string,
+  agora: number
+): Promise<number | null> {
+  const { data, error } = await svc
+    .from("consumo_ia_mensal")
+    .select("tokens_entrada, tokens_saida, clients(ia_limite_tokens, billing_plan)")
+    .eq("client_id", clientId)
+    .eq("mes", mesSP(agora))
+    .maybeSingle();
+  if (error) {
+    console.error("falha ao ler o uso de IA do mês:", error.message);
+    return null;
+  }
+  if (!data) return 0;
+  return percentualDoLimite(
+    tokensUsados({ entrada: data.tokens_entrada, saida: data.tokens_saida }),
+    limiteDaEmpresa(data.clients?.ia_limite_tokens, data.clients?.billing_plan)
+  );
 }
 
 /** A faixa do app: o estado do mês do tenant (uma leitura, service_role). */

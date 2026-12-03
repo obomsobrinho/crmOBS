@@ -76,7 +76,7 @@ export async function carregarSeriesDoPainel(
  * ambas com a sessão do usuário (RLS) e sem baixar linha de mensagem.
  *
  * Fonte única das duas telas: `/painel` pede as janelas todas e o mês fechado;
- * `/assinatura` pede só o acumulado (`janelas: []`, `mes: null`). Erro do banco
+ * o Perfil (passo de cancelar) pede só o acumulado (`janelas: []`, `mes: null`). Erro do banco
  * LEVANTA em vez de virar zero: um painel que mostra zero porque a consulta
  * estourou o tempo é número errado em silêncio, que era o defeito.
  */

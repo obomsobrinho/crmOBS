@@ -9,7 +9,7 @@ import { fetchMembers, type Member } from "@/lib/team";
 // Quem lê isto: as páginas que só PRECISAM do nome do atendente
 // (`/inbox/[id]`, `/contatos/[id]`, `/pedidos`). A abertura de uma conversa
 // relia a RPC (join com auth.users) toda vez, e o time muda quase nunca.
-// Fora daqui, de propósito: `/equipe` e `/assinatura` (a conta de assentos
+// Fora daqui, de propósito: `/equipe` e o Perfil (a conta de assentos
 // cobra dinheiro, então leem do banco na hora) e os componentes de browser
 // (`fetchMembers` com a sessão da pessoa).
 //

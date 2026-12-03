@@ -14,6 +14,13 @@ export function numeroBR(n: number): string {
   return NUMERO_BR.format(n);
 }
 
+const REAIS_BR = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+/** Valor em reais com centavos (`R$ 347,00`), com espaço comum depois do símbolo. */
+export function reais(v: number): string {
+  return REAIS_BR.format(v).replace(/ /g, " ");
+}
+
 /** Porcentagem inteira de `parte` em `todo` (0 quando não há todo). Uma conta só para o painel e a central. */
 export function pct(parte: number, todo: number): number {
   return todo > 0 ? Math.round((parte / todo) * 100) : 0;
@@ -84,7 +91,7 @@ export function mascaraTelefoneBR(v: string): string {
 }
 
 /**
- * Máscara de CPF ou CNPJ enquanto a pessoa digita (`/assinatura`, pedido do dono em
+ * Máscara de CPF ou CNPJ enquanto a pessoa digita (Plano e pagamento do Perfil, pedido do dono em
  * 02/12/2026): até 11 dígitos é CPF (`000.000.000-00`), de 12 a 14 vira CNPJ
  * (`00.000.000/0000-00`). Só formata: quem envia manda os dígitos, como antes.
  */
