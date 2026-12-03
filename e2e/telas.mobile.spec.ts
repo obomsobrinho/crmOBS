@@ -19,7 +19,9 @@ const TELAS = [
   "/design/pipeline",
   "/design/agente",
   "/design/equipe",
-  "/design/assinatura",
+  "/design/perfil",
+  "/design/perfil?aba=plano",
+  "/design/regularizar",
   // Ordem do assistente desde 23/10/2026: quem, sabe, testar, conectar e
   // avisos (o passo 5, com a revisão e o Ativar). Mais a abertura.
   "/design/montagem",

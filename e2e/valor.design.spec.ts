@@ -90,31 +90,3 @@ test.describe("Valor percebido (/design/valor)", () => {
     expect(texto).not.toContain("–");
   });
 });
-
-test.describe("Antídoto do cancelamento (/design/cancelamento)", () => {
-  test("mostra o acumulado antes de confirmar o cancelamento", async ({ page }) => {
-    await page.goto("/design/cancelamento");
-    await page.getByRole("button", { name: "Cancelar assinatura" }).click();
-
-    // O acumulado aparece ANTES do campo de motivo: é o único momento em que a
-    // pessoa para para olhar o que a ferramenta fez por ela.
-    await expect(page.getByText("O que a IA já fez nesta conta")).toBeVisible();
-    await expect(page.getByText("1876", { exact: true })).toBeVisible();
-    await expect(page.getByText(/desde o início/).first()).toBeVisible();
-    await expect(page.getByLabel(/O que motivou/)).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Confirmar cancelamento" })
-    ).toBeVisible();
-  });
-
-  test("cancelar não fica preso atrás do acumulado", async ({ page }) => {
-    await page.goto("/design/cancelamento");
-    await page.getByRole("button", { name: "Cancelar assinatura" }).click();
-    // Motivo é opcional e confirmar não depende dele: segurar quem já decidiu
-    // sair só gera reclamação.
-    await expect(
-      page.getByRole("button", { name: "Confirmar cancelamento" })
-    ).toBeEnabled();
-    await expect(page.getByRole("button", { name: "Voltar" })).toBeVisible();
-  });
-});
