@@ -39,6 +39,13 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 03/12/2026 (noite): COBRANÇA E TERMOS EM PRODUÇÃO, `ASAAS_ENV=producao`
+
+- Merges na main: `be1d652` (`claude/cobranca-correcoes`) e `340c3b6` (`claude/termos-privacidade`, conflito só no índice de ADRs, linhas das duas mantidas). `TERMOS_VERSAO` = 2026-12-03, o dia do deploy. md5 novo do Tony no ADR `2026-12-02-persona-limit-17000.md`.
+- Antes do push: typecheck, lint (0 erros), 158 unitários, checagens e build verdes; `test:e2e:n8n` 13 de 13; `test:e2e:ia` 37 de 38. A falha é `horarios.ia.spec.ts:111` ("depois às seis" à noite): a IA recusou 18h por estar fora do horário de atendimento da OBS e ofereceu "amanhã de manhã ou à tarde"; o teste proíbe "manhã". Comportamento de horário, sem relação com a linha de identidade que mudou; não corrigido.
+- Vercel `crm-obs`: `ASAAS_ENV` = `producao`, só em Production (saiu do Preview, que não tem chave do Asaas). Cobrança real ligada com este deploy, por liberação do dono ("mete marcha", 03/12/2026).
+- Conferir no 1º cadastro real o `raw_app_meta_data` (aceite com IP) e acompanhar a 1ª cobrança real em `billing_events`.
+
 ### 03/12/2026: TERMOS DE USO E POLÍTICA DE PRIVACIDADE NO BRANCH `claude/termos-privacidade`, NADA NO AR
 
 - Páginas públicas `/termos` e `/privacidade`, aceite obrigatório no cadastro (`termos_versao`, `termos_aceitos_em`, `termos_ip` no `app_metadata`, gravado só pelo servidor em `/api/signup` com `registroDoAceite`; falhou, o usuário é apagado como na falha do tenant; decisão do dono, 03/12/2026), links no rodapé das telas de entrada. Valores dos campos "a confirmar" aprovados pelo dono em 03/12/2026.
