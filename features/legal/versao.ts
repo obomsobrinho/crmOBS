@@ -9,6 +9,11 @@ export const TERMOS_VERSAO = "2026-12-03";
 /** The two public pages. */
 export const ROTA_TERMOS = "/termos";
 export const ROTA_PRIVACIDADE = "/privacidade";
+export const NOME_TERMOS = "Termos de Uso";
+export const NOME_PRIVACIDADE = "Política de Privacidade";
+
+/** Link props that open a legal page in a new tab, keeping a half-filled form alive. */
+export const NOVA_ABA = { target: "_blank", rel: "noopener noreferrer" } as const;
 
 /** The refusal without the acceptance, the same on the signup screen and in the route. */
 export const FRASE_ACEITE_OBRIGATORIO =

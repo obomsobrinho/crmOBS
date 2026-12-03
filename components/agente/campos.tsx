@@ -682,8 +682,6 @@ export function BlocoLimites({
             horário pra hoje&quot;). Em branco, ele usa a frase acima.
           </Hint>
         </Field>
-        {/* "Nunca admitir que é uma IA" saiu em 02/12/2026: o agente nunca nega ser IA
-            quando perguntam (regraDeSerIa, lib/agent-prompt.ts). */}
       </div>
     </SubBloco>
   );

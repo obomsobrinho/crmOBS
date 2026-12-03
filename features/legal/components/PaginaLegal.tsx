@@ -1,8 +1,8 @@
 import Link from "next/link";
 import BrandMark from "@/components/BrandMark";
 import { BRAND } from "@/lib/brand";
-import { partesDoDocumento } from "@/features/legal/documento";
-import { ROTA_PRIVACIDADE, ROTA_TERMOS } from "@/features/legal/versao";
+import type { PartesDoDocumento } from "@/features/legal/documento";
+import { NOME_PRIVACIDADE, NOME_TERMOS, ROTA_PRIVACIDADE, ROTA_TERMOS } from "@/features/legal/versao";
 import BotaoVoltar from "./BotaoVoltar";
 import DocumentoLegal, { Trechos } from "./DocumentoLegal";
 import LinksLegais from "./LinksLegais";
@@ -17,14 +17,15 @@ import { SumarioCelular, SumarioLateral } from "./SumarioLegal";
 // Widths: 1120px page, 240px summary, 68ch line.
 
 const DOCUMENTOS = [
-  { chave: "termos", rota: ROTA_TERMOS, rotulo: "Termos de Uso", ler: "Ler os Termos de Uso" },
-  { chave: "privacidade", rota: ROTA_PRIVACIDADE, rotulo: "Política de Privacidade", ler: "Ler a Política de Privacidade" },
+  { chave: "termos", rota: ROTA_TERMOS, rotulo: NOME_TERMOS, ler: `Ler os ${NOME_TERMOS}` },
+  { chave: "privacidade", rota: ROTA_PRIVACIDADE, rotulo: NOME_PRIVACIDADE, ler: `Ler a ${NOME_PRIVACIDADE}` },
 ] as const;
 
-export type DocumentoDaPagina = (typeof DOCUMENTOS)[number]["chave"];
+type DocumentoDaPagina = (typeof DOCUMENTOS)[number]["chave"];
 
-export default function PaginaLegal({ texto, documento }: { texto: string; documento: DocumentoDaPagina }) {
-  const { titulo, atualizacao, corpo, secoes } = partesDoDocumento(texto);
+// `partes` arrives parsed once, at module load, by the page (`partesDoDocumento`).
+export default function PaginaLegal({ partes, documento }: { partes: PartesDoDocumento; documento: DocumentoDaPagina }) {
+  const { titulo, atualizacao, corpo, secoes } = partes;
   const outro = DOCUMENTOS.find((d) => d.chave !== documento)!;
 
   return (

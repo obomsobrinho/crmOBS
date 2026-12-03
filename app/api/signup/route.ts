@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import { conferirNaSombra, erroDaRota } from "@/lib/rota";
+import { conferirNaSombra, validar } from "@/lib/rota";
 import { aceiteDoCadastro, corpoDoCadastro } from "@/lib/cadastro-schemas";
 import { TRIAL_DAYS, trialEndsAtFrom } from "@/lib/billing";
 import { TERMOS_VERSAO } from "@/features/legal/versao";
@@ -49,6 +49,10 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
   }
+  // `null`, number or array parse as JSON but are not a body: same 400, never a 500.
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
+  }
   // Modo sombra (2.9 do plano de dados): só registra o que fugir do esquema, nunca recusa.
   conferirNaSombra(corpoDoCadastro, body, "/api/signup");
 
@@ -66,10 +70,8 @@ export async function POST(req: NextRequest) {
   }
   // Aceite dos Termos de Uso e da Política de Privacidade (02/12/2026): obrigatório, e
   // recusado ANTES de qualquer escrita (nem conta como tentativa no freio).
-  const aceite = aceiteDoCadastro.safeParse(body);
-  if (!aceite.success) {
-    return erroDaRota(400, aceite.error.issues[0]?.message ?? "", "entrada_invalida");
-  }
+  const aceite = validar(aceiteDoCadastro, body, "/api/signup", { motivo: true });
+  if ("erro" in aceite) return aceite.erro;
 
   const svc = createServiceClient();
   const ip = clientIp(req);

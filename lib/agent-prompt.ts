@@ -551,7 +551,6 @@ export function buildPersona(cfg: AgentConfig, regrasSalvas: string[] = [], agen
       .map((d) => sanitizeText(d, LIMITS.bullet))
       .filter(Boolean)
       .map((d) => `- ${d}`),
-    // Ser IA: a regra é da base (`regraDeSerIa`, CONDUÇÃO DA CONVERSA), igual para todos.
   ]);
 
   const casosLimite = [

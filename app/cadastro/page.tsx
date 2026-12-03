@@ -11,7 +11,16 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import LinksLegais from "@/features/legal/components/LinksLegais";
-import { FRASE_ACEITE_OBRIGATORIO, ROTA_PRIVACIDADE, ROTA_TERMOS } from "@/features/legal/versao";
+import {
+  FRASE_ACEITE_OBRIGATORIO,
+  NOME_PRIVACIDADE,
+  NOME_TERMOS,
+  NOVA_ABA,
+  ROTA_PRIVACIDADE,
+  ROTA_TERMOS,
+} from "@/features/legal/versao";
+
+const CLASSE_LINK_ACEITE = "font-medium text-brand-ink hover:underline";
 
 // Cadastro público. O formulário NÃO pede senha de propósito: a senha nunca
 // passa pelo nosso servidor. A pessoa recebe um link por e-mail e escolhe a
@@ -161,22 +170,12 @@ export default function CadastroPage() {
           />
           <label htmlFor="aceite" className="cursor-pointer text-apoio text-ink-2">
             Li e aceito os{" "}
-            <Link
-              href={ROTA_TERMOS}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium text-brand-ink hover:underline"
-            >
-              Termos de Uso
+            <Link href={ROTA_TERMOS} {...NOVA_ABA} className={CLASSE_LINK_ACEITE}>
+              {NOME_TERMOS}
             </Link>{" "}
             e a{" "}
-            <Link
-              href={ROTA_PRIVACIDADE}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium text-brand-ink hover:underline"
-            >
-              Política de Privacidade
+            <Link href={ROTA_PRIVACIDADE} {...NOVA_ABA} className={CLASSE_LINK_ACEITE}>
+              {NOME_PRIVACIDADE}
             </Link>
           </label>
         </div>

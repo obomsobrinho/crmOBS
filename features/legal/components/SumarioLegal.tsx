@@ -16,10 +16,12 @@ export function SumarioLateral({ secoes }: { secoes: Secao[] }) {
 
   useEffect(() => {
     let quadro = 0;
+    // The headings are server-rendered and never change: query them once, not per frame.
+    const titulos = document.querySelectorAll<HTMLElement>("[data-secao]");
     const medir = () => {
       quadro = 0;
       let id = secoes[0]?.id ?? "";
-      for (const h of document.querySelectorAll<HTMLElement>("[data-secao]")) {
+      for (const h of titulos) {
         if (h.getBoundingClientRect().top < LINHA_DE_LEITURA) id = h.dataset.secao ?? id;
         else break;
       }
