@@ -72,7 +72,8 @@ export default function SubscriptionPanel({
   if (status === "trialing") {
     rows.push({ label: "Teste termina em", value: fmt(trialEndsAt) });
   }
-  if (status === "past_due" && graceUntil) {
+  // Atraso: fim da carência. Cancelada: fim do período já pago (gravado no cancelamento).
+  if ((status === "past_due" || status === "canceled") && graceUntil) {
     rows.push({ label: "Acesso liberado até", value: fmt(graceUntil) });
   }
   rows.push({

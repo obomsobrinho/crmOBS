@@ -286,6 +286,11 @@ export type AccessKind =
   /** Pagamento atrasado dentro da carência: entra, com aviso. */
   | "carencia"
   | "atrasado_bloqueado"
+  /**
+   * Cancelou, mas o período já pago ainda corre (`grace_until` no futuro): acesso
+   * pleno, com aviso, até o fim do período (decisão do dono, 02/12/2026).
+   */
+  | "cancelado_no_periodo"
   | "cancelado"
   /** Estado que o código não conhece: NÃO bloqueia. */
   | "desconhecido";
@@ -446,6 +451,19 @@ export function accessState(row: BillingRow, now: Date = new Date()): AccessStat
   }
 
   if (status === "canceled") {
+    // Quem cancela mantém o acesso até o fim do período já pago (`grace_until`,
+    // gravado no cancelamento por `fimDoPeriodoPago`); depois, modo leitura.
+    if (grace !== null && t < grace) {
+      const left = Math.ceil((grace - t) / DAY_MS);
+      return {
+        kind: "cancelado_no_periodo",
+        blocked: false,
+        reason: null,
+        trialDaysLeft: null,
+        warn: `Sua assinatura foi cancelada. O acesso continua por mais ${left} ${plural(left, "dia", "dias")}.`,
+        message: "Assinatura cancelada, acesso liberado até o fim do período já pago.",
+      };
+    }
     return {
       kind: "cancelado",
       blocked: true,
@@ -538,6 +556,25 @@ export function cobrancaEmAberto<T extends CobrancaParaEscolher>(lista: readonly
       .filter((c) => c.status === status)
       .reduce<T | null>((melhor, c) => (melhor === null || c.dueDate < melhor.dueDate ? c : melhor), null);
   return maisAntiga("OVERDUE") ?? maisAntiga("PENDING");
+}
+
+/** Status de cobrança do Asaas que contam como paga (enum PaymentStatus da doc atual). */
+const STATUS_PAGO = new Set(["CONFIRMED", "RECEIVED", "RECEIVED_IN_CASH", "DUNNING_RECEIVED"]);
+
+/**
+ * Dia (`AAAA-MM-DD`) em que acaba o período já pago de uma assinatura MENSAL (a única
+ * que `createSubscription` cria): o vencimento da última cobrança paga mais um mês
+ * (dia 31 vira o último dia do mês seguinte). `null` = nenhuma cobrança paga, e o
+ * cancelamento bloqueia na hora, como antes.
+ */
+export function fimDoPeriodoPago(lista: readonly CobrancaParaEscolher[]): string | null {
+  const ultima = lista
+    .filter((c) => STATUS_PAGO.has(c.status))
+    .reduce<string | null>((maior, c) => (maior === null || c.dueDate > maior ? c.dueDate : maior), null);
+  if (!ultima) return null;
+  const [a, m, d] = ultima.split("-").map(Number);
+  const ultimoDia = new Date(Date.UTC(a, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(a, m, Math.min(d, ultimoDia))).toISOString().slice(0, 10);
 }
 
 /** A conta como o webhook a encontrou (as colunas que a decisão lê). */

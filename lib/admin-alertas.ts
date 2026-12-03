@@ -58,6 +58,7 @@ const SITUACAO_DO_TIPO: Record<AccessKind, Omit<Situacao, "kind">> = {
   teste_encerrado: { chave: "teste_encerrado", rotulo: "Teste encerrado", detalhe: "acesso bloqueado", tom: "perigo" },
   carencia: { chave: "atrasado", rotulo: "Atrasado", detalhe: "em carência", tom: "aviso" },
   atrasado_bloqueado: { chave: "atrasado", rotulo: "Atrasado", detalhe: "acesso bloqueado", tom: "perigo" },
+  cancelado_no_periodo: { chave: "cancelado", rotulo: "Cancelado", detalhe: "acesso até o fim do período pago", tom: "aviso" },
   cancelado: { chave: "cancelado", rotulo: "Cancelado", detalhe: "acesso bloqueado", tom: "perigo" },
   desconhecido: { chave: "desconhecido", rotulo: "Estado desconhecido", detalhe: null, tom: "neutro" },
 };

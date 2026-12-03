@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { lerCorpo, sessaoDaRota } from "@/lib/rota";
 import { corpoDaAssinatura, corpoDoCancelamento } from "@/lib/billing-schemas";
 import { createServiceClient } from "@/lib/supabase/service";
-import { PLANS, planFor } from "@/lib/billing";
+import { PLANS, fimDoPeriodoPago, planFor } from "@/lib/billing";
+import { inicioDoDiaSPIso } from "@/lib/fuso";
 import { alinharMarcasDoMes } from "@/lib/consumo-ia";
 import { agoraMs } from "@/lib/periodo";
 import {
@@ -13,6 +14,7 @@ import {
   erroDeCredencialDoAsaas,
   hojeISO,
   openPayment,
+  subscriptionPayments,
   updateSubscription,
 } from "@/lib/asaas";
 
@@ -205,7 +207,13 @@ export async function DELETE(req: NextRequest) {
     );
   }
 
+  // Quem cancela mantém o acesso até o fim do período já pago (decisão do dono,
+  // 02/12/2026): lido do Asaas ANTES de remover, gravado em `grace_until`, e
+  // `accessState` libera até lá. Falhar a leitura não cancela (nunca cortar um mês pago).
+  let acessoAte: string | null = null;
   try {
+    const fim = fimDoPeriodoPago(await subscriptionPayments(subscriptionId));
+    acessoAte = fim ? inicioDoDiaSPIso(fim) : null;
     await deleteSubscription(subscriptionId);
   } catch (e) {
     if (e instanceof AsaasError) {
@@ -220,6 +228,7 @@ export async function DELETE(req: NextRequest) {
     .from("clients")
     .update({
       subscription_status: "canceled",
+      grace_until: acessoAte,
       billing_subscription_id: null,
       billing_updated_at: new Date().toISOString(),
     })

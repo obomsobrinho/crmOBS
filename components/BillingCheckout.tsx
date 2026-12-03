@@ -171,8 +171,9 @@ export default function BillingCheckout({
           </div>
         )}
         <p className="text-apoio text-ink-2">
-          A cobrança para. Suas conversas e configurações continuam salvas, e a
-          conta fica em modo leitura.
+          A cobrança para. Você continua com acesso completo até o fim do
+          período já pago; depois a conta fica em modo leitura. Suas conversas
+          e configurações continuam salvas.
         </p>
         <div className="space-y-1.5">
           <label htmlFor="motivo" className="text-apoio font-medium">

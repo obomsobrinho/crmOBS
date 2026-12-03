@@ -143,7 +143,7 @@ export interface FinanceiroDoCliente {
 
 /** Uma linha de data do cartão "Assinatura" (só as que servem à situação da conta). */
 export interface LinhaDaAssinatura {
-  chave: "teste" | "carencia" | "vitalicio" | "bloqueado";
+  chave: "teste" | "carencia" | "periodo_pago" | "vitalicio" | "bloqueado";
   rotulo: string;
   /** O instante gravado; nulo quando a coluna está vazia. */
   quando: string | null;
@@ -171,6 +171,8 @@ export function linhasDaAssinatura(
     linhas.push({ chave: "carencia", rotulo: "Carência do pagamento até", quando: conta.grace_until, vazio: "Sem data" });
   } else if (kind === "atrasado_bloqueado") {
     linhas.push({ chave: "carencia", rotulo: "A carência terminou em", quando: conta.grace_until, vazio: "Sem data" });
+  } else if (kind === "cancelado_no_periodo") {
+    linhas.push({ chave: "periodo_pago", rotulo: "Cancelada, acesso pago até", quando: conta.grace_until, vazio: "Sem data" });
   }
   if (conta.vitalicio_desde) {
     linhas.push({ chave: "vitalicio", rotulo: "Vitalício desde", quando: conta.vitalicio_desde, vazio: "" });

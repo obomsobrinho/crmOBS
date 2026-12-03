@@ -5,6 +5,9 @@ import {
   cobrancaEstaEmAberto,
   cobrancasEmAtraso,
   decisaoDoEvento,
+  fimDoPeriodoPago,
+  accessState,
+  type BillingRow,
   type ContaNoEvento,
 } from "./billing";
 
@@ -195,5 +198,51 @@ describe("cobrancaEmAberto: qual fatura mandar pagar (B1)", () => {
       false,
       false,
     ]);
+  });
+});
+
+describe("cancelamento: acesso até o fim do período já pago (P4)", () => {
+  const c = (status: string, dueDate: string) => ({ status, dueDate });
+
+  it("fim do período = vencimento da última cobrança paga mais um mês", () => {
+    const lista = [c("PENDING", "2027-02-02"), c("CONFIRMED", "2027-01-02"), c("RECEIVED", "2026-12-02")];
+    expect(fimDoPeriodoPago(lista)).toBe("2027-02-02");
+  });
+
+  it("conta como paga: CONFIRMED, RECEIVED, RECEIVED_IN_CASH, DUNNING_RECEIVED; nada mais", () => {
+    for (const s of ["CONFIRMED", "RECEIVED", "RECEIVED_IN_CASH", "DUNNING_RECEIVED"]) {
+      expect(fimDoPeriodoPago([c(s, "2026-12-02")]), s).toBe("2027-01-02");
+    }
+    for (const s of ["PENDING", "OVERDUE", "REFUNDED", "REFUND_REQUESTED", "CHARGEBACK_REQUESTED"]) {
+      expect(fimDoPeriodoPago([c(s, "2026-12-02")]), s).toBeNull();
+    }
+    expect(fimDoPeriodoPago([])).toBeNull();
+  });
+
+  it("dia 31 vira o último dia do mês seguinte; dezembro vira janeiro do ano seguinte", () => {
+    expect(fimDoPeriodoPago([c("CONFIRMED", "2027-01-31")])).toBe("2027-02-28");
+    expect(fimDoPeriodoPago([c("CONFIRMED", "2028-01-31")])).toBe("2028-02-29");
+    expect(fimDoPeriodoPago([c("CONFIRMED", "2026-12-15")])).toBe("2027-01-15");
+  });
+
+  const linha = (status: string, grace: string | null): BillingRow => ({
+    subscription_status: status,
+    trial_ends_at: null,
+    grace_until: grace,
+    vitalicio_desde: null,
+    bloqueado_em: null,
+    desativada_em: null,
+  });
+
+  it("cancelada com o período pago correndo: acesso pleno, com aviso dos dias que faltam", () => {
+    const a = accessState(linha("canceled", "2026-12-12T03:00:00.000Z"), AGORA);
+    expect(a).toMatchObject({ kind: "cancelado_no_periodo", blocked: false, reason: null });
+    expect(a.warn).toBe("Sua assinatura foi cancelada. O acesso continua por mais 10 dias.");
+  });
+
+  it("cancelada depois do fim do período, ou sem período pago: modo leitura, como antes", () => {
+    for (const grace of ["2026-12-02T03:00:00.000Z", null]) {
+      expect(accessState(linha("canceled", grace), AGORA)).toMatchObject({ kind: "cancelado", blocked: true, reason: "canceled" });
+    }
   });
 });
