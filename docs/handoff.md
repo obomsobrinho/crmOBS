@@ -39,6 +39,14 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 03/12/2026: TERMOS DE USO E POLÍTICA DE PRIVACIDADE NO BRANCH `claude/termos-privacidade`, NADA NO AR
+
+- Páginas públicas `/termos` e `/privacidade`, aceite obrigatório no cadastro (`termos_versao`, `termos_aceitos_em` no `user_metadata`), links no rodapé das telas de entrada. Valores dos campos "a confirmar" aprovados pelo dono em 03/12/2026.
+- **No merge que publica:** pôr em `TERMOS_VERSAO` (`features/legal/versao.ts`) o dia do deploy. É ao mesmo tempo a versão aceita e a "Última atualização" das duas páginas (`comDataDaVersao`).
+- Ainda a confirmar na Política (aparecem na página): o país da VPS da Hostinger (Evolution e n8n, linha "Entrega das mensagens"; o dono lê no hPanel) e a assinatura do contrato de tratamento de dados com a OpenAI (o dono vai assinar). Sem os dois, a página vai ao ar com "(a confirmar)" visível.
+- Em aberto com o dono: onde guardar o aceite (`user_metadata`, que o usuário altera, contra `app_metadata` ou tabela com IP); reaceite quando a versão sobe; aceite de quem já tinha conta e de atendente convidado.
+- O texto de cancelamento (acesso até o fim do período pago, depois modo leitura) depende do branch `claude/cobranca-correcoes`: os dois entram juntos, ou a cobrança antes. Merge com ela: um conflito trivial em `docs/adr/README.md` (manter as linhas das duas).
+
 ### 02/12/2026 (tarde, com o dono): PACOTE FINAL NO AR (`92a0b18`), SEM INTERESSE PUBLICADO, BATERIA N8N VERDE
 - Teste local do dono no editor de Campanhas: o rascunho dava 500 (`prospeccao_partes_forma`: arquivo "o mesmo para todos" gravado sem caminho). Corrigido na tela (`deOndeVem`) e no servidor (`paraBanco`); ADR `2026-12-02-campaign-file-part-never-saved-without-file`. Três rodadas de ajuste aprovadas por ele na tela: variantes em abas sobre a sequência, cards compactos, "+" redondo à direita, menu "Inserir campo", arrastar com linha de destino, nome do arquivo com o nome original como dica, prévia num celular (`CelularDaPrevia.tsx`), todos os passos com a mesma largura, Campanha e Contatos sem sanfona, Confirmar como resumo com o celular ao lado.
 - `fechar-entrega` verde (sem login 1.144 com as 3 falhas de relógio da central de sempre), merge `92a0b18` no main, deploy na Vercel conferido (chunk novo, `/login` 200). Nenhuma migração.

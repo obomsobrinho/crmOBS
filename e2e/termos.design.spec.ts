@@ -22,8 +22,10 @@ for (const { rota, titulo, aba } of PAGINAS) {
       await expect(page).toHaveTitle(aba);
       await expect(page.getByRole("heading", { level: 1, name: titulo })).toBeVisible();
       const doc = page.locator('[data-slot="documento-legal"]');
-      await expect(doc).toContainText("(a confirmar");
       await expect(doc).not.toContainText("RASCUNHO");
+      // A data de atualização vem de TERMOS_VERSAO: a marca nunca sobra na tela.
+      await expect(page.locator('[data-slot="legal-atualizacao"]')).toContainText(/^Última atualização: \d{2} de \p{L}+ de \d{4}$/u);
+      await expect(page.locator("body")).not.toContainText("{{");
       // Nenhuma marca de markdown sobra na tela, e nenhum travessão.
       await expect(doc).not.toContainText("**");
       expect(await doc.innerText()).not.toMatch(/[–—]/);

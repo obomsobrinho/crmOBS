@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { lerDocumento, lerTrechos, partesDoDocumento, textoDe, type Bloco } from "./documento";
+import { dataLongaSP } from "@/lib/fuso";
+import {
+  MARCA_DA_ATUALIZACAO,
+  comDataDaVersao,
+  lerDocumento,
+  lerTrechos,
+  partesDoDocumento,
+  textoDe,
+  type Bloco,
+} from "./documento";
+import { TERMOS_VERSAO } from "./versao";
 import { POLITICA_DE_PRIVACIDADE } from "./politica-de-privacidade";
 import { TERMOS_DE_USO } from "./termos-de-uso";
 
@@ -86,8 +96,45 @@ describe.each([
     expect(partes.corpo).toEqual(blocos.slice(2));
   });
 
-  it("os campos a confirmar seguem visíveis", () => {
-    expect(tudo(blocos)).toContain("(a confirmar");
+  it("a data de atualização vem só da marca, nunca escrita à mão", () => {
+    expect(texto.split(MARCA_DA_ATUALIZACAO)).toHaveLength(2);
+    expect(texto).not.toMatch(/data da publicação/);
+  });
+});
+
+describe("Última atualização = versão aceita no cadastro", () => {
+  it.each([TERMOS_DE_USO, POLITICA_DE_PRIVACIDADE])("a página mostra a data de TERMOS_VERSAO por extenso", (texto) => {
+    const partes = partesDoDocumento(comDataDaVersao(texto));
+    const linha = textoDe(partes.atualizacao ?? []);
+    expect(linha).toBe(`Última atualização: ${dataLongaSP(`${TERMOS_VERSAO}T12:00:00-03:00`)}`);
+    expect(linha).not.toContain(MARCA_DA_ATUALIZACAO);
+  });
+
+  it("o dia não volta um por causa do fuso", () => {
+    expect(comDataDaVersao(`x ${MARCA_DA_ATUALIZACAO}`, "2026-12-03")).toBe("x 03 de dezembro de 2026");
+  });
+});
+
+// Aprovado pelo dono em 03/12/2026: só dois campos seguem a confirmar, os dois na Política.
+describe("campos a confirmar", () => {
+  it("os Termos não têm nenhum", () => {
+    expect(TERMOS_DE_USO).not.toContain("(a confirmar");
+  });
+  it("a Política tem só o país da entrega das mensagens e a assinatura do contrato com o fornecedor de IA", () => {
+    expect(POLITICA_DE_PRIVACIDADE.match(/\(a confirmar/g)).toHaveLength(2);
+    expect(POLITICA_DE_PRIVACIDADE).toContain("| Entrega das mensagens | ligar o Atenda ao WhatsApp e encaminhar as mensagens | (a confirmar) |");
+    expect(POLITICA_DE_PRIVACIDADE).toContain("(a confirmar: assinatura do contrato com o fornecedor de inteligência artificial)");
+  });
+  it("os valores aprovados", () => {
+    expect(TERMOS_DE_USO).toContain("avisará com pelo menos 60 dias de antecedência");
+    expect(TERMOS_DE_USO).toContain("devolverá a parte proporcional de um período pago e não utilizado");
+    expect(TERMOS_DE_USO).toContain("avisa você com 15 dias de antecedência");
+    expect(TERMOS_DE_USO).toContain("em até 48 horas");
+    expect(POLITICA_DE_PRIVACIDADE).toContain("guardados enquanto a conta existir, e apagados junto com ela");
+    expect(POLITICA_DE_PRIVACIDADE).toContain("| Hospedagem | manter o aplicativo do Atenda no ar | Brasil (São Paulo) |");
+    expect(POLITICA_DE_PRIVACIDADE).toContain("não usa esses dados para treinar os seus modelos e os guarda por até 30 dias");
+    // Sem afirmar cláusulas-padrão da ANPD que não foram firmadas.
+    expect(POLITICA_DE_PRIVACIDADE).not.toMatch(/art\. 33, II\b|cláusulas contratuais/);
   });
 });
 

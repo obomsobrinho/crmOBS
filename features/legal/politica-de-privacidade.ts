@@ -7,7 +7,7 @@
 // TERMOS_VERSAO (features/legal/versao.ts) when the change must be accepted again.
 export const POLITICA_DE_PRIVACIDADE = `# Política de Privacidade do Atenda
 
-**Última atualização:** (a confirmar, data da publicação)
+**Última atualização:** {{ATUALIZACAO}}
 
 O Atenda é um sistema de atendimento pelo WhatsApp, com respostas automáticas por inteligência artificial, oferecido por **Franck Antonny Felizardo Faria**, pessoa física, CPF nº 125.075.006-70, endereço Rua dos Eucaliptos, nº 55, Jardim da Ponte, Mutum/MG, CEP 36955-000, com o nome comercial **O Bom Sobrinho (OBS)**. Nesta política, "OBS" quer dizer essa pessoa. Contato: obomsobrinho@gmail.com e WhatsApp (33) 98403-3279.
 
@@ -31,7 +31,7 @@ Se você conversou com uma empresa que usa o Atenda e quer exercer seus direitos
 - **Cobrança:** nome, e-mail de cobrança e CPF ou CNPJ de quem paga. O CPF ou CNPJ passa pelo Atenda só para ser enviado à empresa de pagamentos e **não fica guardado no banco do Atenda**. Guardamos o identificador da assinatura, os avisos de pagamento que a empresa de pagamentos nos envia, como chegam, e o motivo do cancelamento, se você informar um.
 - **Segurança do cadastro:** endereço de IP e e-mail de cada tentativa de cadastro, guardados por cerca de 7 dias, para barrar abuso.
 - **Opiniões que você envia pelo app:** a mensagem, a tela em que você estava e o navegador usado.
-- **Uso da inteligência artificial:** para cada resposta automática, a quantidade de texto processada e o telefone do contato atendido, usados só para controlar o limite do seu plano e investigar falhas, e guardados pelo prazo de (a confirmar). O conteúdo da conversa não entra nesse registro.
+- **Uso da inteligência artificial:** para cada resposta automática, a quantidade de texto processada e o telefone do contato atendido, usados só para controlar o limite do seu plano e investigar falhas, e guardados enquanto a conta existir, e apagados junto com ela. O conteúdo da conversa não entra nesse registro.
 
 **Para quê:** criar e manter a sua conta, prestar o serviço contratado, cobrar, dar suporte, prevenir fraude e cumprir obrigações legais e fiscais.
 
@@ -55,7 +55,7 @@ O Atenda depende de fornecedores para funcionar. Cada um recebe só o necessári
 
 | Categoria | Para quê | Onde |
 |---|---|---|
-| Hospedagem | manter o aplicativo do Atenda no ar | (a confirmar) |
+| Hospedagem | manter o aplicativo do Atenda no ar | Brasil (São Paulo) |
 | Banco de dados e login | guardar os dados, os arquivos e os logins | Brasil (São Paulo) |
 | Inteligência artificial | gerar as respostas automáticas, transcrever áudios, descrever imagens e indexar a base de conhecimento; recebe as mensagens recentes da conversa e trechos da base de conhecimento | Estados Unidos |
 | Pagamentos | cobrar a assinatura | Brasil |
@@ -63,7 +63,7 @@ O Atenda depende de fornecedores para funcionar. Cada um recebe só o necessári
 
 As mensagens chegam às pessoas pelo próprio WhatsApp. O WhatsApp e a empresa de pagamentos tratam os dados também conforme as suas próprias políticas de privacidade, pelas quais a OBS não responde.
 
-Alguns fornecedores ficam fora do Brasil, como o de inteligência artificial (Estados Unidos). Nesses casos, a transferência internacional acontece com base em cláusulas contratuais de proteção de dados firmadas com o fornecedor (art. 33, II, da LGPD) e, para os dados de quem assina o Atenda, também por ser necessária à execução do contrato (art. 33, IX). Os países de destino estão na tabela acima. (a confirmar: o mecanismo efetivamente firmado com cada fornecedor estrangeiro.) O fornecedor de inteligência artificial recebe apenas o necessário para gerar cada resposta e (a confirmar na política vigente do fornecedor) não usa esses dados para treinar os seus modelos.
+Alguns fornecedores ficam fora do Brasil, como o de inteligência artificial (Estados Unidos). Nesses casos, a transferência internacional acontece com base no contrato de tratamento de dados firmado com o fornecedor (a confirmar: assinatura do contrato com o fornecedor de inteligência artificial) e, para os dados de quem assina o Atenda, também por ser necessária à execução do contrato (art. 33, IX, da LGPD). Os países de destino estão na tabela acima. O fornecedor de inteligência artificial recebe apenas o necessário para gerar cada resposta, não usa esses dados para treinar os seus modelos e os guarda por até 30 dias para monitorar abuso.
 
 Os dados podem ser entregues a autoridades quando a lei exigir; o conteúdo das conversas, só com ordem judicial.
 

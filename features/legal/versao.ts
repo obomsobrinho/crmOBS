@@ -3,7 +3,9 @@
 //
 // The signup records it in the invite's `user_metadata` (`termos_versao`, plus
 // `termos_aceitos_em` in ISO), no migration. Bump it when a text change in
-// `termos-de-uso.ts` or `politica-de-privacidade.ts` must be accepted again.
+// `termos-de-uso.ts` or `politica-de-privacidade.ts` must be accepted again. It is also
+// the "Última atualização" both pages show (`comDataDaVersao`, documento.ts): set it to
+// the day the texts go live, in the merge that publishes them.
 export const TERMOS_VERSAO = "2026-12-03";
 
 /** The two public pages. */

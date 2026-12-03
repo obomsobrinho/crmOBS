@@ -4,6 +4,22 @@
 // rows), and inline `**bold**` and `[text](href)`. Anything else stays plain text, so a
 // new construct shows up as raw characters on the page instead of disappearing.
 
+import { dataLongaSP } from "@/lib/fuso";
+import { TERMOS_VERSAO } from "@/features/legal/versao";
+
+/** Where each text says its update date; filled from the accepted version (`comDataDaVersao`). */
+export const MARCA_DA_ATUALIZACAO = "{{ATUALIZACAO}}";
+
+/**
+ * The text with its "Última atualização" taken from TERMOS_VERSAO, in long form
+ * ("03 de dezembro de 2026"): the date on the page and the version a signup accepts
+ * never diverge.
+ */
+export function comDataDaVersao(texto: string, versao: string = TERMOS_VERSAO): string {
+  // Noon in Sao Paulo: a bare "AAAA-MM-DD" is UTC midnight, the day before in SP.
+  return texto.replaceAll(MARCA_DA_ATUALIZACAO, dataLongaSP(`${versao}T12:00:00-03:00`));
+}
+
 export interface Trecho {
   texto: string;
   negrito?: true;

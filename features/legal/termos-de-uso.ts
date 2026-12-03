@@ -7,7 +7,7 @@
 // the change must be accepted again.
 export const TERMOS_DE_USO = `# Termos de Uso do Atenda
 
-**Última atualização:** (a confirmar, data da publicação)
+**Última atualização:** {{ATUALIZACAO}}
 
 Estes termos valem entre **Franck Antonny Felizardo Faria**, pessoa física, inscrito no CPF sob o nº 125.075.006-70, com endereço na Rua dos Eucaliptos, nº 55, Jardim da Ponte, Mutum/MG, CEP 36955-000, que oferece o Atenda com o nome comercial **O Bom Sobrinho (OBS)** ("OBS" ou "nós"), e a empresa ou o profissional que cria uma conta no Atenda ("você" ou "cliente"). Ao criar a conta, você declara que tem poderes para aceitar estes termos em nome da empresa.
 
@@ -76,7 +76,7 @@ Não é permitido usar o Atenda para: enviar spam ou mensagens a quem não autor
 - Você pode cancelar a qualquer momento.
 - Em violação grave destes termos (como spam, golpe ou risco à segurança de outros clientes), a OBS pode suspender a conta na hora e depois encerrá-la.
 - Nas demais violações destes termos, ou por falta de pagamento depois do modo leitura, a OBS pode encerrar a conta, com aviso prévio sempre que possível.
-- Se a OBS decidir encerrar o Atenda, avisará com pelo menos (a confirmar: prazo sugerido de 60 dias) de antecedência e oferecerá uma cópia dos dados. (a confirmar: devolução da parte proporcional de um período pago e não utilizado.)
+- Se a OBS decidir encerrar o Atenda, avisará com pelo menos 60 dias de antecedência, oferecerá uma cópia dos dados e devolverá a parte proporcional de um período pago e não utilizado.
 - Depois do encerramento, os dados seguem a regra de guarda e exclusão da Política de Privacidade.
 
 ## 11. Propriedade intelectual
@@ -112,10 +112,10 @@ Estes termos seguem a lei brasileira. Fica eleito o foro da comarca de Mutum/MG,
 - **1. Papéis.** Para os dados das pessoas atendidas pela sua empresa (contatos, conversas, arquivos, agenda e resumos), você é o controlador e a OBS é a operadora, nos termos da Lei 13.709/2018 (LGPD).
 - **2. Instruções.** Estes termos, as configurações que você faz no Atenda e os pedidos que você envia por escrito (e-mail ou WhatsApp do suporte) são as suas instruções. A OBS trata os dados só para prestar o serviço, conforme essas instruções, e avisa você se entender que alguma instrução contraria a lei.
 - **3. Acesso pela OBS.** Só o responsável pela OBS acessa o conteúdo da sua conta, e só para dar suporte a pedido seu, investigar falha ou incidente de segurança, ou cumprir ordem judicial. Toda alteração ou exportação feita pela OBS na sua conta fica registrada. Quem acessar mantém sigilo.
-- **4. Suboperadores.** Você autoriza a OBS a usar os fornecedores descritos na Política de Privacidade. Antes de incluir um novo fornecedor que receba os dados das pessoas atendidas, a OBS avisa você com (a confirmar: prazo sugerido de 15 dias) de antecedência; se não concordar, você pode cancelar sem multa. A OBS exige dos fornecedores obrigações de proteção de dados compatíveis com as deste anexo.
+- **4. Suboperadores.** Você autoriza a OBS a usar os fornecedores descritos na Política de Privacidade. Antes de incluir um novo fornecedor que receba os dados das pessoas atendidas, a OBS avisa você com 15 dias de antecedência; se não concordar, você pode cancelar sem multa. A OBS exige dos fornecedores obrigações de proteção de dados compatíveis com as deste anexo.
 - **5. Transferência internacional.** Alguns fornecedores ficam fora do Brasil, conforme a Política de Privacidade. A OBS mantém com eles o mecanismo de transferência previsto no art. 33 da LGPD.
 - **6. Segurança.** A OBS mantém medidas técnicas e administrativas para proteger os dados, incluindo isolamento entre empresas no próprio banco de dados, acesso por login e registro das alterações e exportações feitas pela OBS nas contas.
-- **7. Incidentes.** Se a OBS souber de um incidente de segurança que atinja os dados da sua conta, avisa você sem demora e em até (a confirmar: prazo sugerido de 48 horas), com o que se sabe até o momento (o que aconteceu, quais dados, quais pessoas, o que foi feito), para que você possa avaliar e, se for o caso, comunicar a ANPD e as pessoas atingidas.
+- **7. Incidentes.** Se a OBS souber de um incidente de segurança que atinja os dados da sua conta, avisa você sem demora e em até 48 horas, com o que se sabe até o momento (o que aconteceu, quais dados, quais pessoas, o que foi feito), para que você possa avaliar e, se for o caso, comunicar a ANPD e as pessoas atingidas.
 - **8. Pedidos das pessoas atendidas.** Se uma pessoa atendida pela sua empresa pedir à OBS acesso, correção ou exclusão dos dados dela, a OBS encaminha o pedido a você e ajuda a atendê-lo no que estiver ao alcance do sistema.
 - **9. Dados sensíveis e de crianças.** Se você tratar no Atenda dados de saúde, outros dados sensíveis ou dados de crianças e adolescentes, você garante ter a base legal própria para isso (arts. 11 e 14 da LGPD) e informa as pessoas atendidas.
 - **10. Fim do contrato.** Depois do encerramento, a OBS guarda e apaga os dados conforme a Política de Privacidade, e oferece uma cópia antes de apagar. Ficam só os registros que a lei mandar guardar.
