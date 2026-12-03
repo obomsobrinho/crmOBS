@@ -5,6 +5,7 @@ import { agentePodeAgendar, type AgenteDaCampanha } from "@/lib/agente-do-turno"
 import { corpoDaBancada } from "@/lib/agent-schemas";
 import { AgentError } from "@/lib/agent";
 import { processTurn, TurnError } from "@/lib/agent-turn";
+import { turnoSilenciado } from "@/lib/agent-diagnostics";
 import { createServiceClient } from "@/lib/supabase/service";
 import { agendaAtivaDoTenant } from "@/lib/agenda-servidor";
 import { normalizarConfigDaAgenda, problemaDosServicos } from "@/lib/agenda";
@@ -182,8 +183,9 @@ export async function POST(req: NextRequest) {
     //
     // ⚠️ Isto NÃO é mais pré-requisito para ativar (ver `publishBlockers`), mas
     // segue sendo gravado: é o único registro de que alguém falou com o agente
-    // antes de soltá-lo.
-    if (!client.montagem.feito.testar) {
+    // antes de soltá-lo. Turno SILENCIADO (assinatura vencida, teto de IA...) não
+    // conta: o agente não respondeu (B9, 02/12/2026).
+    if (!client.montagem.feito.testar && !turnoSilenciado(result.diagnostics)) {
       const svc = createServiceClient();
       const { error: markErr } = await svc
         .from("clients")

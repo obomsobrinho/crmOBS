@@ -161,7 +161,8 @@ export function extraSeatsPriceBRL(n: number): number {
 
 export const PLAN_ORDER: PlanKey[] = ["essencial", "profissional", "avancado"];
 
-function isPlanKey(v: unknown): v is PlanKey {
+/** A chave de um plano que existe (da URL, do banco), sem chutar: outro valor é `false`. */
+export function isPlanKey(v: unknown): v is PlanKey {
   return v === "essencial" || v === "profissional" || v === "avancado";
 }
 
@@ -286,14 +287,33 @@ export type AccessKind =
   /** Pagamento atrasado dentro da carência: entra, com aviso. */
   | "carencia"
   | "atrasado_bloqueado"
+  /**
+   * Cancelou, mas o período já pago ainda corre (`grace_until` no futuro): acesso
+   * pleno, com aviso, até o fim do período (decisão do dono, 02/12/2026).
+   */
+  | "cancelado_no_periodo"
   | "cancelado"
   /** Estado que o código não conhece: NÃO bloqueia. */
   | "desconhecido";
 
+/**
+ * Para onde vai a conta bloqueada que abre uma tela travada (decisão do dono, 02/12/2026):
+ * uma rota DENTRO da casca do app, com o modal de cobrança que não fecha por cima. Antes
+ * era `/assinatura`, que agora só redireciona para o Perfil.
+ */
+export const ROTA_DA_COBRANCA = "/regularizar";
+
+/**
+ * As telas que a conta bloqueada não abre: as de `requireActiveTenant` (Agente,
+ * Conhecimento, Equipe) e as de `GuardaDaTela ativa` (Painel, Pipeline). O menu põe o
+ * cadeado nelas; mudar uma das três listas é mudar as outras.
+ */
+export const TELAS_TRAVADAS_NO_BLOQUEIO: readonly string[] = ["/painel", "/pipeline", "/agente", "/conhecimento", "/equipe"];
+
 export interface AccessState {
   /** O tipo de acesso; rótulos e filtros mapeiam daqui. */
   kind: AccessKind;
-  /** true = o app é bloqueado no servidor e a pessoa vai para /assinatura. */
+  /** true = modo leitura: as telas travadas mandam para `ROTA_DA_COBRANCA`. */
   blocked: boolean;
   reason: BlockReason | null;
   /** Dias inteiros restantes do teste (só em trialing com data marcada). */
@@ -305,18 +325,6 @@ export interface AccessState {
 }
 
 const DAY_MS = 86_400_000;
-
-const STATUS_LABELS: Record<string, string> = {
-  trialing: "Teste gratuito",
-  active: "Assinatura ativa",
-  past_due: "Pagamento em atraso",
-  canceled: "Assinatura cancelada",
-};
-
-/** Rótulo em pt-BR de um estado de assinatura. */
-export function statusLabel(status: string): string {
-  return STATUS_LABELS[status] ?? "Estado desconhecido";
-}
 
 /** Data de fim do teste a partir de agora, em ISO (para gravar no banco). */
 export function trialEndsAtFrom(now: Date, days: number = TRIAL_DAYS): string {
@@ -446,6 +454,19 @@ export function accessState(row: BillingRow, now: Date = new Date()): AccessStat
   }
 
   if (status === "canceled") {
+    // Quem cancela mantém o acesso até o fim do período já pago ou do teste (`grace_until`,
+    // gravado no cancelamento por `fimDoAcessoAoCancelar`); depois, modo leitura.
+    if (grace !== null && t < grace) {
+      const left = Math.ceil((grace - t) / DAY_MS);
+      return {
+        kind: "cancelado_no_periodo",
+        blocked: false,
+        reason: null,
+        trialDaysLeft: null,
+        warn: `Sua assinatura foi cancelada. O acesso continua por mais ${left} ${plural(left, "dia", "dias")}.`,
+        message: "Assinatura cancelada, acesso liberado até o fim do período já pago ou do teste.",
+      };
+    }
     return {
       kind: "cancelado",
       blocked: true,
@@ -476,7 +497,8 @@ export function accessState(row: BillingRow, now: Date = new Date()): AccessStat
 
 /** O que o webhook grava em `clients` para um evento (sem `billing_updated_at`). */
 export interface AtualizacaoDoEvento {
-  subscription_status: "active" | "past_due";
+  /** `canceled` só no estorno depois de cancelar (`decisaoDoEvento`), que corta o período. */
+  subscription_status: "active" | "past_due" | "canceled";
   grace_until: string | null;
   trial_ends_at?: null;
 }
@@ -509,4 +531,316 @@ export function atualizacaoDoEvento(evento: string, agora: Date): AtualizacaoDoE
       // uma faxina nossa seria um tiro no pé. Fica só o registro.
       return null;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Qual fatura mandar a pessoa pagar
+// ---------------------------------------------------------------------------
+
+/** O que a escolha lê de uma cobrança do Asaas (`status` e `dueDate` AAAA-MM-DD). */
+export interface CobrancaParaEscolher {
+  status: string;
+  dueDate: string;
+}
+
+/** Cobrança ainda por pagar: em atraso (`OVERDUE`) ou a vencer (`PENDING`). */
+export function cobrancaEstaEmAberto(c: { status: string }): boolean {
+  return c.status === "OVERDUE" || c.status === "PENDING";
+}
+
+/**
+ * A fatura em aberto que a pessoa tem que pagar (B1 do relatório de 02/12/2026: a
+ * lista do Asaas vem da mais nova para a mais antiga, e pegar a primeira em aberto
+ * mandou para a fatura de março com janeiro em atraso). Primeiro a `OVERDUE` mais
+ * antiga; sem atraso, a `PENDING` de menor vencimento. `null` = nenhuma em aberto.
+ */
+export function cobrancaEmAberto<T extends CobrancaParaEscolher>(lista: readonly T[]): T | null {
+  const maisAntiga = (status: string) =>
+    lista
+      .filter((c) => c.status === status)
+      .reduce<T | null>((melhor, c) => (melhor === null || c.dueDate < melhor.dueDate ? c : melhor), null);
+  return maisAntiga("OVERDUE") ?? maisAntiga("PENDING");
+}
+
+/** Status de cobrança do Asaas que contam como paga (enum PaymentStatus da doc atual). */
+const STATUS_PAGO = new Set(["CONFIRMED", "RECEIVED", "RECEIVED_IN_CASH", "DUNNING_RECEIVED"]);
+
+/**
+ * Dia (`AAAA-MM-DD`) em que acaba o período já pago de uma assinatura MENSAL (a única
+ * que `createSubscription` cria): o vencimento da última cobrança paga mais um mês
+ * (dia 31 vira o último dia do mês seguinte). `null` = nenhuma cobrança paga, e o
+ * cancelamento bloqueia na hora, como antes.
+ */
+export function fimDoPeriodoPago(lista: readonly CobrancaParaEscolher[]): string | null {
+  const ultima = lista
+    .filter((c) => STATUS_PAGO.has(c.status))
+    .reduce<string | null>((maior, c) => (maior === null || c.dueDate > maior ? c.dueDate : maior), null);
+  if (!ultima) return null;
+  const [a, m, d] = ultima.split("-").map(Number);
+  const ultimoDia = new Date(Date.UTC(a, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(a, m, Math.min(d, ultimoDia))).toISOString().slice(0, 10);
+}
+
+/** Até quando a conta segue com acesso depois de cancelar, e por quê (a tela diz qual). */
+export interface AcessoAoCancelar {
+  /** Instante ISO em que o acesso pleno acaba (vai para `grace_until`). */
+  ate: string;
+  motivo: "periodo_pago" | "teste";
+}
+
+/**
+ * O fim do acesso de quem cancela (decisões do dono, 02 e 03/12/2026): o mais tarde, no
+ * futuro, entre o fim do período já pago (`fimDoPeriodoPagoIso`, de `fimDoPeriodoPago` à
+ * meia-noite de São Paulo), o fim do teste em curso (só `em_teste`) e o período pago de um
+ * cancelamento anterior que ainda corre (só `cancelado_no_periodo`, de quem reativou e
+ * cancelou de novo). É UMA regra para o servidor (o `DELETE` grava em `grace_until`) e para
+ * a tela (o resumo do Perfil mostra a mesma data). `null` = nada a manter: modo leitura na
+ * hora. O fim da carência de `past_due` nunca entra: carência não é período pago.
+ */
+export function fimDoAcessoAoCancelar(c: {
+  kind: AccessKind;
+  trialEndsAt: string | null;
+  graceUntil: string | null;
+  fimDoPeriodoPagoIso: string | null;
+  agora: Date;
+}): AcessoAoCancelar | null {
+  const candidatos: [string | null, AcessoAoCancelar["motivo"]][] = [
+    [c.fimDoPeriodoPagoIso, "periodo_pago"],
+    [c.kind === "cancelado_no_periodo" ? c.graceUntil : null, "periodo_pago"],
+    [c.kind === "em_teste" ? c.trialEndsAt : null, "teste"],
+  ];
+  let melhor: AcessoAoCancelar | null = null;
+  let limite = c.agora.getTime();
+  for (const [iso, motivo] of candidatos) {
+    const t = parse(iso);
+    if (t !== null && t > limite) {
+      melhor = { ate: new Date(t).toISOString(), motivo };
+      limite = t;
+    }
+  }
+  return melhor;
+}
+
+// ---------------------------------------------------------------------------
+// Forma de pagamento, primeiro vencimento e troca de plano (decisões de 02/12/2026)
+// ---------------------------------------------------------------------------
+
+/**
+ * Só Pix ou cartão (decisão do dono, 02/12/2026): a pessoa escolhe na NOSSA tela e a
+ * assinatura nasce com esse `billingType` (enum da doc de `POST /v3/subscriptions`:
+ * `UNDEFINED`, `BOLETO`, `CREDIT_CARD`, `PIX`). Com uma forma fixa a fatura do Asaas não
+ * oferece boleto.
+ */
+export type FormaDePagamento = "PIX" | "CREDIT_CARD";
+
+export const FORMAS_DE_PAGAMENTO: readonly FormaDePagamento[] = ["PIX", "CREDIT_CARD"];
+
+export const ROTULO_DA_FORMA: Readonly<Record<FormaDePagamento, string>> = {
+  PIX: "Pix",
+  CREDIT_CARD: "Cartão de crédito",
+};
+
+/** A forma que o Asaas devolveu, ou `null` (boleto, indefinida, ausente: nada é chutado). */
+export function formaDePagamento(v: unknown): FormaDePagamento | null {
+  return v === "PIX" || v === "CREDIT_CARD" ? v : null;
+}
+
+/**
+ * Dia (`AAAA-MM-DD`, civil de São Paulo) da primeira cobrança de uma assinatura nova: o
+ * mais tarde entre hoje e o fim do que a pessoa já tem. Quem assina durante o teste paga
+ * só no dia em que o teste acaba (decisão do dono, 02/12/2026); quem cancelou e ainda está
+ * no período pago volta a pagar quando esse período acaba. O chamador passa cada data só
+ * quando ela vale para o `kind` da conta (o fim da carência de `past_due` NÃO é período
+ * pago e nunca entra aqui).
+ */
+export function primeiroVencimento(c: {
+  hoje: string;
+  fimDoTeste?: string | null;
+  fimDoPeriodoPago?: string | null;
+}): string {
+  return [c.fimDoTeste, c.fimDoPeriodoPago].reduce<string>(
+    (maior, d) => (d && d > maior ? d : maior),
+    c.hoje
+  );
+}
+
+/**
+ * Troca de plano: o valor novo vale só da próxima cobrança em diante, sem diferença
+ * proporcional (decisão do dono, 02/12/2026). O `PUT /v3/subscriptions/{id}` tem
+ * `updatePendingPayments`, mas a doc diz que ele atualiza TODAS as cobranças pendentes já
+ * geradas, sem distinguir a do período atual. Então só pede a atualização quando toda
+ * cobrança em aberto vence DEPOIS de hoje (é cobrança futura). Com uma em atraso ou
+ * vencendo hoje (a do período em curso), não pede: a cobrança atual fica com o valor
+ * antigo e o valor novo entra nas cobranças que o Asaas gerar daqui para a frente.
+ */
+export function podeAtualizarPendentes(
+  lista: readonly CobrancaParaEscolher[],
+  hoje: string
+): boolean {
+  return lista.filter(cobrancaEstaEmAberto).every((c) => c.dueDate > hoje);
+}
+
+/** Como a cobrança aparece no histórico do Perfil (texto, nunca só cor). */
+export type SituacaoDaCobranca = "paga" | "em_aberto" | "vencida" | "estornada" | "outra";
+
+export function situacaoDaCobranca(status: string): SituacaoDaCobranca {
+  if (STATUS_PAGO.has(status)) return "paga";
+  if (status === "PENDING") return "em_aberto";
+  if (status === "OVERDUE") return "vencida";
+  if (status === "REFUNDED" || status === "REFUND_IN_PROGRESS" || status === "REFUND_REQUESTED") return "estornada";
+  return "outra";
+}
+
+export const ROTULO_DA_SITUACAO: Readonly<Record<SituacaoDaCobranca, string>> = {
+  paga: "Paga",
+  em_aberto: "Em aberto",
+  vencida: "Vencida",
+  estornada: "Estornada",
+  outra: "Outra situação",
+};
+
+/** A conta como o webhook a encontrou (as colunas que a decisão lê). */
+export interface ContaNoEvento {
+  /** `clients.vitalicio_desde` preenchido. */
+  vitalicio: boolean;
+  subscription_status: string;
+  /** `clients.billing_subscription_id` ATUAL (nulo depois de cancelar). */
+  billing_subscription_id: string | null;
+}
+
+/** De qual cobrança o evento fala (`payment.id` e `payment.subscription`). */
+export interface CobrancaDoEvento {
+  id: string | null;
+  subscription: string | null;
+}
+
+/** Uma linha do histórico de `billing_events` da assinatura, da mais antiga para a mais nova. */
+export interface EventoDoHistorico {
+  event: string;
+  /** `payload.payment.id`. */
+  cobranca: string | null;
+  /** Processado (`processed_at`) e sem `billing_events.error`: o evento foi aplicado. */
+  aplicado: boolean;
+}
+
+/**
+ * Uma linha de `billing_events` como o histórico a lê. Uma linha sem `processed_at` foi
+ * gravada e nunca processada (a função caiu no meio): NÃO conta como aplicada, e o reenvio
+ * do Asaas a processa (`eventoAindaPorAplicar`).
+ */
+export function eventoDoHistorico(l: {
+  event: string;
+  cobranca: unknown;
+  error: string | null;
+  processed_at: string | null;
+}): EventoDoHistorico {
+  return {
+    event: l.event,
+    cobranca: typeof l.cobranca === "string" ? l.cobranca : null,
+    aplicado: l.processed_at !== null && l.error === null,
+  };
+}
+
+/**
+ * O reenvio de um evento que já está em `billing_events` (o UNIQUE de `asaas_event_id`
+ * recusou o insert): só é repetido de verdade quando a linha foi processada. Sem
+ * `processed_at`, a primeira entrega gravou e morreu antes de aplicar, e este reenvio aplica
+ * (decisão do dono, 03/12/2026). Com o envio sequencial do Asaas, uma entrega por vez.
+ */
+export function eventoAindaPorAplicar(linha: { processed_at: string | null } | null): boolean {
+  return linha !== null && linha.processed_at === null;
+}
+
+const EVENTOS_QUE_TIRAM_DO_ATRASO: readonly string[] = ["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_DELETED"];
+
+/** Os eventos que `cobrancasEmAtraso` lê: o webhook busca no histórico só estes. */
+export const EVENTOS_DO_ATRASO: readonly string[] = ["PAYMENT_OVERDUE", ...EVENTOS_QUE_TIRAM_DO_ATRASO];
+
+/**
+ * As cobranças da assinatura que estão em atraso e ainda não foram pagas, tiradas do
+ * histórico de `billing_events` (sem chamar o Asaas). Entra quem teve `PAYMENT_OVERDUE`
+ * aplicado; sai quem depois teve `PAYMENT_CONFIRMED`, `PAYMENT_RECEIVED` ou
+ * `PAYMENT_DELETED`, aplicado ou não (o dinheiro entrou, ou a cobrança sumiu, mesmo
+ * que o estado não tenha mudado por causa daquele evento).
+ */
+export function cobrancasEmAtraso(historico: readonly EventoDoHistorico[]): string[] {
+  const abertas: string[] = [];
+  for (const e of historico) {
+    if (!e.cobranca) continue;
+    if (e.event === "PAYMENT_OVERDUE") {
+      if (e.aplicado && !abertas.includes(e.cobranca)) abertas.push(e.cobranca);
+    } else if (EVENTOS_QUE_TIRAM_DO_ATRASO.includes(e.event)) {
+      const i = abertas.indexOf(e.cobranca);
+      if (i >= 0) abertas.splice(i, 1);
+    }
+  }
+  return abertas;
+}
+
+/** O que o webhook faz com um evento: a escrita (ou nada) e o motivo gravado em `billing_events.error`. */
+export interface DecisaoDoEvento {
+  update: AtualizacaoDoEvento | null;
+  /** Por que o evento foi ignorado. `null` = aplicado, ou nada a aplicar. */
+  motivo: string | null;
+}
+
+/**
+ * Decide se um evento do Asaas muda a conta (B4 do relatório de 02/12/2026: um
+ * `PAYMENT_RECEIVED` de dezembro, que o cartão manda uns 32 dias depois, reativou uma
+ * conta CANCELADA). O efeito do evento continua em `atualizacaoDoEvento`; aqui ficam
+ * as travas de QUAL cobrança o evento fala, sem chamar o Asaas:
+ *
+ * 1. Vitalício nunca é reescrito (`ignorado: cliente vitalicio`, como antes).
+ * 2. O evento só vale para a assinatura ATUAL da conta: conta sem assinatura
+ *    (cancelada) ou evento de outra assinatura fica registrado e não muda nada.
+ * 3. Conta em atraso só sai do atraso pelo pagamento da cobrança em atraso
+ *    (`emAtraso`, de `cobrancasEmAtraso`), e só quando não sobra outra em atraso.
+ *    Sem histórico de atraso (lista vazia, por exemplo atraso por estorno), vale o
+ *    comportamento de antes: o pagamento libera.
+ */
+export function decisaoDoEvento(
+  evento: string,
+  agora: Date,
+  conta: ContaNoEvento,
+  cobranca: CobrancaDoEvento,
+  emAtraso: readonly string[],
+): DecisaoDoEvento {
+  if (conta.vitalicio) return { update: null, motivo: "ignorado: cliente vitalicio" };
+  const update = atualizacaoDoEvento(evento, agora);
+  if (!update) return { update: null, motivo: null };
+
+  // Estorno depois de cancelar (decisão do dono, 03/12/2026): o dinheiro voltou, então não
+  // sobra período pago, e o acesso acaba na hora (fica `canceled`, sem `grace_until`). Vale
+  // para a cobrança de uma assinatura que não é a atual (a cancelada); cobrança avulsa
+  // (`subscription` nulo) não mexe na conta, em nenhum sentido.
+  if (
+    evento === "PAYMENT_REFUNDED" &&
+    conta.subscription_status === "canceled" &&
+    cobranca.subscription !== null &&
+    cobranca.subscription !== conta.billing_subscription_id
+  ) {
+    return { update: { subscription_status: "canceled", grace_until: null }, motivo: null };
+  }
+
+  if (!conta.billing_subscription_id) {
+    return { update: null, motivo: `ignorado: conta sem assinatura (evento da assinatura ${cobranca.subscription ?? "nenhuma"})` };
+  }
+  if (cobranca.subscription !== conta.billing_subscription_id) {
+    return {
+      update: null,
+      motivo: `ignorado: evento de outra assinatura (${cobranca.subscription ?? "nenhuma"}, a atual e ${conta.billing_subscription_id})`,
+    };
+  }
+
+  if (update.subscription_status === "active" && conta.subscription_status === "past_due" && emAtraso.length > 0) {
+    if (!cobranca.id || !emAtraso.includes(cobranca.id)) {
+      return { update: null, motivo: `ignorado: a cobranca em atraso e outra (${emAtraso.join(", ")})` };
+    }
+    const resto = emAtraso.filter((id) => id !== cobranca.id);
+    if (resto.length > 0) {
+      return { update: null, motivo: `ignorado: ainda ha cobranca em atraso (${resto.join(", ")})` };
+    }
+  }
+
+  return { update, motivo: null };
 }

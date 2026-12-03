@@ -28,12 +28,26 @@ test("equipe: remover mora no menu da linha e abre a confirmação", async ({ pa
   await expect(page.getByRole("heading", { name: "Remover do time?" })).toBeVisible();
 });
 
-test("assinatura: o botão de pagar fica preso embaixo da tela", async ({ page }) => {
-  await page.goto("/design/assinatura");
-  await page.waitForLoadState("networkidle");
-  const botao = page.getByRole("button", { name: /Ir para o pagamento|Trocar para este plano/ });
-  await expect(botao).toBeInViewport();
-  const caixa = await botao.boundingBox();
-  expect(caixa!.y + caixa!.height).toBeLessThanOrEqual(812);
-  expect(caixa!.y + caixa!.height).toBeGreaterThan(812 - 80);
+test("perfil: a aba de cobrança vira \"Plano\" e o modal de cobrança cabe na tela", async ({ page }) => {
+  await page.goto("/design/perfil?aba=plano&estado=atraso");
+  await expect(page.getByRole("tab", { name: "Plano", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pagar R$ 347,00 agora" })).toBeVisible();
+  await page.goto("/design/regularizar?estado=atraso");
+  const modal = page.locator('[data-slot="modal-cobranca"]');
+  await expect(modal.getByRole("button", { name: "Pagar R$ 347,00 agora" })).toBeInViewport();
+  const caixa = await modal.boundingBox();
+  expect(caixa!.width).toBeLessThanOrEqual(375);
+});
+
+test("cobrança: a tabela de preços empilha, com o \"Mais vendido\" primeiro, sem vazar para o lado", async ({ page }) => {
+  await page.goto("/design/regularizar?estado=encerrado");
+  const cartoes = page.locator('[data-slot="cartao-plano"]');
+  await expect(cartoes).toHaveCount(3);
+  const caixa = (k: string) => page.locator(`[data-plano="${k}"]`).boundingBox();
+  const [pro, ess, ava] = [await caixa("profissional"), await caixa("essencial"), await caixa("avancado")];
+  expect(ess!.y).toBeGreaterThan(pro!.y + pro!.height - 1);
+  expect(ava!.y).toBeGreaterThan(ess!.y + ess!.height - 1);
+  await expect(page.locator('[data-plano="profissional"]').getByRole("button", { name: "Escolher o Profissional" })).toBeVisible();
+  expect(pro!.x + pro!.width).toBeLessThanOrEqual(375);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });

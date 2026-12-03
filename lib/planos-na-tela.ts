@@ -1,0 +1,99 @@
+import { PLANS, type PlanKey } from "./billing";
+import { conversasDoTeto, LIMITE_POR_PLANO } from "./custo-ia";
+import { numeroBR, plural } from "./format";
+
+// O QUE CADA PLANO MOSTRA NA TELA (decisão do dono, 02/12/2026): só o que o sistema
+// aplica. Atendentes (o limite do convite, `seatState`), 1 número de WhatsApp (a
+// arquitetura só tem um) e a IA do mês pelo teto real (`LIMITE_POR_PLANO`, devolvido em
+// conversas por `conversasDoTeto`). Conversas por mês, funis e relatório por atendente de
+// `PLANS` NÃO aparecem: nada os aplica. A exceção são os dois recursos do site em
+// `RECURSOS_A_MAIS`. Puro, para o Perfil, o modal de cobrança e os testes lerem a mesma frase.
+
+export interface ResumoDoPlano {
+  key: PlanKey;
+  nome: string;
+  preco: number;
+  atendentes: number;
+  numeros: number;
+  conversasDeIa: number;
+}
+
+export function resumoDoPlano(k: PlanKey): ResumoDoPlano {
+  const p = PLANS[k];
+  const conversas = conversasDoTeto(LIMITE_POR_PLANO[k]);
+  return {
+    key: k,
+    nome: p.name,
+    preco: p.priceBRL,
+    atendentes: p.seats,
+    numeros: p.numbers,
+    conversasDeIa: conversas,
+  };
+}
+
+/** O selo de cada plano na tabela de preços (decisão do dono, 03/12/2026, texto exato). */
+export const SELO_DO_PLANO: Record<PlanKey, string> = {
+  essencial: "Para começar",
+  profissional: "Mais vendido",
+  avancado: "Mais completo",
+};
+
+/** O plano em destaque na tabela (o "Mais vendido"), maior e com o botão premium. */
+export const PLANO_EM_DESTAQUE: PlanKey = "profissional";
+
+/**
+ * O que todo plano tem, na tabela de preços: só o que pesa na escolha (dono, 03/12/2026:
+ * a lista inteira do site "enchia linguiça"; no máximo 7 linhas por cartão, funil e painel
+ * numa linha só). Textos do site (`obm2.0`, `src/content/atenda.ts`, `plans.included`).
+ */
+export const INCLUSO_EM_TODOS = [
+  "IA que responde só com o que você ensinou",
+  "Pedido de ajuda com aviso no seu WhatsApp",
+  "Funil e painel do atendimento",
+] as const;
+
+/**
+ * OS RECURSOS QUE SÓ ALGUNS PLANOS TÊM, com o texto do site. ÚNICO lugar para mudar quem
+ * tem o quê na tabela. Confirmado pelo dono (03/12/2026): transferir no Profissional e no
+ * Avançado, suporte prioritário só no Avançado por enquanto. Nada no código trava nenhum
+ * dos dois por plano (a transferência existe em todo plano; suporte é compromisso, não software).
+ */
+export const RECURSOS_A_MAIS: readonly { texto: string; planos: readonly PlanKey[] }[] = [
+  { texto: "Transferir conversas entre atendentes", planos: ["profissional", "avancado"] },
+  { texto: "Suporte prioritário", planos: ["avancado"] },
+];
+
+export interface LinhaDoPlano {
+  texto: string;
+  /** O plano tem (check verde) ou não tem (X, linha apagada). */
+  tem: boolean;
+}
+
+/**
+ * As linhas de um cartão da tabela de preços (decisão do dono, 03/12/2026): as MESMAS
+ * linhas, na mesma ordem, nos três planos, sete no máximo. Primeiro o que cresce, com o número de cada
+ * plano (clientes atendidos por mês, do teto real de IA, e atendentes), depois os recursos
+ * a mais (`tem` falso no plano que não os tem), depois o que vem em todos. Textos do site;
+ * números do código.
+ */
+export function linhasDoPlano(k: PlanKey): LinhaDoPlano[] {
+  const p = resumoDoPlano(k);
+  return [
+    { texto: `Até ${numeroBR(p.conversasDeIa)} clientes atendidos por mês`, tem: true },
+    { texto: `${p.atendentes} ${plural(p.atendentes, "atendente", "atendentes")} além do dono`, tem: true },
+    ...RECURSOS_A_MAIS.map((r) => ({ texto: r.texto, tem: r.planos.includes(k) })),
+    ...INCLUSO_EM_TODOS.map((texto) => ({ texto, tem: true })),
+  ];
+}
+
+/** O que a confirmação da troca de plano diz que muda, e quando. */
+export function oQueMudaNaTroca(de: PlanKey | null, para: PlanKey): string[] {
+  const novo = resumoDoPlano(para);
+  const sobe = de === null || PLANS[para].priceBRL > PLANS[de].priceBRL;
+  return [
+    sobe
+      ? `Agora: até ${novo.atendentes} ${plural(novo.atendentes, "atendente", "atendentes")} além de você e IA para cerca de ${numeroBR(novo.conversasDeIa)} conversas por mês.`
+      : `Agora: o limite passa a ${novo.atendentes} ${plural(novo.atendentes, "atendente", "atendentes")} além de você e IA para cerca de ${numeroBR(novo.conversasDeIa)} conversas por mês. Ninguém da equipe é removido.`,
+    `Na próxima cobrança: R$ ${novo.preco} por mês, sem diferença proporcional. A cobrança deste mês não muda.`,
+  ];
+}

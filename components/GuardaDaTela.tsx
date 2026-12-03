@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useSessao } from "@/lib/sessao";
+import { ROTA_DA_COBRANCA } from "@/lib/billing";
 
 /** Para onde vai quem não pode ver a tela, na ordem em que se confere. */
 export function destinoDaGuarda(
@@ -10,7 +11,7 @@ export function destinoDaGuarda(
   exige: { ativa?: boolean; dono?: boolean }
 ): string | null {
   if (s.contaDesativada) return "/conta-desativada";
-  if (exige.ativa && s.access.blocked) return "/assinatura";
+  if (exige.ativa && s.access.blocked) return ROTA_DA_COBRANCA;
   if (exige.dono && s.papel !== "dono") return "/inbox";
   return null;
 }

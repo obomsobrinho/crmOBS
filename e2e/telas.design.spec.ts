@@ -314,54 +314,6 @@ test.describe("Bancada de teste (/design/playground)", () => {
   });
 });
 
-test.describe("Assinatura (/design/assinatura)", () => {
-  test("conta bloqueada explica o estado sem prometer botão que não existe", async ({
-    page,
-  }) => {
-    await page.goto("/design/assinatura");
-    // O mock é o pior caso, que é o que o gate do servidor produz.
-    await expect(
-      page.getByRole("heading", { name: "Acesso pausado" })
-    ).toBeVisible();
-    await expect(page.getByText(/teste gratuito terminou/)).toBeVisible();
-    await expect(
-      page.getByText(/atendimento automático e o envio de mensagens estão parados/)
-    ).toBeVisible();
-    // O que o dono precisa conferir: estado, plano, atendentes e a conta.
-    await expect(page.getByText("Plano", { exact: true })).toBeVisible();
-    await expect(page.getByText("nenhum plano escolhido")).toBeVisible();
-    await expect(page.getByText("Atendentes", { exact: true })).toBeVisible();
-    // O dono não conta como atendente: 3 membros no mock viram 2 atendentes.
-    await expect(page.getByText("2 além do dono")).toBeVisible();
-    await expect(page.getByText("Teste termina em")).toBeVisible();
-    // Sempre dá para sair (a tela é um beco sem saída se não tiver isso).
-    await expect(page.getByRole("button", { name: "Sair" })).toBeVisible();
-  });
-
-  test("é caixa e não vitrine: preço, documento e pagamento, sem propaganda", async ({
-    page,
-  }) => {
-    await page.goto("/design/assinatura");
-    // Três linhas secas de plano, com preço e quantos atendentes.
-    for (const p of ["Essencial", "Profissional", "Avançado"]) {
-      await expect(page.getByText(p, { exact: true })).toBeVisible();
-    }
-    await expect(page.getByText("R$ 197")).toBeVisible();
-    await expect(page.getByText("R$ 597")).toBeVisible();
-    // Documento é exigência do gateway para Pix e boleto, e a tela diz isso.
-    await expect(page.getByLabel("CPF ou CNPJ de quem paga")).toBeVisible();
-    await expect(page.getByText(/Exigido para emitir Pix e boleto/)).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Ir para o pagamento" })
-    ).toBeVisible();
-    // Sem vitrine: nada de chamariz de marketing dentro do sistema.
-    const texto = (await page.locator("body").innerText()).toLowerCase();
-    expect(texto).not.toContain("mais popular");
-    expect(texto).not.toContain("recomendado");
-    expect(texto).not.toContain("melhor custo");
-  });
-});
-
 // Desenho do atendimento aplicado em 18/09/2026 (pasta "Formulário enviado,
 // aguardando respostas"), dentro da estrutura de cartões que já existia: o dono
 // pediu para manter cartão de conversas, cartão de chat e cartão de detalhes.

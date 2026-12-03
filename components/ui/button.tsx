@@ -53,6 +53,13 @@ const buttonVariants = cva(
         warn: "bg-[var(--warn-fill)] text-[var(--warn-on)] hover:brightness-110",
         /** Ação destrutiva com fundo cheio. */
         danger: "bg-destructive text-[var(--danger-on)] hover:brightness-[1.08]",
+        /**
+         * O botão premium do site (03/12/2026, "está virando algo nosso"): pílula
+         * branca, tinta escura, anel em gradiente que corre. A aparência inteira
+         * mora em `.botao-premium` (app/globals.css), fora da string, como o
+         * `stat-tinto`. Hoje só no plano em destaque da tabela de preços.
+         */
+        premium: "botao-premium",
         /** Ação secundária com moldura. */
         outline: "border border-line text-ink hover:bg-[var(--active-bg)]",
         /**

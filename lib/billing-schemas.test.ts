@@ -21,3 +21,14 @@ describe("corpos da assinatura, com as frases de antes", () => {
     expect(corpoDoCancelamento.parse({ motivo: "x".repeat(600) }).motivo).toHaveLength(500);
   });
 });
+
+describe("corpos da cobrança do Perfil", () => {
+  it("conta de cobrança: tudo opcional, só exige JSON", async () => {
+    const { corpoDaContaDeCobranca, consultaDosPagamentos } = await import("./billing-schemas");
+    expect(corpoDaContaDeCobranca.parse({ forma: "PIX" })).toEqual({ forma: "PIX" });
+    expect(corpoDaContaDeCobranca.safeParse(null).success).toBe(false);
+    expect(consultaDosPagamentos.parse({})).toEqual({ pagina: 0 });
+    expect(consultaDosPagamentos.parse({ pagina: "2" })).toEqual({ pagina: 2 });
+    expect(consultaDosPagamentos.safeParse({ pagina: "-1" }).success).toBe(false);
+  });
+});

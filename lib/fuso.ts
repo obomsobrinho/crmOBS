@@ -65,6 +65,17 @@ export function diaMes(dia: string): string {
   return `${d}/${m}`;
 }
 
+/** "2026-11-25" vira "25/11/2026" (o vencimento do Asaas já é um dia civil). */
+export function diaBR(dia: string): string {
+  const [a, m, d] = dia.split("-");
+  return `${d}/${m}/${a}`;
+}
+
+/** "2026-11-25" vira "25 de novembro de 2026", lido ao meio-dia para nenhum fuso mudar o dia. */
+export function dataLongaDoDia(dia: string): string {
+  return dataLongaSP(`${dia}T15:00:00.000Z`);
+}
+
 /** "20 de julho de 2026" (dia com 2 dígitos, mês por extenso, ano). */
 export function dataLongaSP(iso: string): string {
   return new Date(iso).toLocaleDateString("pt-BR", {

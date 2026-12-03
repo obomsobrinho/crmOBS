@@ -32,8 +32,8 @@ export default function BillingBanner({
             </p>
           </div>
           <Button asChild>
-            <Link href="/assinatura">
-              {isOwner ? "Regularizar" : "Ver assinatura"}
+            <Link href={isOwner ? "/perfil?aba=plano" : "/perfil?aba=empresa"}>
+              {isOwner ? "Regularizar" : "Ver plano"}
             </Link>
           </Button>
         </div>
@@ -49,10 +49,10 @@ export default function BillingBanner({
           {access.warn}
         </p>
         <Link
-          href="/assinatura"
+          href="/perfil?aba=plano"
           className="shrink-0 text-legenda font-medium text-warn-ink underline transition-opacity hover:opacity-80"
         >
-          Ver assinatura
+          Ver plano e pagamento
         </Link>
       </Aviso>
     );

@@ -40,7 +40,7 @@ test.describe("Guardas do assistente de montagem", () => {
 
 // ⚠️ AS TRÊS GUARDAS SEM TESTE, e o que falta em cada uma:
 //
-// 1. CONTA BLOQUEADA vai para `/assinatura` (`requireActiveTenant`).
+// 1. CONTA BLOQUEADA vai para `/regularizar` (`requireActiveTenant`).
 //    Falta: sessão de uma conta com assinatura vencida. O tenant de teste nunca
 //    fica bloqueado, de propósito, porque é onde todo o resto da suíte roda
 //    (a chave `BETA_ABERTO` saiu em 15/10/2026; quem deve ficar livre é marcado

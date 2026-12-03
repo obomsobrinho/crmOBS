@@ -121,3 +121,15 @@ export interface TurnDiagnostics {
     falhou?: "conflito" | "erro";
   };
 }
+
+/**
+ * O turno foi SILENCIADO (o mesmo que `agent_turns.silenced` preenchido): um gate
+ * parou o turno antes do modelo (assinatura, conta desativada, teto de IA, chave
+ * desligada, número de avisos, teto por hora, robô já atendido), o que `silentTurn`
+ * marca com `personaOrigem: "nenhuma"`, ou depois dele (robô em silêncio, frase
+ * fixa em campanha). Usado pela bancada para não marcar "testou" num turno em que o
+ * agente não respondeu (B9 do relatório de cobrança de 02/12/2026).
+ */
+export function turnoSilenciado(d: Pick<TurnDiagnostics, "personaOrigem" | "robo" | "fraseFixaEmCampanha">): boolean {
+  return d.personaOrigem === "nenhuma" || d.robo === "silencio" || d.fraseFixaEmCampanha === true;
+}

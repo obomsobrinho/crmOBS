@@ -170,6 +170,7 @@ const ISENTAS = new Map([
   ["app/api/admin/empresas/[id]/cobrancas/route.ts", "GET só com o id da rota (rotaDoAdmin confere o uuid)"],
   ["app/api/admin/empresas/[id]/exportar/route.ts", "GET só com o id da rota (rotaDoAdmin confere o uuid)"],
   ["app/api/admin/empresas/[id]/whatsapp/route.ts", "GET só com o id da rota (rotaDoAdmin confere o uuid)"],
+  ["app/api/billing/fatura/route.ts", "GET sem entrada; a assinatura vem do banco (sessaoDaRota, só o dono)"],
   ["app/api/clients/[id]/disconnect-whatsapp/route.ts", "POST sem corpo; o id da rota é conferido por sessaoDaRota"],
   ["app/api/clients/[id]/notify-target/teste/route.ts", "POST sem corpo; o destino vem do banco"],
   ["app/api/clients/[id]/whatsapp-status/route.ts", "GET sem entrada; o id da rota é conferido por sessaoDaRota"],

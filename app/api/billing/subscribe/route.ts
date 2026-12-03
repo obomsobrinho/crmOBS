@@ -2,7 +2,15 @@ import { NextResponse, type NextRequest } from "next/server";
 import { lerCorpo, sessaoDaRota } from "@/lib/rota";
 import { corpoDaAssinatura, corpoDoCancelamento } from "@/lib/billing-schemas";
 import { createServiceClient } from "@/lib/supabase/service";
-import { PLANS, planFor } from "@/lib/billing";
+import { acessoAoCancelar, digitosDoDocumento, documentoCompleto } from "@/lib/billing-respostas";
+import {
+  PLANS,
+  formaDePagamento,
+  planFor,
+  podeAtualizarPendentes,
+  primeiroVencimento,
+} from "@/lib/billing";
+import { diaIsoSP } from "@/lib/fuso";
 import { alinharMarcasDoMes } from "@/lib/consumo-ia";
 import { agoraMs } from "@/lib/periodo";
 import {
@@ -10,8 +18,10 @@ import {
   createCustomer,
   createSubscription,
   deleteSubscription,
+  erroDeCredencialDoAsaas,
   hojeISO,
   openPayment,
+  subscriptionPayments,
   updateSubscription,
 } from "@/lib/asaas";
 
@@ -22,10 +32,10 @@ import {
 // tenant certo. Se a pessoa pagasse fora, sobraria casar por e-mail digitado no
 // checkout, que é um texto que ela controla, e daria conta liberada errada.
 //
-// Devolve `invoiceUrl`, a página do Asaas onde ela escolhe Pix, boleto ou cartão.
+// Devolve `invoiceUrl`, a página do Asaas onde ela paga com a forma escolhida aqui (Pix
+// ou cartão), e `pagarAgora`: falso quando a primeira cobrança vence mais adiante (quem
+// assina no teste paga no dia em que o teste acaba), e a tela não manda ninguém pagar antes.
 // Write via service_role: `clients` não dá UPDATE a `authenticated`.
-
-const CPF_CNPJ_RE = /^\d{11}$|^\d{14}$/;
 
 export async function POST(req: NextRequest) {
   const r = await sessaoDaRota({ dono: "só o dono pode contratar ou trocar o plano", revalidar: true });
@@ -58,11 +68,16 @@ export async function POST(req: NextRequest) {
 
   try {
     // Já assina: é troca de plano, então muda o valor da assinatura existente
-    // em vez de criar outra (duas assinaturas ativas cobrariam duas vezes).
+    // em vez de criar outra (duas assinaturas ativas cobrariam duas vezes). O valor
+    // novo vale da próxima cobrança em diante, sem proporcional; as pendentes já
+    // geradas só acompanham quando são todas futuras (`podeAtualizarPendentes`).
+    // O plano (atendentes, teto de IA) muda aqui, na hora.
     if (subscriptionId) {
+      const pendentes = await subscriptionPayments(subscriptionId);
       await updateSubscription(subscriptionId, {
         value: plano.priceBRL,
         description: `Plano ${plano.name}`,
+        updatePendingPayments: podeAtualizarPendentes(pendentes, hojeISO()),
       });
       const { error: upErr, data: linhas } = await svc
         .from("clients")
@@ -79,38 +94,38 @@ export async function POST(req: NextRequest) {
         );
       }
       await alinharMarcasDoMes(svc, mine.id, agoraMs());
-      const pagamento = await openPayment(subscriptionId);
-      return NextResponse.json({
-        ok: true,
-        trocaDePlano: true,
-        plan: plano.key,
-        invoiceUrl: pagamento?.invoiceUrl ?? null,
-      });
+      return NextResponse.json({ ok: true, trocaDePlano: true, plan: plano.key });
     }
 
-    // Primeira assinatura: precisa do documento, que é exigência do Asaas para
-    // emitir Pix e boleto. Não é escolha nossa. O documento vai para o gateway
-    // e NÃO é gravado no nosso banco.
-    const cpfCnpj = (body.cpfCnpj ?? "").replace(/\D/g, "");
-    if (!CPF_CNPJ_RE.test(cpfCnpj)) {
-      return NextResponse.json(
-        { error: "informe um CPF (11 dígitos) ou CNPJ (14 dígitos)" },
-        { status: 400 }
-      );
-    }
-    const nome = (body.name ?? mine.name).trim().slice(0, 120);
-    const email = (body.email ?? "").trim().toLowerCase();
-    if (!email) {
-      return NextResponse.json(
-        { error: "informe o e-mail de cobrança" },
-        { status: 400 }
-      );
+    // Assinatura nova: Pix ou cartão, escolhido na nossa tela (sem boleto).
+    const forma = formaDePagamento(body.forma);
+    if (!forma) {
+      return NextResponse.json({ error: "escolha Pix ou cartão" }, { status: 400 });
     }
 
     // Reaproveita o cliente do Asaas se já existir (caso de quem cancelou e
-    // voltou): criar de novo duplicaria a pessoa na conta do gateway.
+    // voltou): criar de novo duplicaria a pessoa na conta do gateway, e o
+    // documento e o e-mail já estão com ele.
     let cliente = customerId;
     if (!cliente) {
+      // Primeira assinatura: precisa do documento, que é exigência do Asaas para
+      // emitir a cobrança. Não é escolha nossa. O documento vai para o gateway
+      // e NÃO é gravado no nosso banco.
+      const cpfCnpj = digitosDoDocumento(body.cpfCnpj);
+      if (!documentoCompleto(cpfCnpj)) {
+        return NextResponse.json(
+          { error: "informe um CPF (11 dígitos) ou CNPJ (14 dígitos)" },
+          { status: 400 }
+        );
+      }
+      const nome = (body.name ?? mine.name).trim().slice(0, 120);
+      const email = (body.email ?? "").trim().toLowerCase();
+      if (!email) {
+        return NextResponse.json(
+          { error: "informe o e-mail de cobrança" },
+          { status: 400 }
+        );
+      }
       const criado = await createCustomer({
         name: nome,
         cpfCnpj,
@@ -120,12 +135,24 @@ export async function POST(req: NextRequest) {
       cliente = criado.id;
     }
 
+    // Primeira cobrança: hoje, ou no dia em que acaba o que a pessoa já tem (o teste
+    // em curso, ou o período pago de quem cancelou). Só o `kind` decide qual data vale.
+    const hoje = hojeISO();
+    const { kind } = mine.access;
+    const vencimento = primeiroVencimento({
+      hoje,
+      fimDoTeste: kind === "em_teste" && mine.trialEndsAt ? diaIsoSP(new Date(mine.trialEndsAt)) : null,
+      fimDoPeriodoPago:
+        kind === "cancelado_no_periodo" && mine.graceUntil ? diaIsoSP(new Date(mine.graceUntil)) : null,
+    });
+
     const assinatura = await createSubscription({
       customer: cliente,
       value: plano.priceBRL,
-      nextDueDate: hojeISO(),
+      nextDueDate: vencimento,
       description: `Plano ${plano.name}`,
       externalReference: mine.id,
+      billingType: forma,
     });
 
     // O estado da conta NÃO vira 'active' aqui: quem confirma pagamento é o
@@ -154,17 +181,35 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    await alinharMarcasDoMes(svc, mine.id, agoraMs());
-    const pagamento = await openPayment(assinatura.id);
+    // A fatura só interessa quando a primeira cobrança vence hoje: a tela só manda pagar
+    // com `pagarAgora` (quem assina no teste paga mais adiante e não precisa da listagem).
+    const pagarAgora = vencimento <= hoje;
+    const [, pagamento] = await Promise.all([
+      alinharMarcasDoMes(svc, mine.id, agoraMs()),
+      // A assinatura já existe e está salva: falhar ao listar a fatura não pode virar erro (a
+      // pessoa clicaria de novo e cairia na troca de plano). Sem a fatura, a tela só confirma
+      // e o Perfil mostra o botão de pagar.
+      pagarAgora
+        ? openPayment(assinatura.id).catch((e: unknown) => {
+            console.error("assinatura criada, mas falhou ao listar a fatura:", assinatura.id, e instanceof Error ? e.message : e);
+            return null;
+          })
+        : null,
+    ]);
     return NextResponse.json({
       ok: true,
       plan: plano.key,
       subscriptionId: assinatura.id,
       invoiceUrl: pagamento?.invoiceUrl ?? null,
+      vencimento,
+      pagarAgora,
     });
   } catch (e) {
     if (e instanceof AsaasError) {
-      // 4xx do gateway costuma ser dado inválido (documento, e-mail): vale
+      // 401 e 403 são a nossa credencial: frase nossa, detalhe no log.
+      const credencial = erroDeCredencialDoAsaas(e, "POST /api/billing/subscribe");
+      if (credencial) return NextResponse.json({ error: credencial.error }, { status: credencial.status });
+      // Outro 4xx do gateway costuma ser dado inválido (documento, e-mail): vale
       // mostrar. 5xx é problema do lado deles.
       const status = e.status >= 400 && e.status < 500 ? 400 : 502;
       return NextResponse.json({ error: e.message }, { status });
@@ -201,11 +246,24 @@ export async function DELETE(req: NextRequest) {
     );
   }
 
+  // Quem cancela mantém o acesso até o fim do período já pago, ou do teste em curso
+  // (decisões do dono, 02 e 03/12/2026): `acessoAoCancelar`, a MESMA conta que o resumo do
+  // Perfil mostra antes do clique, lida do Asaas ANTES de remover e gravada em
+  // `grace_until`; `accessState` libera até lá. Falhar a leitura não cancela (nunca cortar
+  // um mês pago).
+  let acessoAte: string | null = null;
   try {
+    const acesso = acessoAoCancelar(
+      await subscriptionPayments(subscriptionId),
+      { kind: mine.access.kind, trialEndsAt: mine.trialEndsAt, graceUntil: mine.graceUntil },
+      new Date(),
+    );
+    acessoAte = acesso?.ate ?? null;
     await deleteSubscription(subscriptionId);
   } catch (e) {
     if (e instanceof AsaasError) {
-      return NextResponse.json({ error: e.message }, { status: 502 });
+      const credencial = erroDeCredencialDoAsaas(e, "DELETE /api/billing/subscribe");
+      return NextResponse.json({ error: credencial?.error ?? e.message }, { status: 502 });
     }
     console.error("erro inesperado ao cancelar:", e);
     return NextResponse.json({ error: "erro inesperado ao cancelar" }, { status: 500 });
@@ -215,6 +273,7 @@ export async function DELETE(req: NextRequest) {
     .from("clients")
     .update({
       subscription_status: "canceled",
+      grace_until: acessoAte,
       billing_subscription_id: null,
       billing_updated_at: new Date().toISOString(),
     })

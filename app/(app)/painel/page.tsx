@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 //
 // Área migrada no passo 3b de docs/plano-dados-e-estado.md (15/11/2026): a página NÃO
 // lê o banco (D8). A sessão vem do layout do `(app)`, a guarda decide no navegador
-// (conta bloqueada vai para `/assinatura`, como `requireActiveTenant`), e o painel lê
+// (conta bloqueada vai para `/regularizar`, como `requireActiveTenant`), e o painel lê
 // pelo cache (`features/painel/api/painel.ts`).
 export default function PainelPage() {
   return (

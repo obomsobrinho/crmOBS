@@ -51,3 +51,14 @@ test("a moldura do campo só sobe no claro, onde ela é o único sinal", async (
   await page.reload();
   expect(await token("--input-line")).toBe(await token("--line"));
 });
+
+test("com o sistema em escuro e sem cookie, o app abre no claro (dono, 03/12/2026)", async ({ browser }) => {
+  const contexto = await browser.newContext({ colorScheme: "dark" });
+  const page = await contexto.newPage();
+  for (const rota of ["/login", "/design", "/design/perfil"]) {
+    await page.goto(rota);
+    expect(await page.evaluate(() => document.documentElement.dataset.theme), rota).toBe("light");
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), rota).toBe("light");
+  }
+  await contexto.close();
+});

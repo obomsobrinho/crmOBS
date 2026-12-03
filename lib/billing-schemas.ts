@@ -17,9 +17,31 @@ export const corpoDaAssinatura = corpoJson(
     cpfCnpj: campo<string>(),
     name: campo<string>(),
     email: campo<string>(),
+    /** `PIX` ou `CREDIT_CARD`, conferido no handler (só a primeira assinatura exige). */
+    forma: campo<string>(),
   },
   "JSON inválido",
 ).transform((c) => ({ ...c, plan: c.plan as PlanKey }));
+
+/**
+ * `PUT /api/billing/conta`: trocar a forma de pagamento e os dados de quem paga. Tudo
+ * opcional; o handler confere cada campo (documento com 11 ou 14 dígitos, e-mail não
+ * vazio) e recusa um corpo sem nada a trocar.
+ */
+export const corpoDaContaDeCobranca = corpoJson(
+  {
+    forma: campo<string>(),
+    name: campo<string>(),
+    email: campo<string>(),
+    cpfCnpj: campo<string>(),
+  },
+  "JSON inválido",
+);
+
+/** `GET /api/billing/pagamentos?pagina=N`: o histórico, 10 por vez (página 0 em diante). */
+export const consultaDosPagamentos = z.object({
+  pagina: z.coerce.number().int().min(0).max(1000).default(0),
+});
 
 /**
  * O cancelamento: o motivo é opcional, e cancelar nunca depende dele. Corpo ausente, torto
