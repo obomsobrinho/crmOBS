@@ -104,5 +104,5 @@ Source: Asaas developer docs through the `asaas-docs` MCP ("Introdução - Notif
 - `npm run test:unit`: 26 files, 234 tests green.
 - `npm run checar`: 0 errors.
 - `npm run build`: green (after `npm ci`: this worktree's `node_modules` was older than the lockfile, `nuqs` and `@tanstack/react-query` were missing).
-- `sem-login` e2e: see the commit message / session report for the final count.
+- `sem-login` e2e (whole project, this worktree's own server on `E2E_PORT=3017`; port 3001 was taken by another worktree's dev server, which the suite would silently reuse): 1181 passed, 3 failed. One was my own wrong expectation in the new CSV case (a tab does not force quotes), fixed and green alone. The other two, "os gráficos da central desenham no tema light/dark" (`e2e/central-clientes.design.spec.ts:611`, a bar measured 15.5 px against "> 20"), fail the same way with the code switched back to `main` at `a976f68`: they predate this branch.
 - Not run: `test:e2e:ia` (paid, case 13 above), login suites (the touched screens with real data are billing and Perfil on production; the free previews cover layout and text).
