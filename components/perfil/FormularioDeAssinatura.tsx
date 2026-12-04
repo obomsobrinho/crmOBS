@@ -23,6 +23,17 @@ const APOIO_DA_FORMA: Record<FormaDePagamento, string> = {
   CREDIT_CARD: "Cobrado todo mês no cartão",
 };
 
+// A linha antes do botão (CDC art. 6, III; auditoria LGPD e consumidor de 04/12/2026,
+// item 6): preço por mês, renovação automática, cartão cobrado sozinho, onde cancelar.
+// Curta, no jeito do mercado (Kommo e RD Station: "cancele a qualquer momento, sem multa").
+function avisoDeRenovacao(preco: number, forma: FormaDePagamento): string {
+  const como =
+    forma === "CREDIT_CARD"
+      ? "a cobrança cai sozinha no cartão"
+      : "a cada mês sai uma fatura nova para pagar no Pix";
+  return `R$ ${preco} por mês, renovado automaticamente todo mês: ${como}. Sem fidelidade: cancele quando quiser em Perfil, Plano e pagamento, sem multa.`;
+}
+
 export default function FormularioDeAssinatura({
   plano,
   fonte,
@@ -143,12 +154,19 @@ export default function FormularioDeAssinatura({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
-            <p className="text-legenda text-ink-2">Recebe a fatura e os recibos. Pode ser diferente do seu login.</p>
+            <p className="text-legenda text-ink-2">
+              Vai no cadastro de quem paga. Pode ser diferente do seu login. Faturas e recibos ficam no histórico de
+              pagamentos, aqui no Perfil.
+            </p>
           </div>
         </>
       )}
 
       {erro && <p className="text-apoio text-danger-ink">{erro}</p>}
+
+      <p data-slot="aviso-de-renovacao" className="text-legenda text-ink-2">
+        {avisoDeRenovacao(p.preco, forma)}
+      </p>
 
       <Button
         size="field"

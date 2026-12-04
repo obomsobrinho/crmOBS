@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import BrandMark from "@/components/BrandMark";
+import LinksLegais from "@/features/legal/components/LinksLegais";
 import { Aviso } from "@/components/ui/aviso";
 import { Button } from "@/components/ui/button";
 import { cardVariants } from "@/components/ui/card";
@@ -111,6 +112,8 @@ export default function DefinirSenhaPage() {
         >
           {loading ? "Salvando…" : "Salvar e entrar"}
         </Button>
+
+        <LinksLegais novaAba />
       </form>
     </div>
   );
