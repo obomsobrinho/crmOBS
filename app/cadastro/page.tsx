@@ -19,6 +19,11 @@ import {
 
 const CLASSE_LINK_ACEITE = "font-medium text-brand-ink hover:underline";
 
+/** As frases de `/api/signup` começam em minúscula; na tela, a frase começa em maiúscula. */
+function comMaiuscula(frase: string) {
+  return frase.charAt(0).toUpperCase() + frase.slice(1);
+}
+
 // Cadastro público. O formulário NÃO pede senha de propósito: a senha nunca
 // passa pelo nosso servidor. A pessoa recebe um link por e-mail e escolhe a
 // própria senha em /definir-senha (mesmo caminho do convite de equipe). Isso
@@ -51,13 +56,13 @@ export default function CadastroPage() {
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setError(json.error ?? "não foi possível criar sua conta.");
+        setError(comMaiuscula(json.error ?? "não foi possível criar sua conta. Tente de novo."));
         setLoading(false);
         return;
       }
       setEnviado(true);
     } catch {
-      setError("falha de conexão. Tente de novo.");
+      setError("Sem conexão. Confira a internet e tente de novo.");
     }
     setLoading(false);
   }
@@ -73,8 +78,9 @@ export default function CadastroPage() {
 
           <p className="flex items-start gap-2 rounded-lg border border-line bg-bloco px-3 py-2 text-apoio text-ink-2">
             <MailCheck size={16} aria-hidden className="mt-0.5 shrink-0 text-brand-ink" />
-            Não chegou em alguns minutos? Confira a caixa de spam. O link vale por
-            tempo limitado.
+            {/* 24 horas: o prazo do convite no Supabase, o mesmo que o e-mail diz
+                (`supabase/templates/convite.html`). Mudou lá, muda aqui. */}
+            Não chegou em alguns minutos? Confira o spam. O link vale por 24 horas.
           </p>
 
           <div className="border-t border-line pt-4">
@@ -125,7 +131,7 @@ export default function CadastroPage() {
             onChange={(e) => setCompanyName(e.target.value)}
           />
           <p className="text-legenda text-ink-2">
-            É o nome que aparece pra sua equipe dentro do sistema.
+            É o nome que sua equipe vê no sistema.
           </p>
         </div>
 
@@ -144,7 +150,7 @@ export default function CadastroPage() {
             onChange={(e) => setEmail(e.target.value)}
           />
           <p className="text-legenda text-ink-2">
-            Você escolhe sua senha pelo link que vamos mandar nesse e-mail.
+            Você cria a senha pelo link que mandamos para esse e-mail.
           </p>
         </div>
 
@@ -173,7 +179,11 @@ export default function CadastroPage() {
           </label>
         </div>
 
-        {error && <p className="text-apoio text-danger-ink">{error}</p>}
+        {error && (
+          <p role="alert" className="text-apoio text-danger-ink">
+            {error}
+          </p>
+        )}
 
         <Button
           type="submit"

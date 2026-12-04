@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Lock } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -49,7 +50,8 @@ export default function DefinirSenha({ preview = false }: { preview?: boolean })
     const supabase = createClient();
     const { error } = await supabase.auth.updateUser({ password: pw });
     if (error) {
-      setError("Não foi possível definir a senha. Abra o link do convite de novo.");
+      setError("Não foi possível salvar a senha.");
+      setReady(false);
       setLoading(false);
       return;
     }
@@ -65,8 +67,14 @@ export default function DefinirSenha({ preview = false }: { preview?: boolean })
         </CabecalhoDaEntrada>
 
         {ready === false && (
-          <Aviso forma="plana">
-            Sua sessão expirou. Abra novamente o link do convite no seu e-mail.
+          // Cada link do Supabase vale UMA vez: "abra o link de novo" prendia a
+          // pessoa num link morto. O caminho é pedir outro (o mesmo do login).
+          <Aviso forma="plana" role="alert" data-slot="aviso-link">
+            Esse link expirou ou já foi usado.{" "}
+            <Link href="/recuperar-senha?modo=criar" className="font-semibold underline">
+              Receber um link novo
+            </Link>{" "}
+            e abra só o e-mail mais recente.
           </Aviso>
         )}
 
@@ -100,7 +108,11 @@ export default function DefinirSenha({ preview = false }: { preview?: boolean })
           />
         </div>
 
-        {error && <p className="text-apoio text-danger-ink">{error}</p>}
+        {error && (
+          <p role="alert" className="text-apoio text-danger-ink">
+            {error}
+          </p>
+        )}
 
         <Button
           type="submit"
