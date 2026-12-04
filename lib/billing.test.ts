@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   atualizacaoDoEvento,
+  avisoDoVencimento,
   cobrancaEmAberto,
   cobrancaEstaEmAberto,
   cobrancasEmAtraso,
@@ -14,6 +15,7 @@ import {
   primeiroVencimento,
   situacaoDaCobranca,
   accessState,
+  PAST_DUE_GRACE_DAYS,
   type BillingRow,
   type ContaNoEvento,
 } from "./billing";
@@ -425,5 +427,48 @@ describe("webhook: evento gravado e nunca processado é aplicado no reenvio", ()
     expect(eventoDoHistorico({ ...linha, error: "ignorado: x", processed_at: "2026-12-02T21:00:00.000Z" }).aplicado).toBe(false);
     expect(cobrancasEmAtraso([eventoDoHistorico({ ...linha, processed_at: null })])).toEqual([]);
     expect(eventoDoHistorico({ ...linha, cobranca: 5, processed_at: null }).cobranca).toBeNull();
+  });
+});
+
+describe("carência de 7 dias (dono, 04/12/2026)", () => {
+  it("PAYMENT_OVERDUE dá 7 dias, e a conta segue liberada até o fim deles", () => {
+    expect(PAST_DUE_GRACE_DAYS).toBe(7);
+    const u = atualizacaoDoEvento("PAYMENT_OVERDUE", AGORA)!;
+    expect(Date.parse(u.grace_until!) - AGORA.getTime()).toBe(7 * 86_400_000);
+    const linha = { subscription_status: "past_due", trial_ends_at: null, grace_until: u.grace_until, vitalicio_desde: null, bloqueado_em: null, desativada_em: null };
+    expect(accessState(linha, new Date(AGORA.getTime() + 6.9 * 86_400_000)).kind).toBe("carencia");
+    expect(accessState(linha, new Date(AGORA.getTime() + 7 * 86_400_000)).kind).toBe("atrasado_bloqueado");
+  });
+});
+
+describe("avisoDoVencimento: a fatura que vence em até 3 dias (dono, 04/12/2026)", () => {
+  const aviso = (hoje: string, forma: "PIX" | "CREDIT_CARD" | null = "PIX", kind: Parameters<typeof avisoDoVencimento>[0]["kind"] = "ativo") =>
+    avisoDoVencimento({ kind, proximoVencimento: "2026-12-07", hoje, forma });
+
+  it("de 3 dias antes até o dia, em dias civis", () => {
+    expect(aviso("2026-12-03")).toBeNull();
+    expect(aviso("2026-12-04")).toBe("Sua fatura vence em 3 dias.");
+    expect(aviso("2026-12-05")).toBe("Sua fatura vence em 2 dias.");
+    expect(aviso("2026-12-06")).toBe("Sua fatura vence amanhã.");
+    expect(aviso("2026-12-07")).toBe("Sua fatura vence hoje.");
+    expect(aviso("2026-12-08")).toBeNull();
+  });
+
+  it("no cartão avisa a cobrança automática; sem forma conhecida, a frase da fatura", () => {
+    expect(aviso("2026-12-06", "CREDIT_CARD")).toBe("A mensalidade será cobrada no seu cartão amanhã.");
+    expect(aviso("2026-12-06", null)).toBe("Sua fatura vence amanhã.");
+  });
+
+  it("só na conta ativa, e sem vencimento não há aviso", () => {
+    for (const kind of ["em_teste", "carencia", "cancelado_no_periodo", "vitalicio"] as const) {
+      expect(aviso("2026-12-06", "PIX", kind)).toBeNull();
+    }
+    expect(avisoDoVencimento({ kind: "ativo", proximoVencimento: null, hoje: "2026-12-06", forma: "PIX" })).toBeNull();
+  });
+
+  it("vira o mês e o ano pelo calendário (o vencimento é o fim do período pago)", () => {
+    const proximo = fimDoPeriodoPago([{ status: "RECEIVED", dueDate: "2026-12-31" }]);
+    expect(proximo).toBe("2027-01-31");
+    expect(avisoDoVencimento({ kind: "ativo", proximoVencimento: proximo, hoje: "2027-01-29", forma: "PIX" })).toBe("Sua fatura vence em 2 dias.");
   });
 });

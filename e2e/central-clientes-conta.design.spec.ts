@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { inflateRawSync } from "node:zlib";
 import { test, expect } from "@playwright/test";
-import { accessState, atualizacaoDoEvento, type AccessKind, type BillingRow } from "../lib/billing";
+import { accessState, atualizacaoDoEvento, PAST_DUE_GRACE_DAYS, type AccessKind, type BillingRow } from "../lib/billing";
 import {
   FILTROS_DE_SITUACAO,
   alertasDaConta,
@@ -170,7 +170,7 @@ test.describe("Webhook do Asaas nunca rebaixa um vitalício (atualizacaoDoEvento
     expect(atualizacaoDoEvento("PAYMENT_RECEIVED", agora)?.subscription_status).toBe("active");
     expect(atualizacaoDoEvento("PAYMENT_OVERDUE", agora)).toEqual({
       subscription_status: "past_due",
-      grace_until: iso(AGORA + 5 * D),
+      grace_until: iso(AGORA + PAST_DUE_GRACE_DAYS * D),
     });
     expect(atualizacaoDoEvento("PAYMENT_REFUNDED", agora)).toEqual({
       subscription_status: "past_due",

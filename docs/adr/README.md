@@ -1,4 +1,4 @@
-# ADR index (docs/adr/, 156 files)
+# ADR index (docs/adr/, 171 files)
 
 | File | Area | Status | Title |
 |---|---|---|---|
@@ -180,3 +180,5 @@
 | 2026-12-03-cancel-access-end-refund-and-webhook-retries.md | billing | Accepted (branch) | One end-of-access rule on cancel (`fimDoAcessoAoCancelar`: paid period, trial kept when canceled in it), shown and recorded alike; a refund after cancel cuts access; a one-off charge never unlocks `past_due`; the webhook reprocesses an event recorded but never processed and answers 200 to a malformed body |
 | 2026-12-02-billing-in-perfil-and-a-modal.md | billing | Accepted (branch) | Billing moves to the Perfil tab "Plano e pagamento" and a modal over the app (`/regularizar` for a blocked company, closable in Conversas); `/assinatura` redirects; Pix or card chosen in the app, first charge at trial end, plan change only from the next charge (`podeAtualizarPendentes`); plans show only enforced items |
 | 2026-12-02-agent-never-denies-being-ai.md | agent-ai | Accepted (branch) | "Nunca admitir que é uma IA" removed (legal review: high risk); base rule `regraDeSerIa`: never announce, never deny when asked directly, say it is an intelligent assistant of the company; in PRECEDÊNCIA; line kept short so Tony fits `LIMITS.persona` (16,982 of 17,000) |
+| 2026-12-04-entry-screens-login-layout-and-flow-width.md | ui | Accepted (branch) | Entry screens (login, cadastro, definir senha) share the login layout (`TelaDeEntrada`) and the password eye (`CampoSenha`); full-screen flows without the menu (montagem) use one width, `max-w-fluxo` (768px), on every step and in the footer |
+| 2026-12-04-grace-7-days-and-pre-due-warning.md | billing | Accepted (branch) | Grace 7 days (Terms say the same, tested); the owner of an active paid account sees the top banner from 3 days before the due date, which comes from `fimDoPeriodoPago` over our own `billing_events`, never from Asaas |

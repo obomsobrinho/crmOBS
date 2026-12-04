@@ -41,22 +41,27 @@ export default function BillingBanner({
     );
   }
 
-  if (access.warn) {
-    return (
-      <Aviso forma="faixa">
-        <AlertTriangle size={16} className="shrink-0 text-warn-ink" />
-        <p className="min-w-0 flex-1 truncate text-apoio text-warn-ink">
-          {access.warn}
-        </p>
-        <Link
-          href="/perfil?aba=plano"
-          className="shrink-0 text-legenda font-medium text-warn-ink underline transition-opacity hover:opacity-80"
-        >
-          Ver plano e pagamento
-        </Link>
-      </Aviso>
-    );
-  }
+  if (access.warn) return <FaixaDeAvisoDaConta texto={access.warn} />;
 
   return null;
+}
+
+/**
+ * A faixa âmbar que avisa sem bloquear: teste acabando, carência, cancelamento no
+ * período e, desde 04/12/2026, a fatura que vence em até 3 dias (`avisoDoVencimento`,
+ * lida no layout por `FaixaDoVencimento`). Um desenho só para os quatro.
+ */
+export function FaixaDeAvisoDaConta({ texto }: { texto: string }) {
+  return (
+    <Aviso forma="faixa" data-slot="aviso-da-conta">
+      <AlertTriangle size={16} className="shrink-0 text-warn-ink" />
+      <p className="min-w-0 flex-1 truncate text-apoio text-warn-ink">{texto}</p>
+      <Link
+        href="/perfil?aba=plano"
+        className="shrink-0 text-legenda font-medium text-warn-ink underline transition-opacity hover:opacity-80"
+      >
+        Ver plano e pagamento
+      </Link>
+    </Aviso>
+  );
 }
