@@ -51,8 +51,11 @@ export default function DefinirSenha({ preview = false }: { preview?: boolean })
     const supabase = createClient();
     const { error } = await supabase.auth.updateUser({ password: pw });
     if (error) {
-      setError("Não foi possível salvar a senha.");
-      setReady(false);
+      // Só é link vencido se a sessão sumiu. Com sessão, a recusa é da senha (o
+      // Supabase recusa, por exemplo, a mesma senha de antes): a tela segue usável.
+      const { data } = await supabase.auth.getUser();
+      if (!data.user) setReady(false);
+      setError(data.user ? "Não foi possível salvar essa senha. Tente outra." : "Não foi possível salvar a senha.");
       setLoading(false);
       return;
     }

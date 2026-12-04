@@ -13,9 +13,11 @@ import { fimDoPeriodoPago, formaDePagamento, type FormaDePagamento } from "@/lib
 
 /** Os eventos de dinheiro que entrou: só eles mexem no período pago. */
 const EVENTOS_PAGOS = ["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED"];
+/** O dinheiro que voltou: a cobrança estornada deixa de contar como paga. */
+const EVENTO_ESTORNO = "PAYMENT_REFUNDED";
 
 /**
- * Teto da leitura: as últimas cobranças pagas (dois eventos cada, CONFIRMED e RECEIVED),
+ * Teto da leitura: as últimas cobranças pagas (dois eventos cada, CONFIRMED e RECEIVED, e o estorno quando houve),
  * do mais novo para o mais velho. Só a mais recente decide; o resto é folga para uma
  * troca de assinatura recente, cujos eventos antigos são descartados abaixo.
  */
@@ -38,10 +40,10 @@ export async function proximoVencimentoDoTenant(
     svc
       .from("billing_events")
       .select(
-        "assinatura:payload->payment->>subscription, status:payload->payment->>status, dueDate:payload->payment->>dueDate, forma:payload->payment->>billingType",
+        "evento:event, cobranca:payload->payment->>id, assinatura:payload->payment->>subscription, status:payload->payment->>status, dueDate:payload->payment->>dueDate, forma:payload->payment->>billingType",
       )
       .eq("client_id", clientId)
-      .in("event", EVENTOS_PAGOS)
+      .in("event", [...EVENTOS_PAGOS, EVENTO_ESTORNO])
       .order("created_at", { ascending: false })
       .limit(TETO),
   ]);
@@ -52,8 +54,10 @@ export async function proximoVencimentoDoTenant(
   }
   const assinatura = conta.data?.billing_subscription_id ?? null;
   if (!assinatura) return null;
-  const pagos = (eventos.data ?? []).flatMap((l) =>
-    l.assinatura === assinatura && typeof l.status === "string" && typeof l.dueDate === "string"
+  const linhas = (eventos.data ?? []).filter((l) => l.assinatura === assinatura);
+  const estornadas = new Set(linhas.filter((l) => l.evento === EVENTO_ESTORNO).map((l) => l.cobranca));
+  const pagos = linhas.flatMap((l) =>
+    l.evento !== EVENTO_ESTORNO && !estornadas.has(l.cobranca) && typeof l.status === "string" && typeof l.dueDate === "string"
       ? [{ status: l.status, dueDate: l.dueDate, forma: l.forma }]
       : [],
   );
