@@ -447,6 +447,17 @@ test.describe("Exportação: CSV e ZIP em fluxo", () => {
     expect(celulaCsv("linha\nnova")).toBe('"linha\nnova"');
     expect(celulaCsv({ a: 1 })).toBe('"{""a"":1}"');
     expect(linhaCsv(["x", null, 2])).toBe("x,,2\r\n");
+    // Fórmula neutralizada (auditoria de segurança de 04/12/2026, item 12): texto que
+    // o Excel leria como fórmula ganha `'`; número negativo continua número.
+    expect(celulaCsv('=HYPERLINK("http://x","y")')).toBe(`"'=HYPERLINK(""http://x"",""y"")"`);
+    expect(celulaCsv("+5511")).toBe("'+5511");
+    expect(celulaCsv("-2+3")).toBe("'-2+3");
+    expect(celulaCsv("@SUM(A1)")).toBe("'@SUM(A1)");
+    expect(celulaCsv("＠SUM(A1)")).toBe("'＠SUM(A1)");
+    expect(celulaCsv("\t=1")).toBe("'\t=1");
+    expect(celulaCsv("\r=1")).toBe(`"'\r=1"`);
+    expect(celulaCsv("Maria = sócia")).toBe("Maria = sócia");
+    expect(celulaCsv(-5)).toBe("-5");
     expect(nomeDoArquivo("Clínica Sorriso & Cia")).toBe("clinica-sorriso-cia");
     expect(nomeDoArquivo("***")).toBe("cliente");
   });

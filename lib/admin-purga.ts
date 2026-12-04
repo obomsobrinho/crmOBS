@@ -98,10 +98,22 @@ export const LOTE_DA_EXPORTACAO = 2000;
 // CSV
 // ---------------------------------------------------------------------------
 
-/** Uma celula: nulo vira vazio, objeto vira JSON, e aspas, virgula ou quebra de linha vao entre aspas. */
+/**
+ * Inicio de texto que o Excel le como formula (OWASP "CSV injection"): `=`, `+`, `-`,
+ * `@` (e o `＠` largo), tab e CR. Nome de contato vem do WhatsApp de estranhos.
+ */
+const INICIO_DE_FORMULA = /^[=+\-@＠\t\r]/;
+
+/**
+ * Uma celula: nulo vira vazio, objeto vira JSON, texto que comecaria uma formula
+ * ganha `'` na frente (auditoria de seguranca de 04/12/2026, item 12), e aspas,
+ * virgula ou quebra de linha vao entre aspas. Numero fica numero (`-5` nao e formula
+ * e nao vem de estranho).
+ */
 export function celulaCsv(v: unknown): string {
   if (v === null || v === undefined) return "";
-  const t = typeof v === "object" ? JSON.stringify(v) : String(v);
+  let t = typeof v === "object" ? JSON.stringify(v) : String(v);
+  if (typeof v === "string" && INICIO_DE_FORMULA.test(t)) t = `'${t}`;
   return /[",\r\n]/.test(t) || t !== t.trim() ? `"${t.replace(/"/g, '""')}"` : t;
 }
 

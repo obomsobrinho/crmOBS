@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
+import { caminhoInterno } from "@/lib/caminho-interno";
 import { createClient } from "@/lib/supabase/server";
 
 // Confirma o link enviado por e-mail (convite, recuperação de senha, etc.) e
@@ -13,8 +14,8 @@ export async function GET(req: NextRequest) {
   const code = url.searchParams.get("code");
   const tokenHash = url.searchParams.get("token_hash");
   const type = url.searchParams.get("type") as EmailOtpType | null;
-  const nextParam = url.searchParams.get("next") || "/";
-  const next = nextParam.startsWith("/") ? nextParam : "/";
+  // Só caminho da mesma origem: `//outro.site` seria redirecionamento aberto.
+  const next = caminhoInterno(url.searchParams.get("next"));
 
   // ⚠️ TERCEIRO FORMATO (25/09/2026): sem `code` e sem `token_hash`, o link veio
   // no fluxo implícito, com a sessão DEPOIS do `#` (`#access_token=...`). É o

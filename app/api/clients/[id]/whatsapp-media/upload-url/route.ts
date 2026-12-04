@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { lerCorpo, sessaoDaRota } from "@/lib/rota";
 import { corpoDoEnvioDeArquivo } from "@/lib/agent-schemas";
 import { createServiceClient } from "@/lib/supabase/service";
+import { extensaoDaMidiaEnviada, RECUSA_DO_TIPO_DE_ARQUIVO } from "@/lib/midia-enviada";
 
 // URL assinada para o navegador subir mídia DIRETO pro bucket whatsapp-media
 // (sem passar pela função; evita o limite de corpo da Vercel). Depois o composer
@@ -11,11 +12,6 @@ import { createServiceClient } from "@/lib/supabase/service";
 
 const BUCKET = "whatsapp-media";
 const MAX_BYTES = 16 * 1024 * 1024; // teto de mídia do WhatsApp (~16 MB)
-
-function extOf(name: string): string {
-  const m = name.toLowerCase().match(/\.([a-z0-9]+)$/);
-  return m ? m[1].slice(0, 8) : "bin";
-}
 
 export async function POST(
   req: NextRequest,
@@ -42,8 +38,14 @@ export async function POST(
     );
   }
 
+  // Só os tipos que o WhatsApp aceita (`lib/midia-enviada.ts`); antes, qualquer extensão.
+  const ext = extensaoDaMidiaEnviada(filename);
+  if (!ext) {
+    return NextResponse.json({ error: RECUSA_DO_TIPO_DE_ARQUIVO }, { status: 400 });
+  }
+
   // Caminho isolado por tenant (1ª pasta = client_id, casa com a RLS do bucket).
-  const path = `${id}/out/${crypto.randomUUID()}.${extOf(filename)}`;
+  const path = `${id}/out/${crypto.randomUUID()}.${ext}`;
 
   const svc = createServiceClient();
   const { data: signed, error } = await svc.storage

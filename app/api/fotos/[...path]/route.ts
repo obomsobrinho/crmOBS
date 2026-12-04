@@ -1,3 +1,4 @@
+import { caminhoDeFotoValido } from "@/lib/fotos";
 import { sessaoDaRota } from "@/lib/rota";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -8,7 +9,8 @@ import { createServiceClient } from "@/lib/supabase/service";
 // um endereço FIXO: o nome leva o hash da imagem, então foto nova é endereço
 // novo, e cada endereço pode ficar no cache do navegador para sempre.
 //
-// Só quem é do tenant: o primeiro pedaço do caminho é o id dele. A sessão passa
+// Só quem é do tenant: o primeiro pedaço do caminho é o id dele, e o nome do
+// arquivo tem o formato fechado de `NOME_DA_FOTO` (`lib/fotos.ts`). A sessão passa
 // por `sessaoDaRota` como toda rota de sessão (conta desativada: 403); o corpo é
 // vazio porque quem pede é uma tag <img>.
 export async function GET(
@@ -19,7 +21,7 @@ export async function GET(
   if ("erro" in r) return new Response(null, { status: r.erro.status });
   const client = r.mine;
   const partes = (await ctx.params).path ?? [];
-  if (partes.length !== 3 || partes[0] !== client.id || partes[1] !== "fotos") {
+  if (!caminhoDeFotoValido(partes, client.id)) {
     return new Response(null, { status: 404 });
   }
   const { data, error } = await createServiceClient()
