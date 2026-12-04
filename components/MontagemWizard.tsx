@@ -393,10 +393,11 @@ export default function MontagemWizard({
 
       <main
         className={cn(
-          // O passo 4 fica mais largo (dono, 26/10/2026): as instruções do
-          // WhatsApp Web e o QR moram lado a lado e espremiam na coluna estreita.
-          "mx-auto w-full flex-1 px-4 sm:px-6",
-          passo === "conectar" && !abertura ? "max-w-2xl" : "max-w-lg",
+          // Uma largura só para todos os passos, a do token `fluxo` (04/12/2026,
+          // dono: a coluna de 512px parecia celular num monitor largo). Ela já
+          // cabe as instruções do WhatsApp Web e o QR lado a lado, que eram o
+          // motivo do passo 4 ser mais largo (26/10/2026).
+          "mx-auto w-full max-w-fluxo flex-1 px-4 sm:px-6",
           telaCheia ? "flex min-h-0 flex-col py-4 sm:py-6" : "py-6 sm:py-8"
         )}
       >
@@ -731,77 +732,81 @@ export default function MontagemWizard({
 
       {/* Rodapé grudado: no celular o conteúdo rola e o par voltar/continuar
           precisa continuar alcançável com o polegar. */}
-      <footer className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-line bg-raised px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))] max-sm:gap-1.5 max-sm:px-3 sm:px-6">
-        <Button
-          variant="outline"
-          size="field"
-          disabled={abertura || indice === 0}
-          onClick={() => irPara(PASSOS_MONTAGEM[Math.max(0, indice - 1)].key)}
-        >
-          <ArrowLeft size={15} />
-          Voltar
-        </Button>
-
-        <div className="flex items-center gap-2">
-          {/* ⚠️ "Deixar para depois" SAIU de "o que ele sabe" (26/09/2026). Ele
-              fazia exatamente o mesmo que o Continuar (os dois gravam e
-              avançam, e nada ali é obrigatório, o que o passo já diz), e com a
-              saída vindo para o rodapé seriam três botões com "depois" em dois.
-              A saída fica ao lado da ação principal, com o nome do que fica
-              para depois. */}
+      <footer className="sticky bottom-0 border-t border-line bg-raised py-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+        {/* Os botões na borda da MESMA coluna do passo: num monitor largo o
+            Continuar não fica a 1.900px do Voltar. */}
+        <div className="mx-auto flex w-full max-w-fluxo items-center justify-between gap-3 px-4 max-sm:gap-1.5 max-sm:px-3 sm:px-6">
           <Button
-            variant="ghost"
+            variant="outline"
             size="field"
-            onClick={sair}
-            disabled={ocupado}
-            className="max-sm:hidden"
+            disabled={abertura || indice === 0}
+            onClick={() => irPara(PASSOS_MONTAGEM[Math.max(0, indice - 1)].key)}
           >
-            {rotuloSaida}
+            <ArrowLeft size={15} />
+            Voltar
           </Button>
-
-          {/* No passo 4 o Continuar fica DESABILITADO até a conexão ser vista
-              nesta tela (o 5 precisa do WhatsApp ligado). No 5 o botão é
-              "Ativar o agente", desabilitado sem destino salvo. As razões estão
-              escritas na tela (`razao-continuar`, `razao-avisos`), porque botão
-              desabilitado não mostra dica. */}
-          {abertura ? (
+  
+          <div className="flex items-center gap-2">
+            {/* ⚠️ "Deixar para depois" SAIU de "o que ele sabe" (26/09/2026). Ele
+                fazia exatamente o mesmo que o Continuar (os dois gravam e
+                avançam, e nada ali é obrigatório, o que o passo já diz), e com a
+                saída vindo para o rodapé seriam três botões com "depois" em dois.
+                A saída fica ao lado da ação principal, com o nome do que fica
+                para depois. */}
             <Button
+              variant="ghost"
               size="field"
-              onClick={() => {
-                setAbertura(false);
-                window.scrollTo({ top: 0 });
-              }}
+              onClick={sair}
+              disabled={ocupado}
+              className="max-sm:hidden"
             >
-              Começar
-              <ArrowRight size={15} />
+              {rotuloSaida}
             </Button>
-          ) : (
-            <Button
-              size="field"
-              carregando={ocupado}
-              disabled={esperandoConexao || (ultimo && !podeAtivar)}
-              aria-describedby={
-                esperandoConexao
-                  ? "razao-continuar"
-                  : ultimo && !destinoAvisos
-                    ? "razao-avisos"
-                    : undefined
-              }
-              onClick={() => (ultimo ? ativar() : avancar())}
-            >
-              {ultimo ? (
-                <>
-                  {ativando ? "Ativando…" : "Ativar o agente"}
-                  <Power size={15} />
-                </>
-              ) : (
-                <>
-                  {form.saving ? "Salvando…" : "Continuar"}
-                  <ArrowRight size={15} />
-                </>
-              )}
-            </Button>
-          )}
+  
+            {/* No passo 4 o Continuar fica DESABILITADO até a conexão ser vista
+                nesta tela (o 5 precisa do WhatsApp ligado). No 5 o botão é
+                "Ativar o agente", desabilitado sem destino salvo. As razões estão
+                escritas na tela (`razao-continuar`, `razao-avisos`), porque botão
+                desabilitado não mostra dica. */}
+            {abertura ? (
+              <Button
+                size="field"
+                onClick={() => {
+                  setAbertura(false);
+                  window.scrollTo({ top: 0 });
+                }}
+              >
+                Começar
+                <ArrowRight size={15} />
+              </Button>
+            ) : (
+              <Button
+                size="field"
+                carregando={ocupado}
+                disabled={esperandoConexao || (ultimo && !podeAtivar)}
+                aria-describedby={
+                  esperandoConexao
+                    ? "razao-continuar"
+                    : ultimo && !destinoAvisos
+                      ? "razao-avisos"
+                      : undefined
+                }
+                onClick={() => (ultimo ? ativar() : avancar())}
+              >
+                {ultimo ? (
+                  <>
+                    {ativando ? "Ativando…" : "Ativar o agente"}
+                    <Power size={15} />
+                  </>
+                ) : (
+                  <>
+                    {form.saving ? "Salvando…" : "Continuar"}
+                    <ArrowRight size={15} />
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
         </div>
       </footer>
 

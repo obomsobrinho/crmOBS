@@ -36,6 +36,7 @@ const TELAS = [
   "/design/playground",
   "/login",
   "/cadastro",
+  "/design/definir-senha",
 ];
 
 // 375 é o tamanho do desenho; 360 é o Android pequeno mais comum, e é onde

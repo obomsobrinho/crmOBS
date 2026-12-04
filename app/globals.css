@@ -222,6 +222,16 @@
   --text-marca--letter-spacing: -0.02em;
   --text-marca--font-weight: 700;
 
+  /* Largura da coluna de um FLUXO de tela cheia sem menu (o assistente de
+     montagem), em `max-w-fluxo`. 768px, a medida da coluna de configuração da
+     agenda: no computador o formulário respira como formulário de computador, e
+     não como a coluna de celular de 512px que o dono apontou em 04/12/2026 ("não
+     tem um padrão de width máximo?"). Todos os passos usam a mesma, para o trilho
+     não mudar de tamanho entre um e outro (a regra do assistente de Campanhas).
+     No celular nada muda: a coluna já é a tela. As telas de ENTRADA (login,
+     cadastro, senha) não usam esta: usam a grade do login (`TelaDeEntrada`). */
+  --container-fluxo: 48rem;
+
   /* Raio. Cinco degraus mais o balão, que é assinatura do produto.
      A escala é LITERAL de propósito: o padrão do shadcn deriva tudo de
      --radius por calc(var(--radius) * 0.6), o que daria 7,2px e 9,6px onde a

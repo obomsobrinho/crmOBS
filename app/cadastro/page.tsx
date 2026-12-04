@@ -2,15 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2 } from "lucide-react";
+import { ArrowRight, Building2, Mail, MailCheck } from "lucide-react";
 import { TRIAL_DAYS } from "@/lib/billing";
-import BrandMark from "@/components/BrandMark";
+import TelaDeEntrada, { CabecalhoDaEntrada } from "@/components/TelaDeEntrada";
 import { Button } from "@/components/ui/button";
-import { cardVariants } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import LinksLegais from "@/features/legal/components/LinksLegais";
 import {
   FRASE_ACEITE_OBRIGATORIO,
   NOME_PRIVACIDADE,
@@ -26,6 +23,9 @@ const CLASSE_LINK_ACEITE = "font-medium text-brand-ink hover:underline";
 // passa pelo nosso servidor. A pessoa recebe um link por e-mail e escolhe a
 // própria senha em /definir-senha (mesmo caminho do convite de equipe). Isso
 // também deixa a confirmação de e-mail obrigatória por construção.
+//
+// O desenho é o do login (`TelaDeEntrada`, 04/12/2026, dono: "nem parece que é o
+// mesmo design do login"): a mesma coluna, o mesmo selo e o painel de marca.
 export default function CadastroPage() {
   const [companyName, setCompanyName] = useState("");
   const [email, setEmail] = useState("");
@@ -64,70 +64,61 @@ export default function CadastroPage() {
 
   if (enviado) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-canvas p-4 max-md:items-stretch max-md:p-0">
-        <div className={cn(cardVariants({ variant: "pagina" }), "w-full max-w-sm space-y-5 p-7 max-md:max-w-none max-md:px-5 max-md:pb-8 max-md:pt-12")}>
-          <BrandMark />
+      <TelaDeEntrada>
+        <div className="space-y-4">
+          <CabecalhoDaEntrada titulo="Confira seu e-mail">
+            Mandamos um link para <span className="font-medium text-ink">{email}</span>.
+            Abra o link para criar sua senha e começar.
+          </CabecalhoDaEntrada>
 
-          <div className="flex items-start gap-2">
-            <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-human-ink" />
-            <div>
-              <h1 className="text-titulo">Confira seu e-mail</h1>
-              <p className="text-apoio text-ink-2">
-                Mandamos um link para <span className="font-medium">{email}</span>.
-                Abra o link para criar sua senha e começar.
-              </p>
-            </div>
-          </div>
-
-          <p className="rounded-lg border border-line bg-bloco px-3 py-2 text-apoio text-ink-2">
-            Não chegou em alguns minutos? Confira a caixa de spam. O link vale
-            por tempo limitado.
+          <p className="flex items-start gap-2 rounded-lg border border-line bg-bloco px-3 py-2 text-apoio text-ink-2">
+            <MailCheck size={16} aria-hidden className="mt-0.5 shrink-0 text-brand-ink" />
+            Não chegou em alguns minutos? Confira a caixa de spam. O link vale por
+            tempo limitado.
           </p>
 
-          <div className="border-t border-line pt-4 text-center">
-            <Link
-              href="/login"
-              className="text-legenda text-ink-2 transition-colors hover:text-ink"
+          <div className="border-t border-line pt-4">
+            <Button
+              asChild
+              variant="outline"
+              size="field"
+              className="w-full justify-center max-md:h-11"
             >
-              Voltar para o login
-            </Link>
+              <Link href="/login">Voltar para o login</Link>
+            </Button>
           </div>
-
-          <LinksLegais novaAba />
         </div>
-      </div>
+      </TelaDeEntrada>
     );
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-canvas p-4 max-md:items-stretch max-md:p-0">
-      <form
-        onSubmit={handleSubmit}
-        className={cn(cardVariants({ variant: "pagina" }), "w-full max-w-sm space-y-5 p-7 max-md:max-w-none max-md:px-5 max-md:pb-8 max-md:pt-12")}
-      >
-        <BrandMark />
+    <TelaDeEntrada>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <CabecalhoDaEntrada titulo="Criar conta">
+          {TRIAL_DAYS} dias para testar, sem cartão.
+        </CabecalhoDaEntrada>
 
-        <div>
-          <h1 className="text-titulo">Criar conta</h1>
-          <p className="text-apoio text-ink-2">
-            {TRIAL_DAYS} dias para testar, sem cartão.
-          </p>
-          {/* Discreta, e aqui no começo (23/10/2026, dono): a montagem termina
-              lendo um QR, e quem descobre isso só no fim, no celular, para. */}
-          <p data-slot="cadastro-dica-computador" className="mt-2 text-legenda text-ink-3">
-            Dica: faça pelo computador. No final você conecta o WhatsApp lendo
-            um QR code.
-          </p>
-        </div>
+        {/* Discreta, e aqui no começo (23/10/2026, dono): a montagem termina
+            lendo um QR, e quem descobre isso só no fim, no celular, para. */}
+        <p
+          data-slot="cadastro-dica-computador"
+          className="-mt-2 pb-1 text-center text-legenda text-ink-3"
+        >
+          Dica: faça pelo computador. No final você conecta o WhatsApp lendo um
+          QR code.
+        </p>
 
         <div className="space-y-1.5">
-          <label htmlFor="company" className="text-apoio font-medium">
+          <label htmlFor="company" className="flex items-center gap-1.5 text-apoio font-medium">
+            <Building2 size={15} aria-hidden className="text-ink-2" />
             Nome da empresa
           </label>
           <Input
             id="company"
             type="text"
             autoComplete="organization"
+            placeholder="Como sua empresa se chama"
             required
             maxLength={80}
             value={companyName}
@@ -139,13 +130,15 @@ export default function CadastroPage() {
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="email" className="text-apoio font-medium">
+          <label htmlFor="email" className="flex items-center gap-1.5 text-apoio font-medium">
+            <Mail size={15} aria-hidden className="text-ink-2" />
             Seu e-mail
           </label>
           <Input
             id="email"
             type="email"
             autoComplete="email"
+            placeholder="seu@email.com"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -188,21 +181,27 @@ export default function CadastroPage() {
           carregando={loading}
           className="w-full justify-center max-md:h-11"
         >
-          {loading ? "Criando conta…" : "Criar conta"}
+          {loading ? (
+            "Criando conta…"
+          ) : (
+            <>
+              Criar conta
+              <ArrowRight size={16} aria-hidden />
+            </>
+          )}
         </Button>
 
-        <div className="border-t border-line pt-4 text-center">
-          <span className="text-legenda text-ink-2">Já tem conta? </span>
-          <Link
-            href="/login"
-            className="text-legenda font-medium text-brand-ink transition-colors hover:underline"
+        <div className="border-t border-line pt-4">
+          <Button
+            asChild
+            variant="outline"
+            size="field"
+            className="w-full justify-center max-md:h-11"
           >
-            Entrar
-          </Link>
+            <Link href="/login">Já tenho conta, entrar</Link>
+          </Button>
         </div>
-
-        <LinksLegais novaAba />
       </form>
-    </div>
+    </TelaDeEntrada>
   );
 }
