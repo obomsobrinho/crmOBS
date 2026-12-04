@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { digitosDoJid, ehGrupo, formatarNumero } from "@/lib/avisos";
-import { mascaraTelefoneBR } from "@/lib/format";
+import { mascaraTelefoneBR, primeiraMaiuscula } from "@/lib/format";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 // DESTINO DOS AVISOS NO WHATSAPP (29/09/2026, docs/plano-avisos.md).
@@ -373,10 +373,4 @@ export default function AvisosCampo({
       )}
     </div>
   );
-}
-
-// As mensagens da rota começam em minúscula (convenção das rotas da casa); na
-// tela, frase começa em maiúscula.
-function primeiraMaiuscula(t: string): string {
-  return t.charAt(0).toUpperCase() + t.slice(1);
 }

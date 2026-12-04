@@ -2,10 +2,17 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Building2, Mail, MailCheck } from "lucide-react";
+import { Building2, Mail } from "lucide-react";
 import { TRIAL_DAYS } from "@/lib/billing";
-import TelaDeEntrada, { CabecalhoDaEntrada } from "@/components/TelaDeEntrada";
-import { Button } from "@/components/ui/button";
+import { primeiraMaiuscula } from "@/lib/format";
+import TelaDeEntrada, {
+  BotaoDaEntrada,
+  CabecalhoDaEntrada,
+  ErroDaEntrada,
+  RodapeDaEntrada,
+  TelaDeEmailEnviado,
+} from "@/components/TelaDeEntrada";
+import RotuloComIcone from "@/components/RotuloComIcone";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -18,11 +25,6 @@ import {
 } from "@/features/legal/versao";
 
 const CLASSE_LINK_ACEITE = "font-medium text-brand-ink hover:underline";
-
-/** As frases de `/api/signup` começam em minúscula; na tela, a frase começa em maiúscula. */
-function comMaiuscula(frase: string) {
-  return frase.charAt(0).toUpperCase() + frase.slice(1);
-}
 
 // Cadastro público. O formulário NÃO pede senha de propósito: a senha nunca
 // passa pelo nosso servidor. A pessoa recebe um link por e-mail e escolhe a
@@ -56,7 +58,7 @@ export default function CadastroPage() {
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setError(comMaiuscula(json.error ?? "não foi possível criar sua conta. Tente de novo."));
+        setError(primeiraMaiuscula(json.error ?? "não foi possível criar sua conta. Tente de novo."));
         setLoading(false);
         return;
       }
@@ -69,32 +71,14 @@ export default function CadastroPage() {
 
   if (enviado) {
     return (
-      <TelaDeEntrada>
-        <div className="space-y-4">
-          <CabecalhoDaEntrada titulo="Confira seu e-mail">
-            Mandamos um link para <span className="font-medium text-ink">{email}</span>.
-            Abra o link para criar sua senha e começar.
-          </CabecalhoDaEntrada>
-
-          <p className="flex items-start gap-2 rounded-lg border border-line bg-bloco px-3 py-2 text-apoio text-ink-2">
-            <MailCheck size={16} aria-hidden className="mt-0.5 shrink-0 text-brand-ink" />
-            {/* 24 horas: o prazo do convite no Supabase, o mesmo que o e-mail diz
-                (`supabase/templates/convite.html`). Mudou lá, muda aqui. */}
-            Não chegou em alguns minutos? Confira o spam. O link vale por 24 horas.
-          </p>
-
-          <div className="border-t border-line pt-4">
-            <Button
-              asChild
-              variant="outline"
-              size="field"
-              className="w-full justify-center max-md:h-11"
-            >
-              <Link href="/login">Voltar para o login</Link>
-            </Button>
-          </div>
-        </div>
-      </TelaDeEntrada>
+      <TelaDeEmailEnviado
+        // 24 horas: o prazo do convite no Supabase, o mesmo que o e-mail diz
+        // (`supabase/templates/convite.html`). Mudou lá, muda aqui.
+        dica="Não chegou em alguns minutos? Confira o spam. O link vale por 24 horas."
+      >
+        Mandamos um link para <span className="font-medium text-ink">{email}</span>.
+        Abra o link para criar sua senha e começar.
+      </TelaDeEmailEnviado>
     );
   }
 
@@ -116,10 +100,9 @@ export default function CadastroPage() {
         </p>
 
         <div className="space-y-1.5">
-          <label htmlFor="company" className="flex items-center gap-1.5 text-apoio font-medium">
-            <Building2 size={15} aria-hidden className="text-ink-2" />
+          <RotuloComIcone htmlFor="company" icone={Building2}>
             Nome da empresa
-          </label>
+          </RotuloComIcone>
           <Input
             id="company"
             type="text"
@@ -136,10 +119,9 @@ export default function CadastroPage() {
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="email" className="flex items-center gap-1.5 text-apoio font-medium">
-            <Mail size={15} aria-hidden className="text-ink-2" />
+          <RotuloComIcone htmlFor="email" icone={Mail}>
             Seu e-mail
-          </label>
+          </RotuloComIcone>
           <Input
             id="email"
             type="email"
@@ -179,38 +161,11 @@ export default function CadastroPage() {
           </label>
         </div>
 
-        {error && (
-          <p role="alert" className="text-apoio text-danger-ink">
-            {error}
-          </p>
-        )}
+        {error && <ErroDaEntrada>{error}</ErroDaEntrada>}
 
-        <Button
-          type="submit"
-          size="field"
-          carregando={loading}
-          className="w-full justify-center max-md:h-11"
-        >
-          {loading ? (
-            "Criando conta…"
-          ) : (
-            <>
-              Criar conta
-              <ArrowRight size={16} aria-hidden />
-            </>
-          )}
-        </Button>
+        <BotaoDaEntrada carregando={loading} rotulo="Criar conta" rotuloCarregando="Criando conta…" />
 
-        <div className="border-t border-line pt-4">
-          <Button
-            asChild
-            variant="outline"
-            size="field"
-            className="w-full justify-center max-md:h-11"
-          >
-            <Link href="/login">Já tenho conta, entrar</Link>
-          </Button>
-        </div>
+        <RodapeDaEntrada href="/login">Já tenho conta, entrar</RodapeDaEntrada>
       </form>
     </TelaDeEntrada>
   );

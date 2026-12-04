@@ -33,7 +33,7 @@ export const PAST_DUE_GRACE_DAYS = 7;
  * Avisa da fatura da assinatura paga quando faltam estes dias ou menos para o
  * vencimento (dono, 04/12/2026). Mesmo número do aviso do fim do teste.
  */
-export const DUE_WARN_DAYS = 3;
+const DUE_WARN_DAYS = 3;
 
 /** As colunas de assinatura de `clients` que a regra precisa. */
 export interface BillingRow {
@@ -592,7 +592,7 @@ export function fimDoPeriodoPago(lista: readonly CobrancaParaEscolher[]): string
 }
 
 /** Dias civis de `de` até `ate` (os dois `AAAA-MM-DD`); negativo quando `ate` já passou. */
-function diasEntre(de: string, ate: string): number {
+function diasAteOVencimento(de: string, ate: string): number {
   const dia = (s: string) => {
     const [a, m, d] = s.split("-").map(Number);
     return Date.UTC(a, m - 1, d);
@@ -615,7 +615,7 @@ export function avisoDoVencimento(c: {
   forma: FormaDePagamento | null;
 }): string | null {
   if (c.kind !== "ativo" || !c.proximoVencimento) return null;
-  const dias = diasEntre(c.hoje, c.proximoVencimento);
+  const dias = diasAteOVencimento(c.hoje, c.proximoVencimento);
   if (dias < 0 || dias > DUE_WARN_DAYS) return null;
   const quando = dias === 0 ? "hoje" : dias === 1 ? "amanhã" : `em ${dias} dias`;
   return c.forma === "CREDIT_CARD"

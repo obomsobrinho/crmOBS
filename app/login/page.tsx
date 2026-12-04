@@ -2,13 +2,19 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Lock, Mail } from "lucide-react";
+import { Lock, Mail } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { TRIAL_DAYS } from "@/lib/billing";
 import { createClient } from "@/lib/supabase/client";
 import CampoSenha from "@/components/CampoSenha";
-import TelaDeEntrada, { CabecalhoDaEntrada } from "@/components/TelaDeEntrada";
-import { Aviso } from "@/components/ui/aviso";
-import { Button } from "@/components/ui/button";
+import TelaDeEntrada, {
+  AvisoLinkVencido,
+  BotaoDaEntrada,
+  CabecalhoDaEntrada,
+  ErroDaEntrada,
+  RodapeDaEntrada,
+} from "@/components/TelaDeEntrada";
+import RotuloComIcone from "@/components/RotuloComIcone";
 import { Input } from "@/components/ui/input";
 
 export default function LoginPage({
@@ -53,31 +59,12 @@ export default function LoginPage({
           Entre para ver seus atendimentos.
         </CabecalhoDaEntrada>
 
-        {linkFalhou && (
-          <Aviso role="alert" data-slot="aviso-link">
-            {/* ⚠️ "o MAIS RECENTE" (29/09/2026, achado do dono): pedir um link
-                novo invalida os anteriores, e clicar num e-mail antigo prendia
-                a pessoa num ciclo de pedir link e cair aqui de novo. */}
-            {/* ⚠️ "Esqueci minha senha" CONFUNDIA quem foi convidado e nunca
-                criou senha (achado do dono, 29/09/2026; resolvido em 02/10). O
-                caminho é o mesmo (link novo pelo Supabase Auth, cai em
-                /definir-senha), mas a tela diz "criar", não "recuperar". */}
-            Esse link expirou ou já foi usado.{" "}
-            <Link
-              href="/recuperar-senha?modo=criar"
-              className="font-semibold underline"
-            >
-              Receber um link novo para criar a senha
-            </Link>{" "}
-            e abra só o e-mail mais recente: cada link novo cancela os anteriores.
-          </Aviso>
-        )}
+        {linkFalhou && <AvisoLinkVencido />}
 
         <div className="space-y-1.5">
-          <label htmlFor="email" className="flex items-center gap-1.5 text-apoio font-medium">
-            <Mail size={15} aria-hidden className="text-ink-2" />
+          <RotuloComIcone htmlFor="email" icone={Mail}>
             E-mail
-          </label>
+          </RotuloComIcone>
           <Input
             id="email"
             type="email"
@@ -91,10 +78,9 @@ export default function LoginPage({
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <label htmlFor="password" className="flex items-center gap-1.5 text-apoio font-medium">
-              <Lock size={15} aria-hidden className="text-ink-2" />
+            <RotuloComIcone htmlFor="password" icone={Lock}>
               Senha
-            </label>
+            </RotuloComIcone>
             <Link
               href="/recuperar-senha"
               className="text-legenda text-ink-2 transition-colors hover:text-ink"
@@ -112,34 +98,11 @@ export default function LoginPage({
           />
         </div>
 
-        {error && <p className="text-apoio text-danger-ink">{error}</p>}
+        {error && <ErroDaEntrada>{error}</ErroDaEntrada>}
 
-        <Button
-          type="submit"
-          size="field"
-          carregando={loading}
-          className="w-full justify-center max-md:h-11"
-        >
-          {loading ? (
-            "Entrando…"
-          ) : (
-            <>
-              Entrar
-              <ArrowRight size={16} aria-hidden />
-            </>
-          )}
-        </Button>
+        <BotaoDaEntrada carregando={loading} rotulo="Entrar" rotuloCarregando="Entrando…" />
 
-        <div className="border-t border-line pt-4">
-          <Button
-            asChild
-            variant="outline"
-            size="field"
-            className="w-full justify-center max-md:h-11"
-          >
-            <Link href="/cadastro">Criar conta grátis por 7 dias</Link>
-          </Button>
-        </div>
+        <RodapeDaEntrada href="/cadastro">Criar conta grátis por {TRIAL_DAYS} dias</RodapeDaEntrada>
       </form>
     </TelaDeEntrada>
   );

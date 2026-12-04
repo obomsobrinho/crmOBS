@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type ComponentProps } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Lock } from "lucide-react";
+import RotuloComIcone from "@/components/RotuloComIcone";
 import { Button } from "@/components/ui/button";
 import { CampoComAcao } from "@/components/ui/campo-com-acao";
 
@@ -9,9 +10,12 @@ import { CampoComAcao } from "@/components/ui/campo-com-acao";
 // de definir senha ganhou o mesmo em 04/12/2026 (dono: "não consigo visualizar a
 // senha digitada"). Cada campo tem o seu olho.
 
-export default function CampoSenha(
-  props: Omit<ComponentProps<typeof CampoComAcao>, "acao" | "type">,
-) {
+/** O tamanho mínimo de uma senha nova, em definir senha e em trocar senha. */
+export const MIN_SENHA = 8;
+
+type PropsDoCampo = Omit<ComponentProps<typeof CampoComAcao>, "acao" | "type">;
+
+export default function CampoSenha(props: PropsDoCampo) {
   const [ver, setVer] = useState(false);
   return (
     <CampoComAcao
@@ -38,5 +42,21 @@ export default function CampoSenha(
         </Button>
       }
     />
+  );
+}
+
+/** O campo de senha com o rótulo do login (cadeado à esquerda). `id` liga os dois. */
+export function CampoSenhaComRotulo({
+  id,
+  rotulo,
+  ...props
+}: PropsDoCampo & { id: string; rotulo: string }) {
+  return (
+    <div className="space-y-1.5">
+      <RotuloComIcone htmlFor={id} icone={Lock}>
+        {rotulo}
+      </RotuloComIcone>
+      <CampoSenha id={id} required {...props} />
+    </div>
   );
 }

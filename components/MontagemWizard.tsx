@@ -745,7 +745,7 @@ export default function MontagemWizard({
             <ArrowLeft size={15} />
             Voltar
           </Button>
-  
+
           <div className="flex items-center gap-2">
             {/* ⚠️ "Deixar para depois" SAIU de "o que ele sabe" (26/09/2026). Ele
                 fazia exatamente o mesmo que o Continuar (os dois gravam e
@@ -762,7 +762,7 @@ export default function MontagemWizard({
             >
               {rotuloSaida}
             </Button>
-  
+
             {/* No passo 4 o Continuar fica DESABILITADO até a conexão ser vista
                 nesta tela (o 5 precisa do WhatsApp ligado). No 5 o botão é
                 "Ativar o agente", desabilitado sem destino salvo. As razões estão

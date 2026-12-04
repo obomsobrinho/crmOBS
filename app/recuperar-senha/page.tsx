@@ -1,11 +1,15 @@
 "use client";
 
 import { use, useState } from "react";
-import Link from "next/link";
-import { ArrowRight, Mail, MailCheck } from "lucide-react";
+import { Mail } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import TelaDeEntrada, { CabecalhoDaEntrada } from "@/components/TelaDeEntrada";
-import { Button } from "@/components/ui/button";
+import TelaDeEntrada, {
+  BotaoDaEntrada,
+  CabecalhoDaEntrada,
+  RodapeDaEntrada,
+  TelaDeEmailEnviado,
+} from "@/components/TelaDeEntrada";
+import RotuloComIcone from "@/components/RotuloComIcone";
 import { Input } from "@/components/ui/input";
 
 // "Esqueci minha senha". Chama o Supabase Auth direto do browser (chave anon):
@@ -40,34 +44,13 @@ export default function RecuperarSenhaPage({
     setLoading(false);
   }
 
-  const voltar = (
-    <div className="border-t border-line pt-4">
-      <Button asChild variant="outline" size="field" className="w-full justify-center max-md:h-11">
-        <Link href="/login">Voltar para o login</Link>
-      </Button>
-    </div>
-  );
-
   if (enviado) {
     return (
-      <TelaDeEntrada>
-        <div className="space-y-4">
-          {/* O mesmo título do cadastro enviado: nos dois casos a próxima coisa
-              a fazer é a mesma, abrir o e-mail. */}
-          <CabecalhoDaEntrada titulo="Confira seu e-mail">
-            Se existir uma conta com esse e-mail, o link para criar{" "}
-            {criar ? "sua" : "uma nova"} senha chega em instantes.
-          </CabecalhoDaEntrada>
-
-          <p className="flex items-start gap-2 rounded-lg border border-line bg-bloco px-3 py-2 text-apoio text-ink-2">
-            <MailCheck size={16} aria-hidden className="mt-0.5 shrink-0 text-brand-ink" />
-            Abra só o e-mail mais recente: cada link novo cancela os anteriores. Não
-            chegou? Confira o spam.
-          </p>
-
-          {voltar}
-        </div>
-      </TelaDeEntrada>
+      // O mesmo fim do cadastro: nos dois casos a próxima coisa a fazer é abrir o e-mail.
+      <TelaDeEmailEnviado dica="Abra só o e-mail mais recente: cada link novo cancela os anteriores. Não chegou? Confira o spam.">
+        Se existir uma conta com esse e-mail, o link para criar {criar ? "sua" : "uma nova"}{" "}
+        senha chega em instantes.
+      </TelaDeEmailEnviado>
     );
   }
 
@@ -81,10 +64,9 @@ export default function RecuperarSenhaPage({
         </CabecalhoDaEntrada>
 
         <div className="space-y-1.5">
-          <label htmlFor="email" className="flex items-center gap-1.5 text-apoio font-medium">
-            <Mail size={15} aria-hidden className="text-ink-2" />
+          <RotuloComIcone htmlFor="email" icone={Mail}>
             E-mail
-          </label>
+          </RotuloComIcone>
           <Input
             id="email"
             type="email"
@@ -96,23 +78,9 @@ export default function RecuperarSenhaPage({
           />
         </div>
 
-        <Button
-          type="submit"
-          size="field"
-          carregando={loading}
-          className="w-full justify-center max-md:h-11"
-        >
-          {loading ? (
-            "Enviando…"
-          ) : (
-            <>
-              Enviar link
-              <ArrowRight size={16} aria-hidden />
-            </>
-          )}
-        </Button>
+        <BotaoDaEntrada carregando={loading} rotulo="Enviar link" rotuloCarregando="Enviando…" />
 
-        {voltar}
+        <RodapeDaEntrada href="/login">Voltar para o login</RodapeDaEntrada>
       </form>
     </TelaDeEntrada>
   );

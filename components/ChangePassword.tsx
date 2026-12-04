@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, KeyRound, Lock } from "lucide-react";
+import { CheckCircle2, KeyRound } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import CampoSenha from "@/components/CampoSenha";
+import { CampoSenhaComRotulo, MIN_SENHA } from "@/components/CampoSenha";
 import { CartaoDeDado } from "@/components/perfil/pecas";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -21,7 +21,6 @@ import { useCelular } from "@/lib/useCelular";
 // Desenho (04/12/2026, revisão das telas de conta): fechada, é um cartão como os
 // outros do Perfil ("Senha", com o botão); aberta, os campos são os do login, com
 // o olho em cada um (`CampoSenha`) e o mesmo ícone no rótulo.
-const MIN = 8;
 
 export default function ChangePassword({ email }: { email: string }) {
   const [aberto, setAberto] = useState(false);
@@ -44,8 +43,8 @@ export default function ChangePassword({ email }: { email: string }) {
     setError(null);
     setOk(false);
 
-    if (nova.length < MIN) {
-      setError(`A nova senha precisa de ao menos ${MIN} caracteres.`);
+    if (nova.length < MIN_SENHA) {
+      setError(`A nova senha precisa de ao menos ${MIN_SENHA} caracteres.`);
       return;
     }
     if (nova !== nova2) {
@@ -108,11 +107,14 @@ export default function ChangePassword({ email }: { email: string }) {
   // CELULAR (plano do mobile, fase 2): o formulário abre numa FOLHA de baixo, e
   // não no lugar do cartão. Três campos de senha no meio de uma página rolável
   // somem atrás do teclado; na folha eles ficam juntos, acima dele.
-  if (!aberto || celular) {
-    return (
-      <>
-        {/* A grade do Perfil: o cartão tem a largura dos cartões de cima. */}
-        <div className="grid gap-3 md:grid-cols-2">
+  const noLugarDoCartao = aberto && !celular;
+  return (
+    <>
+      {/* A grade do Perfil: o cartão tem a largura dos cartões de cima. */}
+      <div className="grid gap-3 md:grid-cols-2">
+        {noLugarDoCartao ? (
+          formulario
+        ) : (
           <CartaoDeDado
             rotulo="Senha"
             valor={
@@ -143,53 +145,17 @@ export default function ChangePassword({ email }: { email: string }) {
               </Button>
             </div>
           </CartaoDeDado>
-        </div>
-        {celular && (
-          <Sheet open={aberto} onOpenChange={(v) => (v ? setAberto(true) : fechar())}>
-            <SheetContent lado="baixo" aria-describedby={undefined}>
-              <SheetTitle className="sr-only">Trocar minha senha</SheetTitle>
-              <AreaRolavel className="p-4">{formulario}</AreaRolavel>
-            </SheetContent>
-          </Sheet>
         )}
-      </>
-    );
-  }
-
-  return <div className="grid gap-3 md:grid-cols-2">{formulario}</div>;
-}
-
-/** Um campo de senha com o rótulo do login (cadeado à esquerda). */
-function CampoDaTroca({
-  id,
-  rotulo,
-  valor,
-  aoMudar,
-  autoComplete,
-  placeholder,
-}: {
-  id: string;
-  rotulo: string;
-  valor: string;
-  aoMudar: (v: string) => void;
-  autoComplete: "current-password" | "new-password";
-  placeholder: string;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="flex items-center gap-1.5 text-apoio font-medium">
-        <Lock size={15} aria-hidden className="text-ink-2" />
-        {rotulo}
-      </label>
-      <CampoSenha
-        id={id}
-        autoComplete={autoComplete}
-        placeholder={placeholder}
-        required
-        value={valor}
-        onChange={(e) => aoMudar(e.target.value)}
-      />
-    </div>
+      </div>
+      {celular && (
+        <Sheet open={aberto} onOpenChange={(v) => (v ? setAberto(true) : fechar())}>
+          <SheetContent lado="baixo" aria-describedby={undefined}>
+            <SheetTitle className="sr-only">Trocar minha senha</SheetTitle>
+            <AreaRolavel className="p-4">{formulario}</AreaRolavel>
+          </SheetContent>
+        </Sheet>
+      )}
+    </>
   );
 }
 
@@ -219,6 +185,9 @@ function FormularioSenha({
   /** Dentro da folha do celular: sem moldura própria, a folha já é a moldura. */
   naFolha: boolean;
 }) {
+  // No celular, os dois botões na largura toda, como no login; no computador,
+  // lado a lado no fim do cartão.
+  const larguraDoBotao = naFolha ? "w-full justify-center max-md:h-11" : undefined;
   const campos = (
     <form onSubmit={onSubmit} className="space-y-4">
       <div className="flex items-center gap-2">
@@ -226,29 +195,29 @@ function FormularioSenha({
         <h2 className="text-cartao">Trocar minha senha</h2>
       </div>
 
-      <CampoDaTroca
+      <CampoSenhaComRotulo
         id="pw-atual"
         rotulo="Senha atual"
-        valor={atual}
-        aoMudar={setAtual}
         autoComplete="current-password"
         placeholder="A que você usa hoje"
+        value={atual}
+        onChange={(e) => setAtual(e.target.value)}
       />
-      <CampoDaTroca
+      <CampoSenhaComRotulo
         id="pw-nova"
         rotulo="Nova senha"
-        valor={nova}
-        aoMudar={setNova}
         autoComplete="new-password"
-        placeholder={`Ao menos ${MIN} caracteres`}
+        placeholder={`Ao menos ${MIN_SENHA} caracteres`}
+        value={nova}
+        onChange={(e) => setNova(e.target.value)}
       />
-      <CampoDaTroca
+      <CampoSenhaComRotulo
         id="pw-nova2"
         rotulo="Repita a nova senha"
-        valor={nova2}
-        aoMudar={setNova2}
         autoComplete="new-password"
         placeholder="Digite de novo"
+        value={nova2}
+        onChange={(e) => setNova2(e.target.value)}
       />
 
       {error && (
@@ -257,15 +226,8 @@ function FormularioSenha({
         </p>
       )}
 
-      {/* No celular, os dois botões na largura toda, como no login; no
-          computador, lado a lado no fim do cartão. */}
       <div className={naFolha ? "flex flex-col gap-2" : "flex items-center gap-2"}>
-        <Button
-          type="submit"
-          size="field"
-          carregando={loading}
-          className={naFolha ? "w-full justify-center max-md:h-11" : undefined}
-        >
+        <Button type="submit" size="field" carregando={loading} className={larguraDoBotao}>
           {loading ? "Salvando…" : "Salvar nova senha"}
         </Button>
         <Button
@@ -273,7 +235,7 @@ function FormularioSenha({
           size="field"
           type="button"
           onClick={onCancelar}
-          className={naFolha ? "w-full justify-center max-md:h-11" : undefined}
+          className={larguraDoBotao}
         >
           Cancelar
         </Button>

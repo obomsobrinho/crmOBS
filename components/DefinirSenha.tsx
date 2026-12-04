@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Lock } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import CampoSenha from "@/components/CampoSenha";
-import TelaDeEntrada, { CabecalhoDaEntrada } from "@/components/TelaDeEntrada";
-import { Aviso } from "@/components/ui/aviso";
-import { Button } from "@/components/ui/button";
+import { CampoSenhaComRotulo, MIN_SENHA } from "@/components/CampoSenha";
+import TelaDeEntrada, {
+  AvisoLinkVencido,
+  BotaoDaEntrada,
+  CabecalhoDaEntrada,
+  ErroDaEntrada,
+} from "@/components/TelaDeEntrada";
 
 // A tela de criar a senha, aberta pelo link do e-mail (cadastro, convite de equipe
 // ou "esqueci minha senha"; a sessão já foi gravada em /auth/confirm). O CRM nunca
@@ -37,8 +38,8 @@ export default function DefinirSenha({ preview = false }: { preview?: boolean })
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (pw.length < 8) {
-      setError("A senha precisa de ao menos 8 caracteres.");
+    if (pw.length < MIN_SENHA) {
+      setError(`A senha precisa de ao menos ${MIN_SENHA} caracteres.`);
       return;
     }
     if (pw !== pw2) {
@@ -66,70 +67,35 @@ export default function DefinirSenha({ preview = false }: { preview?: boolean })
           É com ela que você entra daqui para frente.
         </CabecalhoDaEntrada>
 
-        {ready === false && (
-          // Cada link do Supabase vale UMA vez: "abra o link de novo" prendia a
-          // pessoa num link morto. O caminho é pedir outro (o mesmo do login).
-          <Aviso forma="plana" role="alert" data-slot="aviso-link">
-            Esse link expirou ou já foi usado.{" "}
-            <Link href="/recuperar-senha?modo=criar" className="font-semibold underline">
-              Receber um link novo
-            </Link>{" "}
-            e abra só o e-mail mais recente.
-          </Aviso>
-        )}
+        {/* Cada link do Supabase vale UMA vez: "abra o link de novo" prendia a
+            pessoa num link morto. O caminho é pedir outro, o mesmo do login. */}
+        {ready === false && <AvisoLinkVencido />}
 
-        <div className="space-y-1.5">
-          <label htmlFor="pw" className="flex items-center gap-1.5 text-apoio font-medium">
-            <Lock size={15} aria-hidden className="text-ink-2" />
-            Nova senha
-          </label>
-          <CampoSenha
-            id="pw"
-            autoComplete="new-password"
-            placeholder="Ao menos 8 caracteres"
-            required
-            value={pw}
-            onChange={(e) => setPw(e.target.value)}
-          />
-        </div>
+        <CampoSenhaComRotulo
+          id="pw"
+          rotulo="Nova senha"
+          autoComplete="new-password"
+          placeholder={`Ao menos ${MIN_SENHA} caracteres`}
+          value={pw}
+          onChange={(e) => setPw(e.target.value)}
+        />
+        <CampoSenhaComRotulo
+          id="pw2"
+          rotulo="Repita a senha"
+          autoComplete="new-password"
+          placeholder="Digite de novo"
+          value={pw2}
+          onChange={(e) => setPw2(e.target.value)}
+        />
 
-        <div className="space-y-1.5">
-          <label htmlFor="pw2" className="flex items-center gap-1.5 text-apoio font-medium">
-            <Lock size={15} aria-hidden className="text-ink-2" />
-            Repita a senha
-          </label>
-          <CampoSenha
-            id="pw2"
-            autoComplete="new-password"
-            placeholder="Digite de novo"
-            required
-            value={pw2}
-            onChange={(e) => setPw2(e.target.value)}
-          />
-        </div>
+        {error && <ErroDaEntrada>{error}</ErroDaEntrada>}
 
-        {error && (
-          <p role="alert" className="text-apoio text-danger-ink">
-            {error}
-          </p>
-        )}
-
-        <Button
-          type="submit"
-          size="field"
+        <BotaoDaEntrada
           carregando={loading}
           disabled={ready === false}
-          className="w-full justify-center max-md:h-11"
-        >
-          {loading ? (
-            "Salvando…"
-          ) : (
-            <>
-              Salvar e entrar
-              <ArrowRight size={16} aria-hidden />
-            </>
-          )}
-        </Button>
+          rotulo="Salvar e entrar"
+          rotuloCarregando="Salvando…"
+        />
       </form>
     </TelaDeEntrada>
   );
