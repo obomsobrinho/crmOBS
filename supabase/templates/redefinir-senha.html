@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Redefinir sua senha</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f2f8;">
+<!-- Template "Reset password" do Supabase Auth: "Esqueci minha senha" (/recuperar-senha).
+     Onde colar: docs/emails-supabase.md. Não confirma nem nega que a conta existe. -->
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Escolha uma senha nova para entrar no Atenda.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f2f8;">
+  <tr>
+    <td align="center" style="padding:40px 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+        <tr>
+          <td style="height:6px;line-height:6px;font-size:0;border-radius:14px 14px 0 0;background-color:#6b21e8;background-image:linear-gradient(90deg,#8c2ce7 0%,#5806c9 55%,#4464d4 100%);">&nbsp;</td>
+        </tr>
+        <tr>
+          <td style="background-color:#ffffff;border-radius:0 0 14px 14px;padding:40px 40px 32px 40px;font-family:Manrope,'Segoe UI',Helvetica,Arial,sans-serif;color:#1a1625;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td align="center" style="padding-bottom:8px;">
+                  <img src="https://atendimento.obomsobrinho.com.br/marca/obs-mark-light.png" width="64" height="64" alt="OBS" style="display:block;border:0;width:64px;height:64px;">
+                </td>
+              </tr>
+              <tr>
+                <td align="center" style="padding-bottom:28px;font-size:20px;line-height:26px;font-weight:700;letter-spacing:-0.02em;color:#1a1625;">Atenda</td>
+              </tr>
+              <tr>
+                <td align="center" style="padding-bottom:12px;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.02em;color:#1a1625;">Redefinir sua senha</td>
+              </tr>
+              <tr>
+                <td align="center" style="padding-bottom:28px;font-size:16px;line-height:24px;color:#4a4458;">
+                  Recebemos um pedido para trocar a senha da conta <strong style="color:#1a1625;">{{ .Email }}</strong>. Escolha uma senha nova pelo botão abaixo.
+                </td>
+              </tr>
+              <tr>
+                <td align="center" style="padding-bottom:28px;">
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                    <tr>
+                      <td align="center" bgcolor="#6b21e8" style="border-radius:10px;background-color:#6b21e8;">
+                        <a href="{{ .ConfirmationURL }}" target="_blank" style="display:inline-block;padding:14px 32px;font-family:Manrope,'Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">Escolher uma senha nova</a>
+                      </td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:16px;border-radius:10px;background-color:#f6f2fe;font-size:14px;line-height:21px;color:#4a4458;">
+                  O link vale por uma hora e funciona uma vez. Se ele expirar,
+                  <a href="{{ .SiteURL }}/recuperar-senha" target="_blank" style="color:#5b17d4;font-weight:600;text-decoration:underline;">peça um link novo</a>.
+                </td>
+              </tr>
+              <tr>
+                <td style="padding-top:24px;font-size:13px;line-height:20px;color:#6b6578;">
+                  O botão não abriu? Copie este endereço no navegador:<br>
+                  <a href="{{ .ConfirmationURL }}" target="_blank" style="color:#5b17d4;word-break:break-all;">{{ .ConfirmationURL }}</a>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding-top:16px;font-size:13px;line-height:20px;color:#6b6578;">
+                  Não foi você? Ignore este e-mail: sua senha continua a mesma.
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:24px 16px 0 16px;font-family:Manrope,'Segoe UI',Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#6b6578;">
+            Atenda, a central inteligente do seu WhatsApp. Um produto OBS.<br>
+            Dúvidas? <a href="https://wa.me/5533984033279" target="_blank" style="color:#5b17d4;text-decoration:underline;">WhatsApp (33) 98403-3279</a> ou <a href="mailto:obomsobrinho@gmail.com" style="color:#5b17d4;text-decoration:underline;">obomsobrinho@gmail.com</a>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

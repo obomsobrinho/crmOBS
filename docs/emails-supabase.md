@@ -1,10 +1,33 @@
-# E-mails do Supabase Auth: texto dos quatro templates
+# E-mails do Supabase Auth: os quatro templates
 
 Escrito em 11/09/2026 (C2 do plano da demo), atualizado no mesmo dia com logo e contato. O texto
 **não mora no repositório**: mora no painel do Supabase, em Authentication, Emails, Templates.
 **Aplicar é do dono**, não existe ferramenta para editar daqui. Este arquivo é a cópia de
 referência, para o texto ter diff e revisão como o resto do produto, e para colar de novo se o
 painel do Supabase for resetado.
+
+## 04/12/2026: os dois e-mails que todo mundo recebe ganharam a marca
+
+O dono achou o e-mail do cadastro pobre ("fica aquele tem pobre"). **Convite** (que é o do cadastro
+E o do convite de equipe) e **Redefinir senha** agora são HTML com a cara do login: faixa no
+degradê da marca, selo OBS, nome Atenda, um botão roxo só, link de reserva e rodapé com contato.
+Os dois moram em arquivos, prontos para colar inteiros:
+
+| Template no Supabase | Arquivo | Assunto (campo `Subject`) |
+|---|---|---|
+| **Invite user** | `supabase/templates/convite.html` | `Crie sua senha e comece a usar o Atenda` |
+| **Reset password** | `supabase/templates/redefinir-senha.html` | `Redefinir sua senha do Atenda` |
+
+**Onde o dono cola** (nada disso foi mudado daqui): painel do Supabase, projeto do Atenda,
+**Authentication**, **Emails**, aba **Templates**. Em cada template: trocar o `Subject` pelo
+assunto da tabela, abrir o `Message body` no modo de código (`<>` / Source), apagar tudo e colar o
+arquivo inteiro, do `<!DOCTYPE html>` ao `</html>`, e **Save changes**. Para conferir antes, abra
+o arquivo no navegador (duplo clique): as variáveis aparecem como `{{ ... }}`, o desenho é o final.
+Depois de salvar, um cadastro de teste na conta "testes franck novo" mostra o e-mail de verdade.
+
+O `Sender name` fica como está. Os blocos 1 e 3 abaixo são o texto ANTERIOR, guardado como
+histórico; os templates 2 (Confirm signup) e 4 (Change email) não são enviados pelo app e
+ficaram com o texto simples.
 
 ## Antes de colar
 
@@ -15,7 +38,7 @@ painel do Supabase for resetado.
   - E-mail de suporte: `obomsobrinho@gmail.com` (provisório, até existir e-mail com domínio
     próprio).
   - Telefone: `(33) 98403-3279`.
-- **Nenhum template cita nome de produto.** O `CLAUDE.md` diz que o nome ainda não existe, então o
+- **Até 04/12/2026 nenhum template citava nome de produto** (os dois novos dizem Atenda, decidido em 19/10/2026). O `CLAUDE.md` dizia que o nome ainda não existia, então o
   corpo fala do **atendimento da empresa do tenant**, que é o que a pessoa reconhece.
 - **Variáveis** (conferidas na doc de Email Templates do Supabase em 11/09/2026):
   `{{ .ConfirmationURL }}` (o link pronto, já com o `redirectTo` que a rota passou),
