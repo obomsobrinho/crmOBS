@@ -39,6 +39,13 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 07/12/2026: MEDIÇÃO DO FUNIL NO APP (GA4, PIXEL, ORIGEM DO CADASTRO), BRANCH `claude/medicao-funil-app`, NADA NO AR
+
+- Spec: vault `assets/atenda/medicao-funil-2026-12-07/spec.md` (parte do app). Decisão em `docs/adr/2026-12-07-funnel-measurement-consent-and-first-touch-origin.md`, regra em `onboarding.md`.
+- O que mudou: aviso de cookies e carregamento de GA4 e Pixel depois do aceite (cookie `obs-consent` compartilhado com o site), só nas telas de `telaComMedicao`; eventos `sign_up`/`CompleteRegistration`, `montagem_passo`, `whatsapp_conectado`/`WhatsAppConectado`; origem do primeiro toque gravada uma vez na empresa no cadastro (colunas novas em `clients`) e mostrada só leitura na "Visão geral" da central; seção 5 da política reescrita por categoria, linha da origem na seção 2, parágrafo na seção 4, `TERMOS_VERSAO` = `2026-12-07`.
+- **Antes de publicar**: aplicar a migração `20261207140000_clients_origem_do_cadastro.sql` (a central e a exportação LGPD leem as colunas), pôr as duas variáveis `NEXT_PUBLIC_*` na Vercel, conferir a data de `TERMOS_VERSAO` (deve ser o dia em que os textos vão ao ar), regenerar `lib/database.types.ts` pelo MCP (as colunas foram escritas à mão, na ordem do gerador). Marcar as chaves no GA4 e desligar o "advanced matching" automático no Events Manager são passos do dono.
+- Não provado: gravação no banco (não existe projeto de teste e a migração não foi aplicada em produção), `montagem_passo` e `whatsapp_conectado` no navegador (exigem uma conta nova com sessão); a regra e a fila têm teste unitário.
+
 ### 07/12/2026: NÚMERO DE AVISOS COM MÁSCARA, VALIDAÇÃO E JID CONFIRMADO PELA EVOLUTION
 
 - Causa do turno 6238 (Giovanna): destino salvo com 13 dígitos, conta com 12. Agora o campo (`AvisosCampo`) e a rota `PUT notify-target` só aceitam celular completo com DDD real (`lib/telefone-br.ts`), a rota pergunta à Evolution qual JID existe (com ou sem o 9) e grava o devolvido; sem WhatsApp no número, 422; sem resposta da Evolution, não grava (503/409). Mesma máscara e regra no telefone de contato novo da Agenda. ADR `2026-12-07-notices-number-mask-validation-and-resolved-jid`.

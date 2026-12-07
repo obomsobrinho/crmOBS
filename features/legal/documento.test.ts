@@ -183,7 +183,8 @@ describe("revisão jurídica de 03/12/2026", () => {
 
   it("nenhum fornecedor pelo nome (decisão D8): só categoria e país", () => {
     for (const texto of ambos) {
-      expect(texto).not.toMatch(/Asaas|OpenAI|Supabase|Vercel|Hostinger|Meta\b/);
+      // A única exceção é a seção 5 da Política (cookies), que dá exemplos de ferramentas (dono, 07/12/2026).
+      expect(texto.split("## 5. Cookies e armazenamento no navegador")[0]).not.toMatch(/Asaas|OpenAI|Supabase|Vercel|Hostinger|Meta\b/);
     }
     for (const categoria of ["Hospedagem", "Banco de dados e login", "Inteligência artificial", "Pagamentos", "Entrega das mensagens"]) {
       expect(POLITICA_DE_PRIVACIDADE).toContain(`| ${categoria} |`);

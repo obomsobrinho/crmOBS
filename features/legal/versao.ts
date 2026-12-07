@@ -8,7 +8,7 @@
 // (published here with the new date, relevant changes notified, use means acceptance). It is also
 // the "Última atualização" both pages show (`comDataDaVersao`, documento.ts): set it to
 // the day the texts go live, in the merge that publishes them.
-export const TERMOS_VERSAO = "2026-12-03";
+export const TERMOS_VERSAO = "2026-12-07";
 
 /**
  * The acceptance as the signup stores it in `app_metadata` (owner, 03/12/2026): never in

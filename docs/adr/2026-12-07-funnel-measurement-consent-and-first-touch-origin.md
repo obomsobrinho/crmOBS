@@ -1,0 +1,28 @@
+# Funnel measurement in the app: consent-gated GA4 and Pixel, first-touch origin on the company
+
+Status: Accepted (owner, 07/12/2026: D1, D2 and D3 yes; D4 and D5 no)
+Area: legal
+
+## Context
+
+We are about to pay for ads and could not tell which ad produced a signup, nor at which step of the signup and the setup people give up. The site (`www.obomsobrinho.com.br`) already measured visits after consent; the app had no tracker, no UTM handling, and its privacy policy said it used no advertising cookies and no third-party analytics. The spec (vault: `assets/atenda/medicao-funil-2026-12-07/spec.md`) fixes a contract between the site and the app.
+
+## Decision
+
+1. **Consent is one shared cookie.** `obs-consent` = `accepted` | `rejected`, `path=/`, 180 days, `SameSite=Lax`, `Secure` on https, `domain=.obomsobrinho.com.br` only when the host ends with it (host-only on localhost and previews). Accepting or rejecting on the site or in the app counts for both. Pure rules in `lib/medicao.ts` (`cookieDoAceite`, `escolhaDoCookie`); screen in `components/Medicao.tsx`, mounted in the root layout.
+2. **Nothing loads without the IDs, nothing before consent.** `NEXT_PUBLIC_GA_ID` and `NEXT_PUBLIC_META_PIXEL_ID` are validated like the site (`idDoGa`, `idDoPixel`); without them there is no banner and no script. GA4 runs in Consent Mode v2 with every `ad_*` denied. The Pixel runs in manual-only mode (`fbq('set','autoConfig',false,ID)` before `init`): without it the Pixel read the email field of the signup form and sent it hashed with `CompleteRegistration` (measured on 07/12/2026), which the contract forbids.
+3. **Trackers load only on an allow list of screens** (`telaComMedicao`): `/login`, `/cadastro`, `/recuperar-senha`, `/termos`, `/privacidade`, `/montagem`, `/connect`. A list of allowed screens, not of forbidden ones: a new screen is born without measurement, and conversations, contacts, panel and the central never get it by omission. `/definir-senha` and `/auth/*` are out (the link token can be in the URL or the fragment). Leaving a measured screen by client navigation sets `ga-disable-<ID>`, denies consent and revokes the Pixel; coming back turns them on again.
+4. **Events** (`lib/medicao.ts` `chamadasDoEvento`, one rule): `sign_up` (`method: email`) + `CompleteRegistration` after a successful signup; `montagem_passo` (`passo`, `nome` = the `PASSOS_MONTAGEM` key) when each step is reached; `whatsapp_conectado` + `trackCustom('WhatsAppConectado')` the first time. No personal data. Events born before the scripts load wait in a queue (`lib/medicao-eventos.ts`) and fall if the measurement stays off. "First time" for WhatsApp is the first the browser saw for that company (`localStorage`, set only when the measurement received the event), because the database does not store when the connection happened; a second browser can send it again.
+5. **First-touch origin is saved on the company at signup, independent of consent** (D3). Columns `clients.utm_source|medium|campaign|content|term`, `gclid`, `fbclid`, `origem_referrer`, `origem_em`. `/cadastro` reads them from the URL (kept in `sessionStorage` for someone who goes to `/login` and back), sends them in the signup body; `lib/origem-cadastro.ts` validates (strings only, size caps, control characters dropped, the referrer reduced to origin and path) and `gravarOrigemDoCadastro` writes once (`origem_em is null` in the filter, never overwritten). A failure is logged and never fails the signup. The central shows it read-only in "Visão geral", card Cliente (`linhasDaOrigem`); the click ids are shown only as "Google" or "Meta".
+6. **Privacy policy**: section 5 rewritten by category (necessary, analytics and measurement, advertising and marketing), providers as examples, how to accept, reject and change; section 2 gets the origin line and its legal basis; section 4 gets one paragraph on the measurement providers. This is the only place that names providers (the supplier table keeps categories only, D8 of 03/12/2026). `TERMOS_VERSAO` bumped to `2026-12-07`: there is no re-acceptance flow, so existing accounts are covered by the change clause; only new signups record the new version, and both pages show the new "Última atualização".
+7. **Not done on purpose**: no Clarity and no session recording (D4, D5); no server-side `purchase` (phase 2, after the first real charge).
+
+## Consequences
+
+- The migration `20261207140000_clients_origem_do_cadastro.sql` must be applied BEFORE the code is published: the central and the LGPD export (`COLUNAS_DO_CLIENTE`) read the columns. The signup alone tolerates their absence. Applying it is the orchestrator's step (`supabase/README.md`).
+- Marking `sign_up`, `whatsapp_conectado` and `clique_testar_gratis` as key events is done in the GA4 admin after deploy, not in code. "Automatic advanced matching" in the Meta Events Manager is an account setting: keep it off there too.
+- A new screen that should measure is added to `TELAS_COM_MEDICAO` in the same change, with its reason; one that shows conversations, contacts or client data never is.
+
+## Evidence
+
+07/12/2026, Playwright in a fresh context against the local app with the public IDs: before consent no request to Google or Meta; after accepting, `page_view` and `PageView`; the signup produced `en=sign_up&ep.method=email` and `ev=CompleteRegistration`, without e-mail, company name or hashed e-mail (the first run showed `udff[em]`, fixed by `autoConfig`); a client navigation to a non-measured screen disabled GA and sent nothing; a fresh load of a conversation screen with the cookie accepted loaded no script. `e2e/medicao-funil.design.spec.ts`, `lib/medicao.test.ts`, `lib/medicao-eventos.test.ts`, `lib/origem-cadastro.test.ts`.

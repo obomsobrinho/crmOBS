@@ -2,7 +2,9 @@
 // `lerDocumento` (features/legal/documento.ts). Starts from the owner's draft of 2026-12-02
 // (vault: assets/atenda/termos-privacidade-2026-12-02/politica-de-privacidade.md, the version
 // with the 7 code fixes), with the whole legal review of the same folder applied on 2026-12-03.
-// Suppliers are described by category and country, never by name (owner, D8). Retention says
+// Suppliers of the service are described by category and country, never by name (owner, D8).
+// The only place that names providers is section 5 (cookies), as examples of each category
+// (owner, 2026-12-07, measurement of the funnel). Retention says
 // only what the system does today. Text changes are the owner's: edit here and bump
 // TERMOS_VERSAO (features/legal/versao.ts) when the change must be accepted again.
 export const POLITICA_DE_PRIVACIDADE = `# Política de Privacidade do Atenda
@@ -29,13 +31,14 @@ Se você conversou com uma empresa que usa o Atenda e quer exercer seus direitos
 - **Cadastro:** nome da empresa e e-mail, e a data, a versão destes documentos que você aceitou e o endereço de IP de onde aceitou, guardados enquanto a conta existir, como prova do aceite. A senha é criada por você num link enviado ao seu e-mail, trafega por conexão criptografada e é guardada só de forma irreversível (hash): ninguém da OBS consegue lê-la.
 - **Equipe:** e-mail e papel (dono ou atendente) de quem você convida.
 - **Cobrança:** nome, e-mail de cobrança e CPF ou CNPJ de quem paga. O CPF ou CNPJ passa pelo Atenda só para ser enviado à empresa de pagamentos e **não fica guardado no banco do Atenda**. Guardamos o identificador da assinatura, os avisos de pagamento que a empresa de pagamentos nos envia, como chegam, e o motivo do cancelamento, se você informar um.
+- **Origem do cadastro:** de onde você chegou ao Atenda: os parâmetros do link (origem, meio, campanha, anúncio e termo), o identificador de clique do anúncio, quando houver, a página de onde você veio e a hora do cadastro. Esse registro é feito mesmo que você recuse os cookies de medição, é guardado enquanto a conta existir e é apagado junto com ela.
 - **Segurança do cadastro:** endereço de IP e e-mail de cada tentativa de cadastro, guardados por cerca de 7 dias, para barrar abuso.
 - **Opiniões que você envia pelo app:** a mensagem, a tela em que você estava e o navegador usado.
 - **Uso da inteligência artificial:** para cada resposta automática, a quantidade de texto processada e o telefone do contato atendido, usados só para controlar o limite do seu plano e investigar falhas, e guardados enquanto a conta existir, e apagados junto com ela. O conteúdo da conversa não entra nesse registro.
 
-**Para quê:** criar e manter a sua conta, prestar o serviço contratado, cobrar, dar suporte, prevenir fraude e cumprir obrigações legais e fiscais.
+**Para quê:** criar e manter a sua conta, prestar o serviço contratado, cobrar, dar suporte, prevenir fraude, saber qual canal ou anúncio trouxe cada cadastro e cumprir obrigações legais e fiscais.
 
-**Base legal:** execução do contrato e procedimentos preliminares a ele (art. 7º, V), para os dados de quem contrata; legítimo interesse (art. 7º, IX), para os dados da equipe convidada e para segurança e prevenção a fraude; e cumprimento de obrigação legal (art. 7º, II), para os registros fiscais.
+**Base legal:** execução do contrato e procedimentos preliminares a ele (art. 7º, V), para os dados de quem contrata; legítimo interesse (art. 7º, IX), para os dados da equipe convidada, para segurança e prevenção a fraude e para a origem do cadastro; e cumprimento de obrigação legal (art. 7º, II), para os registros fiscais.
 
 ## 3. Dados que o Atenda trata em nome da empresa cliente
 
@@ -65,11 +68,27 @@ As mensagens chegam às pessoas pelo próprio WhatsApp. O WhatsApp e a empresa d
 
 Um fornecedor fica fora do Brasil: o de inteligência artificial (Estados Unidos). Nesse caso, a transferência internacional acontece com base no contrato de tratamento de dados que o fornecedor publica e que se aplica ao seu serviço de API e, para os dados de quem assina o Atenda, também por ser necessária à execução do contrato (art. 33, IX, da LGPD). Os países de destino estão na tabela acima. O fornecedor de inteligência artificial recebe apenas o necessário para gerar cada resposta, não usa esses dados para treinar os seus modelos e os guarda por até 30 dias para monitorar abuso.
 
+Os serviços de medição e publicidade da seção 5 não fazem parte do Atenda: só recebem dados se você aceitar os cookies, e podem tratá-los fora do Brasil, inclusive nos Estados Unidos, com base nesse consentimento (art. 33, VIII, da LGPD).
+
 Os dados podem ser entregues a autoridades quando a lei exigir; o conteúdo das conversas, só com ordem judicial.
 
 ## 5. Cookies e armazenamento no navegador
 
-O Atenda não usa cookies de publicidade nem ferramentas de análise de terceiros. Usa só o necessário para funcionar: o cookie de sessão do login, a preferência de tema claro ou escuro, a preferência do menu recolhido e rascunhos (de mensagem e da configuração do atendimento automático) guardados no seu próprio navegador.
+Cookies são pequenos arquivos que o seu navegador guarda quando você visita uma página. O Atenda usa cookies e armazenamento do navegador em três categorias.
+
+**Necessários.** Ficam sempre ativos, porque sem eles o sistema não funciona, e por isso não pedem aceite: o cookie de sessão do login, a preferência de tema claro ou escuro, a preferência do menu recolhido, rascunhos (de mensagem e da configuração do atendimento automático) guardados no seu próprio navegador e o registro da sua escolha sobre os cookies abaixo.
+
+**Análise e medição.** Só com o seu aceite. Mostram como as pessoas chegam e avançam pelo cadastro e pela montagem do atendimento, para sabermos em que passo desistem e melhorarmos o Atenda. Por exemplo: Google Analytics.
+
+**Publicidade e marketing.** Só com o seu aceite. Avisam aos serviços de anúncio que um cadastro ou uma conexão do WhatsApp aconteceu depois de um anúncio, para medirmos o resultado e a publicidade ser melhor direcionada. Por exemplo: Meta Pixel (Meta) e as ferramentas de anúncio do Google.
+
+Os nomes acima são exemplos. Se passarmos a usar outra ferramenta de uma dessas categorias, ela segue as mesmas regras: só com o seu aceite e só nas telas descritas abaixo.
+
+**Onde funcionam.** Só nas telas de entrada, de cadastro, de recuperação de senha, nestes documentos e na montagem do atendimento. Nunca nas telas com conversas, contatos ou dados dos seus clientes. Os eventos que enviamos (cadastro feito, passo da montagem alcançado, WhatsApp conectado) não levam seu nome, e-mail, telefone nem o nome da empresa.
+
+**Como aceitar, recusar e mudar.** Na primeira visita aparece um aviso com os botões Aceitar e Recusar, e nada de medição ou publicidade carrega antes da sua escolha. Quem recusa continua usando o Atenda normalmente, e apagamos os cookies de medição que já existirem. A escolha vale por 180 dias e é a mesma no site da OBS e no Atenda (guardada num cookie próprio). Para mudar, use o link "Preferências de cookies" no rodapé das telas de entrada e de cadastro, ou apague os cookies pelo seu navegador.
+
+A origem do cadastro (seção 2) não depende dessa escolha: é registrada no cadastro mesmo para quem recusa.
 
 ## 6. Por quanto tempo os dados ficam guardados
 
