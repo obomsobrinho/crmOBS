@@ -1,12 +1,21 @@
 import { test, expect, type Page } from "@playwright/test";
+import { diaIsoSP } from "../lib/fuso";
 
 // AGENDA PRÓPRIA (docs/plano-agenda.md, revisão do dono de 28/10/2026): a tela
 // de verdade em /design/agenda (grade semanal) e /design/agenda/configuracoes,
 // com a fonte em MEMÓRIA (sem banco). Prova layout, textos e o fluxo da tela;
 // o banco (sobreposição recusada, RLS, etapa do funil) só com a migration.
 
+// O relógio da tela é fixo: os dados do preview ficam em "hoje", "amanhã" e "depois de
+// amanhã", e a grade mostra segunda a domingo. Com o relógio de verdade, num sábado ou
+// num domingo o "amanhã" cai fora da semana (ou num dia fechado) e o CI ficava vermelho
+// sem defeito nenhum. Terça-feira, 08/12/2026, 12h em São Paulo: amanhã e depois de
+// amanhã estão dentro da semana e são dias de atendimento.
+const AGORA_TESTE = "2026-12-08T15:00:00Z";
+
 async function abrir(page: Page, query = "") {
-  await page.goto(`/design/agenda${query}`);
+  const comRelogio = query.includes("agora=") ? query : `${query}${query ? "&" : "?"}agora=${AGORA_TESTE}`;
+  await page.goto(`/design/agenda${comRelogio}`);
   await expect(page.getByRole("heading", { name: "Agenda", level: 1 })).toBeVisible();
   // A grade abre rolada para o horário de atendimento: espera essa rolagem antes de clicar.
   await expect(page.locator('[data-agenda="grade"][data-centralizada="sim"]')).toHaveCount(1);
@@ -62,9 +71,7 @@ test.describe("Agenda: grade semanal (dados em memória)", () => {
     await d.getByLabel("Buscar contato").fill("jul");
     await d.locator('[data-agenda="resultados-contato"]').getByRole("button", { name: /Juliana Prado/ }).click();
     await expect(d.locator('[data-agenda="contato-escolhido"]')).toContainText("Juliana Prado");
-    const amanha = await page.evaluate(() =>
-      new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(Date.now() + 86_400_000))
-    );
+    const amanha = diaIsoSP(Date.parse(AGORA_TESTE) + 86_400_000);
     await d.getByLabel("Dia").fill(amanha);
     const horarios = d.locator('[data-agenda="horarios"]');
     await expect(horarios.locator("button").first()).toBeVisible();
