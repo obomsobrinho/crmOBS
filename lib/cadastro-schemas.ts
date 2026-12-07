@@ -9,6 +9,8 @@ import { FRASE_ACEITE_OBRIGATORIO } from "@/features/legal/versao";
 export const corpoDoCadastro = z.object({
   companyName: z.string().optional(),
   email: z.string().optional(),
+  // A origem do cadastro (lib/origem-cadastro.ts) é limpa campo a campo pela própria gravação.
+  origem: z.unknown().optional(),
 });
 
 // O ACEITE dos Termos de Uso e da Política de Privacidade (02/12/2026). Este RECUSA (não é

@@ -434,6 +434,18 @@ export function detalheFalso(
     donoEmail: `dono@${e.nome.toLowerCase().replace(/[^a-z0-9]+/g, "")}.exemplo`,
     membros: e.nome === "Barbearia do Zé" ? 3 : 1,
     contatos: { total: e.publicada ? 128 : 0, ativos: e.publicada ? 41 : 0 },
+    // A origem do cadastro: quem está publicada veio de uma campanha de exemplo; as outras, direto.
+    origem: {
+      utm_source: e.publicada ? "instagram" : null,
+      utm_medium: e.publicada ? "cpc" : null,
+      utm_campaign: e.publicada ? "lancamento-exemplo" : null,
+      utm_content: null,
+      utm_term: null,
+      gclid: null,
+      fbclid: e.publicada ? "exemplo" : null,
+      referrer: e.publicada ? "https://www.obomsobrinho.com.br/atenda" : null,
+      em: new Date(agora - 20 * D).toISOString(),
+    },
     pedidos: {
       resumo: resumoFalso(pedidosFalsosDe(e, agora)),
       primeiros: pedidosFalsosDe(e, agora).slice(0, PAGINA_PEDIDOS_DA_CENTRAL),

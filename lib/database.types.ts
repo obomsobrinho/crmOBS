@@ -625,6 +625,8 @@ export type Database = {
           created_at: string
           desativada_em: string | null
           evolution_instance: string | null
+          fbclid: string | null
+          gclid: string | null
           grace_until: string | null
           ia_limite_tokens: number | null
           id: string
@@ -632,11 +634,18 @@ export type Database = {
           name: string
           notify_group_jid: string | null
           onboarding_tested_at: string | null
+          origem_em: string | null
+          origem_referrer: string | null
           persona: string | null
           prompt_mode: string
           regras_salvas: NonNullable<Json>
           subscription_status: string
           trial_ends_at: string | null
+          utm_campaign: string | null
+          utm_content: string | null
+          utm_medium: string | null
+          utm_source: string | null
+          utm_term: string | null
           vitalicio_desde: string | null
         }
         ComputedFields: never
@@ -656,6 +665,8 @@ export type Database = {
           created_at?: string
           desativada_em?: string | null
           evolution_instance?: string | null
+          fbclid?: string | null
+          gclid?: string | null
           grace_until?: string | null
           ia_limite_tokens?: number | null
           id?: string
@@ -663,11 +674,18 @@ export type Database = {
           name: string
           notify_group_jid?: string | null
           onboarding_tested_at?: string | null
+          origem_em?: string | null
+          origem_referrer?: string | null
           persona?: string | null
           prompt_mode?: string
           regras_salvas?: NonNullable<Json>
           subscription_status?: string
           trial_ends_at?: string | null
+          utm_campaign?: string | null
+          utm_content?: string | null
+          utm_medium?: string | null
+          utm_source?: string | null
+          utm_term?: string | null
           vitalicio_desde?: string | null
         }
         Update: {
@@ -686,6 +704,8 @@ export type Database = {
           created_at?: string
           desativada_em?: string | null
           evolution_instance?: string | null
+          fbclid?: string | null
+          gclid?: string | null
           grace_until?: string | null
           ia_limite_tokens?: number | null
           id?: string
@@ -693,11 +713,18 @@ export type Database = {
           name?: string
           notify_group_jid?: string | null
           onboarding_tested_at?: string | null
+          origem_em?: string | null
+          origem_referrer?: string | null
           persona?: string | null
           prompt_mode?: string
           regras_salvas?: NonNullable<Json>
           subscription_status?: string
           trial_ends_at?: string | null
+          utm_campaign?: string | null
+          utm_content?: string | null
+          utm_medium?: string | null
+          utm_source?: string | null
+          utm_term?: string | null
           vitalicio_desde?: string | null
         }
         Relationships: []

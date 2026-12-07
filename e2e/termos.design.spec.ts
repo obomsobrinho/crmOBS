@@ -139,7 +139,8 @@ test.describe("aceite no cadastro", () => {
     await page.getByRole("button", { name: "Criar conta" }).click();
     await expect(page.getByRole("heading", { name: "Confira seu e-mail" })).toBeVisible();
     expect(corpos).toEqual([
-      { companyName: "Empresa e2e", email: "ninguem-aqui-e2e@deskcrm-teste.local", aceitouTermos: true },
+      // `origem` vazia: cadastro direto, sem UTM na URL (a origem vai sempre no corpo, ver medicao-funil.design.spec.ts).
+      { companyName: "Empresa e2e", email: "ninguem-aqui-e2e@deskcrm-teste.local", aceitouTermos: true, origem: {} },
     ]);
   });
 });

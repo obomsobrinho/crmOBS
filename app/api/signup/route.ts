@@ -4,6 +4,7 @@ import { conferirNaSombra, validar } from "@/lib/rota";
 import { aceiteDoCadastro, corpoDoCadastro } from "@/lib/cadastro-schemas";
 import { TRIAL_DAYS, trialEndsAtFrom } from "@/lib/billing";
 import { registroDoAceite } from "@/features/legal/versao";
+import { gravarOrigemDoCadastro } from "@/lib/origem-cadastro";
 
 // Cadastro self-service: cria o login, o tenant e o vínculo de dono.
 //
@@ -47,7 +48,7 @@ function clientIp(req: NextRequest): string {
 }
 
 export async function POST(req: NextRequest) {
-  let body: { companyName?: string; email?: string };
+  let body: { companyName?: string; email?: string; origem?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -179,6 +180,11 @@ export async function POST(req: NextRequest) {
       { status: 500 }
     );
   }
+
+  // Origem do primeiro toque (UTM, gclid, fbclid, de onde veio): gravada UMA vez na empresa,
+  // sem depender do aceite de cookies (spec de medição do funil, 07/12/2026). É medição: se
+  // falhar, o cadastro já feito segue (`gravarOrigemDoCadastro` registra e devolve false).
+  await gravarOrigemDoCadastro(svc, clientId, (body as { origem?: unknown }).origem, agora);
 
   if (tentativa?.id) {
     await svc.from("signup_attempts").update({ ok: true }).eq("id", tentativa.id);

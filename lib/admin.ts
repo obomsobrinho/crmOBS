@@ -39,6 +39,7 @@ import {
   type AtendimentoPorPeriodo,
   type DetalheDoCliente,
   type ModeloDoCliente,
+  type OrigemDoCliente,
   type SelecaoHistorica,
   type UsoBruto,
   type UsoHistorico,
@@ -296,7 +297,7 @@ export async function detalheDoCliente(
   modeloDoSistema: string
 ): Promise<DetalheDoCliente | null> {
   const leituraDoCliente = svc.from("clients").select("prompt_mode, notify_group_jid").eq("id", id).maybeSingle();
-  const [base, extra, membros, modelo, pedidos, contatos] = await Promise.all([
+  const [base, extra, membros, modelo, pedidos, contatos, origem] = await Promise.all([
     empresaEFinanceiro(svc, id, agora, modeloDoSistema),
     leituraDoCliente,
     svc.rpc("tenant_members_do_cliente", { p_client: id }),
@@ -304,6 +305,7 @@ export async function detalheDoCliente(
     // O número de avisos sai no banco, então os pedidos esperam o destino (uma leitura por chave).
     leituraDoCliente.then((c) => pedidosIniciais(svc, id, grafiasDoNumeroDeAvisos(c.data?.notify_group_jid))),
     leituraDoCliente.then((c) => contatosDoCliente(svc, id, agora, grafiasDoNumeroDeAvisos(c.data?.notify_group_jid))),
+    origemDoCliente(svc, id),
   ]);
   if (extra.error) throw extra.error;
   if (membros.error) throw membros.error;
@@ -312,6 +314,7 @@ export async function detalheDoCliente(
   const pessoas = membros.data ?? [];
   return {
     ...base,
+    origem,
     empresa: { ...base.empresa, custoUsd: custoEstimadoUsd(base.empresa.tokens, modelo.nome) },
     modelo,
     agora,
@@ -322,6 +325,25 @@ export async function detalheDoCliente(
     pedidos,
     contatos,
   };
+}
+
+/**
+ * A origem do cadastro (colunas de `clients`, medição do funil). Leitura À PARTE de propósito: se a
+ * migração ainda não foi aplicada, ou a leitura falha, o detalhe abre do mesmo jeito e a origem diz
+ * "não deu para ler" (`null`), nunca derruba a central.
+ */
+async function origemDoCliente(svc: Supa, id: string): Promise<OrigemDoCliente | null> {
+  const { data, error } = await svc
+    .from("clients")
+    .select("utm_source, utm_medium, utm_campaign, utm_content, utm_term, gclid, fbclid, origem_referrer, origem_em")
+    .eq("id", id)
+    .maybeSingle();
+  if (error || !data) {
+    if (error) console.error("central: falha ao ler a origem do cadastro:", error.message);
+    return null;
+  }
+  const { origem_referrer, origem_em, ...resto } = data;
+  return { ...resto, referrer: origem_referrer, em: origem_em };
 }
 
 /** Os contatos da empresa (`admin_cliente_contatos`). `null` = não deu para ler: o detalhe abre do mesmo jeito. */

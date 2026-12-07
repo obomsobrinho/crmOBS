@@ -973,6 +973,50 @@ export interface DetalheDoCliente {
   pedidos: { resumo: ResumoDosPedidos; primeiros: PedidoDaCentral[] } | null;
   /** Contatos da empresa (`contatosDasLinhas`); `null` = não deu para ler agora. */
   contatos: ContatosDoCliente | null;
+  /** De onde veio o cadastro (`clients.utm_*` e afins); `null` = não deu para ler agora. */
+  origem: OrigemDoCliente | null;
+}
+
+/**
+ * A origem do cadastro como está em `clients` (primeiro toque, gravada uma vez no cadastro;
+ * medição do funil, 07/12/2026). `em` nulo = empresa anterior a essa medição (ou cuja gravação
+ * falhou); `em` preenchido e o resto nulo = cadastro direto, sem campanha.
+ */
+export interface OrigemDoCliente {
+  utm_source: string | null;
+  utm_medium: string | null;
+  utm_campaign: string | null;
+  utm_content: string | null;
+  utm_term: string | null;
+  gclid: string | null;
+  fbclid: string | null;
+  referrer: string | null;
+  em: string | null;
+}
+
+export interface LinhaDaOrigem {
+  slot: string;
+  rotulo: string;
+  valor: string;
+}
+
+/**
+ * As linhas que a central mostra, só leitura. UMA regra para o servidor e o preview. Os ids de
+ * clique (gclid, fbclid) não aparecem: só dizem de qual anúncio veio ("Google" ou "Meta").
+ */
+export function linhasDaOrigem(o: OrigemDoCliente | null): LinhaDaOrigem[] {
+  if (!o) return [{ slot: "visao-origem", rotulo: "Origem do cadastro", valor: "Não deu para ler agora" }];
+  if (!o.em) return [{ slot: "visao-origem", rotulo: "Origem do cadastro", valor: "Anterior à medição" }];
+  const linhas: LinhaDaOrigem[] = [];
+  const fonte = [o.utm_source, o.utm_medium].filter(Boolean).join(" / ");
+  if (fonte) linhas.push({ slot: "visao-origem", rotulo: "Origem do cadastro", valor: fonte });
+  if (o.utm_campaign) linhas.push({ slot: "visao-origem-campanha", rotulo: "Campanha", valor: o.utm_campaign });
+  const detalhe = [o.utm_content && `anúncio ${o.utm_content}`, o.utm_term && `termo ${o.utm_term}`].filter(Boolean).join(", ");
+  if (detalhe) linhas.push({ slot: "visao-origem-detalhe", rotulo: "Detalhe", valor: detalhe });
+  const clique = [o.gclid && "Google", o.fbclid && "Meta"].filter(Boolean).join(" e ");
+  if (clique) linhas.push({ slot: "visao-origem-clique", rotulo: "Clique de anúncio", valor: clique });
+  if (o.referrer) linhas.push({ slot: "visao-origem-referrer", rotulo: "Veio de", valor: o.referrer });
+  return linhas.length > 0 ? linhas : [{ slot: "visao-origem", rotulo: "Origem do cadastro", valor: "Cadastro direto, sem campanha" }];
 }
 
 /** Janela de "contato ativo": a conversa teve mensagem nos últimos 30 dias. */

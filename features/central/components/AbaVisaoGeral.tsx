@@ -11,7 +11,7 @@ import { tokensCurto } from "@/lib/custo-ia";
 import { custoCurto, type Cambio } from "@/lib/cambio";
 import { montagemTerminada } from "@/lib/onboarding";
 import type { Alerta, EstadoDoWhatsApp } from "@/lib/admin-alertas";
-import { textoDoModelo, type DetalheDoCliente } from "@/lib/admin-cliente";
+import { linhasDaOrigem, textoDoModelo, type DetalheDoCliente } from "@/lib/admin-cliente";
 import {
   ChipAlerta,
   ConsumoEmDestaque,
@@ -181,6 +181,11 @@ function AbaVisaoGeral({
             <Dado rotulo="Cliente desde" slot="visao-criado">
               <span suppressHydrationWarning>{dataLongaSP(e.criadaEm)}</span>
             </Dado>
+            {linhasDaOrigem(detalhe.origem).map((l) => (
+              <Dado key={l.slot} rotulo={l.rotulo} slot={l.slot}>
+                {l.valor}
+              </Dado>
+            ))}
             <Dado rotulo="Contatos (conversas com mensagem)" slot="visao-contatos">
               {detalhe.contatos ? numeroBR(detalhe.contatos.total) : "Não deu para ler agora"}
             </Dado>

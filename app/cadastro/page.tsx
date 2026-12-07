@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { registrarEvento } from "@/lib/medicao-eventos";
+import { CHAVE_DA_ORIGEM, origemDoPrimeiroToque } from "@/lib/origem-cadastro";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { TRIAL_DAYS } from "@/lib/billing";
@@ -34,6 +36,32 @@ export default function CadastroPage() {
   const [loading, setLoading] = useState(false);
   const [enviado, setEnviado] = useState(false);
 
+  // A origem (UTM, gclid, fbclid e a página de onde veio) é lida na hora do envio, não no
+  // render: o servidor não vê a URL do navegador. O primeiro toque fica na sessão, para quem
+  // foi a /login e voltou. Vai no corpo do cadastro, independente do aceite de cookies.
+  function origemDoCadastro() {
+    let guardado: string | null = null;
+    try {
+      guardado = sessionStorage.getItem(CHAVE_DA_ORIGEM);
+    } catch {
+      /* sem sessionStorage: vale só a URL de agora */
+    }
+    // A página do próprio app (o login, por exemplo) não é origem.
+    const veioDe = document.referrer.startsWith(location.origin) ? null : document.referrer;
+    return origemDoPrimeiroToque(location.search, veioDe, guardado);
+  }
+
+  // Guarda na sessão a origem com que a pessoa chegou, antes de ela sair para /login e voltar.
+  useEffect(() => {
+    const origem = origemDoCadastro();
+    if (Object.keys(origem).length === 0) return;
+    try {
+      sessionStorage.setItem(CHAVE_DA_ORIGEM, JSON.stringify(origem));
+    } catch {
+      /* sem sessionStorage: segue só com a URL */
+    }
+  }, []);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -47,7 +75,7 @@ export default function CadastroPage() {
       const res = await fetch("/api/signup", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ companyName, email, aceitouTermos: true }),
+        body: JSON.stringify({ companyName, email, aceitouTermos: true, origem: origemDoCadastro() }),
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) {
@@ -56,6 +84,7 @@ export default function CadastroPage() {
         return;
       }
       setEnviado(true);
+      registrarEvento({ tipo: "cadastro" });
     } catch {
       setError("falha de conexão. Tente de novo.");
     }
