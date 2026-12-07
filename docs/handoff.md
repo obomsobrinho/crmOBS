@@ -39,6 +39,12 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 06/12/2026: AVISO DE PEDIDO DE AJUDA COM TENTATIVAS, PENDENTE E ATUALIZAÇÃO; CONTATOS NA CENTRAL
+
+- Incidente de 05/12 (Giovanna Karolynna, pedido 917): a Evolution recusou o aviso e a atualização do pedido não avisava. Agora: 3 tentativas (3 s e 6 s), motivo gravado em `agent_turns.falhas` sem telefone, `handoffs.avisado_em` (pendente até sair), aviso de atualização no máximo a cada 30 min por pedido. ADR `2026-12-06-help-request-notice-retry-pending-and-update`.
+- Migração `20261206120000` (coluna aditiva, backfill, função `admin_cliente_contatos`). O backfill deixa pendentes os pedidos ABERTOS cujo turno de abertura falhou o aviso: 917, 918 e 919, todos da Giovanna (918 e 919 de 06/12: a Evolution dela recusa de novo, olhar o motivo gravado nas falhas novas).
+- Central, Visão geral: "Contatos (conversas com mensagem)" e "Contatos ativos (mensagem em 30 dias)", sem o DDD 00 e sem o número de avisos.
+
 ### 03/12/2026 (noite): COBRANÇA E TERMOS EM PRODUÇÃO, `ASAAS_ENV=producao`
 
 - Merges na main: `be1d652` (`claude/cobranca-correcoes`) e `340c3b6` (`claude/termos-privacidade`, conflito só no índice de ADRs, linhas das duas mantidas). `TERMOS_VERSAO` = 2026-12-03, o dia do deploy. md5 novo do Tony no ADR `2026-12-02-persona-limit-17000.md`.

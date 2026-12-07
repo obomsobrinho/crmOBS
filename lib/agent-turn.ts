@@ -13,7 +13,7 @@ import {
 import { agenteNoAviso } from "@/lib/agentes";
 import { horarioCadastrado } from "@/lib/horarios";
 import { motivoDoPedido, rotuloDoMotivo } from "@/lib/motivos";
-import { atualizacaoDoPedido, entraNaFila } from "@/lib/fila-de-pedidos";
+import { atualizacaoDoPedido, avisoDoPedidoAberto, entraNaFila, type PedidoEmAberto } from "@/lib/fila-de-pedidos";
 import {
   runAgent,
   type AgentOutput,
@@ -25,7 +25,7 @@ import { embedTexts, toVector } from "@/lib/rag";
 import { nextIaStage } from "@/lib/pipeline";
 import { accessState } from "@/lib/billing";
 import { after } from "next/server";
-import { sendText } from "@/lib/evolution";
+import { enviarAvisoAoTime } from "@/lib/aviso-envio";
 import {
   avisoComAgente,
   ehNumeroDeAvisos,
@@ -117,6 +117,7 @@ import { chegouAoTeto, JANELA_DO_TETO_MS, resumoDoTeto, TETO_DE_RESPOSTAS_POR_HO
 import { paraJson } from "@/lib/json";
 import {
   coletorDeFalhas,
+  semDadosDoContato,
   mensagemDoErro,
   type AnotarFalha,
   type AnotarFalhaTardia,
@@ -634,7 +635,7 @@ export async function processTurn(
   // ("esperando há 6h"); o último só troca o resumo.
   let handoffAt: string | null = null;
   // Pedidos de ajuda ainda abertos, do mais antigo para o mais novo (a fila).
-  let abertos: { id: number; summary: string | null; motivo: string | null }[] = [];
+  let abertos: PedidoEmAberto[] = [];
   let resolvidos: string[] = [];
   // A campanha que abriu esta conversa, se houve (`### ORIGEM DESTE CONTATO`).
   let origem: OrigemDaCampanha | null = null;
@@ -706,7 +707,7 @@ export async function processTurn(
         .limit(HISTORY_ROWS),
       svc
         .from("handoffs")
-        .select("id, summary, motivo")
+        .select("id, summary, motivo, avisado_em")
         .eq("client_id", clientId)
         .eq("phone", phone)
         .is("closed_at", null)
@@ -823,6 +824,7 @@ export async function processTurn(
           instancia: (client.evolution_instance as string | null) ?? null,
           destino: avisos,
           agenteId: agenteDoTurno.id,
+          tipo: "novo",
         });
       }
       await logTurn(svc, {
@@ -1242,6 +1244,7 @@ export async function processTurn(
             instancia: (client.evolution_instance as string | null) ?? null,
             destino: avisos,
             agenteId: agenteDoTurno.id,
+            tipo: "novo",
           });
         }
         if (!handoffAt) {
@@ -1253,6 +1256,37 @@ export async function processTurn(
           if (hErr) anotar("handoff_at", hErr);
         }
       }
+    }
+  }
+
+  // AVISO DE PEDIDO JÁ ABERTO (06/12/2026, pedido do dono): o aviso que a Evolution recusou
+  // (`avisado_em` nulo) sai no próximo turno do contato, e um pedido que ganhou informação nova
+  // avisa de novo, no máximo uma vez a cada 30 minutos (`avisoDoPedidoAberto`). Só turno real do
+  // cliente (nem dryRun nem retomada) que não abriu pedido novo (esse já avisou).
+  if (!dryRun && !retomada && !naFila) {
+    const devido = avisoDoPedidoAberto({
+      abertos,
+      atualizadoId: atualizacao.tipo === "atualizar" ? atualizacao.id : null,
+      agora: agoraMsAgenda,
+    });
+    const alvo = devido ? abertos.find((p) => p.id === devido.id) : undefined;
+    // O pedido que este turno acabou de reescrever (o aviso leva o resumo novo).
+    const reescrito = atualizacao.tipo === "atualizar" && atualizacao.id === alvo?.id ? atualizacao : null;
+    if (devido && alvo) {
+      avisoAgendado =
+        agendarAviso({
+          anotar,
+          tarde,
+          clientId,
+          phone,
+          pedidoId: alvo.id,
+          resumo: (reescrito?.summary ?? alvo.summary) ?? "",
+          motivo: alvo.motivo ?? reescrito?.motivo ?? null,
+          instancia: (client.evolution_instance as string | null) ?? null,
+          destino: avisos,
+          agenteId: agenteDoTurno.id,
+          tipo: devido.tipo,
+        }) || avisoAgendado;
     }
   }
 
@@ -1480,8 +1514,8 @@ function avisarLeadDaCampanha(a: {
     after(async () => {
       try {
         const texto = a.texto(await agenteDoAviso(a.clientId, a.agenteId, (e) => a.tarde("aviso_lead", e)));
-        const ok = await sendText(instancia, destino, texto);
-        if (!ok) await a.tarde("aviso_lead", "recusado pela Evolution");
+        const envio = await enviarAvisoAoTime(instancia, destino, texto);
+        if (!envio.ok) await a.tarde("aviso_lead", envio.erro ?? "recusado pela Evolution");
       } catch (e) {
         await a.tarde("aviso_lead", e);
       }
@@ -1514,6 +1548,8 @@ function agendarAviso(a: {
   destino: string | null;
   /** O agente extra que atendia (null = o padrão). */
   agenteId: string | null;
+  /** `novo` (pedido aberto agora), `pendente` (o aviso anterior falhou) ou `atualizacao` (pedido que ganhou informação). */
+  tipo: "novo" | "pendente" | "atualizacao";
 }): boolean {
   if (!a.instancia || !a.destino) return false;
   // A conversa de teste da suíte (DDD 00) nunca avisa ninguém (ver
@@ -1534,7 +1570,7 @@ function agendarAviso(a: {
           agenteDoAviso(a.clientId, a.agenteId, (e) => a.tarde("aviso_pedido", e)),
         ]);
         const nome = nomeDoContato(contato);
-        const ok = await sendText(
+        const envio = await enviarAvisoAoTime(
           instancia,
           destino,
           avisoComAgente(
@@ -1544,11 +1580,23 @@ function agendarAviso(a: {
               resumo: a.resumo,
               motivo: a.motivo ? rotuloDoMotivo(a.motivo) : null,
               abrir: linkDoPedido(a.pedidoId),
+              atualizacao: a.tipo === "atualizacao",
             }),
             agente
           )
         );
-        if (!ok) await a.tarde("aviso_pedido", "recusado pela Evolution");
+        if (!envio.ok) {
+          // Depois das tentativas: o pedido fica sem `avisado_em` (pendente) e o aviso sai no próximo turno do contato.
+          await a.tarde("aviso_pedido", envio.erro ?? "recusado pela Evolution");
+        } else if (a.pedidoId !== null) {
+          // `avisado_em` só existe quando o aviso SAIU: é ele que segura o pendente e o intervalo de 30 minutos.
+          const { error } = await svc
+            .from("handoffs")
+            .update({ avisado_em: new Date().toISOString() })
+            .eq("id", a.pedidoId)
+            .eq("client_id", a.clientId);
+          if (error) await a.tarde("aviso_pedido", `o aviso saiu, mas a marca avisado_em não foi gravada: ${error.message}`);
+        }
       } catch (e) {
         await a.tarde("aviso_pedido", e);
       }
@@ -1706,7 +1754,7 @@ function anotarTardia(reg: RegistroDoTurno): AnotarFalhaTardia {
       if (error) throw error;
     } catch (e) {
       // eslint-disable-next-line no-restricted-syntax -- última instância: a linha do turno recusou a falha tardia, só o log do servidor sobra
-      console.error(`falha depois da resposta (${etapa}): ${mensagemDoErro(erro)}; não gravada: ${mensagemDoErro(e)}`);
+      console.error(semDadosDoContato(`falha depois da resposta (${etapa}): ${mensagemDoErro(erro)}; não gravada: ${mensagemDoErro(e)}`));
     }
   };
 }
@@ -2163,8 +2211,8 @@ function avisarAgenda(a: {
     after(async () => {
       try {
         const nome = await nomeDoTelefone(createServiceClient(), a.clientId, a.phone);
-        const ok = await sendText(instancia, destino, a.texto(nome ?? ""));
-        if (!ok) await a.tarde("aviso_agenda", "recusado pela Evolution");
+        const envio = await enviarAvisoAoTime(instancia, destino, a.texto(nome ?? ""));
+        if (!envio.ok) await a.tarde("aviso_agenda", envio.erro ?? "recusado pela Evolution");
       } catch (e) {
         await a.tarde("aviso_agenda", e);
       }

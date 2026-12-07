@@ -131,16 +131,19 @@ export function textoDoAviso(a: {
    *  módulo não importa nada. null/ausente = a linha some. */
   motivo?: string | null;
   abrir: string | null;
+  /** O pedido já existia e ganhou informação nova (06/12/2026): o título diz que é atualização. */
+  atualizacao?: boolean;
 }): string {
   const digitos = a.phone.replace(/\D/g, "");
   const blocos = [
-    "🙋 *A IA pediu sua ajuda*",
+    a.atualizacao ? "🙋 *Pedido de ajuda atualizado*" : "🙋 *A IA pediu sua ajuda*",
     [`*Cliente:* ${a.nome ?? formatarNumero(digitos)}`, `wa.me/${digitos}`].join("\n"),
     // O motivo vem antes do pedido: é o que o time lê primeiro para decidir se
     // abre agora (06/10/2026, P1 item 4).
     ...(a.motivo?.trim() ? [`*Motivo:* ${a.motivo.trim()}`] : []),
     `*Pedido:* ${a.resumo.trim() || "sem resumo"}`,
   ];
+  if (a.atualizacao) blocos.push("Este pedido já estava aberto e o cliente trouxe informação nova.");
   if (a.abrir) blocos.push(`Abrir no CRM:\n${a.abrir}`);
   return blocos.join("\n\n");
 }

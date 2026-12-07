@@ -1,5 +1,6 @@
 import "server-only";
 import { envDoServidor } from "@/lib/env";
+import { descricaoDaRecusa, descricaoDoErroDeRede, type ResultadoDoEnvio } from "@/lib/aviso-tentativas";
 
 // Wrapper mínimo da Evolution API (server-only). Usa a apikey GLOBAL, que
 // autoriza operações em qualquer instância.
@@ -200,17 +201,32 @@ export async function sendText(
   /** "Digitando..." antes de mandar, em ms (`delay` da Evolution v2). Só a sequência da campanha usa. */
   delayMs?: number
 ): Promise<boolean> {
+  return (await postarTexto(instanceName, destino, text, delayMs)).ok;
+}
+
+async function postarTexto(instanceName: string, destino: string, text: string, delayMs?: number): Promise<Response> {
   ensureEnv();
-  const res = await fetch(
-    `${BASE}/message/sendText/${encodeURIComponent(instanceName)}`,
-    {
-      method: "POST",
-      headers: headers(),
-      body: JSON.stringify({ number: destino, text, linkPreview: false, ...(delayMs ? { delay: delayMs } : {}) }),
-      signal: AbortSignal.timeout(15_000 + (delayMs ?? 0)),
-    }
-  );
-  return res.ok;
+  return fetch(`${BASE}/message/sendText/${encodeURIComponent(instanceName)}`, {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ number: destino, text, linkPreview: false, ...(delayMs ? { delay: delayMs } : {}) }),
+    signal: AbortSignal.timeout(15_000 + (delayMs ?? 0)),
+  });
+}
+
+/**
+ * O mesmo envio de `sendText`, mas diz POR QUE não saiu (06/12/2026): o status HTTP e a mensagem
+ * da Evolution, ou o tempo esgotado. NUNCA lança. Usado pelo aviso ao time, que guarda o motivo
+ * em `agent_turns.falhas` (o telefone e o JID saem do texto guardado, `semDadosDoContato`).
+ */
+export async function enviarTexto(instanceName: string, destino: string, text: string): Promise<ResultadoDoEnvio> {
+  try {
+    const res = await postarTexto(instanceName, destino, text);
+    if (res.ok) return { ok: true };
+    return { ok: false, erro: descricaoDaRecusa(res.status, await res.text().catch(() => "")) };
+  } catch (e) {
+    return { ok: false, erro: descricaoDoErroDeRede(e) };
+  }
 }
 
 /** Um arquivo para mandar: o conteúdo em base64 (sem o prefixo `data:`), o tipo e o nome que aparece. */

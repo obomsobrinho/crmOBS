@@ -24,6 +24,8 @@ type Resultado = {
   fraseFixaEmCampanha?: boolean;
   robo?: string | null;
   avisos?: number;
+  marcasDeAviso?: number;
+  pedidoAtualizado?: boolean;
   chamadasAoModelo?: number;
   duracaoMs?: number;
 };
@@ -196,5 +198,42 @@ test.describe("C: teto de respostas por hora (rede alta de 30, dono, 01/12/2026)
     expect(chegouAoTeto(15, 15)).toBe(true);
     expect(chegouAoTeto(3, 0)).toBe(false);
     expect(resumoDoTeto(15)).toContain("15 respostas na última hora");
+  });
+});
+
+test.describe("Aviso de pedido de ajuda: tentativas, pendente e atualização (dono, 06/12/2026)", () => {
+  const r = (nome: string) => resultados.find((x) => x.nome === nome)!;
+  test("recusado pela Evolution: 3 tentativas, o motivo vai para falhas sem o telefone", () => {
+    const x = r("aviso de pedido recusado (depois da resposta)");
+    expect(x.avisos).toBe(3);
+    const f = x.tardias?.find((t) => t.etapa === "aviso_pedido");
+    expect(f?.erro).toContain("HTTP 400");
+    expect(f?.erro).toContain("3 tentativas");
+    expect(JSON.stringify(x.tardias)).not.toMatch(/5531999990000|@s\.whatsapp\.net/);
+  });
+  test("pedido aberto sem aviso: sai no próximo turno do contato e grava avisado_em", () => {
+    const x = r("pedido aberto sem aviso: sai no próximo turno do contato");
+    expect(x.avisos).toBe(1);
+    expect(x.marcasDeAviso).toBe(1);
+  });
+  test("pendente recusado de novo: continua pendente (sem avisado_em)", () => {
+    const x = r("pedido aberto sem aviso, recusado de novo: continua pendente");
+    expect(x.avisos).toBe(3);
+    expect(x.marcasDeAviso).toBe(0);
+    expect(x.tardias?.some((t) => t.etapa === "aviso_pedido")).toBe(true);
+  });
+  test("pedido já avisado e o contato só agradece: nenhum aviso", () => {
+    const x = r("pedido já avisado e o contato só agradece: nenhum aviso");
+    expect(x.avisos).toBe(0);
+  });
+  test("atualização: dentro dos 30 minutos não avisa; depois avisa e grava avisado_em", () => {
+    const dentro = r("pedido atualizado 10 min depois do aviso: sem aviso");
+    expect(dentro.pedidoAtualizado).toBe(true);
+    expect(dentro.avisos).toBe(0);
+    expect(dentro.marcasDeAviso).toBe(0);
+    const fora = r("pedido atualizado 40 min depois do aviso: avisa de novo");
+    expect(fora.pedidoAtualizado).toBe(true);
+    expect(fora.avisos).toBe(1);
+    expect(fora.marcasDeAviso).toBe(1);
   });
 });

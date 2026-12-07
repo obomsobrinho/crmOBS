@@ -1046,6 +1046,7 @@ export type Database = {
         Row: {
           agente_id: string | null
           atualizado_em: string | null
+          avisado_em: string | null
           client_id: string
           closed_at: string | null
           closed_by: string | null
@@ -1062,6 +1063,7 @@ export type Database = {
         Insert: {
           agente_id?: string | null
           atualizado_em?: string | null
+          avisado_em?: string | null
           client_id: string
           closed_at?: string | null
           closed_by?: string | null
@@ -1077,6 +1079,7 @@ export type Database = {
         Update: {
           agente_id?: string | null
           atualizado_em?: string | null
+          avisado_em?: string | null
           client_id?: string
           closed_at?: string | null
           closed_by?: string | null
@@ -1824,6 +1827,13 @@ export type Database = {
         Returns: {
           bucket: string
           nome: string
+        }[]
+      }
+      admin_cliente_contatos: {
+        Args: { p_client: string; p_desde?: string; p_fora?: string[] }
+        Returns: {
+          ativos: number
+          total: number
         }[]
       }
       admin_cliente_picos: {

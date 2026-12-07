@@ -181,6 +181,12 @@ function AbaVisaoGeral({
             <Dado rotulo="Cliente desde" slot="visao-criado">
               <span suppressHydrationWarning>{dataLongaSP(e.criadaEm)}</span>
             </Dado>
+            <Dado rotulo="Contatos (conversas com mensagem)" slot="visao-contatos">
+              {detalhe.contatos ? numeroBR(detalhe.contatos.total) : "Não deu para ler agora"}
+            </Dado>
+            <Dado rotulo="Contatos ativos (mensagem em 30 dias)" slot="visao-contatos-ativos">
+              {detalhe.contatos ? numeroBR(detalhe.contatos.ativos) : "Não deu para ler agora"}
+            </Dado>
             <Dado rotulo="Pessoas com acesso" slot="visao-equipe">
               {numeroBR(detalhe.membros)}{" "}
               <span className="text-ink-3">

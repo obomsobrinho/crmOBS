@@ -37,6 +37,38 @@ export interface PedidoEmAberto {
   id: number;
   summary: string | null;
   motivo: string | null;
+  /** `handoffs.avisado_em`: quando o time foi avisado de verdade; null = ninguém foi (aviso pendente). */
+  avisado_em?: string | null;
+}
+
+/** No máximo um aviso por pedido a cada 30 minutos (dono, 06/12/2026). */
+export const INTERVALO_DO_AVISO_MS = 30 * 60_000;
+
+/** Qual aviso sai para o pedido: o primeiro que falhou (`pendente`) ou a atualização (`atualizacao`). */
+export type AvisoDoPedido = { id: number; tipo: "pendente" | "atualizacao" };
+
+/**
+ * QUE AVISO SAI NESTE TURNO (06/12/2026, pedido do dono; docs/adr/2026-12-06-help-request-notice-retry-pending-and-update.md).
+ * `avisado_em` só é gravado quando um aviso SAIU (a Evolution aceitou). Então:
+ * - um pedido aberto com `avisado_em` nulo ainda não foi avisado (o aviso falhou depois das tentativas):
+ *   sai no próximo turno do contato, o mais antigo primeiro (`pendente`);
+ * - um pedido ATUALIZADO neste turno avisa de novo, se o último aviso tem 30 minutos ou mais
+ *   (`atualizacao`); dentro do intervalo, nada.
+ * Um aviso por turno. O pendente vem antes: o time nunca soube daquele pedido.
+ * `abertos` na ordem da fila (do mais antigo ao mais novo); `atualizadoId` = o pedido reescrito agora.
+ */
+export function avisoDoPedidoAberto(t: {
+  abertos: PedidoEmAberto[];
+  atualizadoId: number | null;
+  agora: number;
+}): AvisoDoPedido | null {
+  const pendente = t.abertos.find((p) => p.id > 0 && !p.avisado_em);
+  if (pendente) return { id: pendente.id, tipo: "pendente" };
+  const alvo = t.atualizadoId === null ? undefined : t.abertos.find((p) => p.id === t.atualizadoId);
+  if (!alvo?.avisado_em) return null;
+  const ultimo = Date.parse(alvo.avisado_em);
+  if (!Number.isFinite(ultimo)) return null;
+  return t.agora - ultimo >= INTERVALO_DO_AVISO_MS ? { id: alvo.id, tipo: "atualizacao" } : null;
 }
 
 export type AtualizacaoDoPedido =

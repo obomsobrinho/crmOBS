@@ -971,6 +971,31 @@ export interface DetalheDoCliente {
    * primeira página da lista, do mais antigo ao mais novo. `null` = não deu para ler agora.
    */
   pedidos: { resumo: ResumoDosPedidos; primeiros: PedidoDaCentral[] } | null;
+  /** Contatos da empresa (`contatosDasLinhas`); `null` = não deu para ler agora. */
+  contatos: ContatosDoCliente | null;
+}
+
+/** Janela de "contato ativo": a conversa teve mensagem nos últimos 30 dias. */
+export const DIAS_DO_CONTATO_ATIVO = 30;
+
+/**
+ * Os contatos de UMA empresa na central (`admin_cliente_contatos`). Uma conversa é um contato (uma
+ * linha por empresa e telefone em `conversations`): `total` conta as conversas que tiveram mensagem
+ * e `ativos` as que tiveram mensagem nos últimos 30 dias (`last_message_at`, a última mensagem de
+ * qualquer lado). Ficam de fora o telefone de teste (DDD 00, `telefoneImpossivel`) e o número que
+ * recebe os avisos (`grafiasDoNumeroDeAvisos`).
+ */
+export interface ContatosDoCliente {
+  total: number;
+  ativos: number;
+}
+
+/** A linha única da função SQL (sem linha = nenhum contato). Nunca mais ativos do que o total. */
+export function contatosDasLinhas(linhas: { total: number; ativos: number }[] | null): ContatosDoCliente {
+  const l = linhas?.[0];
+  const total = Math.max(0, Math.trunc(l?.total ?? 0));
+  const ativos = Math.min(total, Math.max(0, Math.trunc(l?.ativos ?? 0)));
+  return { total, ativos };
 }
 
 /**

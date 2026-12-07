@@ -67,9 +67,23 @@ export function mensagemDoErro(e: unknown): string {
   return String(e);
 }
 
-/** Uma falha pronta para o diagnóstico: mensagem cortada, nunca vazia. */
+/**
+ * Tira do texto de um erro o que identifica um contato (06/12/2026): JID (`...@s.whatsapp.net`,
+ * `@g.us`, `@lid`), telefone com ou sem formatação e qualquer sequência de 10 dígitos ou mais.
+ * A Evolution repete o número no corpo do erro ("exists: false, jid: ..."), e `falhas` não guarda
+ * dado do contato.
+ */
+export function semDadosDoContato(texto: string): string {
+  return texto
+    .replace(/[\w.+-]*@(?:s\.whatsapp\.net|c\.us|g\.us|lid)\b/gi, "[jid]")
+    .replace(/\+?\d{2}[\s-]?\(?\d{2}\)?[\s-]?9?\d{4}[\s-]\d{4}/g, "[telefone]")
+    .replace(/\(\d{2}\)\s?9?\d{4}[\s-]?\d{4}/g, "[telefone]")
+    .replace(/\+?\d{10,}/g, "[telefone]");
+}
+
+/** Uma falha pronta para o diagnóstico: mensagem cortada, nunca vazia, sem telefone nem JID. */
 export function falhaDoTurno(etapa: EtapaDoTurno, erro: unknown): FalhaDoTurno {
-  const texto = mensagemDoErro(erro).trim() || "erro sem mensagem";
+  const texto = semDadosDoContato(mensagemDoErro(erro)).trim() || "erro sem mensagem";
   return { etapa, erro: texto.slice(0, TAMANHO_DO_ERRO) };
 }
 

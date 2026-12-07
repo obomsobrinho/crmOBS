@@ -10,6 +10,10 @@ import type { AgenteDaCampanha } from "@/lib/agente-do-turno";
 import { consultas, definirRegra, type Consulta, type Resposta } from "./svc-falso";
 import { rodarDepois } from "./next-server-falso";
 import { envio } from "./evolution-falsa";
+import { espera } from "@/lib/aviso-envio";
+
+// Sem espera de verdade entre as tentativas do aviso: a conferência roda em milissegundos.
+espera.ms = [0, 0];
 
 const CID = "00000000-0000-4000-8000-000000000001";
 const FONE = "5531999990000@s.whatsapp.net";
@@ -86,6 +90,16 @@ const sequenciaSaindo = (mensagem: string, terminaNa?: number) => {
   };
 };
 
+// UM PEDIDO JÁ ABERTO (06/12/2026): a fila traz o pedido com o `avisado_em` dado e a conversa já tem
+// `handoff_at`. `avisadoHaMin` nulo = o aviso nunca saiu (pendente).
+const pedidoAberto = (avisadoHaMin: number | null) => (c: Consulta): Resposta | undefined => {
+  if (eh(c, "handoffs", "select", "avisado_em"))
+    return { data: [{ id: 5, summary: "Quer falar de preço.", motivo: null, avisado_em: avisadoHaMin === null ? null : new Date(Date.now() - avisadoHaMin * 60_000).toISOString() }] };
+  if (eh(c, "conversations", "select", "pending_instruction")) return { data: { pending_instruction: null, handoff_at: new Date(Date.now() - HORA).toISOString() } };
+  return undefined;
+};
+const ATUALIZAR: Partial<AgentOutput> = { messages: ["Anotei."], action: "pausar", summary: "Quer o preço até sexta.", pedido_novo: false, pedido_aberto: 1, informacao_nova: true, motivo: "preco" };
+
 interface Cenario {
   nome: string;
   /** A etapa que deve aparecer nas falhas (ou null quando o cenário prova outra coisa). */
@@ -140,6 +154,11 @@ const CENARIOS: Cenario[] = [
   { nome: "consumo do turno não somado", etapa: "consumo_soma", regra: (c) => (c.tabela === "rpc:somar_consumo_ia" ? erro("somar_consumo_ia") : undefined) },
   { nome: "registro do turno", etapa: "registro", regra: (c) => (eh(c, "agent_turns", "insert") ? erro("agent_turns") : undefined) },
   { nome: "aviso de pedido recusado (depois da resposta)", etapa: "aviso_pedido", saida: PAUSAR, evolutionAceita: false },
+  { nome: "pedido aberto sem aviso: sai no próximo turno do contato", etapa: null, mensagem: "Obrigada!", regra: pedidoAberto(null) },
+  { nome: "pedido aberto sem aviso, recusado de novo: continua pendente", etapa: "aviso_pedido", mensagem: "Obrigada!", evolutionAceita: false, regra: pedidoAberto(null) },
+  { nome: "pedido já avisado e o contato só agradece: nenhum aviso", etapa: null, mensagem: "Obrigada!", regra: pedidoAberto(600) },
+  { nome: "pedido atualizado 10 min depois do aviso: sem aviso", etapa: null, saida: ATUALIZAR, regra: pedidoAberto(10) },
+  { nome: "pedido atualizado 40 min depois do aviso: avisa de novo", etapa: null, saida: ATUALIZAR, regra: pedidoAberto(40) },
   { nome: "aviso de lead da campanha recusado (depois da resposta)", etapa: "aviso_lead", evolutionAceita: false, mensagem: "Oi, quem fala?", regra: campanha },
   {
     nome: "aviso de uso de IA não reivindicado (depois da resposta)",
@@ -231,6 +250,8 @@ export async function conferir(): Promise<void> {
       fraseFixaEmCampanha: r.diagnostics.fraseFixaEmCampanha ?? false,
       robo: linha?.robo ?? null,
       avisos: envio.enviados,
+      marcasDeAviso: consultas.filter((q) => eh(q, "handoffs", "update", "avisado_em")).length,
+      pedidoAtualizado: r.diagnostics.pedidoAtualizado ?? false,
       chamadasAoModelo,
       duracaoMs: Date.now() - inicio,
     });

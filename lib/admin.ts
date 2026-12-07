@@ -27,6 +27,9 @@ import {
   atuaisEAnteriores,
   diasDoJson,
   janelaDeUso,
+  DIAS_DO_CONTATO_ATIVO,
+  contatosDasLinhas,
+  type ContatosDoCliente,
   janelasDoAtendimento,
   leituraDoHistorico,
   mesesDoJson,
@@ -293,13 +296,14 @@ export async function detalheDoCliente(
   modeloDoSistema: string
 ): Promise<DetalheDoCliente | null> {
   const leituraDoCliente = svc.from("clients").select("prompt_mode, notify_group_jid").eq("id", id).maybeSingle();
-  const [base, extra, membros, modelo, pedidos] = await Promise.all([
+  const [base, extra, membros, modelo, pedidos, contatos] = await Promise.all([
     empresaEFinanceiro(svc, id, agora, modeloDoSistema),
     leituraDoCliente,
     svc.rpc("tenant_members_do_cliente", { p_client: id }),
     modeloDoCliente(svc, id, modeloDoSistema, agora),
     // O número de avisos sai no banco, então os pedidos esperam o destino (uma leitura por chave).
     leituraDoCliente.then((c) => pedidosIniciais(svc, id, grafiasDoNumeroDeAvisos(c.data?.notify_group_jid))),
+    leituraDoCliente.then((c) => contatosDoCliente(svc, id, agora, grafiasDoNumeroDeAvisos(c.data?.notify_group_jid))),
   ]);
   if (extra.error) throw extra.error;
   if (membros.error) throw membros.error;
@@ -316,7 +320,22 @@ export async function detalheDoCliente(
     donoEmail: pessoas.find((m) => m.role === "dono")?.email ?? null,
     membros: pessoas.length,
     pedidos,
+    contatos,
   };
+}
+
+/** Os contatos da empresa (`admin_cliente_contatos`). `null` = não deu para ler: o detalhe abre do mesmo jeito. */
+async function contatosDoCliente(svc: Supa, id: string, agora: number, fora: string[]): Promise<ContatosDoCliente | null> {
+  const { data, error } = await svc.rpc("admin_cliente_contatos", {
+    p_client: id,
+    p_fora: fora,
+    p_desde: new Date(agora - DIAS_DO_CONTATO_ATIVO * 86_400_000).toISOString(),
+  });
+  if (error) {
+    console.error("central: falha ao contar os contatos do cliente:", error.message);
+    return null;
+  }
+  return contatosDasLinhas(data);
 }
 
 /**

@@ -433,6 +433,7 @@ export function detalheFalso(
     avisosConfigurados: e.publicada,
     donoEmail: `dono@${e.nome.toLowerCase().replace(/[^a-z0-9]+/g, "")}.exemplo`,
     membros: e.nome === "Barbearia do Zé" ? 3 : 1,
+    contatos: { total: e.publicada ? 128 : 0, ativos: e.publicada ? 41 : 0 },
     pedidos: {
       resumo: resumoFalso(pedidosFalsosDe(e, agora)),
       primeiros: pedidosFalsosDe(e, agora).slice(0, PAGINA_PEDIDOS_DA_CENTRAL),
