@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useCelular } from "@/lib/useCelular";
+import { registrarEvento } from "@/lib/medicao-eventos";
 import {
   EXEMPLO_DO_PEDIDO_DE_AJUDA,
   ITENS_DA_REVISAO,
@@ -252,6 +253,14 @@ export default function MontagemWizard({
   const sair = () => router.push("/inbox");
 
   const indice = PASSOS_MONTAGEM.findIndex((p) => p.key === passo);
+
+  // Medição do funil (spec de 07/12/2026): cada passo alcançado vira `montagem_passo` no GA4, com o
+  // número e o nome do passo (a chave de `PASSOS_MONTAGEM`), sem dado pessoal. A abertura (o mapa
+  // antes do passo 1) ainda não é passo; no /design nada é medido.
+  useEffect(() => {
+    if (preview || abertura) return;
+    registrarEvento({ tipo: "passo_da_montagem", passo: indice + 1, nome: passo });
+  }, [preview, abertura, indice, passo]);
   const atual = PASSOS_MONTAGEM[indice];
   // A cor e o ícone do passo, os mesmos do mapa da abertura (26/10/2026, dono).
   const corDoPasso = coresDoPasso(passo);

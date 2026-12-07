@@ -37,9 +37,16 @@ export function envDoServidor(nome: VariavelDoServidor): string | undefined {
   return process.env[nome];
 }
 
-/** The two public variables, written literally so Next inlines them in the browser bundle. */
+/**
+ * The public variables, written literally so Next inlines them in the browser bundle. The last two
+ * are the measurement IDs (GA4 and Meta Pixel, public by design: they ship to the browser anyway);
+ * `lib/medicao.ts` validates them, and without them nothing loads and no cookie banner shows.
+ * They are optional, so `lib/env-conferir.ts` does not list them.
+ */
 export const envPublico = {
   supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
   supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  gaId: process.env.NEXT_PUBLIC_GA_ID,
+  pixelId: process.env.NEXT_PUBLIC_META_PIXEL_ID,
 };
 

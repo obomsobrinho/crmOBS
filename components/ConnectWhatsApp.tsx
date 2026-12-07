@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
+import { registrarPrimeiraConexao } from "@/lib/medicao-eventos";
 import LogoutButton from "./LogoutButton";
 import ConnectionRiskNotice from "./ConnectionRiskNotice";
 import AcoesConexao, { type AcaoConexao } from "./AcoesConexao";
@@ -112,6 +113,8 @@ export default function ConnectWhatsApp({
     // que chega dali em diante, que é o que a API Oficial também faz. A rota
     // de importação foi APAGADA junto, para não existir caminho de volta.
     setPhase("connected");
+    // Medição do funil: a primeira conexão da empresa (sem dado pessoal; no /design não há clientId real).
+    registrarPrimeiraConexao(clientId);
     // Depois de trocar de número a pessoa precisa LER o lembrete do destino dos
     // avisos: sem redirecionar.
     if (aposAcaoRef.current && !onConectado) return;
@@ -129,7 +132,7 @@ export default function ConnectWhatsApp({
       // 2,5s e não 1s: a tela agora tem uma frase para ler (o histórico não
       // vem), e em 1s ela sumia antes de alguém terminar a primeira linha.
     }, 2500);
-  }, [router, stopPolling, onConectado]);
+  }, [router, stopPolling, onConectado, clientId]);
 
   const startPolling = useCallback(() => {
     stopPolling();
