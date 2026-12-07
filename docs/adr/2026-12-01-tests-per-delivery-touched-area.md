@@ -1,6 +1,6 @@
 # Tests per delivery: the touched area, then the owner's real test
 
-Status: Accepted (owner, 01/12/2026). Narrows `docs/adr/2026-08-27-run-both-e2e-suites-before-closing-a-step.md`.
+Status: Accepted (owner, 01/12/2026); the per-delivery part is superseded by `2026-12-07-tests-prove-the-risk-ci-runs-the-rest.md` (the whole no-login suite is no longer run locally, CI runs it). Narrows `docs/adr/2026-08-27-run-both-e2e-suites-before-closing-a-step.md`.
 Area: testing
 
 ## Context

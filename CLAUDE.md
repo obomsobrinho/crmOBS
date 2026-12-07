@@ -66,7 +66,7 @@ API (`app/api/`): `agent` (brain, `x-lookup-secret`), `playground` + `playground
 ## How to run
 - Dev: `npm run dev` (port 3001 via `.claude/launch.json`). Types/build: `npm run build`. Lint: `npm run lint`.
 - E2E (Playwright, `e2e/`, details in `e2e/README.md`, credentials in `.env.e2e.local`, outside git): `npm run test:e2e -- --project=sem-login` (fake `/design` screens); `npm run test:e2e:login` (setup + `logado` + `atendente` + `logado-serial`, real DB on the OBS tenant); `npm run test:e2e:ia` (12 paid real-brain traps, only when named); `npm run test:e2e:n8n` (paid end-to-end attendance battery against production n8n, only when named); `npm run test:e2e:bateria` (80 paid diagnostic attendance cases, only when named). Also a `mobile` project.
-- Close a delivery with the `fechar-entrega` skill (types, lint, build, the right suites). Usage metrics per company: skill `consultas-uso`.
+- Close a delivery with the `fechar-entrega` skill: the risk in one sentence, the real proof with a controlled target first, then only the tests the change touches; CI runs typecheck, lint, unit, `checar`, build and the whole `sem-login` on every push, so never run those whole suites locally (docs/adr/2026-12-07-tests-prove-the-risk-ci-runs-the-rest.md). Usage metrics per company: skill `consultas-uso`.
 
 ## Where to read more
 - **`docs/handoff.md` first** (map and state: what to read, where the product stands, what was in progress, the traps).
