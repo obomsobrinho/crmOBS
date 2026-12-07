@@ -55,7 +55,8 @@ import { inicioDoDia, type BloqueioAgenda, type ContatoDaBusca, type FonteAgenda
 import { useDebounce } from "@/lib/use-debounce";
 import { CampoBusca } from "@/components/ui/campo-busca";
 import { diaIsoSP, mesAnoDoDia, somarDias, somarMes } from "@/lib/fuso";
-import { prettyPhone } from "@/lib/format";
+import { mascaraTelefoneBR, prettyPhone } from "@/lib/format";
+import { celularBR } from "@/lib/telefone-br";
 import { ROTULO_CHAVES, fillDoRotulo } from "@/lib/rotulos";
 import { feriadoDoDia } from "@/lib/feriados";
 import { cn } from "@/lib/utils";
@@ -944,7 +945,10 @@ function DialogoMarcar({
     }
   }
   const servicoAtual = servicoId ?? servicos[0]?.id ?? null;
-  const telefone = contato ? contato.phone : phone.replace(/\D/g, "");
+  const celular = celularBR(phone);
+  // Contato novo digitado: só um celular completo (a rota repete a regra).
+  const telefone = contato ? contato.phone : celular.ok ? celular.digitos : "";
+  const erroDoTelefone = !contato && novo && !celular.ok && celular.motivo ? celular.motivo : null;
   const nomeFinal = contato ? contato.nome ?? "" : nome;
   const limpar = () => {
     setContato(null); setNovo(false); setPhone(""); setNome(""); setResumo(""); setInicio(null); setErro(null);
@@ -957,7 +961,8 @@ function DialogoMarcar({
         <div className="space-y-3">
           {novo ? (
             <div className="space-y-2" data-agenda="contato-novo">
-              <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="WhatsApp com DDD" aria-label="WhatsApp do contato" inputMode="tel" />
+              <Input value={phone} onChange={(e) => setPhone(mascaraTelefoneBR(e.target.value))} placeholder="(11) 91234-5678" aria-label="WhatsApp do contato" inputMode="tel" aria-invalid={erroDoTelefone ? true : undefined} />
+              {erroDoTelefone && <p role="alert" data-agenda="telefone-erro" className="text-legenda text-danger-ink">{erroDoTelefone}</p>}
               <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome (opcional)" aria-label="Nome do contato" />
               <Button variant="link" size="link" onClick={() => { setNovo(false); setPhone(""); setNome(""); }}>
                 Buscar um contato existente
@@ -971,7 +976,7 @@ function DialogoMarcar({
               onNovo={(digitado) => {
                 setNovo(true);
                 // Digitou um telefone: já vem preenchido; um nome, vai para o nome.
-                if (/\d{4,}/.test(digitado.replace(/\D/g, ""))) setPhone(digitado);
+                if (/\d{4,}/.test(digitado.replace(/\D/g, ""))) setPhone(mascaraTelefoneBR(digitado));
                 else setNome(digitado);
               }}
             />
@@ -1000,7 +1005,7 @@ function DialogoMarcar({
             size="field"
             className="px-4"
             carregando={enviando}
-            disabled={telefone.length < 10 || servicoAtual === null || inicio === null}
+            disabled={!telefone || servicoAtual === null || inicio === null}
             onClick={async () => {
               if (servicoAtual === null || inicio === null) return;
               setEnviando(true);

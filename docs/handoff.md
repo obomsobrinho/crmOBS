@@ -39,6 +39,11 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 07/12/2026: NÚMERO DE AVISOS COM MÁSCARA, VALIDAÇÃO E JID CONFIRMADO PELA EVOLUTION
+
+- Causa do turno 6238 (Giovanna): destino salvo com 13 dígitos, conta com 12. Agora o campo (`AvisosCampo`) e a rota `PUT notify-target` só aceitam celular completo com DDD real (`lib/telefone-br.ts`), a rota pergunta à Evolution qual JID existe (com ou sem o 9) e grava o devolvido; sem WhatsApp no número, 422; sem resposta da Evolution, não grava (503/409). Mesma máscara e regra no telefone de contato novo da Agenda. ADR `2026-12-07-notices-number-mask-validation-and-resolved-jid`.
+- Campos de telefone SEM máscara/validação completa que ficaram como estão (decisão do dono): pareamento por código em `ConnectWhatsApp` (desligado, máscara própria), campos de texto livre de Perfil/Empresa (não auditados um a um).
+
 ### 06/12/2026: AVISO DE PEDIDO DE AJUDA COM TENTATIVAS, PENDENTE E ATUALIZAÇÃO; CONTATOS NA CENTRAL
 
 - Incidente de 05/12 (Giovanna Karolynna, pedido 917): a Evolution recusou o aviso e a atualização do pedido não avisava. Agora: 3 tentativas (3 s e 6 s), motivo gravado em `agent_turns.falhas` sem telefone, `handoffs.avisado_em` (pendente até sair), aviso de atualização no máximo a cada 30 min por pedido. ADR `2026-12-06-help-request-notice-retry-pending-and-update`.

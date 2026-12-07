@@ -4,6 +4,7 @@ import { corpoDoAgendamento } from "@/features/agenda/schemas";
 import { createServiceClient } from "@/lib/supabase/service";
 import { conflita } from "@/lib/agenda";
 import { jidDoNumero, normalizarNumero } from "@/lib/avisos";
+import { celularBR } from "@/lib/telefone-br";
 import { agendaDoTenant, marcarAgendamento, moverParaAgendado, ocupadosDoTenant } from "@/lib/agenda-servidor";
 
 // O TIME marca um horário pela tela `/agenda` (docs/plano-agenda.md). Qualquer
@@ -41,7 +42,22 @@ export async function POST(req: Request) {
     agendaDoTenant(svc, mine.id),
     svc.from("dados_cliente").select("telefone").eq("client_id", mine.id).eq("telefone", bruto).maybeSingle(),
   ]);
-  const phone = gravado ? gravado.telefone : bruto.includes("@") ? bruto : jidDoNumero(digitos);
+  // Contato novo digitado (nem gravado, nem JID): só um celular completo, a mesma
+  // regra do campo da tela (`celularBR`, lib/telefone-br.ts). Contato existente
+  // segue como está gravado.
+  let novoDigitado: string | null = null;
+  if (!gravado && !bruto.includes("@")) {
+    const c = celularBR(bruto);
+    if (!c.ok) {
+      return NextResponse.json({ error: c.motivo || "telefone inválido", campo: "phone" }, { status: 400 });
+    }
+    novoDigitado = c.digitos;
+  }
+  const phone = gravado
+    ? gravado.telefone
+    : bruto.includes("@")
+      ? bruto
+      : jidDoNumero(novoDigitado ?? digitos);
   if (!agenda) return NextResponse.json({ error: "agenda indisponível" }, { status: 503 });
   const servico = agenda.servicos.find((s) => s.id === servicoId);
   if (!servico) return NextResponse.json({ error: "serviço não encontrado" }, { status: 400 });

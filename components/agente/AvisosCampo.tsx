@@ -14,6 +14,7 @@ import {
 import { cn } from "@/lib/utils";
 import { digitosDoJid, ehGrupo, formatarNumero } from "@/lib/avisos";
 import { mascaraTelefoneBR } from "@/lib/format";
+import { celularBR } from "@/lib/telefone-br";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 // DESTINO DOS AVISOS NO WHATSAPP (29/09/2026, docs/plano-avisos.md).
@@ -127,7 +128,18 @@ export default function AvisosCampo({
     if (t === "grupo" && grupos === null && !carregandoGrupos) void carregarGrupos();
   }
 
-  const valorAtual = tipo === "numero" ? numero.trim() : grupo;
+  // Validação na hora, antes de qualquer envio (a rota repete a mesma regra).
+  const conferido = celularBR(numero);
+  // O número JÁ SALVO nunca acusa erro (uma conta registrada sem o 9 é válida e
+  // salva como a Evolution a devolveu): só o que a pessoa mudou é conferido.
+  const numeroSalvoIgual =
+    !ehGrupo(salvo) &&
+    numero.replace(/D/g, "") === numeroEditavel(salvo).replace(/D/g, "");
+  const erroDoNumero =
+    tipo === "numero" && !numeroSalvoIgual && !conferido.ok && conferido.motivo
+      ? conferido.motivo
+      : null;
+  const valorAtual = tipo === "numero" ? (conferido.ok ? numero.trim() : "") : grupo;
   const mudou =
     tipo === "numero"
       ? numero.replace(/\D/g, "") !== numeroEditavel(salvo).replace(/\D/g, "") ||
@@ -139,7 +151,7 @@ export default function AvisosCampo({
     setTeste(null);
     if (preview) {
       const jid =
-        tipo === "grupo" ? grupo : `55${numero.replace(/\D/g, "")}@s.whatsapp.net`;
+        tipo === "grupo" ? grupo : `${conferido.ok ? conferido.digitos : ""}@s.whatsapp.net`;
       setSalvo(jid);
       onSalvo?.(jid);
       return;
@@ -239,7 +251,8 @@ export default function AvisosCampo({
             autoComplete="tel"
             placeholder="(11) 91234-5678"
             aria-label="Número que recebe os avisos"
-            aria-invalid={erro ? true : undefined}
+            aria-invalid={erro || erroDoNumero ? true : undefined}
+            aria-describedby="avisos-ajuda"
             className="min-w-0 flex-1 basis-56"
           />
         ) : grupos && grupos.length > 0 ? (
@@ -299,12 +312,17 @@ export default function AvisosCampo({
         </Button>
       </div>
 
-      {erro ? (
-        <p role="alert" className="text-legenda text-danger-ink">
-          {erro}
+      {erro || erroDoNumero ? (
+        <p
+          id="avisos-ajuda"
+          data-slot="avisos-erro"
+          role="alert"
+          className="text-legenda text-danger-ink"
+        >
+          {erro ?? erroDoNumero}
         </p>
       ) : (
-        <p className="text-legenda text-ink-3">
+        <p id="avisos-ajuda" className="text-legenda text-ink-3">
           {tipo === "grupo" && grupos && grupos.length > 0 && (
             <Button
               variant="brand-ghost"

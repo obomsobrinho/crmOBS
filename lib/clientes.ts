@@ -1,5 +1,6 @@
 import type { Tables } from "./database.types";
 import { diaSP, nomeDoContato } from "./inbox";
+import { dddValido } from "./telefone-br";
 import { chaveTelefone, ehNumeroDeAvisos, grafiasDeDigitos } from "./avisos";
 
 // TELA DE CLIENTES (30/09/2026, docs/plano-clientes.md). Módulo puro: monta a
@@ -291,7 +292,7 @@ export function telefoneDoCadastro(
     return { ok: false, motivo: "Digite o DDD e o número, como (11) 91234-5678." };
   }
   const ddd = d.slice(0, 2);
-  if (ddd !== "00" && (ddd[0] === "0" || ddd[1] === "0")) {
+  if (ddd !== "00" && !dddValido(ddd)) {
     return { ok: false, motivo: "Esse DDD não existe." };
   }
   if (d.length === 11 && d[2] !== "9" && ddd !== "00") {

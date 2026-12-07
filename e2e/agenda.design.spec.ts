@@ -136,7 +136,7 @@ test.describe("Agenda: marcar com contato novo e campos", () => {
     await d.getByLabel("Buscar contato").fill("11 92020");
     await expect(d.locator('[data-agenda="resultados-contato"]')).toContainText("Nenhum contato encontrado");
     await d.getByRole("button", { name: "Contato novo" }).click();
-    await expect(d.getByLabel("WhatsApp do contato")).toHaveValue("11 92020");
+    await expect(d.getByLabel("WhatsApp do contato")).toHaveValue("(11) 9202-0");
   });
 
   test("serviço e data com a mesma altura e largura", async ({ page }) => {

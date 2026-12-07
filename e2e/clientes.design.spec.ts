@@ -278,6 +278,7 @@ test.describe("Novo cliente (lib/clientes.ts, fatia B)", () => {
     expect(telefoneDoCadastro("91234-5678").ok).toBe(false);
     expect(telefoneDoCadastro("(11) 81234-5678").ok).toBe(false);
     expect(telefoneDoCadastro("(01) 91234-5678").ok).toBe(false);
+    expect(telefoneDoCadastro("(20) 91234-5678").ok).toBe(false);
   });
 
   test("as grafias cobrem o nono dígito e o sufixo do WhatsApp", () => {

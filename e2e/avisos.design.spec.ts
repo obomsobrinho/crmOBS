@@ -125,6 +125,30 @@ test.describe("Bloco de avisos na montagem (/design/montagem)", () => {
     await expect(page.getByRole("button", { name: "Ativar o agente" })).toBeEnabled();
   });
 
+  test("número incompleto ou inválido mostra o erro na hora e trava o Salvar", async ({ page }) => {
+    await page.goto("/design/montagem?passo=avisos");
+    const bloco = page.locator('[data-slot="montagem-avisos"]');
+    const campo = bloco.locator('[data-slot="avisos-numero"]');
+    const salvar = bloco.locator('[data-slot="avisos-salvar"]');
+    const erro = bloco.locator('[data-slot="avisos-erro"]');
+    await campo.fill("");
+    await campo.pressSequentially("1191234");
+    await expect(erro).toContainText("Número incompleto");
+    await expect(salvar).toBeDisabled();
+    await campo.fill("1133334444");
+    await expect(erro).toContainText("Celular tem 9 dígitos");
+    await expect(salvar).toBeDisabled();
+    await campo.fill("10912345678");
+    await expect(erro).toHaveText("Esse DDD não existe.");
+    await expect(salvar).toBeDisabled();
+    await campo.fill("11812345678");
+    await expect(erro).toContainText("começa com 9");
+    await expect(salvar).toBeDisabled();
+    await campo.fill("11912345678");
+    await expect(erro).toHaveCount(0);
+    await expect(salvar).toBeEnabled();
+  });
+
   test("número com máscara, e o seletor é o mesmo componente das abas do Painel", async ({ page }) => {
     await page.goto("/design/montagem?passo=avisos");
     const bloco = page.locator('[data-slot="montagem-avisos"]');

@@ -70,6 +70,11 @@ test("a rota recusa destino inválido, e nenhuma recusa grava", async ({ page })
   expect(grupoDigitado.status()).toBe(400);
   const curto = await page.request.put(url, { data: { numero: "1234" } });
   expect(curto.status()).toBe(400);
+  // Celular incompleto, fixo, DDD que não existe e sem o 9: a rota repete a regra do campo.
+  for (const numero of ["11 9123", "(11) 3333-4444", "(10) 91234-5678", "(20) 91234-5678", "11 81234-5678"]) {
+    const ruim = await page.request.put(url, { data: { numero } });
+    expect(ruim.status(), numero).toBe(400);
+  }
   const osDois = await page.request.put(url, {
     data: { numero: "11 91234-5678", grupo: "120363000000000001@g.us" },
   });

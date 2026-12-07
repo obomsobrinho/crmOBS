@@ -2,13 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { lerCorpo, sessaoDaRota } from "@/lib/rota";
 import { corpoDoDestinoDosAvisos } from "@/lib/agent-schemas";
 import { createServiceClient } from "@/lib/supabase/service";
-import { fetchGroups, ownerNumber } from "@/lib/evolution";
-import {
-  ehGrupo,
-  jidDoNumero,
-  mesmoTelefone,
-  normalizarNumero,
-} from "@/lib/avisos";
+import { fetchGroups, numeroNoWhatsApp, ownerNumber } from "@/lib/evolution";
+import { ehGrupo, mesmoTelefone } from "@/lib/avisos";
+import { celularBR } from "@/lib/telefone-br";
+import { resolverDestino } from "@/lib/aviso-destino";
 
 // DESTINO DOS AVISOS NO WHATSAPP (`clients.notify_group_jid`).
 //
@@ -58,30 +55,56 @@ export async function PUT(
     }
     value = grupo;
   } else if (numero) {
-    const digitos = normalizarNumero(numero);
-    if (!digitos) {
+    // Celular completo e DDD que existe, igual ao campo da tela (lib/telefone-br.ts).
+    const conferido = celularBR(numero);
+    if (!conferido.ok) {
       return NextResponse.json(
-        { error: "número inválido. Digite o DDD e o número, por exemplo 11 91234-5678." },
+        { error: conferido.motivo || "número inválido. Digite o DDD e o número, por exemplo 11 91234-5678.", campo: "numero" },
         { status: 400 }
+      );
+    }
+    const digitos = conferido.digitos;
+    // Sem WhatsApp conectado não há como saber qual grafia existe: não grava no escuro.
+    if (!mine.evolution_instance) {
+      return NextResponse.json(
+        { error: "conecte o WhatsApp para salvar o número, a conferência é feita nele.", campo: "numero" },
+        { status: 409 }
       );
     }
     // NUNCA o número do próprio agente: o aviso sairia dele para ele mesmo, e o
     // celular não toca. Só bloqueia com a Evolution dizendo qual é o número;
     // sem essa resposta, segue (dado faltando não derruba quem configura).
-    if (mine.evolution_instance) {
-      const dono = await ownerNumber(mine.evolution_instance);
-      if (dono && mesmoTelefone(dono, digitos)) {
-        return NextResponse.json(
-          {
-            error:
-              "esse é o número do próprio agente. Os avisos precisam ir para outro número, o de quem vai responder.",
-            campo: "numero",
-          },
-          { status: 400 }
-        );
-      }
+    const dono = await ownerNumber(mine.evolution_instance);
+    if (dono && mesmoTelefone(dono, digitos)) {
+      return NextResponse.json(
+        {
+          error:
+            "esse é o número do próprio agente. Os avisos precisam ir para outro número, o de quem vai responder.",
+          campo: "numero",
+        },
+        { status: 400 }
+      );
     }
-    value = jidDoNumero(digitos);
+    // Grava o JID que a Evolution devolve (com ou sem o nono dígito), nunca a
+    // grafia digitada: a conta pode estar registrada de outro jeito (07/12/2026).
+    const instancia = mine.evolution_instance;
+    const achado = await resolverDestino(digitos, (d) => numeroNoWhatsApp(instancia, d));
+    if (achado.tipo === "nao_tem") {
+      return NextResponse.json(
+        { error: "esse número não tem WhatsApp.", campo: "numero" },
+        { status: 422 }
+      );
+    }
+    if (achado.tipo === "indisponivel") {
+      return NextResponse.json(
+        {
+          error: "não foi possível conferir o número no WhatsApp agora. Confira se ele está conectado e tente de novo.",
+          campo: "numero",
+        },
+        { status: 503 }
+      );
+    }
+    value = achado.jid;
   }
 
   const svc = createServiceClient();
