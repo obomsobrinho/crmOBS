@@ -84,7 +84,7 @@ Cookies são pequenos arquivos que o seu navegador guarda quando você visita um
 
 Os nomes acima são exemplos. Se passarmos a usar outra ferramenta de uma dessas categorias, ela segue as mesmas regras: só com o seu aceite e só nas telas descritas abaixo.
 
-**Onde funcionam.** Só nas telas de entrada, de cadastro, de recuperação de senha, nestes documentos e na montagem do atendimento. Nunca nas telas com conversas, contatos ou dados dos seus clientes. Os eventos que enviamos (cadastro feito, passo da montagem alcançado, WhatsApp conectado) não levam seu nome, e-mail, telefone nem o nome da empresa.
+**Onde funcionam.** Só nas telas de entrada, de cadastro, de recuperação de senha, nestes documentos, na montagem do atendimento e na tela de conexão do WhatsApp. Nunca nas telas com conversas, contatos ou dados dos seus clientes. Os eventos que enviamos (cadastro feito, passo da montagem alcançado, WhatsApp conectado) não levam seu nome, e-mail, telefone nem o nome da empresa.
 
 **Como aceitar, recusar e mudar.** Na primeira visita aparece um aviso com os botões Aceitar e Recusar, e nada de medição ou publicidade carrega antes da sua escolha. Quem recusa continua usando o Atenda normalmente, e apagamos os cookies de medição que já existirem. A escolha vale por 180 dias e é a mesma no site da OBS e no Atenda (guardada num cookie próprio). Para mudar, use o link "Preferências de cookies" no rodapé das telas de entrada e de cadastro, ou apague os cookies pelo seu navegador.
 
