@@ -19,7 +19,7 @@ We are about to pay for ads and could not tell which ad produced a signup, nor a
 
 ## Consequences
 
-- The migration `20261207140000_clients_origem_do_cadastro.sql` must be applied BEFORE the code is published: the central and the LGPD export (`COLUNAS_DO_CLIENTE`) read the columns. The signup alone tolerates their absence. Applying it is the orchestrator's step (`supabase/README.md`).
+- The migration `20261208002928_clients_origem_do_cadastro.sql` must be applied BEFORE the code is published: the central and the LGPD export (`COLUNAS_DO_CLIENTE`) read the columns. The signup alone tolerates their absence. Applying it is the orchestrator's step (`supabase/README.md`).
 - Marking `sign_up`, `whatsapp_conectado` and `clique_testar_gratis` as key events is done in the GA4 admin after deploy, not in code. "Automatic advanced matching" in the Meta Events Manager is an account setting: keep it off there too.
 - A new screen that should measure is added to `TELAS_COM_MEDICAO` in the same change, with its reason; one that shows conversations, contacts or client data never is.
 
