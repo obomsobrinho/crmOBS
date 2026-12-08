@@ -72,9 +72,13 @@ export function chaveDaPrimeiraConexao(clientId: string): string {
  * `whatsapp_conectado` na PRIMEIRA conexão da empresa: o banco não guarda quando o WhatsApp
  * conectou, então "primeira" é a primeira que ESTE navegador viu. Só marca quando a medição
  * recebeu o evento (sem aceite, a marca não é gravada e uma visita futura ainda conta).
+ * Só conta a conexão feita DEPOIS de a pessoa pedir o QR (ou o código) nesta tela: o WhatsApp que
+ * a checagem periódica acha já aberto (empresa conectada antes, outro aparelho) não é conversão.
  */
-export function registrarPrimeiraConexao(clientId: string): boolean {
-  if (typeof window === "undefined") return false;
+export type ComoConectou = "pedida_nesta_tela" | "ja_estava_aberta";
+
+export function registrarPrimeiraConexao(clientId: string, como: ComoConectou): boolean {
+  if (typeof window === "undefined" || como !== "pedida_nesta_tela") return false;
   const chave = chaveDaPrimeiraConexao(clientId);
   try {
     if (localStorage.getItem(chave)) return false;

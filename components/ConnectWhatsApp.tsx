@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { registrarPrimeiraConexao } from "@/lib/medicao-eventos";
+import { registrarPrimeiraConexao, type ComoConectou } from "@/lib/medicao-eventos";
 import LogoutButton from "./LogoutButton";
 import ConnectionRiskNotice from "./ConnectionRiskNotice";
 import AcoesConexao, { type AcaoConexao } from "./AcoesConexao";
@@ -102,7 +102,7 @@ export default function ConnectWhatsApp({
     }
   }, []);
 
-  const onConnected = useCallback(async () => {
+  const onConnected = useCallback(async (como: ComoConectou) => {
     if (doneRef.current) return; // roda uma vez só
     doneRef.current = true;
     stopPolling();
@@ -113,8 +113,9 @@ export default function ConnectWhatsApp({
     // que chega dali em diante, que é o que a API Oficial também faz. A rota
     // de importação foi APAGADA junto, para não existir caminho de volta.
     setPhase("connected");
-    // Medição do funil: a primeira conexão da empresa (sem dado pessoal; no /design não há clientId real).
-    registrarPrimeiraConexao(clientId);
+    // Medição do funil: a primeira conexão da empresa, só a feita depois de pedir o QR nesta tela
+    // (sem dado pessoal; no /design não há clientId real).
+    registrarPrimeiraConexao(clientId, como);
     // Depois de trocar de número a pessoa precisa LER o lembrete do destino dos
     // avisos: sem redirecionar.
     if (aposAcaoRef.current && !onConectado) return;
@@ -143,7 +144,8 @@ export default function ConnectWhatsApp({
         if (data.state !== "open") return;
         // No assistente (`passo`) já aberto segue como sempre. Na tela própria,
         // já aberto sem ninguém ter pedido nada é só o estado atual.
-        if (pediuRef.current || enquadramento === "passo") onConnected();
+        // No assistente, já aberto sem pedido também fecha o passo, mas não conta como conexão nova.
+        if (pediuRef.current || enquadramento === "passo") onConnected(pediuRef.current ? "pedida_nesta_tela" : "ja_estava_aberta");
         else {
           stopPolling();
           setPhase("conectado");
@@ -179,7 +181,8 @@ export default function ConnectWhatsApp({
           return;
         }
         if (data.connected) {
-          void onConnected();
+          // A instância já estava aberta antes de o QR aparecer: não é conexão nova.
+          void onConnected("ja_estava_aberta");
           return;
         }
         setQr(data.qr ?? null);

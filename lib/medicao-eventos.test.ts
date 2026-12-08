@@ -99,19 +99,32 @@ describe("WhatsApp conectado, só na primeira vez da empresa", () => {
     n.carregarGa();
     n.carregarPixel();
     definirMedicaoAtiva({ ga: true, pixel: true });
-    expect(registrarPrimeiraConexao("c1")).toBe(true);
-    expect(registrarPrimeiraConexao("c1")).toBe(false);
+    expect(registrarPrimeiraConexao("c1", "pedida_nesta_tela")).toBe(true);
+    expect(registrarPrimeiraConexao("c1", "pedida_nesta_tela")).toBe(false);
     expect(n.gtag).toEqual([["event", "whatsapp_conectado", {}]]);
     expect(n.fbq).toEqual([["trackCustom", "WhatsAppConectado"]]);
     // outra empresa no mesmo navegador conta como a primeira dela
-    expect(registrarPrimeiraConexao("c2")).toBe(true);
+    expect(registrarPrimeiraConexao("c2", "pedida_nesta_tela")).toBe(true);
+  });
+  it("WhatsApp que já estava aberto (a checagem periódica achou, ninguém pediu o QR nesta tela) não conta nem marca", () => {
+    const n = navegador();
+    n.carregarGa();
+    n.carregarPixel();
+    definirMedicaoAtiva({ ga: true, pixel: true });
+    expect(registrarPrimeiraConexao("c1", "ja_estava_aberta")).toBe(false);
+    expect(n.gtag).toEqual([]);
+    expect(n.fbq).toEqual([]);
+    expect(n.guardado.size).toBe(0);
+    // a conexão de verdade, depois de pedir o QR nesta tela, ainda conta
+    expect(registrarPrimeiraConexao("c1", "pedida_nesta_tela")).toBe(true);
+    expect(n.gtag).toEqual([["event", "whatsapp_conectado", {}]]);
   });
   it("sem aceite não manda e não marca: uma visita futura com aceite ainda conta", () => {
     const n = navegador();
-    expect(registrarPrimeiraConexao("c1")).toBe(false);
+    expect(registrarPrimeiraConexao("c1", "pedida_nesta_tela")).toBe(false);
     expect(n.guardado.size).toBe(0);
     n.carregarGa();
     definirMedicaoAtiva({ ga: true, pixel: false });
-    expect(registrarPrimeiraConexao("c1")).toBe(true);
+    expect(registrarPrimeiraConexao("c1", "pedida_nesta_tela")).toBe(true);
   });
 });
