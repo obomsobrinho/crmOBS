@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { Manrope, Space_Grotesk } from "next/font/google";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { BRAND } from "@/lib/brand";
+import ContagemSemCookie from "@/components/ContagemSemCookie";
 import Medicao from "@/components/Medicao";
 import "./globals.css";
 
@@ -72,6 +73,8 @@ export default async function RootLayout({
         <NuqsAdapter>{children}</NuqsAdapter>
         {/* Aviso de cookies e GA4/Pixel: só com os IDs no ambiente, só depois do aceite e só nas telas de `telaComMedicao` (lib/medicao.ts). */}
         <Medicao />
+        {/* Contagem de visitas sem cookie (Vercel Web Analytics): sem aceite, mas só as telas de `telaComMedicao` e só o caminho (`contagemSemCookie`, lib/medicao.ts). */}
+        <ContagemSemCookie />
       </body>
     </html>
   );

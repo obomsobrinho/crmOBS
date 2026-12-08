@@ -90,6 +90,8 @@ Os nomes acima são exemplos. Se passarmos a usar outra ferramenta de uma dessas
 
 A origem do cadastro (seção 2) não depende dessa escolha: é registrada no cadastro mesmo para quem recusa.
 
+**Contagem de visitas sem cookies.** Contamos quantas pessoas visitam as telas descritas acima, sem cookies e sem identificar ninguém, com uma ferramenta como o Vercel Web Analytics. Registramos só a página visitada, o site de origem, o país, o tipo de aparelho e o navegador. Essa contagem não depende da sua escolha sobre os cookies, e nunca acontece nas telas com conversas, contatos ou dados dos seus clientes.
+
 ## 6. Por quanto tempo os dados ficam guardados
 
 - **Conta ativa:** enquanto a assinatura existir, os dados ficam guardados para o serviço funcionar, incluindo os arquivos de mídia das conversas.

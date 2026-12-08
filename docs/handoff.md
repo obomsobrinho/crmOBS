@@ -39,6 +39,13 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 07/12/2026: CONTAGEM DE VISITAS SEM COOKIE (VERCEL WEB ANALYTICS), BRANCH `claude/contagem-sem-cookie`, NADA NO AR
+
+- Risco: com anúncio pago não víamos quantos chegam ao cadastro, porque GA4 e Pixel só rodam depois do aceite. Decisão: addendum em `docs/adr/2026-12-07-funnel-measurement-consent-and-first-touch-origin.md`.
+- O que mudou: `components/ContagemSemCookie.tsx` (`<Analytics beforeSend={contagemSemCookie} />`, no layout raiz), regra pura `contagemSemCookie` em `lib/medicao.ts` (só caminho, só as telas de `telaComMedicao`, o resto `null`), um parágrafo na seção 5 da política (`TERMOS_VERSAO` igual).
+- **Antes de publicar**: ligar o Web Analytics no projeto da Vercel (aba Analytics), senão o script dá 404 (sem efeito no app). A seção 4 da política (linha dos serviços de medição "só recebem dados se você aceitar") ainda não menciona o contador: decisão do dono.
+- Não provado: o envio real pelo script da Vercel (só existe no deploy); a regra tem teste unitário.
+
 ### 07/12/2026: MEDIÇÃO DO FUNIL NO APP (GA4, PIXEL, ORIGEM DO CADASTRO), BRANCH `claude/medicao-funil-app`, NADA NO AR
 
 - Spec: vault `assets/atenda/medicao-funil-2026-12-07/spec.md` (parte do app). Decisão em `docs/adr/2026-12-07-funnel-measurement-consent-and-first-touch-origin.md`, regra em `onboarding.md`.

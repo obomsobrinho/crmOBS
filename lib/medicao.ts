@@ -44,6 +44,25 @@ export function telaComMedicao(caminho: string): boolean {
   return TELAS_COM_MEDICAO.some((t) => caminho === t || caminho.startsWith(`${t}/`));
 }
 
+/**
+ * CONTAGEM DE VISITAS SEM COOKIE (Vercel Web Analytics, `components/ContagemSemCookie.tsx`): o
+ * `beforeSend` do contador. Não depende do aceite (não grava cookie nem identifica ninguém), mas
+ * conta SÓ as telas de `telaComMedicao`, e só o caminho: query e hash saem (carregam código de
+ * login e token). Fora da lista (conversa, contato, painel, `/definir-senha`, `/auth/*`, e a
+ * navegação do app para elas) devolve `null` e nada sai do navegador. O caminho é lido já
+ * normalizado pelo `URL` (`/login/../inbox` vira `/inbox` e cai fora); URL ilegível também cai fora.
+ */
+export function contagemSemCookie<E extends { url: string }>(evento: E): E | null {
+  let url: URL;
+  try {
+    url = new URL(evento.url);
+  } catch {
+    return null;
+  }
+  if (!telaComMedicao(url.pathname)) return null;
+  return { ...evento, url: `${url.origin}${url.pathname}` };
+}
+
 /** Lê o aceite do texto de `document.cookie`. Qualquer outro valor é "sem escolha". */
 export function escolhaDoCookie(cookies: string): EscolhaDeCookies | null {
   for (const parte of cookies.split(";")) {

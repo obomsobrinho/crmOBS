@@ -26,3 +26,15 @@ We are about to pay for ads and could not tell which ad produced a signup, nor a
 ## Evidence
 
 07/12/2026, Playwright in a fresh context against the local app with the public IDs: before consent no request to Google or Meta; after accepting, `page_view` and `PageView`; the signup produced `en=sign_up&ep.method=email` and `ev=CompleteRegistration`, without e-mail, company name or hashed e-mail (the first run showed `udff[em]`, fixed by `autoConfig`); a client navigation to a non-measured screen disabled GA and sent nothing; a fresh load of a conversation screen with the cookie accepted loaded no script. `e2e/medicao-funil.design.spec.ts`, `lib/medicao.test.ts`, `lib/medicao-eventos.test.ts`, `lib/origem-cadastro.test.ts`.
+
+## Addendum (07/12/2026): cookieless visit counter, no consent needed
+
+Context: GA4 and the Pixel only run after consent, so for people who refuse (or never answer) we could not see how many reach the signup, which is what the ads are paid to do.
+
+Decision: add Vercel Web Analytics (`@vercel/analytics`, `<Analytics />` from `@vercel/analytics/next`) in `components/ContagemSemCookie.tsx`, mounted in the root layout next to `Medicao`. It sets no cookie and identifies nobody, so it runs without waiting for the `obs-consent` choice. What leaves the browser is controlled by one pure function, `contagemSemCookie` in `lib/medicao.ts`, passed as `beforeSend`: it returns `null` unless the path is in `telaComMedicao` (the same allow list, not a copy), and it rewrites the URL to origin plus path, dropping query and hash (they can carry auth codes and tokens). So conversations, contacts, the panel, `/definir-senha` and `/auth/*` never send, including on a client navigation into them (the `beforeSend` runs on every event, not only on the first load). The path is read through `URL`, so `/login/../inbox` is judged as `/inbox`; an unreadable URL is dropped. It must be a client component because a function cannot be passed from the server layout as a prop.
+
+Consequences:
+- The privacy policy, section 5, gets one paragraph saying we count visits without cookies, page, origin site, country, device and browser, independent of the cookie choice. `TERMOS_VERSAO` is unchanged.
+- The route list stays in one place: a new screen added to `TELAS_COM_MEDICAO` is counted by both; one that must not measure is left out of both.
+- Web Analytics must be enabled in the Vercel project (Analytics tab) for the script `/_vercel/insights/script.js` to exist; without it the script returns 404 and the app is unaffected.
+- Test: `lib/medicao.test.ts` ("contagem de visitas sem cookie"), written red first against a pass-through stub.

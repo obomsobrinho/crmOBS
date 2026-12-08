@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   chamadasDoEvento,
+  contagemSemCookie,
   cookieDoAceite,
   escolhaDoCookie,
   idDoGa,
@@ -120,5 +121,48 @@ describe("eventos do funil (contrato) e nenhum dado pessoal", () => {
       ga: { nome: "whatsapp_conectado", parametros: {} },
       pixel: { modo: "trackCustom", nome: "WhatsAppConectado" },
     });
+  });
+});
+
+describe("contagem de visitas sem cookie (o risco: sair do navegador uma tela de conversa, contato ou token)", () => {
+  const visita = (url: string) => ({ type: "pageview" as const, url });
+
+  it("tela medida: sai só o caminho, sem query nem hash", () => {
+    expect(contagemSemCookie(visita("https://atendimento.obomsobrinho.com.br/cadastro?code=abc&utm_source=x#token=t"))).toEqual(
+      visita("https://atendimento.obomsobrinho.com.br/cadastro")
+    );
+    expect(contagemSemCookie(visita("https://atendimento.obomsobrinho.com.br/login?code=abc&utm_source=x"))?.url).toBe(
+      "https://atendimento.obomsobrinho.com.br/login"
+    );
+    expect(contagemSemCookie(visita("http://localhost:3000/montagem/?passo=2"))?.url).toBe("http://localhost:3000/montagem/");
+  });
+
+  it("mantém o tipo do evento (visita ou evento próprio)", () => {
+    expect(contagemSemCookie({ type: "event", url: "https://x.com.br/termos?a=1" })).toEqual({ type: "event", url: "https://x.com.br/termos" });
+  });
+
+  it("conversa, contato, painel, definir-senha e auth nunca saem (null), com ou sem query", () => {
+    for (const caminho of ["/inbox", "/inbox/5511999990000", "/contatos/123", "/painel", "/clientes/abc", "/definir-senha", "/auth/callback", "/auth/confirm", "/"]) {
+      for (const sufixo of ["", "?code=abc", "#access_token=t"]) {
+        expect(contagemSemCookie(visita(`https://atendimento.obomsobrinho.com.br${caminho}${sufixo}`)), caminho + sufixo).toBeNull();
+      }
+    }
+  });
+
+  it("caminho disfarçado não passa: ponto-ponto, parecido e barra dupla", () => {
+    for (const url of [
+      "https://x.com.br/login/../inbox",
+      "https://x.com.br/login/%2e%2e/inbox",
+      "https://x.com.br/loginx",
+      "https://x.com.br/cadastro-antigo",
+      "https://x.com.br//inbox",
+    ]) {
+      expect(contagemSemCookie(visita(url)), url).toBeNull();
+    }
+  });
+
+  it("URL que não dá para ler não sai", () => {
+    expect(contagemSemCookie(visita(""))).toBeNull();
+    expect(contagemSemCookie(visita("http://"))).toBeNull();
   });
 });
