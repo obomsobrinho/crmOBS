@@ -184,7 +184,9 @@ describe("revisão jurídica de 03/12/2026", () => {
   it("nenhum fornecedor pelo nome (decisão D8): só categoria e país", () => {
     for (const texto of ambos) {
       // A única exceção é a seção 5 da Política (cookies), que dá exemplos de ferramentas (dono, 07/12/2026).
-      expect(texto.split("## 5. Cookies e armazenamento no navegador")[0]).not.toMatch(/Asaas|OpenAI|Supabase|Vercel|Hostinger|Meta\b/);
+      // Só a seção 5 sai da checagem; as seções antes e depois dela continuam checadas.
+      const semSecao5 = texto.replace(/## 5\. Cookies e armazenamento no navegador[\s\S]*?(?=\n## 6\.)/, "");
+      expect(semSecao5).not.toMatch(/Asaas|OpenAI|Supabase|Vercel|Hostinger|Meta\b/);
     }
     for (const categoria of ["Hospedagem", "Banco de dados e login", "Inteligência artificial", "Pagamentos", "Entrega das mensagens"]) {
       expect(POLITICA_DE_PRIVACIDADE).toContain(`| ${categoria} |`);

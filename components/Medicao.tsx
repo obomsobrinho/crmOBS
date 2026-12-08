@@ -32,14 +32,14 @@ const pixelId = idDoPixel(envPublico.pixelId);
 /** Sem nenhum dos dois IDs, este componente não faz nada. */
 const configurado = !!(gaId || pixelId);
 
-/** Apaga os cookies que o GA4 (`_ga`, `_ga_*`) e o Pixel (`_fbp`) já escreveram, no host e no domínio pai. */
+/** Apaga os cookies que o GA4 (`_ga`, `_ga_*`, `_gcl_*`) e o Pixel (`_fbp`, `_fbc`) já escreveram, no host e no domínio pai. */
 function limparCookiesDeMedicao() {
   const partes = location.hostname.split(".");
   const dominios = [location.hostname];
   for (let i = 1; i < partes.length - 1; i++) dominios.push("." + partes.slice(i).join("."));
   for (const entrada of document.cookie.split("; ")) {
     const nome = entrada.split("=")[0];
-    if (!/^(_ga|_fbp)/.test(nome)) continue;
+    if (!/^(_ga|_gcl|_fbp|_fbc)/.test(nome)) continue;
     for (const dominio of [undefined, ...dominios]) {
       document.cookie = `${nome}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/${dominio ? `; domain=${dominio}` : ""}`;
     }

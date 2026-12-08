@@ -88,10 +88,13 @@ gtag('config',${JSON.stringify(id)});`;
 /**
  * O código base do Pixel da Meta, em modo "só manual" (`autoConfig` falso, antes do `init`): o
  * Pixel não manda cliques de botão nem metadados da página por conta própria. Só vai o que o
- * código dispara, sem dado pessoal (contrato).
+ * código dispara, sem dado pessoal (contrato). `disablePushState`: o Pixel também não conta sozinho
+ * a troca de URL do app (ele contaria a tela de destino, uma conversa por exemplo, antes de o
+ * componente desligar a medição); a visita de cada tela medida sai à mão em `components/Medicao.tsx`.
  */
 export function scriptDoPixel(id: string): string {
   return `!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq.disablePushState=true;
 fbq('set','autoConfig',false,${JSON.stringify(id)});
 fbq('init',${JSON.stringify(id)});
 fbq('track','PageView');`;

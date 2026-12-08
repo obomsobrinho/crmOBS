@@ -96,6 +96,9 @@ describe("scripts dos rastreadores", () => {
     // modo só manual (sem cliques nem metadados por conta própria), ANTES do init
     expect(s).toContain("fbq('set','autoConfig',false,\"699206977772869\")");
     expect(s.indexOf("'autoConfig'")).toBeLessThan(s.indexOf("fbq('init'"));
+    // a troca de URL do app não vira PageView sozinha (contaria a tela de destino, uma conversa)
+    expect(s).toContain("fbq.disablePushState=true;");
+    expect(s.indexOf("disablePushState")).toBeLessThan(s.indexOf("fbq('init'"));
   });
 });
 
