@@ -58,7 +58,7 @@ export function esvaziarFila(): boolean {
  */
 export function registrarEvento(e: EventoDoFunil): boolean {
   if (typeof window === "undefined" || esperados === null) return false;
-  if (esperados && prontos()) enviar(e);
+  if (prontos()) enviar(e);
   else if (fila.length < TETO_DA_FILA) fila.push(e);
   return true;
 }

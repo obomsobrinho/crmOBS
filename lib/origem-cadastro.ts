@@ -76,36 +76,34 @@ export function referrerLimpo(valor: unknown): string | null {
   }
 }
 
-/** Lê a origem da URL de /cadastro (`location.search`). Só os parâmetros do contrato. */
-export function origemDaUrl(busca: string, referrer?: string | null): OrigemDoCadastro {
-  const params = new URLSearchParams(busca);
+/** Valida cada campo de uma origem qualquer (corpo, sessão, URL) e fica só com o que presta; nunca lança. */
+function origemLimpa(bruto: unknown): OrigemDoCadastro {
+  const o = bruto && typeof bruto === "object" && !Array.isArray(bruto) ? (bruto as Record<string, unknown>) : {};
   const origem: OrigemDoCadastro = {};
   for (const nome of PARAMETROS_DE_ORIGEM) {
-    const v = textoLimpo(params.get(nome), TETO_POR_PARAMETRO[nome]);
+    const v = textoLimpo(o[nome], TETO_POR_PARAMETRO[nome]);
     if (v) origem[nome] = v;
   }
-  const ref = referrerLimpo(referrer);
+  const ref = referrerLimpo(o.referrer);
   if (ref) origem.referrer = ref;
   return origem;
 }
 
-/** O corpo do cadastro até as colunas: valida cada campo, descarta o que não presta, nunca lança. */
-export function limparOrigem(bruto: unknown, agoraMs: number): LinhaDeOrigem {
-  const o = bruto && typeof bruto === "object" && !Array.isArray(bruto) ? (bruto as Record<string, unknown>) : {};
-  const pega = (nome: ParametroDeOrigem) => textoLimpo(o[nome], TETO_POR_PARAMETRO[nome]);
-  return {
-    utm_source: pega("utm_source"),
-    utm_medium: pega("utm_medium"),
-    utm_campaign: pega("utm_campaign"),
-    utm_content: pega("utm_content"),
-    utm_term: pega("utm_term"),
-    gclid: pega("gclid"),
-    fbclid: pega("fbclid"),
-    origem_referrer: referrerLimpo(o.referrer),
-    origem_em: new Date(agoraMs).toISOString(),
-  };
+/** Lê a origem da URL de /cadastro (`location.search`). Só os parâmetros do contrato. */
+export function origemDaUrl(busca: string, referrer?: string | null): OrigemDoCadastro {
+  const params = new URLSearchParams(busca);
+  return origemLimpa({ ...Object.fromEntries(PARAMETROS_DE_ORIGEM.map((nome) => [nome, params.get(nome)])), referrer });
 }
 
+/** O corpo do cadastro até as colunas: valida cada campo, descarta o que não presta, nunca lança. */
+export function limparOrigem(bruto: unknown, agoraMs: number): LinhaDeOrigem {
+  const o = origemLimpa(bruto);
+  const parametros = Object.fromEntries(PARAMETROS_DE_ORIGEM.map((nome) => [nome, o[nome] ?? null])) as Record<
+    ParametroDeOrigem,
+    string | null
+  >;
+  return { ...parametros, origem_referrer: o.referrer ?? null, origem_em: new Date(agoraMs).toISOString() };
+}
 
 /**
  * Grava a origem na empresa recém-criada, UMA vez: `origem_em is null` no filtro faz uma segunda
@@ -149,12 +147,8 @@ export function origemDoPrimeiroToque(
   if (temCampanha) return agora;
   if (guardado) {
     try {
-      const antes = JSON.parse(guardado) as unknown;
-      const limpa = limparOrigem(antes, 0);
-      const origem: OrigemDoCadastro = {};
-      for (const p of PARAMETROS_DE_ORIGEM) if (limpa[p]) origem[p] = limpa[p]!;
-      if (limpa.origem_referrer) origem.referrer = limpa.origem_referrer;
-      if (Object.keys(origem).length > 0) return origem;
+      const antes = origemLimpa(JSON.parse(guardado));
+      if (Object.keys(antes).length > 0) return antes;
     } catch {
       /* texto estragado: vale a URL de agora */
     }

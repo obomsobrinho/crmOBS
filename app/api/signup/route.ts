@@ -184,7 +184,7 @@ export async function POST(req: NextRequest) {
   // Origem do primeiro toque (UTM, gclid, fbclid, de onde veio): gravada UMA vez na empresa,
   // sem depender do aceite de cookies (spec de medição do funil, 07/12/2026). É medição: se
   // falhar, o cadastro já feito segue (`gravarOrigemDoCadastro` registra e devolve false).
-  await gravarOrigemDoCadastro(svc, clientId, (body as { origem?: unknown }).origem, agora);
+  await gravarOrigemDoCadastro(svc, clientId, body.origem, agora);
 
   if (tentativa?.id) {
     await svc.from("signup_attempts").update({ ok: true }).eq("id", tentativa.id);

@@ -29,11 +29,14 @@ import { NOME_PRIVACIDADE, ROTA_PRIVACIDADE } from "@/features/legal/versao";
 
 const gaId = idDoGa(envPublico.gaId);
 const pixelId = idDoPixel(envPublico.pixelId);
+/** Sem nenhum dos dois IDs, este componente não faz nada. */
+const configurado = !!(gaId || pixelId);
 
 /** Apaga os cookies que o GA4 (`_ga`, `_ga_*`) e o Pixel (`_fbp`) já escreveram, no host e no domínio pai. */
 function limparCookiesDeMedicao() {
   const partes = location.hostname.split(".");
-  const dominios = [location.hostname, ...partes.slice(1, -1).map((_, i) => "." + partes.slice(i + 1).join("."))];
+  const dominios = [location.hostname];
+  for (let i = 1; i < partes.length - 1; i++) dominios.push("." + partes.slice(i).join("."));
   for (const entrada of document.cookie.split("; ")) {
     const nome = entrada.split("=")[0];
     if (!/^(_ga|_fbp)/.test(nome)) continue;
@@ -54,20 +57,20 @@ function aplicar(ativo: boolean) {
 export default function Medicao() {
   const caminho = usePathname();
   const medida = telaComMedicao(caminho);
-  const [escolha, setEscolha] = useState<EscolhaDeCookies | null>(null);
-  const [lida, setLida] = useState(false);
+  // `undefined` = o cookie ainda não foi lido; `null` = lido, sem escolha.
+  const [escolha, setEscolha] = useState<EscolhaDeCookies | null | undefined>(undefined);
+  const lida = escolha !== undefined;
   const [aberto, setAberto] = useState(false);
   const caminhoAnterior = useRef(caminho);
 
   // A escolha vem do cookie (compartilhado com o site); o servidor não sabe dela. Sem escolha, o aviso abre.
   useEffect(() => {
-    if (!gaId && !pixelId) {
+    if (!configurado) {
       definirMedicaoAtiva(null);
       return;
     }
     const salva = escolhaDoCookie(document.cookie);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- idem
-    setLida(true);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- o cookie só existe no navegador, lido depois de montar
     setEscolha(salva);
     setAberto(salva === null);
     const aoClicar = (e: MouseEvent) => {
@@ -81,7 +84,7 @@ export default function Medicao() {
 
   // Saiu de uma tela medida (ou recusou): o que já carregou para de enviar. Voltou: liga de novo.
   useEffect(() => {
-    if (!gaId && !pixelId) return;
+    if (!configurado) return;
     aplicar(ativo);
     if (escolha === "rejected") limparCookiesDeMedicao();
   }, [ativo, escolha]);
@@ -108,7 +111,7 @@ export default function Medicao() {
     if (ativo) window.fbq?.("track", "PageView");
   }, [caminho, ativo]);
 
-  if (!gaId && !pixelId) return null;
+  if (!configurado) return null;
 
   function decidir(nova: EscolhaDeCookies) {
     document.cookie = cookieDoAceite(nova, location.hostname, location.protocol === "https:");
