@@ -98,10 +98,15 @@ export const LOTE_DA_EXPORTACAO = 2000;
 // CSV
 // ---------------------------------------------------------------------------
 
-/** Uma celula: nulo vira vazio, objeto vira JSON, e aspas, virgula ou quebra de linha vao entre aspas. */
+/**
+ * Uma celula: nulo vira vazio, objeto vira JSON, e aspas, virgula ou quebra de linha vao entre aspas.
+ * Texto que comeca com `=`, `+`, `-`, `@`, tab ou CR ganha um `'` na frente, para o Excel nao rodar
+ * como formula (a origem do cadastro vem do formulario publico). Numero segue numero.
+ */
 export function celulaCsv(v: unknown): string {
   if (v === null || v === undefined) return "";
-  const t = typeof v === "object" ? JSON.stringify(v) : String(v);
+  const bruto = typeof v === "object" ? JSON.stringify(v) : String(v);
+  const t = typeof v === "string" && /^[=+\-@\t\r]/.test(bruto) ? `'${bruto}` : bruto;
   return /[",\r\n]/.test(t) || t !== t.trim() ? `"${t.replace(/"/g, '""')}"` : t;
 }
 

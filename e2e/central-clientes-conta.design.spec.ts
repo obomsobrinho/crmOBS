@@ -451,6 +451,19 @@ test.describe("Exportação: CSV e ZIP em fluxo", () => {
     expect(nomeDoArquivo("***")).toBe("cliente");
   });
 
+  test("célula CSV: texto que o Excel leria como fórmula ganha um apóstrofo na frente", () => {
+    // Os campos da origem do cadastro vêm do formulário público: um `=HYPERLINK(...)` não pode rodar no Excel.
+    expect(celulaCsv('=HYPERLINK("https://exemplo.invalid","clique")')).toBe(`"'=HYPERLINK(""https://exemplo.invalid"",""clique"")"`);
+    expect(celulaCsv("+1+1")).toBe("'+1+1");
+    expect(celulaCsv("-2+3")).toBe("'-2+3");
+    expect(celulaCsv("@SOMA(A1)")).toBe("'@SOMA(A1)");
+    expect(celulaCsv("\t=1")).toBe("'\t=1");
+    expect(celulaCsv("\r=1")).toBe(`"'\r=1"`);
+    // O que não começa assim fica igual, e número (inclusive negativo) segue número.
+    expect(celulaCsv("a=b")).toBe("a=b");
+    expect(celulaCsv(-5)).toBe("-5");
+  });
+
   test("o ZIP abre: um arquivo por entrada, nomes, conteúdo e CRC conferem", async () => {
     const grande = "id,texto\r\n" + Array.from({ length: 3000 }, (_, i) => `${i},linha número ${i}\r\n`).join("");
     async function* partes(): AsyncGenerator<string> {
