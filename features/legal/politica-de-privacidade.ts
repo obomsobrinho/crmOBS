@@ -68,7 +68,7 @@ As mensagens chegam às pessoas pelo próprio WhatsApp. O WhatsApp e a empresa d
 
 Um fornecedor fica fora do Brasil: o de inteligência artificial (Estados Unidos). Nesse caso, a transferência internacional acontece com base no contrato de tratamento de dados que o fornecedor publica e que se aplica ao seu serviço de API e, para os dados de quem assina o Atenda, também por ser necessária à execução do contrato (art. 33, IX, da LGPD). Os países de destino estão na tabela acima. O fornecedor de inteligência artificial recebe apenas o necessário para gerar cada resposta, não usa esses dados para treinar os seus modelos e os guarda por até 30 dias para monitorar abuso.
 
-Os serviços de medição e publicidade da seção 5 não fazem parte do Atenda: só recebem dados se você aceitar os cookies, e podem tratá-los fora do Brasil, inclusive nos Estados Unidos, com base nesse consentimento (art. 33, VIII, da LGPD).
+Os serviços de medição e publicidade que usam cookies (seção 5) não fazem parte do Atenda: só recebem dados se você aceitar os cookies, e podem tratá-los fora do Brasil, inclusive nos Estados Unidos, com base nesse consentimento (art. 33, VIII, da LGPD). A contagem de visitas sem cookies (também na seção 5) não identifica ninguém e recebe só a página, o site de origem, o país, o tipo de aparelho e o navegador.
 
 Os dados podem ser entregues a autoridades quando a lei exigir; o conteúdo das conversas, só com ordem judicial.
 
