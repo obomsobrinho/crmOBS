@@ -395,7 +395,7 @@ Checked 2026-12-11, every writer of `atendimento_ia`: app `/api/contacts` (ativa
 Two origins are enough (owner, 2026-12-11). Checked 2026-12-11 against the code: the panel does have a "take over" apart from the pause switch. The map of who writes a pause: the "quem atende" menu (`ConversationView.tsx`, assign) and `/api/send` write `respondeu`; the pause switch (`ConversationView.tsx`) writes `botao`; n8n `Pausar IA (Franck digitou)` and `Pausar IA (CRM)` write `respondeu` once they are changed (production n8n, owner's ok) and, until then, a null origin, which is safe (5.8). Nobody has to clear the origin: the trigger of 5.8 does it when the AI comes back, by `orientar`, `resolve`, `contacts`, the switch or `Reativar IA`.
 
 ### 12.5 "Can it send now?" (AI starting a conversation)
-One pure function, `regras/pode-puxar.ts`, for the conversations the AI starts: the resumed conversation now, Follow-up later. The reminder of a booked appointment does not pass here and keeps the rule of today: it goes out at the time of its cron, even to someone who never wrote (an earlier decision of the owner, in `app/api/agenda/lembretes/route.ts`; D15). Whether it should also wait for business hours is question 1 of section 20 [ASK]. The answer to a customer and the answer of the team to a request never pass here. It says yes only if: inside the company's business hours (D9; hours are required to turn the AI on, D18); the conversation is recent (product rule); the customer did not refuse and did not ignore the previous start (D10); the AI is allowed to speak (7.1); the channel is connected. No: waits for the opening or does not send.
+One pure function, `regras/pode-puxar.ts`, for the conversations the AI starts: the resumed conversation now, Follow-up later. The reminder of a booked appointment does not pass here and keeps the rule of today: it goes out at the time of its cron, even to someone who never wrote (an earlier decision of the owner, in `app/api/agenda/lembretes/route.ts`; D15). It is an agenda matter, not the AI starting a conversation: D9 does not apply to it (owner, 2026-12-11, section 20). The answer to a customer and the answer of the team to a request never pass here. It says yes only if: inside the company's business hours (D9; hours are required to turn the AI on, D18); the conversation is recent (product rule); the customer did not refuse and did not ignore the previous start (D10); the AI is allowed to speak (7.1); the channel is connected. No: waits for the opening or does not send.
 - "Ignored" = the last message the AI sent on its own start has no customer message after it. It never blocks the reminder of a booked appointment (D15).
 - "No interest" = the model sets `parou_de_puxar` in the structured reply; the code writes `parou_de_puxar_em`. The customer writing again clears both "ignored" and "no interest": the conversation goes back to normal (D28).
 
@@ -537,9 +537,9 @@ Also answered on 2026-12-11: a direct request to cancel is confirmed first, and 
 
 A direct request to reschedule follows D35, and the order of precedence at the top of this file was inverted (owner, 2026-12-11). 
 
-Open after the audit against the code [ASK]:
-1. **Reminder of a booked appointment and business hours.** Today it goes out at its cron time (12:00 UTC), even to someone who never wrote, by an earlier decision of the owner. D9 says the AI starts a conversation only inside business hours. Does the reminder also wait for the opening, or does it stay as today? Until answered: as today (12.5).
-2. **Wording of the two fixed replies**: "send it again" (D36) and "please write" (7.3). The owner writes or approves the text before `real`.
+Asked after the audit against the code, answered by the owner on 2026-12-11:
+1. **Reminder of a booked appointment and business hours. Closed.** A reminder of a booked appointment is an agenda matter, not the AI starting a conversation: it stays as today (its cron time, 12:00 UTC) and D9 does not apply to it (12.5).
+2. **Wording of the two fixed replies**: "send it again" (D36) and "please write" (7.3). The implementation proposes the text; the owner approves it before `real`.
 
 ## 21. Done means
 
