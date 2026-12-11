@@ -39,6 +39,12 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 11/12/2026: SPEC DO NÚCLEO DO AGENTE (RASCUNHO) E CASO DAS 13H CORRIGIDO, NADA NO AR
+
+- Núcleo novo do agente: fluxograma aprovado (artefato privado "Fluxo do atendimento") e spec em rascunho, `docs/plano-core-agente.md` (fora do git até o dono aprovar), revisada com a segunda avaliação. Esperando o dono responder a seção 20. Nenhum código do núcleo.
+- Caso das 13h (H1 da spec): na retomada, o horário que o time autorizou dentro da antecedência mínima era trocado por "vou confirmar com a equipe" e nada era marcado. Agora marca (`liberadoPeloTime`, ADR `2026-12-11-retomada-books-under-minimum-notice`). Prova: o modelo de verdade em dryRun na OBS, mesma retomada, sem a correção `escalar`, com ela `marcar`. Subiu em 11/12/2026. Falta: a bateria `test:e2e:n8n` (paga, só quando o dono pedir) e o teste real do dono no WhatsApp.
+- Próximos ajustes do motor atual anotados na spec (seção 19): H2 travas do n8n por empresa, H3 texto do Tony, H4 conferir promessa sem pedido.
+
 ### 07/12/2026: CONTAGEM DE VISITAS SEM COOKIE (VERCEL WEB ANALYTICS), BRANCH `claude/contagem-sem-cookie`, NADA NO AR
 
 - Risco: com anúncio pago não víamos quantos chegam ao cadastro, porque GA4 e Pixel só rodam depois do aceite. Decisão: addendum em `docs/adr/2026-12-07-funnel-measurement-consent-and-first-touch-origin.md`.

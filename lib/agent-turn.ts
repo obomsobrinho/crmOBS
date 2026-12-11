@@ -1074,6 +1074,7 @@ export async function processTurn(
       clientId,
       phone,
       dryRun,
+      retomada: !!retomada,
       agora: agoraMsAgenda,
       output,
       agenda,
@@ -1984,6 +1985,8 @@ async function aplicarAgenda(a: {
   clientId: string;
   phone: string;
   dryRun: boolean;
+  /** Turno de retomada: o time autorizou, a antecedência mínima não barra a marcação. */
+  retomada: boolean;
   agora: number;
   output: AgentOutput;
   agenda: {
@@ -2019,7 +2022,17 @@ async function aplicarAgenda(a: {
       a.anotar("agenda", "os horários ocupados do dia não foram lidos");
       return { output: a.output, diag, agendou: false };
     }
-    const decisao = decidirAgenda({ action: a.output.action, saida, agora: a.agora, hours, ocupados, config, servicos, daPessoa });
+    const decisao = decidirAgenda({
+      action: a.output.action,
+      saida,
+      agora: a.agora,
+      hours,
+      ocupados,
+      config,
+      servicos,
+      daPessoa,
+      liberadoPeloTime: a.retomada,
+    });
     diag.decisao = decisao.tipo;
 
     switch (decisao.tipo) {

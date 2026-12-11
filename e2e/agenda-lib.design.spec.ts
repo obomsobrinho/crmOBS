@@ -126,6 +126,18 @@ test.describe("lib/agenda: validar e decidir", () => {
     expect(d("none", { acao: "consultar" }).tipo).toBe("pedeDia");
     expect(d("agendar", { acao: "marcar", dia: "2026-10-29", hora: "11:00" }).tipo).toBe("marcar");
     expect(d("agendar", { acao: "marcar", dia: "2026-10-28", hora: "09:00" }).tipo).toBe("escalar");
+    // Caso das 13h (11/12/2026): na retomada o time já autorizou, então marca
+    // dentro da antecedência; ocupado, fora da grade e a consulta não mudam.
+    const t = (action: string, saida: Partial<SaidaDaAgenda>) =>
+      decidirAgenda({ ...ctx, action, saida: { ...VAZIA, ...saida }, servicos, daPessoa: [], liberadoPeloTime: true });
+    expect(t("agendar", { acao: "marcar", dia: "2026-10-28", hora: "09:00" })).toEqual({
+      tipo: "marcar", servico: servicos[0], inicio: em("2026-10-28", "09:00"), fim: em("2026-10-28", "09:30"),
+    });
+    expect(t("agendar", { acao: "marcar", dia: "2026-10-29", hora: "10:00" }).tipo).toBe("indisponivel");
+    expect(t("agendar", { acao: "marcar", dia: "2026-10-29", hora: "11:10" }).tipo).toBe("indisponivel");
+    expect(t("agendar", { acao: "marcar", dia: "2026-10-28", hora: "07:00" }).tipo).toBe("indisponivel");
+    const consulta = { acao: "consultar", dia: "2026-10-28", periodo: "manha" } as const;
+    expect(t("none", consulta)).toEqual(d("none", consulta));
     expect(d("agendar", { acao: "marcar", dia: "2026-10-29", hora: "10:00" }).tipo).toBe("indisponivel");
     expect(d("agendar", {}).tipo).toBe("pedeDia");
     // Quis marcar com o dia e sem hora: vira consulta do dia.

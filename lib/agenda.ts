@@ -975,6 +975,14 @@ export function decidirAgenda(a: {
   config: AgendaConfig;
   servicos: ServicoDaAgenda[];
   daPessoa: AgendamentoDaPessoa[];
+  /**
+   * O time já autorizou (turno de retomada, depois de responder um pedido de
+   * ajuda): marcar ou remarcar ignora a antecedência mínima, porque escalar de
+   * novo seria pedir ao time o que ele acabou de responder (caso das 13h,
+   * 11/12/2026). Grade, expediente e horário ocupado continuam valendo, e a
+   * consulta continua oferecendo só horários fora da antecedência.
+   */
+  liberadoPeloTime?: boolean;
 }): DecisaoDaAgenda {
   const agendamento = a.daPessoa.find((g) => g.codigo === a.saida.agendamento.trim().toUpperCase()) ?? null;
   if (a.saida.acao === "cancelar") return agendamento ? { tipo: "cancelar", agendamento } : { tipo: "nada" };
@@ -1013,8 +1021,9 @@ export function decidirAgenda(a: {
   }
   const ocupados = agendamento ? a.ocupados.filter((o) => o.inicio !== agendamento.inicio) : a.ocupados;
   const v = validarHorario({ ...a, ocupados, inicio, duracaoMin: servico.duracaoMin });
-  if (v === "antecedencia") return { tipo: "escalar", servico, inicio };
-  if (v !== "ok") {
+  const vale = v === "ok" || (v === "antecedencia" && a.liberadoPeloTime === true);
+  if (v === "antecedencia" && !vale) return { tipo: "escalar", servico, inicio };
+  if (!vale) {
     const dia = diaIsoSP(inicio);
     const periodo = periodoDe(inicio);
     const resultado = consultarPeriodo({ ...a, ocupados, dia, periodo, duracaoMin: servico.duracaoMin });
