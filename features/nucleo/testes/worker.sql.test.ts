@@ -90,7 +90,8 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: da entrada ao envio", () => {
 
   it("observa roda o turno sem enviar, sem gravar mensagem e lendo o histórico até a linha do n8n", async () => {
     await pool.query("update public.clients set nucleo_modo = 'observa' where id = $1", [clientId]);
-    f.cerebro(() => ({ mensagens: ["eu diria isto"], faria: ["insert agent_turns"] }));
+    const longa = `eu diria isto ${"x".repeat(600)}`;
+    f.cerebro(() => ({ mensagens: [longa], faria: ["insert agent_turns"] }));
     const linha = await um<{ id: string }>(
       pool,
       "insert into public.chat_messages (client_id, phone, user_message, message_type) values ($1,$2,'oi','text') returning id",
@@ -102,7 +103,17 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: da entrada ao envio", () => {
     expect(f.enviadas).toEqual([]);
     expect(await contar("select count(*) n from public.nucleo_saida where client_id = $1")).toBe(0);
     expect(await contar("select count(*) n from public.chat_messages where client_id = $1")).toBe(1);
-    expect(await contar("select count(*) n from public.nucleo_execucoes where client_id = $1 and resultado = 'quieta'")).toBe(1);
+    expect(await contar("select count(*) n from public.nucleo_execucoes where client_id = $1 and resultado = 'quieta' and motivo = 'observa'")).toBe(1);
+    // T2-00: the whole text is kept for comparison, and the sender has nothing to read it from.
+    const passo = await um<{ r: string[] }>(pool, "select resumo->'respostas' r from public.nucleo_passos where client_id = $1 and tipo = 'modelo'", [clientId]);
+    expect(passo.r).toEqual([longa]);
+    await enviarPendentes(f.portas);
+    expect(f.enviadas).toEqual([]);
+    // By design: a closed round with nothing pending clears both grouping columns.
+    expect(await contar("select count(*) n from public.nucleo_conversas where client_id = $1 and primeira_em is null and pronta_em is null")).toBe(1);
+    await pool.query("update public.chat_messages set bot_message = 'motor atual', created_at = now() where id = $1", [linha.id]);
+    const lista = await um<{ atual: string[] }>(pool, "select atual from public.nucleo_admin_execucoes($1)", [clientId]);
+    expect(lista.atual).toEqual(["motor atual"]);
   });
 
   it("mensagem digitada no celular pausa a IA e o eco do que o núcleo enviou não pausa", async () => {

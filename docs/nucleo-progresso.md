@@ -104,3 +104,10 @@ Every subagent call sets `model` explicitly, always smaller than the orchestrato
 - **Plan block WhatsApp notice (D2)**: no text, not built.
 - **`ia_pausa_origem` written by the app screens** (`respondeu` or `botao`): not changed; a null origin counts as `botao`, which is safe.
 - **Peak criterion "7 excess in at most one more round"**: with the limit of 5 (F1) it takes two more waves. Decided 2026-12-12: keep 5.
+
+## Phase 2 (branch `nucleo/fase-2`, from `main`, 2026-12-12)
+
+### T2-00 (observa records what it would send)
+- The `modelo` step now keeps every reply part whole (masked, the 4,000-character model cut); the central executions tab also shows what the current engine answered (`atual`, new column of `nucleo_admin_execucoes`, migration `nucleo_fase_2`).
+- `primeira_em` and `pronta_em` NULL after 2 runs: by design. `nucleo_fechar_rodada` clears both when no pending event is left.
+- `resultado = quieta` with "enviaria = 1": by design. `observa` closes the round with no parts; the reason is `observa` and "enviaria" counts what it would send.

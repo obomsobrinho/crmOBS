@@ -2600,6 +2600,7 @@ export type Database = {
           p_conversa_de?: string
         }
         Returns: {
+          atual: Json
           copia_lida: Json
           custo_usd: number
           envios: Json

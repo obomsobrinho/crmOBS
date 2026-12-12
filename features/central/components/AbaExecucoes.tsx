@@ -83,6 +83,17 @@ function Detalhes({ e }: { e: Execucao }) {
         )}
       </div>
 
+      {e.atual.length > 0 && (
+        <div data-slot="execucao-atual">
+          <h3 className="text-legenda font-semibold text-ink-2">O motor atual respondeu</h3>
+          {e.atual.map((t, i) => (
+            <p key={i} className="mt-1 whitespace-pre-wrap break-words text-apoio text-ink-2">
+              {t}
+            </p>
+          ))}
+        </div>
+      )}
+
       {e.copia !== null && (
         <div data-slot="execucao-copia">
           <h3 className="text-legenda font-semibold text-ink-2">O que o modelo leu</h3>

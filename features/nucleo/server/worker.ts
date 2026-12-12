@@ -119,7 +119,7 @@ async function umaRodada(
   await d.passo(
     exec,
     "modelo",
-    { action: resp.action, modelo: resp.modelo, respostas: resp.mensagens.map((m) => paraOModelo(m).slice(0, 300)) },
+    { action: resp.action, modelo: resp.modelo, respostas: resp.mensagens.map(paraOModelo) },
     p.agora() - t0,
   );
   if (resp.recusadaPelaChecagem) await d.passo(exec, "conferencia", { recusada: true });
