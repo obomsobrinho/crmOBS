@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { erroDaRota, sessaoDaRota } from "@/lib/rota";
 import { formularioDoAudio } from "@/lib/agent-schemas";
 import { envDoServidor } from "@/lib/env";
+import { transcreverAudio } from "@/lib/openai-midia";
 
 // Transcreve o áudio gravado na bancada de teste (26/09/2026). Dono-only, como o
 // `/api/playground`.
@@ -50,33 +51,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "áudio longo demais" }, { status: 413 });
   }
 
-  const corpo = new FormData();
-  corpo.append("file", audio, audio.name || "audio.webm");
-  corpo.append("model", "whisper-1");
-
-  let res: Response;
-  try {
-    res = await fetch("https://api.openai.com/v1/audio/transcriptions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}` },
-      body: corpo,
-    });
-  } catch {
-    return NextResponse.json(
-      { error: "não foi possível transcrever o áudio" },
-      { status: 502 }
-    );
+  const lida = await transcreverAudio(audio, audio.name || "audio.webm", apiKey);
+  if (!lida.ok) {
+    const detalhe = lida.status ? ` (${lida.status})` : "";
+    return NextResponse.json({ error: `não foi possível transcrever o áudio${detalhe}` }, { status: 502 });
   }
-  if (!res.ok) {
-    // Só o status, nunca o corpo bruto nem a chave.
-    return NextResponse.json(
-      { error: `não foi possível transcrever o áudio (${res.status})` },
-      { status: 502 }
-    );
-  }
-
-  const data = (await res.json()) as { text?: string };
-  const texto = (data.text ?? "").trim();
+  const texto = lida.texto;
   if (!texto) {
     return NextResponse.json(
       { error: "não deu para entender o áudio" },

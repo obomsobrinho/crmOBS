@@ -1,4 +1,5 @@
 import "server-only";
+import type { NucleoDoTurno } from "@/lib/turno-do-nucleo";
 import { createServiceClient } from "@/lib/supabase/service";
 import { type BusinessHours } from "@/lib/agent-prompt";
 import {
@@ -153,6 +154,8 @@ export class TurnError extends Error {
 }
 
 export interface ProcessTurnParams {
+  /** Only the agent core passes this (lib/turno-do-nucleo.ts). */
+  nucleo?: NucleoDoTurno;
   clientId: string;
   phone: string;
   message: string;
@@ -292,12 +295,19 @@ async function comTeto<T>(p: Promise<T>, ms: number): Promise<T | "lento"> {
 
 export async function processTurn(
   params: ProcessTurnParams
-): Promise<{ output: AgentOutput; diagnostics: TurnDiagnostics; midia?: MidiaDoTurno | null }> {
+): Promise<{
+  output: AgentOutput;
+  diagnostics: TurnDiagnostics;
+  midia?: MidiaDoTurno | null;
+  /** Only for the agent core: what the model call cost. */
+  uso?: { model: string; usage: Awaited<ReturnType<typeof runAgent>>["usage"] };
+}> {
   const { clientId, phone, apiKey } = params;
   const dryRun = params.dryRun === true;
   const retomada = params.retomada?.instruction?.trim() ? params.retomada : null;
   const message = retomada ? "" : params.message;
-  const svc = createServiceClient();
+  const nucleo = params.nucleo;
+  const svc = nucleo?.svc ?? createServiceClient();
   const t0 = Date.now();
   // FALHAS DO TURNO (01/12/2026, agente sólido A, lib/falhas-do-turno.ts): cada etapa
   // que degrada de propósito anota aqui; `registrarTurno` grava em `agent_turns.falhas`
@@ -543,7 +553,7 @@ export async function processTurn(
     // O aviso de 100% PENDENTE sai também daqui (cobre o teto que o admin
     // BAIXOU abaixo do uso, e a bancada que cruzou a linha sem poder avisar).
     // Já avisado, nada é escrito: a marca veio na leitura.
-    if (avisoPendente("parado", doMes)) {
+    if (avisoPendente("parado", doMes) && !nucleo?.semAvisos) {
       agendarAvisoDeConsumo({
         clientId,
         empresa: texto(client.name) ?? "",
@@ -719,7 +729,7 @@ export async function processTurn(
         ? origemP.then(({ o }) => (o ? jaPediuPessoaDesde(svc, clientId, phone, o.enviadoEm, anotar) : false))
         : Promise.resolve(false),
       !retomada && TETO_DE_RESPOSTAS_POR_HORA !== null
-        ? respostasNaUltimaHora(svc, clientId, phone, anotar)
+        ? (nucleo?.respostasNaHora?.() ?? respostasNaUltimaHora(svc, clientId, phone, anotar))
         : Promise.resolve(null),
     ]);
     jaPediuLido = jaPediu;
@@ -748,6 +758,8 @@ export async function processTurn(
     }
     audioNoLote ||= linhas.slice(0, linhas.length - passado.length).some((l) => "message_type" in l && l.message_type === "audio");
     history = buildHistory(passado, doCatalogo);
+    const preparar = nucleo?.prepararTexto;
+    if (preparar) history = history.map((t) => ({ ...t, content: preparar(t.content) }));
     resolvidos = pedidosResolvidos(rows, pedidos);
     abertos = fila ?? [];
     const pend = conv?.pending_instruction ?? null;
@@ -813,7 +825,7 @@ export async function processTurn(
         }
         t.diagnostics.handoffOpened = true;
         t.diagnostics.pedidoNaFila = true;
-        t.diagnostics.avisoAgendado = agendarAviso({
+        t.diagnostics.avisoAgendado = !nucleo?.semAvisos && agendarAviso({
           anotar,
           tarde,
           clientId,
@@ -867,7 +879,7 @@ export async function processTurn(
       ragSearched = true;
       // Na retomada não há mensagem do cliente: o que diz o assunto é a orientação.
       const consulta = retomada ? retomada.instruction : message;
-      const [queryVec] = await embedTexts(apiKey, [consulta.slice(0, MAX_TURN_CHARS)]);
+      const [queryVec] = await embedTexts(apiKey, [consulta.slice(0, MAX_TURN_CHARS)], undefined, nucleo?.buscaTimeoutMs);
       const busca = { p_client_id: clientId, p_query_embedding: toVector(queryVec), p_match_count: 5 };
       const { data: matches, error: matchErr } =
         (restritos ?? 0) > 0
@@ -903,7 +915,9 @@ export async function processTurn(
   const run = await runAgent({
     persona,
     history,
-    message: retomada ? null : message.slice(0, MAX_TURN_CHARS),
+    // The core cuts at 4,000 for the model (F11); the current engine at MAX_TURN_CHARS.
+    message: retomada ? null : nucleo?.prepararTexto ? nucleo.prepararTexto(message) : message.slice(0, MAX_TURN_CHARS),
+    timeoutMs: nucleo?.modeloTimeoutMs,
     apiKey,
     knowledge,
     operatorInstruction: instruction,
@@ -986,7 +1000,7 @@ export async function processTurn(
   // dono. Desde 01/12/2026 só DEPOIS do modelo: um robô que a IA reconheceu não avisa.
   // Só em produção (o ramo do dryRun nunca liga `primeiraAoEnvio`), nunca DDD 00.
   let avisoLeadAgendado = false;
-  if (primeiraAoEnvio && origem) {
+  if (primeiraAoEnvio && origem && !nucleo?.semAvisos) {
     const empresaDoLead = origem.empresa ?? null;
     avisoLeadAgendado = avisarLeadDaCampanha({
       anotar,
@@ -1071,6 +1085,7 @@ export async function processTurn(
   if (agenda && output.action !== "pausar" && !guardrail.blocked) {
     const r = await aplicarAgenda({
       svc,
+      semAvisos: nucleo?.semAvisos,
       clientId,
       phone,
       dryRun,
@@ -1234,7 +1249,7 @@ export async function processTurn(
         // fila; a reunião marcada (`agendar`) é avisada pelo "Notifica grupo"
         // do n8n, para o MESMO destino.
         {
-          avisoAgendado = agendarAviso({
+          avisoAgendado = !nucleo?.semAvisos && agendarAviso({
             anotar,
             tarde,
             clientId,
@@ -1273,7 +1288,7 @@ export async function processTurn(
     const alvo = devido ? abertos.find((p) => p.id === devido.id) : undefined;
     // O pedido que este turno acabou de reescrever (o aviso leva o resumo novo).
     const reescrito = atualizacao.tipo === "atualizar" && atualizacao.id === alvo?.id ? atualizacao : null;
-    if (devido && alvo) {
+    if (devido && alvo && !nucleo?.semAvisos) {
       avisoAgendado =
         agendarAviso({
           anotar,
@@ -1345,7 +1360,7 @@ export async function processTurn(
   });
   const usados = total ? tokensUsados(total) : 0;
   const pendente = total ? avisoPendente(estadoDoConsumo(usados, limite), total) : null;
-  if (pendente) {
+  if (pendente && !nucleo?.semAvisos) {
     agendarAvisoDeConsumo({
       clientId,
       empresa: texto(client.name) ?? "",
@@ -1361,7 +1376,7 @@ export async function processTurn(
     });
   }
 
-  return { output, diagnostics, midia };
+  return { output, diagnostics, midia, ...(nucleo ? { uso: { model: run.model, usage: run.usage } } : {}) };
 }
 
 const BUCKET_DAS_MIDIAS = "whatsapp-media";
@@ -1982,6 +1997,7 @@ async function advanceStage(
  */
 async function aplicarAgenda(a: {
   svc: ReturnType<typeof createServiceClient>;
+  semAvisos?: boolean;
   clientId: string;
   phone: string;
   dryRun: boolean;
@@ -2117,7 +2133,7 @@ async function aplicarAgenda(a: {
             agendou: false,
           };
         }
-        avisarAgenda({
+        if (!a.semAvisos) avisarAgenda({
           ...a,
           texto: (nome) => textoDoAvisoDaAgenda({ nome, servico: g.servicoNome, antes: g.inicio, agora: a.agora }),
         });

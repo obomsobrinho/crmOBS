@@ -308,6 +308,8 @@ export interface AgentRun {
 
 // Roda um turno do agente. Lança AgentError em falha (a rota mapeia para 502).
 export async function runAgent(params: {
+  /** Ceiling of the model call. Absent = none (today). */
+  timeoutMs?: number;
   persona: string;
   history: ChatTurn[];
   /** `null` = turno de retomada, sem mensagem nova do cliente (fecha com `DEIXA_RETOMADA`). */
@@ -389,6 +391,7 @@ export async function runAgent(params: {
   try {
     res = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
+      ...(params.timeoutMs ? { signal: AbortSignal.timeout(params.timeoutMs) } : {}),
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,

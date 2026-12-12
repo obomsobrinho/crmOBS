@@ -253,6 +253,8 @@ export async function conferir(): Promise<void> {
       marcasDeAviso: consultas.filter((q) => eh(q, "handoffs", "update", "avisado_em")).length,
       pedidoAtualizado: r.diagnostics.pedidoAtualizado ?? false,
       chamadasAoModelo,
+      // Golden trace (docs/nucleo-plano-fase-1.md, C): every read and write the turn made, without clock values.
+      ...(process.env.TRACO ? { traco: consultas.map((q) => `${q.tabela}:${q.op}:${q.colunas}:${JSON.stringify(q.valores ?? null)}`.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z?/g, "T")).sort(), saida: r.output } : {}),
       duracaoMs: Date.now() - inicio,
     });
   }

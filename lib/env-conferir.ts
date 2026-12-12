@@ -22,11 +22,13 @@ export const OBRIGATORIAS_DO_SERVIDOR = [
   "OPENAI_API_KEY",
   "ADMIN_USER_IDS",
   "CRON_SECRET",
+  "NUCLEO_SECRET",
   "APIFY_TOKEN",
   "APIFY_WEBHOOK_SECRET",
 ] as const satisfies readonly VariavelDoServidor[];
 
 export const OPCIONAIS_DO_SERVIDOR = [
+  "VERCEL_GIT_COMMIT_SHA",
   // Default `gpt-5.4-mini` (lib/agent.ts).
   "OPENAI_AGENT_MODEL",
   // Not in the Project tab of Production on 16/11/2026 (maybe in Shared): optional
