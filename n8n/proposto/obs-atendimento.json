@@ -2695,7 +2695,7 @@
         "options": {}
       },
       "id": "nucleo-03",
-      "name": "Núcleo: é do cliente? (falha)",
+      "name": "Telefone real? (falha do núcleo)",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
@@ -4087,14 +4087,14 @@
         ],
         [
           {
-            "node": "Núcleo: é do cliente? (falha)",
+            "node": "Telefone real? (falha do núcleo)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Núcleo: é do cliente? (falha)": {
+    "Telefone real? (falha do núcleo)": {
       "main": [
         [
           {
