@@ -276,7 +276,9 @@
           "id": "KfaFJK3xoVfTJGUL",
           "name": "Supabase account"
         }
-      }
+      },
+      "onError": "continueRegularOutput",
+      "notes": "Se outra execucao do mesmo contato novo criar o lead primeiro, o insert falha com 409 (chave unica client_id + telefone). continueRegularOutput deixa o fluxo seguir para Direcao e a mensagem e gravada."
     },
     {
       "parameters": {
