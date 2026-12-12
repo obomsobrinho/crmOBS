@@ -568,6 +568,7 @@ export type Database = {
           phone: string
           sender_user_id: string | null
           user_message: string | null
+          whatsapp_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -583,6 +584,7 @@ export type Database = {
           phone: string
           sender_user_id?: string | null
           user_message?: string | null
+          whatsapp_id?: string | null
         }
         Update: {
           active?: boolean | null
@@ -597,6 +599,7 @@ export type Database = {
           phone?: string
           sender_user_id?: string | null
           user_message?: string | null
+          whatsapp_id?: string | null
         }
         Relationships: [
           {
@@ -633,6 +636,8 @@ export type Database = {
           imported_at: string | null
           name: string
           notify_group_jid: string | null
+          nucleo_modo: string
+          nucleo_real_desde: string | null
           onboarding_tested_at: string | null
           origem_em: string | null
           origem_referrer: string | null
@@ -673,6 +678,8 @@ export type Database = {
           imported_at?: string | null
           name: string
           notify_group_jid?: string | null
+          nucleo_modo?: string
+          nucleo_real_desde?: string | null
           onboarding_tested_at?: string | null
           origem_em?: string | null
           origem_referrer?: string | null
@@ -712,6 +719,8 @@ export type Database = {
           imported_at?: string | null
           name?: string
           notify_group_jid?: string | null
+          nucleo_modo?: string
+          nucleo_real_desde?: string | null
           onboarding_tested_at?: string | null
           origem_em?: string | null
           origem_referrer?: string | null
@@ -985,6 +994,7 @@ export type Database = {
           foto_em: string | null
           foto_origem: string | null
           foto_path: string | null
+          ia_pausa_origem: string | null
           id: number
           nomewpp: string | null
           telefone: string
@@ -1001,6 +1011,7 @@ export type Database = {
           foto_em?: string | null
           foto_origem?: string | null
           foto_path?: string | null
+          ia_pausa_origem?: string | null
           id?: number
           nomewpp?: string | null
           telefone: string
@@ -1016,6 +1027,7 @@ export type Database = {
           foto_em?: string | null
           foto_origem?: string | null
           foto_path?: string | null
+          ia_pausa_origem?: string | null
           id?: number
           nomewpp?: string | null
           telefone?: string
@@ -1077,10 +1089,13 @@ export type Database = {
           client_id: string
           closed_at: string | null
           closed_by: string | null
+          execucao_erro: string | null
+          executando_em: string | null
           id: number
           instruction: string | null
           motivo: string | null
           opened_at: string
+          origem: string | null
           phone: string
           regra_salva_em: string | null
           solucao: string | null
@@ -1094,10 +1109,13 @@ export type Database = {
           client_id: string
           closed_at?: string | null
           closed_by?: string | null
+          execucao_erro?: string | null
+          executando_em?: string | null
           id?: never
           instruction?: string | null
           motivo?: string | null
           opened_at?: string
+          origem?: string | null
           phone: string
           regra_salva_em?: string | null
           solucao?: string | null
@@ -1110,10 +1128,13 @@ export type Database = {
           client_id?: string
           closed_at?: string | null
           closed_by?: string | null
+          execucao_erro?: string | null
+          executando_em?: string | null
           id?: never
           instruction?: string | null
           motivo?: string | null
           opened_at?: string
+          origem?: string | null
           phone?: string
           regra_salva_em?: string | null
           solucao?: string | null
@@ -1272,6 +1293,386 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nucleo_acoes: {
+        Row: {
+          alvo_id: string | null
+          argumentos: Json
+          chave: string
+          client_id: string
+          criado_em: string
+          estado: string
+          id: number
+          phone: string
+          resultado: Json | null
+          rodada_id: string
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          alvo_id?: string | null
+          argumentos?: Json
+          chave: string
+          client_id: string
+          criado_em?: string
+          estado: string
+          id?: never
+          phone: string
+          resultado?: Json | null
+          rodada_id: string
+          tipo: string
+        }
+        Update: {
+          alvo_id?: string | null
+          argumentos?: Json
+          chave?: string
+          client_id?: string
+          criado_em?: string
+          estado?: string
+          id?: never
+          phone?: string
+          resultado?: Json | null
+          rodada_id?: string
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nucleo_acoes_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nucleo_conversas: {
+        Row: {
+          client_id: string
+          phone: string
+          primeira_em: string | null
+          pronta_em: string | null
+          reinicios: number
+          rodada_id: string | null
+          trava_ate: string | null
+          trava_token: string | null
+          versao: number
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          phone: string
+          primeira_em?: string | null
+          pronta_em?: string | null
+          reinicios?: number
+          rodada_id?: string | null
+          trava_ate?: string | null
+          trava_token?: string | null
+          versao?: number
+        }
+        Update: {
+          client_id?: string
+          phone?: string
+          primeira_em?: string | null
+          pronta_em?: string | null
+          reinicios?: number
+          rodada_id?: string | null
+          trava_ate?: string | null
+          trava_token?: string | null
+          versao?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nucleo_conversas_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nucleo_eventos: {
+        Row: {
+          chat_message_id: number | null
+          chave: string
+          client_id: string
+          consumido_em: string | null
+          criado_em: string
+          dados: Json
+          desistiu_em: string | null
+          disponivel_em: string
+          erro: string | null
+          id: number
+          media_path: string | null
+          modo: string
+          phone: string
+          primeira_falha_em: string | null
+          rodada_id: string | null
+          tentativas: number
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          chat_message_id?: number | null
+          chave: string
+          client_id: string
+          consumido_em?: string | null
+          criado_em?: string
+          dados?: Json
+          desistiu_em?: string | null
+          disponivel_em?: string
+          erro?: string | null
+          id?: never
+          media_path?: string | null
+          modo: string
+          phone: string
+          primeira_falha_em?: string | null
+          rodada_id?: string | null
+          tentativas?: number
+          tipo: string
+        }
+        Update: {
+          chat_message_id?: number | null
+          chave?: string
+          client_id?: string
+          consumido_em?: string | null
+          criado_em?: string
+          dados?: Json
+          desistiu_em?: string | null
+          disponivel_em?: string
+          erro?: string | null
+          id?: never
+          media_path?: string | null
+          modo?: string
+          phone?: string
+          primeira_falha_em?: string | null
+          rodada_id?: string | null
+          tentativas?: number
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nucleo_eventos_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nucleo_execucoes: {
+        Row: {
+          agente_id: string | null
+          client_id: string
+          copia_lida: Json | null
+          custo_usd: number | null
+          fim: string | null
+          id: string
+          inicio: string
+          modo: string
+          motivo: string | null
+          motor_versao: string
+          phone: string
+          resultado: string | null
+          rodada_id: string
+          tokens_cache: number | null
+          tokens_entrada: number | null
+          tokens_saida: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          agente_id?: string | null
+          client_id: string
+          copia_lida?: Json | null
+          custo_usd?: number | null
+          fim?: string | null
+          id?: string
+          inicio?: string
+          modo: string
+          motivo?: string | null
+          motor_versao: string
+          phone: string
+          resultado?: string | null
+          rodada_id: string
+          tokens_cache?: number | null
+          tokens_entrada?: number | null
+          tokens_saida?: number | null
+        }
+        Update: {
+          agente_id?: string | null
+          client_id?: string
+          copia_lida?: Json | null
+          custo_usd?: number | null
+          fim?: string | null
+          id?: string
+          inicio?: string
+          modo?: string
+          motivo?: string | null
+          motor_versao?: string
+          phone?: string
+          resultado?: string | null
+          rodada_id?: string
+          tokens_cache?: number | null
+          tokens_entrada?: number | null
+          tokens_saida?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nucleo_execucoes_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nucleo_passos: {
+        Row: {
+          client_id: string
+          erro: string | null
+          execucao_id: string
+          id: number
+          ms: number | null
+          ordem: number
+          resumo: Json
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          erro?: string | null
+          execucao_id: string
+          id?: never
+          ms?: number | null
+          ordem: number
+          resumo?: Json
+          tipo: string
+        }
+        Update: {
+          client_id?: string
+          erro?: string | null
+          execucao_id?: string
+          id?: never
+          ms?: number | null
+          ordem?: number
+          resumo?: Json
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nucleo_passos_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nucleo_passos_execucao_id_fkey"
+            columns: ["execucao_id"]
+            isOneToOne: false
+            referencedRelation: "nucleo_execucoes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nucleo_saida: {
+        Row: {
+          agente_extra: boolean
+          chat_message_id: number | null
+          client_id: string
+          conferida_em: string | null
+          conteudo: string
+          criado_em: string
+          destino: string
+          entregue_em: string | null
+          enviando_em: string | null
+          erro: string | null
+          estado: string
+          execucao_id: string
+          falhou_em: string | null
+          id: number
+          midia: Json | null
+          parte: number
+          phone: string
+          proxima_em: string
+          reinicios: number
+          rodada_id: string
+          sem_digitar: boolean
+          tentativas: number
+          tipo: string
+          versao_lida: number
+          whatsapp_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          agente_extra?: boolean
+          chat_message_id?: number | null
+          client_id: string
+          conferida_em?: string | null
+          conteudo?: string
+          criado_em?: string
+          destino?: string
+          entregue_em?: string | null
+          enviando_em?: string | null
+          erro?: string | null
+          estado?: string
+          execucao_id: string
+          falhou_em?: string | null
+          id?: never
+          midia?: Json | null
+          parte: number
+          phone: string
+          proxima_em?: string
+          reinicios?: number
+          rodada_id: string
+          sem_digitar?: boolean
+          tentativas?: number
+          tipo: string
+          versao_lida?: number
+          whatsapp_id?: string | null
+        }
+        Update: {
+          agente_extra?: boolean
+          chat_message_id?: number | null
+          client_id?: string
+          conferida_em?: string | null
+          conteudo?: string
+          criado_em?: string
+          destino?: string
+          entregue_em?: string | null
+          enviando_em?: string | null
+          erro?: string | null
+          estado?: string
+          execucao_id?: string
+          falhou_em?: string | null
+          id?: never
+          midia?: Json | null
+          parte?: number
+          phone?: string
+          proxima_em?: string
+          reinicios?: number
+          rodada_id?: string
+          sem_digitar?: boolean
+          tentativas?: number
+          tipo?: string
+          versao_lida?: number
+          whatsapp_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nucleo_saida_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nucleo_saida_execucao_id_fkey"
+            columns: ["execucao_id"]
+            isOneToOne: false
+            referencedRelation: "nucleo_execucoes"
             referencedColumns: ["id"]
           },
         ]

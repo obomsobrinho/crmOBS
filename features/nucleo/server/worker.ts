@@ -56,7 +56,9 @@ async function umaRodada(
   const quieta = async (motivo: string) => {
     const r = await fechar([]);
     await d.encerrarExecucao(exec, { resultado: r === "fechada" ? "quieta" : "descartada", motivo });
-    if (pedido !== null && r === "fechada") await d.orientacaoFim(e, pedido, motivo);
+    if (pedido !== null && r === "fechada") {
+      await d.orientacaoFim(e, pedido, motivo === "pessoa_atendendo" ? "uma pessoa assumiu a conversa" : motivo);
+    }
   };
   /** false = the stage does not fit or the lease is gone: nothing else is written. */
   const comecar = async (etapa: keyof typeof TETO_DA_ETAPA_MS) => {

@@ -21,6 +21,8 @@ export const chavesDePedidos = {
   lista: (f: FiltroDaLista) => [...chavesDePedidos.listas(), f] as const,
   detalhes: () => [...chavesDePedidos.pedidos, "detalhe"] as const,
   detalhe: (id: number) => [...chavesDePedidos.detalhes(), id] as const,
+  /** As duas histórias (aberta e fechada) de um pedido. */
+  historiaDe: (id: number) => [...chavesDePedidos.pedidos, "historia", id] as const,
   /** A história de um pedido: muda de janela quando ele fecha, então o fechamento entra na chave. */
   historia: (id: number, fechadoEm: string | null) => [...chavesDePedidos.pedidos, "historia", id, fechadoEm] as const,
   contagens: () => ["pedidos", "contagens"] as const,

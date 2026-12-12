@@ -328,3 +328,6 @@ export function encaixarResolvido(
   if (!vale) return sem;
   return inserirOrdenado(sem, item, (a, b) => ordemResolvidos(a as PedidoResolvido, b as PedidoResolvido), temMais);
 }
+
+/** Empresa no núcleo: a ordem do time entrou na fila e o pedido só fecha depois de executada (Q3). */
+export const TEXTO_ORIENTACAO_NA_FILA = "Orientação recebida, na fila.";

@@ -30,6 +30,13 @@ export const TABELAS_DO_CLIENTE = [
   "agent_midia_agentes",
   "knowledge_documents",
   "handoffs",
+  // Núcleo do agente (docs/plano-core-agente-v6.md): passos e partes antes da execução.
+  "nucleo_passos",
+  "nucleo_saida",
+  "nucleo_acoes",
+  "nucleo_execucoes",
+  "nucleo_eventos",
+  "nucleo_conversas",
   // Agenda propria (28/10/2026): agendamentos antes dos servicos (chave com set null).
   "agendamentos",
   "agenda_bloqueios",
@@ -85,6 +92,9 @@ export const LEITURA_DA_EXPORTACAO: Partial<
   conversation_qualifications: { ordem: ["created_at", "id"] },
   handoffs: { ordem: ["opened_at", "id"] },
   agendamentos: { ordem: ["inicio", "id"] },
+  nucleo_execucoes: { ordem: ["inicio", "id"] },
+  nucleo_eventos: { ordem: ["chave", "id"] },
+  nucleo_acoes: { ordem: ["chave", "id"] },
   feedback: { ordem: ["created_at", "id"] },
   billing_events: { ordem: ["created_at", "id"] },
   knowledge_documents: { ordem: ["created_at", "id"] },
@@ -140,5 +150,5 @@ export function nomeDoArquivo(nome: string): string {
  * uma coluna nova não some da exportação LGPD em silêncio).
  */
 export const COLUNAS_DO_CLIENTE =
-  "id, name, created_at, prompt_mode, persona, agent_config, agent_config_updated_at, agenda_config, agent_enabled, agent_published_at, onboarding_tested_at, regras_salvas, evolution_instance, notify_group_jid, imported_at, ia_limite_tokens, subscription_status, trial_ends_at, grace_until, billing_plan, billing_provider, billing_customer_id, billing_subscription_id, billing_seats, billing_updated_at, vitalicio_desde, bloqueado_em, desativada_em, utm_source, utm_medium, utm_campaign, utm_content, utm_term, gclid, fbclid, origem_referrer, origem_em";
+  "id, name, created_at, prompt_mode, persona, agent_config, agent_config_updated_at, agenda_config, agent_enabled, agent_published_at, nucleo_modo, nucleo_real_desde, onboarding_tested_at, regras_salvas, evolution_instance, notify_group_jid, imported_at, ia_limite_tokens, subscription_status, trial_ends_at, grace_until, billing_plan, billing_provider, billing_customer_id, billing_subscription_id, billing_seats, billing_updated_at, vitalicio_desde, bloqueado_em, desativada_em, utm_source, utm_medium, utm_campaign, utm_content, utm_term, gclid, fbclid, origem_referrer, origem_em";
 

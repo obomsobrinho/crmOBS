@@ -109,7 +109,8 @@ export default function MessageComposer({
     /** 1 = o mais antigo. */
     posicao: number;
     total: number;
-    onOrientar: (texto: string) => void | Promise<void>;
+    /** Uma frase devolvida é mostrada acima da caixa (ex.: a orientação entrou na fila). */
+    onOrientar: (texto: string) => void | string | Promise<void | string>;
     onResolvido: () => void | Promise<void>;
   };
   onCancelInstruction?: () => void | Promise<void>;
@@ -145,6 +146,7 @@ export default function MessageComposer({
   // Recusa de uma nota ou orientação (ex.: a IA parada no limite de uso do
   // mês, P1 item 6): o texto fica no campo e a frase diz o que fazer.
   const [erroAcao, setErroAcao] = useState<string | null>(null);
+  const [avisoAcao, setAvisoAcao] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const canSend = !!text.trim() && !saving;
 
@@ -163,8 +165,10 @@ export default function MessageComposer({
     // pessoa escreveu continua no campo em vez de sumir sem aviso.
     setSaving(true);
     setErroAcao(null);
-    void Promise.resolve(action(t))
-      .then(() => {
+    setAvisoAcao(null);
+    void Promise.resolve<void | string>(action(t))
+      .then((aviso) => {
+        setAvisoAcao(typeof aviso === "string" ? aviso : null);
         setText("");
         // Depois de uma nota ou orientação o modo VOLTA para Responder (desenho
         // do mobile, e desde 23/09/2026 também no desktop): o modo mora numa
@@ -290,6 +294,11 @@ export default function MessageComposer({
         <Aviso tom="danger" className="mx-auto mb-2 w-full max-w-[960px]">
           {attachError}
         </Aviso>
+      )}
+      {avisoAcao && pedido && (
+        <p role="status" data-aviso-acao="" className="mx-auto mb-2 w-full max-w-[960px] text-apoio text-ink-2">
+          {avisoAcao}
+        </p>
       )}
       {erroAcao && (
         <Aviso tom="danger" data-erro-acao="" role="alert" className="mx-auto mb-2 w-full max-w-[960px]">

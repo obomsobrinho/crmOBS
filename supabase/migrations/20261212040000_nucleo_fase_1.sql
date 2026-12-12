@@ -125,7 +125,7 @@ create table public.nucleo_passos (
   erro text
 );
 create index nucleo_passos_execucao on public.nucleo_passos (execucao_id, ordem);
-create index nucleo_passos_client on public.nucleo_passos (client_id);
+create index nucleo_passos_client on public.nucleo_passos (client_id, id);
 
 create table public.nucleo_acoes (
   id bigint generated always as identity primary key,
@@ -172,6 +172,7 @@ create table public.nucleo_saida (
   criado_em timestamptz not null default now(),
   unique (execucao_id, parte)
 );
+create index nucleo_saida_client on public.nucleo_saida (client_id, id);
 create index nucleo_saida_abertas on public.nucleo_saida (client_id, phone, id) where estado in ('pendente', 'enviando');
 create index nucleo_saida_prontas on public.nucleo_saida (proxima_em) where estado = 'pendente';
 create index nucleo_saida_desconhecidas on public.nucleo_saida (id) where estado = 'desconhecida' and conferida_em is null;
