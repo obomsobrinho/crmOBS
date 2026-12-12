@@ -282,3 +282,8 @@ Gates, in order, before the phase is called done:
 - I5. The "reminder proposal" of `confirmar_presenca` is an appointment with `lembrete_enviado_em`. Reason: the reminder route is today's and stays untouched.
 - I6. Daily list: subject cut at 160 characters, "Sem assunto" when there is none, no link line off Vercel.
 - I7. Each proposal option carries its own expiry (D31 is per slot).
+- I8. Tool writes are keyed by the round (`rodada_id`), so a restarted round never writes twice.
+- I9. A cancel is confirmed with the proposal of `nucleo_propostas`: the first call records it, a newer customer message executes it.
+- I10. The "marquei" and computed value checks exist only when the core passes `nucleo` to the guardrail, so the current engine checks as before.
+- I11. The D5 return waits for business hours (12.5 lists the resumed conversation as started by the AI); the expired held slot also waits (W1).
+- I12. Resolving keeps a button pause only for companies in `real`.

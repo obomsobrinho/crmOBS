@@ -113,9 +113,18 @@ Every subagent call sets `model` explicitly, always smaller than the orchestrato
 - `resultado = quieta` with "enviaria = 1": by design. `observa` closes the round with no parts; the reason is `observa` and "enviaria" counts what it would send.
 
 ### Where phase 2 stands (branch `nucleo/fase-2`)
-- Done and committed: T2-00, block B (T2-04, 11, 14, 19, 23, 24, 30, 33a, 33b, 38a, 42a, 48), block C and the SQL of blocks G, H, I, J (T2-07, 13, 17, 18, 20, 21, 27, 32, 34, 35, 36, 37a, 41, 43, 44, 46, 53): `features/nucleo/testes/fase2.sql.test.ts`, 16 passing. `npm run checar` clean.
-- Next: block D (T2-01, 02, 03, 08, 09, 10, 39, 40, 12, 45, 47, 50, 51), design in "Decisions taken during implementation" I1; then E, F, G adapters, H/I/J worker side, K, L, M.
-- Still to check in T2-35: `lib/agenda-servidor.ts` busy slots must also count `segurado`; `components/ContactAgendamentos.tsx` must not list held rows.
+- Done and committed: T2-00 to T2-05, T2-07 to T2-14, T2-15, T2-16, T2-17 to T2-54 (blocks A to I and the code of J, K, M's bumps), except what is listed below. Loop in `features/nucleo/server/pensar.ts`, tools in `server/ferramentas.ts`, wiring in `server/modelo-do-nucleo.ts`.
+- Commits: a434d0e to 23d75ce (blocks A to C and SQL), bbbf932, 9e0956b, 60153c2, 8fd9289, 8b93c63, a55307e, 3990e03, 5a75bda, 8b60461.
+- Tests: `npx vitest run features/nucleo lib` 335 passing; `e2e/falhas-do-turno` and `agente-do-turno` design specs passing; golden trace unchanged; tsc and `npm run checar` clean.
+
+### Not done (next)
+- T2-57 (O6): alert in the central and company banner for a broken notices number.
+- T2-55: the checked decision table (one named test per decision). Several decisions already have tests, not all under the D names.
+- T2-59 (O10): recheck of the phase 1 failure paths against the cases doc.
+- T2-56: paid cases, not run (needs the OBS tenant's real persona and knowledge; US$ 30 cap still unused).
+- T2-49a: no producer of `retomada` events yet; the gate runs on the D5 return and the expired held slot.
+- Not proven: the model loop against the real model; `app/api/conversations/resolve` change and the "O motor atual respondeu" section on screen.
+- Migrations `20261212190000_nucleo_agenda_segurado` and `20261212190641_nucleo_fase_2` are NOT applied in production; this code must not be deployed before they are (the resolve route and the busy slot query depend on them).
 
 ### Waiting on owner (phase 2)
 - Wording of the D6 sentence after the fixed limit sentence (W3). Recommendation: "A equipe volta {quando}." (example: "A equipe volta amanhã, segunda, às 9h."). Until then nothing is added (`FRASE_DA_VOLTA = null`).
