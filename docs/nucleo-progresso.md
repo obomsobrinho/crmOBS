@@ -111,3 +111,12 @@ Every subagent call sets `model` explicitly, always smaller than the orchestrato
 - The `modelo` step now keeps every reply part whole (masked, the 4,000-character model cut); the central executions tab also shows what the current engine answered (`atual`, new column of `nucleo_admin_execucoes`, migration `nucleo_fase_2`).
 - `primeira_em` and `pronta_em` NULL after 2 runs: by design. `nucleo_fechar_rodada` clears both when no pending event is left.
 - `resultado = quieta` with "enviaria = 1": by design. `observa` closes the round with no parts; the reason is `observa` and "enviaria" counts what it would send.
+
+### Where phase 2 stands (branch `nucleo/fase-2`)
+- Done and committed: T2-00, block B (T2-04, 11, 14, 19, 23, 24, 30, 33a, 33b, 38a, 42a, 48), block C and the SQL of blocks G, H, I, J (T2-07, 13, 17, 18, 20, 21, 27, 32, 34, 35, 36, 37a, 41, 43, 44, 46, 53): `features/nucleo/testes/fase2.sql.test.ts`, 16 passing. `npm run checar` clean.
+- Next: block D (T2-01, 02, 03, 08, 09, 10, 39, 40, 12, 45, 47, 50, 51), design in "Decisions taken during implementation" I1; then E, F, G adapters, H/I/J worker side, K, L, M.
+- Still to check in T2-35: `lib/agenda-servidor.ts` busy slots must also count `segurado`; `components/ContactAgendamentos.tsx` must not list held rows.
+
+### Waiting on owner (phase 2)
+- Wording of the D6 sentence after the fixed limit sentence (W3). Recommendation: "A equipe volta {quando}." (example: "A equipe volta amanhã, segunda, às 9h."). Until then nothing is added (`FRASE_DA_VOLTA = null`).
+- Should a held slot show in the calendar and on the contact record? Recommendation: yes, labelled "Segurado", in a later screen change; today it is not shown.
