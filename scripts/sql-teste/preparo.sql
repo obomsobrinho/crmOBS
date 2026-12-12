@@ -106,3 +106,52 @@ create table public.conversations (
   created_at timestamptz not null default now(),
   unique (client_id, phone)
 );
+
+-- Agenda (20261028193508), as the phase 2 migrations find it.
+create schema if not exists extensions;
+create extension if not exists btree_gist with schema extensions;
+alter table public.clients add column agenda_config jsonb, add column agent_config jsonb;
+create table public.agenda_servicos (
+  id bigint generated always as identity primary key,
+  client_id uuid not null references public.clients(id) on delete cascade,
+  nome text not null,
+  duracao_min integer not null,
+  ativo boolean not null default true,
+  ordem integer not null default 0,
+  created_at timestamptz not null default now()
+);
+create table public.agenda_bloqueios (
+  id bigint generated always as identity primary key,
+  client_id uuid not null references public.clients(id) on delete cascade,
+  inicio timestamptz not null,
+  fim timestamptz not null,
+  motivo text
+);
+create table public.agendamentos (
+  id bigint generated always as identity primary key,
+  client_id uuid not null references public.clients(id) on delete cascade,
+  phone text not null,
+  nome text,
+  servico_id bigint references public.agenda_servicos(id) on delete set null,
+  servico_nome text not null,
+  inicio timestamptz not null,
+  fim timestamptz not null,
+  status text not null default 'confirmado' check (status in ('confirmado', 'cancelado')),
+  origem text not null check (origem in ('ia', 'time')),
+  created_at timestamptz not null default now(),
+  cancelado_em timestamptz,
+  cancelado_por text check (cancelado_por in ('cliente', 'time')),
+  remarcado_de bigint references public.agendamentos(id) on delete set null,
+  resumo text,
+  lembrete_enviado_em timestamptz,
+  lembrete_falhou_em timestamptz,
+  confirmado_em timestamptz,
+  constraint agendamentos_periodo check (fim > inicio),
+  constraint agendamentos_cancelamento_coerente check ((status = 'cancelado') = (cancelado_em is not null)),
+  constraint agendamentos_sem_sobreposicao exclude using gist (client_id with =, tstzrange(inicio, fim) with &&)
+    where (status = 'confirmado')
+);
+create index agendamentos_do_tenant on public.agendamentos (client_id, inicio, id);
+create index agendamentos_do_contato on public.agendamentos (client_id, phone, inicio) where status = 'confirmado';
+create index agendamentos_lembrete_pendente on public.agendamentos (client_id, inicio)
+  where status = 'confirmado' and lembrete_enviado_em is null;
