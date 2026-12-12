@@ -52,6 +52,8 @@ Not covered by a bump test: agenda refusing (it lives inside today's `processTur
 
 Checks at the end: `tsc --noEmit --incremental false` clean (run it this way: the incremental cache hid errors during the implementation), `npm run build` ok, `vitest run features/nucleo features/pedidos` 76 passed, request and executions screen specs 57 passed. The panel does not show tool results (`nucleo_acoes`) yet. One unrelated central spec (`central-clientes-ajustes`, Uso de IA) fails when run before 08h.
 
+Phase 1 is finished: nothing is half done. Next: the owner steps below, then phase 2 (not started). Not verified: the n8n proposed flow inside n8n, anything against production, and the screens in `real` mode with a live backend.
+
 ### How it works (so another chat can continue)
 - All core database access is `nucleo_*` SQL functions through `rpc(name, args)` (`features/nucleo/server/dados.ts`): production = service client (`deps.ts`), tests = local Postgres (`testes/falsos.ts`, with fake brain and fake Evolution).
 - `/api/nucleo/entrada` (`x-lookup-secret`) saves the message and wakes a run in `after()`; `/api/nucleo/rodar` (bearer `NUCLEO_SECRET`) is the cron net.
