@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Supa } from "@/lib/supabase/tipos";
 import { ehAdminPeloAmbiente, ehUuid, idsDeAdmin, listaDeAdmins } from "@/lib/admin-acesso";
 import { custoEstimadoUsd, mesSP } from "@/lib/custo-ia";
+import { execucoesDasLinhas, type Execucao, type LinhaDaExecucao } from "@/lib/admin-execucoes";
 import { diaIsoSP } from "@/lib/fuso";
 import { grafiasDoNumeroDeAvisos, mesmoDestino } from "@/lib/avisos";
 import { PAGINA_EMPRESAS, paraEmpresa, type EmpresaItem } from "@/lib/admin-empresas";
@@ -418,6 +419,34 @@ export async function pedidosDoCliente(
   if (cliente.error) return null;
   return linhasDePedidos(svc, id, depois, grafiasDoNumeroDeAvisos(cliente.data?.notify_group_jid));
 }
+
+/**
+ * Uma página das execuções do núcleo (aba "Execuções", `nucleo_admin_execucoes`, 10 por vez). `conversa` é o id
+ * de uma execução da conversa a filtrar. `"indisponivel"` = o banco ainda não tem a função (migração do núcleo
+ * não aplicada); `null` = a leitura falhou.
+ */
+export async function execucoesDoCliente(
+  svc: Supa,
+  id: string,
+  recorte: { conversa: string | null; depois: { em: string; id: string } | null }
+): Promise<Execucao[] | "indisponivel" | null> {
+  const { data, error } = await svc.rpc("nucleo_admin_execucoes", {
+    p_client_id: id,
+    p_conversa_de: recorte.conversa ?? undefined,
+    p_antes_inicio: recorte.depois?.em,
+    p_antes_id: recorte.depois?.id,
+  });
+  if (error) {
+    console.error("central: falha ao ler as execuções do núcleo:", error.message);
+    return FUNCAO_AUSENTE.includes(error.code) ? "indisponivel" : null;
+  }
+  // O gerador marca toda coluna de RPC como não nula; fim, resultado, custo e cópia podem ser nulos.
+  const linhas: LinhaDaExecucao[] = data ?? [];
+  return execucoesDasLinhas(linhas);
+}
+
+/** PostgREST sem a função no esquema, Postgres sem a função ou sem a tabela. */
+const FUNCAO_AUSENTE = ["PGRST202", "42883", "42P01"];
 
 /** As colunas de cobrança que a aba Financeiro mostra (os ids saem mascarados por `financeiroDe`). */
 const COLUNAS_DO_FINANCEIRO =

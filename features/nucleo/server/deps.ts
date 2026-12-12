@@ -34,7 +34,7 @@ export function rpcDoSupabase(svc: Svc): Rpc {
 }
 
 /** An OpenAI outage is retried (F5); a media it refuses is unreadable. */
-function lido(r: { ok: true; texto: string } | { ok: false; status?: number }): LeituraDaMidia {
+function lido(r: { ok: true; texto: string } | { ok: false; status?: number | null }): LeituraDaMidia {
   if (r.ok) return r.texto.trim() ? { estado: "lida", texto: r.texto.trim() } : { estado: "ilegivel" };
   const status = r.status ?? 0;
   if (status === 0 || status === 429 || status >= 500) {

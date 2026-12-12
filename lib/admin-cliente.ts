@@ -941,7 +941,7 @@ export function atendimentoDe(a: {
 // ---------------------------------------------------------------------------
 
 /** As abas do detalhe (o `aba` da URL e do preview). */
-export const ABAS_DO_CLIENTE = ["visao", "uso", "atendimento", "financeiro", "acoes"] as const;
+export const ABAS_DO_CLIENTE = ["visao", "uso", "atendimento", "execucoes", "financeiro", "acoes"] as const;
 
 export type AbaDoCliente = (typeof ABAS_DO_CLIENTE)[number];
 

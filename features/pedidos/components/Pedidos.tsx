@@ -579,7 +579,7 @@ function FichaPedido({
   const historia = useHistoriaDoPedido(fonte, p, !ehNumeroDeAvisos(p.phone, numeroAvisos)).data;
   const agenteDoPedido = historia?.agente ?? null;
   // Núcleo (Q3): a ordem do time não foi executada e o pedido continua aberto.
-  const erroDaExecucao = ehAberto(p) ? (historia?.erroDaExecucao ?? null) : null;
+  const erroDaExecucao = ehAberto ? (historia?.erroDaExecucao ?? null) : null;
 
   async function enviarOrientacao() {
     const t = texto.trim();

@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { PAGINA_EMPRESAS, type EmpresaItem, type FonteEmpresas, type ParamsEmpresas } from "@/lib/admin-empresas";
 import type { EstadoDoWhatsApp } from "@/lib/admin-alertas";
+import { PAGINA_EXECUCOES, type Execucao } from "@/lib/admin-execucoes";
 import { chavesDaCentral } from "../api/chaves";
 
 // AS PORTAS DA CENTRAL DO DONO PARA OS DADOS (docs/plano-dados-e-estado.md, passo 5).
@@ -75,6 +76,24 @@ export function useAdiantarDaCentral() {
     },
     [qc],
   );
+}
+
+/** As execuções do núcleo de um cliente, 10 por vez, mais ao rolar; `conversa` filtra por uma conversa. */
+export function useExecucoesDaCentral(
+  id: string,
+  conversa: string | null,
+  ler: (conversa: string | null, depois: Execucao | null) => Promise<Execucao[]>,
+) {
+  const q = useInfiniteQuery({
+    queryKey: chavesDaCentral.execucoes(id, conversa),
+    queryFn: ({ pageParam }) => ler(conversa, pageParam),
+    initialPageParam: null as Execucao | null,
+    getNextPageParam: (ultima) => (ultima.length === PAGINA_EXECUCOES ? ultima[ultima.length - 1] : undefined),
+    placeholderData: keepPreviousData,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
+  return { ...q, itens: q.data ? q.data.pages.flat() : [] };
 }
 
 /**

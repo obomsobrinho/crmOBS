@@ -2384,6 +2384,31 @@ export type Database = {
           mais_antigo: string
         }[]
       }
+      nucleo_admin_execucoes: {
+        Args: {
+          p_antes_id?: string
+          p_antes_inicio?: string
+          p_client_id: string
+          p_conversa_de?: string
+        }
+        Returns: {
+          copia_lida: Json
+          custo_usd: number
+          envios: Json
+          fim: string
+          id: string
+          inicio: string
+          modo: string
+          motivo: string
+          motor_versao: string
+          passos: Json
+          phone: string
+          resultado: string
+          tokens_cache: number
+          tokens_entrada: number
+          tokens_saida: number
+        }[]
+      }
       admin_pedidos_do_cliente: {
         Args: {
           p_client: string

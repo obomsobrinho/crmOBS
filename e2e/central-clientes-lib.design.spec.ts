@@ -710,6 +710,7 @@ test.describe("Trava por rota da central", () => {
     "app/api/admin/empresas/[id]/atendimento/route.ts",
     "app/api/admin/empresas/[id]/cobrancas/route.ts",
     "app/api/admin/empresas/[id]/conta/route.ts",
+    "app/api/admin/empresas/[id]/execucoes/route.ts",
     "app/api/admin/empresas/[id]/exportar/route.ts",
     "app/api/admin/empresas/[id]/limite/route.ts",
     "app/api/admin/empresas/[id]/pedidos/route.ts",

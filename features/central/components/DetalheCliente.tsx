@@ -37,7 +37,9 @@ import { AvatarCliente, ChipAlerta, SeloSituacao } from "@/features/central/comp
 const carregarEditarLimite = () => import("@/features/central/components/EditarLimiteDialog");
 const carregarAbaUsoDeIa = () => import("@/features/central/components/AbaUsoDeIa");
 const carregarAbaAtendimento = () => import("@/features/central/components/AbaAtendimento");
+const carregarAbaExecucoes = () => import("@/features/central/components/AbaExecucoes");
 const EditarLimiteDialog = dynamic(carregarEditarLimite);
+const AbaExecucoes = dynamic(carregarAbaExecucoes);
 const AbaUsoDeIa = dynamic(carregarAbaUsoDeIa);
 const AbaAtendimento = dynamic(carregarAbaAtendimento);
 
@@ -108,6 +110,7 @@ export default function DetalheCliente({
     const aquecer = () => {
       void carregarAbaUsoDeIa();
       void carregarAbaAtendimento();
+      void carregarAbaExecucoes();
       void carregarEditarLimite();
     };
     // Safari não tem `requestIdleCallback`: o tipo do DOM diz que sempre existe, então o
@@ -253,7 +256,8 @@ export default function DetalheCliente({
               )}
               {principal && <ChipAlerta alerta={principal} />}
             </div>
-            <TabsList aria-label="Seções do cliente" className="mt-3">
+            {/* Seis abas não cabem em 390px: a faixa rola de lado, a página não. */}
+            <TabsList aria-label="Seções do cliente" className="mt-3 overflow-x-auto [scrollbar-width:none]">
               <TabsTrigger value="visao" data-slot="central-aba-visao-gatilho">
                 Visão geral
               </TabsTrigger>
@@ -274,6 +278,9 @@ export default function DetalheCliente({
                 onFocus={() => lerDaAba("atendimento")}
               >
                 Atendimento
+              </TabsTrigger>
+              <TabsTrigger value="execucoes" data-slot="central-aba-execucoes-gatilho">
+                Execuções
               </TabsTrigger>
               <TabsTrigger value="financeiro" data-slot="central-aba-financeiro-gatilho">
                 Financeiro
@@ -323,6 +330,9 @@ export default function DetalheCliente({
                     rolarAtePedidos={rolarAtePedidos}
                   />
                 )}
+              </TabsContent>
+              <TabsContent value="execucoes" forceMount>
+                {visitadas.has("execucoes") && <AbaExecucoes id={empresa.id} fonte={fonte} cambio={cambio} />}
               </TabsContent>
               <TabsContent value="financeiro" forceMount>
                 {visitadas.has("financeiro") && (

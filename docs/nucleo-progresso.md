@@ -39,7 +39,7 @@ Not allowed: applying a migration, deploying, changing n8n live (at most a file 
 | T4 entry, T6 worker, T7 brain and sender, T8 reconciliation | done |
 | T5 Evolution send and search | done |
 | T9 orientation through the queue | done |
-| T10 owner panel | pending |
+| T10 owner panel (tab "Execuções" in the central) | done |
 | T11 cron migration (`20261212050000_nucleo_rede.sql`) | done, not applied |
 | T12 export and purge lists, types (hand generated from the test database) | done |
 | T13 n8n proposed flow (`n8n/proposto/`) | done, not validated inside n8n |
@@ -49,6 +49,8 @@ Not allowed: applying a migration, deploying, changing n8n live (at most a file 
 Peak bump, measured: first answer of company A 18.2 s alone and 18.2 s at the peak, C 18.1 s and 18.2 s; the last answer of B at 24.2 s. With 5 conversations per company (F1), 12 contacts take three waves of the 3 s brain, so the 7 beyond the limit are answered in the same worker call, up to two waves later.
 
 Not covered by a bump test: agenda refusing (it lives inside today's `processTurn`, unchanged).
+
+Checks at the end: `tsc --noEmit --incremental false` clean (run it this way: the incremental cache hid errors during the implementation), `npm run build` ok, `vitest run features/nucleo features/pedidos` 76 passed, request and executions screen specs 57 passed. The panel does not show tool results (`nucleo_acoes`) yet. One unrelated central spec (`central-clientes-ajustes`, Uso de IA) fails when run before 08h.
 
 ### How it works (so another chat can continue)
 - All core database access is `nucleo_*` SQL functions through `rpc(name, args)` (`features/nucleo/server/dados.ts`): production = service client (`deps.ts`), tests = local Postgres (`testes/falsos.ts`, with fake brain and fake Evolution).

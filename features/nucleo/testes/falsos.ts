@@ -43,6 +43,8 @@ export function rpcDoPg(pool: pg.Pool): Rpc {
   };
 }
 
+type RespostaDoEnvio = Pick<ResultadoDaParte, "resultado"> & Partial<ResultadoDaParte>;
+
 export type Enviada = { instancia: string; destino: string; texto: string };
 
 export type Falsos = {
@@ -54,7 +56,7 @@ export type Falsos = {
   /** Change what the fakes answer. */
   cerebro: (f: (p: PedidoAoCerebro) => Promise<Partial<RespostaDoCerebro>> | Partial<RespostaDoCerebro>) => void;
   midia: (l: LeituraDaMidia) => void;
-  envio: (f: (e: Enviada) => ResultadoDaParte) => void;
+  envio: (f: (e: Enviada) => RespostaDoEnvio) => void;
   instancia: (mensagens: MensagemDaInstancia[]) => void;
 };
 
@@ -64,7 +66,7 @@ export function falsos(pool: pg.Pool): Falsos {
   });
   let leitura: LeituraDaMidia = { estado: "lida", texto: "quero marcar" };
   let proximoId = 0;
-  let envio: (e: Enviada) => ResultadoDaParte = () => ({ resultado: "aceita", whatsappId: `W${++proximoId}-${Math.random()}` });
+  let envio: (e: Enviada) => RespostaDoEnvio = () => ({ resultado: "aceita", whatsappId: `W${++proximoId}-${Math.random()}` });
   let naInstancia: MensagemDaInstancia[] = [];
   const pedidos: PedidoAoCerebro[] = [];
   const enviadas: Enviada[] = [];
@@ -100,7 +102,7 @@ export function falsos(pool: pg.Pool): Falsos {
     },
     async enviar(instancia, destino, conteudo) {
       const e = { instancia, destino, texto: "texto" in conteudo ? conteudo.texto : conteudo.arquivo.url };
-      const r = envio(e);
+      const r: ResultadoDaParte = { whatsappId: null, erro: null, ...envio(e) };
       if (r.resultado === "aceita") enviadas.push(e);
       return r;
     },
