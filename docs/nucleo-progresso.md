@@ -37,7 +37,17 @@ Owner decisions of 2026-12-11 recorded (spec 25 item 9, plan section F). Tasks i
 | T1 SQL harness + CI Postgres | done |
 | T2 pure rules | done |
 | T3 migration and SQL tests | done |
-| T4 to T15, peak bump | next: T4 to T9 (server), then T10 to T15 |
+| T5 Evolution send/search (lib/evolution-respostas.ts) | done |
+| T7b part 1: processTurn injection (lib/turno-do-nucleo.ts), golden trace equal | done |
+| T4, T6, T7a, T7c, T8, T9 server (features/nucleo/server, /api/nucleo) | in progress |
+| T10 to T15, peak bump | pending |
+
+### Design of the server part (so another chat can continue)
+- All core DB access is SQL functions (`nucleo_*`) through one port `rpc(name, args)`, in `features/nucleo/server/dados.ts`: production = service client, tests = the local Postgres. So the worker is tested against the real SQL with a fake brain and a fake Evolution.
+- `/api/nucleo/rodar` (bearer `NUCLEO_SECRET`) runs worker lanes and sender lanes together; `/api/nucleo/entrada` wakes it in `after()` and waits for the grouping time.
+- `observa`: `processTurn` with a recording client (`nucleo.svc`) and `semAvisos`.
+- Sender skips Evolution for test phones (DDD 00), like n8n "Telefone real?".
+- Reconciliation recovers customer messages only; a `fromMe` found later than a recovered message means it is saved without opening a turn (spec correction pending, see Waiting on owner).
 
 ## Still with the owner (does not block phase 1)
 1. Approve the 25 cases (or 20 plus 5) and answer O1 to O14 of the cases document.
