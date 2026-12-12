@@ -490,7 +490,7 @@ Success is measured by: booked, became a customer, solved without a person (comp
 1. `clients.nucleo_modo = 'desligado'` for everyone: current engine, nothing changes.
 2. **`observa` on OBS:** n8n keeps the current path and, AFTER saving the message, also sends a copy to `/api/nucleo/entrada` with the id of the `chat_messages` row it has just saved. The copy never stops production: no retry, and the node continues on error. The core writes ONLY its own tables, marked `modo = observa`: no `chat_messages` (n8n already writes them; the event points to the row by the id sent in the copy), no outbox, no notice, no help request, no agenda, no change of `atendimento_ia` (the D5 return and a team message typed on the phone are only logged), no daily list, no reconciliation write. The core reads the history only up to that row, so it never sees the reply the current engine already gave to that same message. It does not transcribe again: it uses the text n8n already stored [PROPOSED]. Writing tools and timers simulate and log ("would book", "would come back"). Cost is paid by us and does not count in the company's cap.
 3. **`real` on OBS:** n8n writes the event and stops calling `/api/agent` for that company.
-4. One company at a time, owner's word each time. Worse: one button in the central returns to the previous engine.
+4. One company at a time, owner's word each time. Worse: the company goes back to the previous engine by changing `clients.nucleo_modo` in the database (owner, 2026-12-11: there is no button in the central).
 5. Switching never splits a round: it applies to new messages; what the core already claimed it finishes.
 6. The current engine is removed only after the last company has passed and the owner says so.
 
@@ -551,7 +551,7 @@ Asked after the audit against the code, answered by the owner on 2026-12-11:
 6. No row of another company in the isolation test.
 7. Every behavior decision of D1 to D36 has a passing test (17.4).
 8. Any reply can be explained in the panel: what it read, did and why.
-9. A company goes back to the previous engine with one button.
+9. A company goes back to the previous engine by changing `clients.nucleo_modo` in the database (no button; owner, 2026-12-11).
 10. Cost per conversation and response time measured against the baseline.
 11. Help requests per 100 conversations, split by origin (`cliente`, `falha`), no higher than the current engine in the same period, measured only on companies that use the system as intended.
 
@@ -638,3 +638,4 @@ The Code session compared v5 with the repository, the live n8n workflow and the 
 5. **Paths of today named.** What happens to `avisado_em` and to the 30-minute repetition in the core (12.2); the reminder stays out of the gate (12.5); the test bench (18).
 6. **Test cases.** Whole conversations that sound real and hunt the gaps, approved by the owner (17.3).
 7. **Two owner questions** (section 20).
+8. **Owner answers to the phase-1 plan questions (2026-12-11).** Q9: no button to go back to the previous engine; going back is changing `clients.nucleo_modo` in the database. Changed: 18 item 4 and 21 item 9. The panel of 15.3 has no mode control. The answers to the other questions are in `docs/nucleo-plano-fase-1.md` section G.

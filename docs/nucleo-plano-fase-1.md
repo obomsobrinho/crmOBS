@@ -90,7 +90,7 @@ Writes: `agent_turns`, `consumo_ia_mensal` (RPC), `handoffs`, `conversations` (h
 | Backup vendor, breaker, `fornecedor.ts`, alerts 15.2 | 5 | 19 row 5 |
 | Tenant wall + lint (14) | 1 | |
 | pg_cron net, cleanup to 24 h | 1 | 4.1 |
-| One button back to the old engine (18.4) | 1, before `real` | this round forbids changing `nucleo_modo`. Q9 |
+| One button back to the old engine (18.4) | none | owner, 2026-12-11 (Q9): no button; going back is changing `nucleo_modo` in the database. Spec 18.4 and 21.9 corrected |
 | ADRs queue in Postgres; sending moves to the app | 1 | 19 |
 
 ## C. How the phase-1 brain reuses today's logic
@@ -124,7 +124,7 @@ Order: T1 ∥ T2 ∥ T5 -> T3 -> T4 -> (T6, T7a, T10, T12) -> T7b -> T7c, T8 -> 
 - **T7c Media stage**: Whisper from `app/api/playground/transcrever/route.ts` into a lib function, Vision, checkpoint, wait `media_path`, fallback `getBase64FromMediaMessage`, D36 and fixed replies (texts pending owner). `observa` uses n8n's text. Spec 4.4, 7.3.
 - **T8 Sender** `features/nucleo/server/enviar.ts` (inside `/api/nucleo/rodar` or its own route, open): check before each customer part, `aceita` + id + `chat_messages`, `recusada` 10 s / 1 min / 5 min then tell the company, `desconhecida` search, never repeat (D24), notices apart, "digitando". Spec 4.2, 10.3, D24, D25, D30.
 - **T9 `/orientar` as event** for `real`; extracted logic run by the worker. Spec 12.3, 19.
-- **T10 Owner panel**: tab in `ABAS_DO_CLIENTE`/`DetalheCliente.tsx`, route `app/api/admin/empresas/[id]/execucoes` (`rotaDoAdmin`, keyset 10, `lerConsulta`), SQL list function, `/design` preview, guard list, `sem-login` spec. Mode control only if Q9 yes. Spec 15.3, 18.4.
+- **T10 Owner panel**: tab in `ABAS_DO_CLIENTE`/`DetalheCliente.tsx`, route `app/api/admin/empresas/[id]/execucoes` (`rotaDoAdmin`, keyset 10, `lerConsulta`), SQL list function, `/design` preview, guard list, `sem-login` spec. No mode control (Q9 answered no, 2026-12-11). Spec 15.3, 18.4.
 - **T11 Cron migration (file only)** `<ts>_nucleo_rede.sql`: seconds job -> `/api/nucleo/rodar` via `net.http_post` + Vault, only when work exists (SQL condition equal to the worker's); `cron.alter_job` cleanup to 24 h (PROPOSED). Reconciliation if Q8 yes. Spec 4.1, 4.4.
 - **T12 Purge/export lists** in `lib/admin-purga.ts` (children first: `nucleo_passos`, `nucleo_execucoes`, `nucleo_saida`, `nucleo_acoes`, `nucleo_eventos`, `nucleo_conversas`). Spec 5, 16. Its spec test needs types.
 - **T13 n8n prepared as a file**: observa copy after `Salva recebida`, after `Salva cliente (pausa)` and on the `fromMe` branch (continue on error, no retry, row id); real branch by `nucleo_modo` in `Resolve tenant` (3 retries then `Avisa falha`, second call with media). `validateOnly` only; `exportar-n8n` rules. Location open (Q10). Spec 4.4, 18.
@@ -174,7 +174,7 @@ Order: T1 ∥ T2 ∥ T5 -> T3 -> T4 -> (T6, T7a, T10, T12) -> T7b -> T7c, T8 -> 
 - Q6 Index on `chat_messages` (E.8)?
 - Q7 Who sends "Conversa marcada", the brain-failure fallback and "Atendimento finalizado" in `real` (E.9-E.11)?
 - Q8 Reconciliation and D36 in phase 1?
-- Q9 Mode button in phase 1?
+- Q9 Mode button in phase 1? **Answered 2026-12-11: no.** Going back is changing `clients.nucleo_modo` in the database.
 - Q10 Where the prepared n8n file lives (`n8n/` mirrors production)?
 - Q11 Do the 17.2 bumps for proposals and notices apply in phase 1?
 - Q12 Phase-2 event types and timer columns now or later?
