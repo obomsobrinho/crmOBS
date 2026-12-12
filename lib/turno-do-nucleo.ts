@@ -1,6 +1,27 @@
 // What the agent core injects into `processTurn` (docs/plano-core-agente-v6.md, 4 and 18). Absent, the
 // current engine runs exactly as before (owner, 2026-12-11: minimal refactor behind a golden trace).
+import type { AgentOutput, AgentRun, runAgent } from "@/lib/agent";
+import type { agendaDoTurno } from "@/lib/agenda-servidor";
+import type { PedidoEmAberto } from "@/lib/fila-de-pedidos";
+import type { MidiaDoCatalogo } from "@/lib/midias";
 import type { createServiceClient } from "@/lib/supabase/service";
+
+/** What the turn already read and hands to the core's model loop. */
+export type ContextoDoModelo = {
+  agenda: Awaited<ReturnType<typeof agendaDoTurno>>;
+  /** The open requests as the model sees them numbered. */
+  pedidos: PedidoEmAberto[];
+  midias: MidiaDoCatalogo[];
+  agoraMs: number;
+  agenteId: string | null;
+};
+
+export type RodadaNoTurno = AgentRun & {
+  /** What the tools brought: it counts as a source for the guardrail. */
+  fontes: string[];
+  /** After the final check: requests and accepted values are the core's to write. */
+  fechar: (saida: AgentOutput, barrada: boolean) => Promise<{ agendou: boolean; pedidoNaFila: boolean }>;
+};
 
 export type NucleoDoTurno = {
   /** `observa`: a client that records writes instead of doing them. */
@@ -13,4 +34,9 @@ export type NucleoDoTurno = {
   prepararTexto?: (texto: string) => string;
   /** Q4: replies in the last hour counted from the outbox, not from `chat_messages` rows. */
   respostasNaHora?: () => Promise<number>;
+  /**
+   * The core's tool loop, in place of the single model call. With it the turn writes no appointment
+   * and no request (the tools do).
+   */
+  modelo?: (chamada: Parameters<typeof runAgent>[0], contexto: ContextoDoModelo) => Promise<RodadaNoTurno>;
 };
