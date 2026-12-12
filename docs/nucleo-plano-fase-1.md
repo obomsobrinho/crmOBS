@@ -146,24 +146,24 @@ Order: T1 ∥ T2 ∥ T5 -> T3 -> T4 -> (T6, T7a, T10, T12) -> T7b -> T7c, T8 -> 
 12. CLAUDE.md / `n8n.md`: the CRM does not talk to Evolution day to day; spec 4.2 moves sending to the app (ADR + rules).
 13. Spec 6.2 proposes a 4,000-character cut for the model; `processTurn` cuts at 2,000 (:141).
 
-## F. Values phase 1 needs that the spec leaves open (ask, do not pick)
-1. Lease length (90 s PROPOSED), max concurrent per company (5 PROPOSED).
-2. Send timeout after which `enviando` is abandoned (10.3): no number.
-3. Margin between worker budget and `maxDuration`; ceiling per stage (incl. the 25 s campaign wait).
-4. Model/search/tool timeouts (25 s, 5 s, 10 s PROPOSED) when `processTurn` is reused.
-5. Expiry of an outside failure for a customer message, given D21.
-6. pg_cron interval in seconds, Vault secret names, bearer (reuse `CRON_SECRET` or new).
-7. Cron cleanup window (24 h PROPOSED).
-8. Reconciliation look-back.
-9. Names `whatsapp_id`, `mensagem_do_time`, the "turned to real" column (PROPOSED).
-10. Fallback event key fields (4.4).
-11. Invisible-character list, cut length.
-12. `motor_versao` format.
-13. Masking rules for cards and passwords.
-14. Retention of the full copy of what the model read (15.3).
-15. Wording of the two fixed replies (owner, before `real`).
-16. Keep n8n's `Set` dedupe of identical messages in a batch?
-17. Postgres image version for CI.
+## F. Values phase 1 needed, now decided (owner, 2026-12-11; spec 25 item 9)
+1. Lease 90 s, renewed at every stage; max 5 concurrent conversations per company.
+2. `enviando` abandoned after 60 s: it becomes `desconhecida`, searched by WhatsApp id, never resent.
+3. `maxDuration = 300`, the worker stops at 270 s. Stage ceilings: media 30 s, brain 60 s (with the 25 s campaign wait), send 30 s. A stage that does not fit continues on the next call, not a failure.
+4. Timeouts: model 25 s, search 5 s, tool 10 s.
+5. Outside failure on a customer message: retried for 30 minutes; at the 3rd failure a help request (origin `falha`) and a notice to the company; after 30 minutes it stops.
+6. pg_cron every 10 s, only when there is work. New secret `NUCLEO_SECRET` (server only, `lib/env.ts`, `data.md`); the owner registers the value.
+7. Cron history kept 24 h.
+8. Reconciliation every 5 min, 15 min back, never before `nucleo_real_desde`.
+9. Names `whatsapp_id`, `mensagem_do_time`, `nucleo_real_desde`.
+10. Fallback event key: instance + number + message time + content hash.
+11. Remove U+200B, U+2060, U+FEFF, U+202A to U+202E, U+2066 to U+2069 and control characters except `\n` and `\t`; keep U+200D. Cut at 4,000 for the model only; the database keeps everything.
+12. `motor_versao = nucleo-1-<7 first characters of the deploy commit>`.
+13. Before the model: 13 to 19 digits passing Luhn become `**** 1234`; what follows "senha", "password" or "pin" becomes `[senha]`. Not CPF.
+14. Full copy of what the model read only for failed or refused executions, 7 days.
+15. Fixed replies for media not obtained: 1st "Não consegui abrir o que você mandou. Pode enviar de novo?"; 2nd in a row "Ainda não consegui abrir. Pode me escrever o que precisa?"
+16. A repeated message is only the same WhatsApp id; the same text with another id is a new message.
+17. Test server: the local Postgres 17 (production 17.6, local 17.12); CI uses a `postgres:17` service.
 
 ## G. Owner answers (all approved 2026-12-11)
 - **Q1 Yes.** The minimal refactor of `agent-turn.ts` (C) is allowed. Before touching it, a test records today's behavior (golden trace, in `scripts/falhas/`) and proves nothing changed. Spec 4 and 25 item 8.
@@ -179,7 +179,7 @@ Order: T1 ∥ T2 ∥ T5 -> T3 -> T4 -> (T6, T7a, T10, T12) -> T7b -> T7c, T8 -> 
 - **Q11** The 17.2 bumps for proposals and notices wait for phase 2 (rows 77 and 86 of table B). Spec 17.2.
 - **Q12 No.** Each phase creates its own columns and event types (rows 70 and 72 of table B). Spec 19.
 
-### Left open by these answers (recorded, not decided)
+### Left open by these answers (closed on 2026-12-11 by spec 25 item 9: Q3, Q4, Q6, Q7; Q5 falls back to hand-written types)
 1. Q4: how the hourly ceiling tells replies apart when rows are per part (needs a key shared by the parts of one reply; `rodada_id` is the candidate, not confirmed).
 2. Q5: whether the types tool accepts a database other than the linked project; if not, E.7 stays blocked.
 3. Q6: whether `concurrently` runs inside the migration tool's transaction; if not, the index is applied apart (to check, E.8).

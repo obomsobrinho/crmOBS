@@ -12,7 +12,7 @@ Not allowed: applying a migration, deploying, changing n8n live (at most a file 
 ## Branches
 - `main`: spec v6 (`d9a8e81`), section 20 answers (`ba8fbd0`).
 - `nucleo/fase-0`: phase 0 deliverables (from `main`).
-- `nucleo/fase-1`: to be created from `nucleo/fase-0` when phase 1 starts.
+- `nucleo/fase-1`: phase 1, from `nucleo/fase-0` (created 2026-12-12).
 
 ## Done
 - Spec v6 in `docs/`, earlier draft removed.
@@ -29,11 +29,17 @@ Not allowed: applying a migration, deploying, changing n8n live (at most a file 
 4. Not measurable today: first part accepted by WhatsApp (only in n8n, about 14 days kept), transcription time, "became a customer", "solved", the three buttons, request origin (`cliente`/`falha` has no column).
 5. Spec gaps found while mining the cases (each in the cases doc): message time not always stored (n8n writes `created_at = now` on the paused path, breaks 8.1 relative dates); 6.2 says other types are never saved, but with the AI paused there are 91 `other` rows and 479 audios without transcription; D5 return with audios never transcribed; `agenda_servicos` has no price column (10.2 "services and their prices"); D29 vs 10.2 step 3 count differs by one; no rule for a third media failure in a row, a "Silence." transcription, what the model sees of a sticker or contact, part 2 after part 1 unknown, the origin of a request under the minimum notice, D1 covering `handoffs.summary`, notices number broken, a supplier bot outside campaigns.
 
-## Next (in order)
-1. Owner: approve the 25 cases (or 20 plus 5) and answer O1 to O14 of the cases document.
-2. Owner: Q1 to Q12 answered and recorded (see above). Only the open details listed there remain.
-3. Owner: the two checks still open in phase 0 (iPhone voice message for `getBase64FromMediaMessage`, the 300 s limit in the Vercel panel).
-4. Phase 1 in the smaller-model chat, following the plan's task order.
+## Phase 1 (in progress, branch `nucleo/fase-1`)
+Owner decisions of 2026-12-11 recorded (spec 25 item 9, plan section F). Tasks in the order of plan section D.
+
+| Task | State |
+|---|---|
+| T1 SQL harness + CI Postgres | next |
+| T2 to T15, peak bump | pending |
+
+## Still with the owner (does not block phase 1)
+1. Approve the 25 cases (or 20 plus 5) and answer O1 to O14 of the cases document.
+2. The two checks still open in phase 0 (iPhone voice message for `getBase64FromMediaMessage`, the 300 s limit in the Vercel panel).
 
 ## Subagent models (owner, 2026-12-11, binding)
 Every subagent call sets `model` explicitly, always smaller than the orchestrator. `haiku`: searching, reading files, logs and test output, read-only SQL, summaries. `sonnet`: writing code, migrations, tests, docs. Never `opus` for a subagent. Phase 0 broke this rule (three subagents inherited Opus): that is why it is written here.
@@ -44,4 +50,4 @@ Every subagent call sets `model` explicitly, always smaller than the orchestrato
 
 ## Waiting on the owner
 - Approve the 25 test cases (17.3) and answer O1 to O14.
-- Approve the two fixed texts (7.3, D36) before `real`.
+- Two fixed texts (7.3, D36): approved on 2026-12-11 (spec 25 item 9, F15).
