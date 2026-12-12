@@ -3,6 +3,7 @@
 import type { AgentOutput, AgentRun, runAgent } from "@/lib/agent";
 import type { agendaDoTurno } from "@/lib/agenda-servidor";
 import type { PedidoEmAberto } from "@/lib/fila-de-pedidos";
+import type { AcoesDoTurno } from "@/lib/guardrail";
 import type { MidiaDoCatalogo } from "@/lib/midias";
 import type { createServiceClient } from "@/lib/supabase/service";
 
@@ -19,6 +20,8 @@ export type ContextoDoModelo = {
 export type RodadaNoTurno = AgentRun & {
   /** What the tools brought: it counts as a source for the guardrail. */
   fontes: string[];
+  /** What was really done, for the claims the reply may make. */
+  acoes: AcoesDoTurno;
   /** After the final check: requests and accepted values are the core's to write. */
   fechar: (saida: AgentOutput, barrada: boolean) => Promise<{ agendou: boolean; pedidoNaFila: boolean }>;
 };

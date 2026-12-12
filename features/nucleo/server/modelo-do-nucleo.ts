@@ -35,11 +35,13 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
     const executar = criarExecutar({ ...a, contexto, agora });
     const conhecimento = chamada.knowledge ?? [];
     const digitados = a.aceitos.filter((v) => v.origem === "pessoa").map((v) => v.valor);
-    const conferir = (saida: AgentOutput, fontes: string[]) => {
+    const temAgendamento = !!contexto.agenda?.daPessoa.length;
+    const conferir = (saida: AgentOutput, fontes: string[], feitas: string[]) => {
       const r = applyGuardrail(saida, {
         persona: chamada.persona,
         knowledge: [...conhecimento, ...digitados, ...fontes],
         instruction: chamada.operatorInstruction,
+        nucleo: { feitas, temAgendamento },
       });
       return r.guardrail.blocked ? (r.guardrail.reason ?? "a resposta não passou na checagem") : null;
     };
@@ -64,6 +66,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
     return {
       ...rodada,
       fontes,
+      acoes: { feitas: rodada.feitas, temAgendamento },
       async fechar(saida, barrada) {
         const chamou = rodada.passos.some((p) => p.tipo === "ferramenta" && p.dados.nome === "chamar_pessoa");
         let pedidoNaFila = rodada.feitas.includes("chamar_pessoa");

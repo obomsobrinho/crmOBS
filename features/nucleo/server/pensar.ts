@@ -75,7 +75,7 @@ export async function pensar(p: {
   nomes: NomeDaFerramenta[];
   executar: Executar;
   /** Reason the reply cannot go out, or null. Asked once: the model gets one chance to redo it. */
-  conferir: (saida: AgentOutput, fontes: string[]) => string | null;
+  conferir: (saida: AgentOutput, fontes: string[], feitas: string[]) => string | null;
   /** D6 sentence for outside business hours, or null. */
   voltaDoTime?: string | null;
   modelo: Modelo;
@@ -191,7 +191,7 @@ export async function pensar(p: {
     let saida: AgentOutput = { ...r.output, ...ajustes };
     // D28: whoever said they are not interested gets one short fixed line.
     if (saida.parou_de_puxar) saida = { ...saida, messages: [AGRADECE_O_RETORNO], action: "none", summary: "", midia: "" };
-    const motivo = conferida ? null : p.conferir(saida, fontes);
+    const motivo = conferida ? null : p.conferir(saida, fontes, feitas);
     if (motivo === null) return fim(saida);
     conferida = true;
     passos.push({ tipo: "conferencia", dados: { recusada: true, motivo } });

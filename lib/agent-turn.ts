@@ -949,7 +949,7 @@ export async function processTurn(
   // Guardrail: checa a resposta pronta antes de sair. Se reprovar, degrada com
   // segurança (pausar) e marca o diagnóstico. Nunca lança. A orientação do
   // operador também vale como fonte autorizada deste turno.
-  const guarded = applyGuardrail(raw, { persona, knowledge: doNucleo ? [...knowledge, ...doNucleo.fontes] : knowledge, instruction });
+  const guarded = applyGuardrail(raw, { persona, knowledge: doNucleo ? [...knowledge, ...doNucleo.fontes] : knowledge, instruction, nucleo: doNucleo?.acoes });
   const guardrail = guarded.guardrail;
   if (guarded.erro) anotar("guardrail", guarded.erro);
 
