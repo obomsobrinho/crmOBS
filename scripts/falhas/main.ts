@@ -198,14 +198,20 @@ const CENARIOS: Cenario[] = [
   { nome: "pessoa no meio da sequência: espera e atende", etapa: null, mensagem: PESSOA, regra: sequenciaSaindo(PESSOA, 2) },
 ];
 
-export async function conferir(): Promise<void> {
-  const resultados = [];
+/** A query or a send as one line, without clock values. */
+const semRelogio = (v: unknown): string => JSON.stringify(v ?? null).replace(/\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})?/g, "T");
+const linhaDaConsulta = (q: Consulta) => `${q.tabela}:${q.op}:${q.colunas}:${q.head ? "head:" : ""}${q.unico ? "unico:" : ""}${semRelogio(q.filtros ?? [])}:${semRelogio(q.valores)}`;
+
+export async function conferir(): Promise<Record<string, unknown>[]> {
+  const resultados: Record<string, unknown>[] = [];
   const fetchDeVerdade = globalThis.fetch;
   for (const c of CENARIOS) {
     const cliente = { ...CLIENTE, ...c.cliente };
     const saida = { ...SAIDA, ...c.saida };
     let chamadasAoModelo = 0;
-    globalThis.fetch = (async () => {
+    const pedidos: string[] = [];
+    globalThis.fetch = (async (url: unknown, init?: { body?: unknown }) => {
+      pedidos.push(`${String(url)} ${String(init?.body ?? "")}`);
       chamadasAoModelo++;
       return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(saida) } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }), {
         status: 200,
@@ -214,6 +220,7 @@ export async function conferir(): Promise<void> {
     }) as typeof fetch;
     envio.aceita = c.evolutionAceita ?? true;
     envio.enviados = 0;
+    envio.chamadas.length = 0;
     definirRegra((q) => {
       const r = c.regra?.(q);
       if (r) return r;
@@ -222,6 +229,17 @@ export async function conferir(): Promise<void> {
       return undefined;
     });
     let r;
+    // Golden trace (docs/nucleo-plano-fase-1.md, C): what the turn did before the response, then each after() callback.
+    const depois: { consultas: string[]; envios: string[] }[] = [];
+    let antes = { consultas: [] as string[], envios: [] as string[] };
+    let lidas = 0;
+    let enviadas = 0;
+    const fatia = () => {
+      const parte = { consultas: consultas.slice(lidas).map(linhaDaConsulta), envios: envio.chamadas.slice(enviadas).map(semRelogio) };
+      lidas = consultas.length;
+      enviadas = envio.chamadas.length;
+      return parte;
+    };
     const inicio = Date.now();
     try {
       r = await processTurn({
@@ -232,7 +250,8 @@ export async function conferir(): Promise<void> {
         dryRun: c.dryRun,
         agenteDaBancada: c.agenteDaBancada,
       });
-      await rodarDepois();
+      antes = fatia();
+      await rodarDepois(() => depois.push(fatia()));
     } catch (e) {
       resultados.push({ nome: c.nome, etapa: c.etapa, lancou: e instanceof Error ? e.message : String(e) });
       continue;
@@ -253,11 +272,12 @@ export async function conferir(): Promise<void> {
       marcasDeAviso: consultas.filter((q) => eh(q, "handoffs", "update", "avisado_em")).length,
       pedidoAtualizado: r.diagnostics.pedidoAtualizado ?? false,
       chamadasAoModelo,
-      // Golden trace (docs/nucleo-plano-fase-1.md, C): every read and write the turn made, without clock values.
-      ...(process.env.TRACO ? { traco: consultas.map((q) => `${q.tabela}:${q.op}:${q.colunas}:${JSON.stringify(q.valores ?? null)}`.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z?/g, "T")).sort(), saida: r.output } : {}),
+      ...(process.env.TRACO
+        ? { traco: { antes, depois, pedidos: pedidos.map((p) => p.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z?/g, "T")), retorno: { output: r.output, diagnostics: r.diagnostics, midia: r.midia ?? null } } }
+        : {}),
       duracaoMs: Date.now() - inicio,
     });
   }
   globalThis.fetch = fetchDeVerdade;
-  console.log(JSON.stringify(resultados));
+  return resultados;
 }

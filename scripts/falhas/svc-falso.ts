@@ -13,6 +13,8 @@ export interface Consulta {
   valores: unknown;
   head: boolean;
   unico: boolean;
+  /** Filters of the query, in the order they were chained (golden trace only). */
+  filtros?: unknown[];
 }
 
 export interface Resposta {
@@ -78,7 +80,8 @@ class Consultinha {
 }
 // Os filtros só encadeiam: a regra decide pela tabela, a operação e as colunas.
 for (const f of ["eq", "neq", "not", "is", "in", "gt", "gte", "lt", "lte", "or", "order", "limit", "range", "filter", "match", "contains"]) {
-  (Consultinha.prototype as unknown as Record<string, () => unknown>)[f] = function (this: Consultinha) {
+  (Consultinha.prototype as unknown as Record<string, (...a: unknown[]) => unknown>)[f] = function (this: Consultinha, ...args: unknown[]) {
+    (this.c.filtros ??= []).push([f, ...args]);
     return this;
   };
 }

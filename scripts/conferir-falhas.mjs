@@ -16,4 +16,4 @@ const jiti = createJiti(import.meta.url, {
   },
 });
 const { conferir } = await jiti.import(`${raiz}scripts/falhas/main.ts`);
-await conferir();
+console.log(JSON.stringify(await conferir()));

@@ -4,6 +4,10 @@ const fila: (() => unknown)[] = [];
 export function after(fn: () => unknown): void {
   fila.push(fn);
 }
-export async function rodarDepois(): Promise<void> {
-  while (fila.length) await fila.shift()!();
+/** `aoTerminar` runs after each callback: the golden trace records what each one did. */
+export async function rodarDepois(aoTerminar?: () => void): Promise<void> {
+  while (fila.length) {
+    await fila.shift()!();
+    aoTerminar?.();
+  }
 }
