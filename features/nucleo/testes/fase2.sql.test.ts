@@ -69,8 +69,14 @@ describe.skipIf(!URL_DE_TESTE)("núcleo fase 2: SQL", () => {
         [a, FONE, exec, randomUUID(), parte, destino, estado],
       );
     }
-    const pega = (await pool.query("select destino from public.nucleo_pegar_parte(60)")).rows;
-    expect(pega).toEqual([{ destino: "aviso" }]);
+    // The claim is global: take every claimable part and keep this company's.
+    const pegas: string[] = [];
+    for (;;) {
+      const x = (await pool.query("select client_id, destino from public.nucleo_pegar_parte(60)")).rows[0];
+      if (!x) break;
+      if (x.client_id === a) pegas.push(x.destino);
+    }
+    expect(pegas).toEqual(["aviso"]);
   });
 
   it("T2-41 accepts each new event type and refuses any other", async () => {

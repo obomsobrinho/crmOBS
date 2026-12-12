@@ -121,6 +121,7 @@ Every subagent call sets `model` explicitly, always smaller than the orchestrato
 - T2-57 (O6): alert in the central and company banner for a broken notices number.
 - T2-55: the checked decision table (one named test per decision). Several decisions already have tests, not all under the D names.
 - T2-59 (O10): recheck of the phase 1 failure paths against the cases doc.
+- T2-50 (O9): not rechecked that the history given to the model shows [Figurinha], [Localização], [Contato] and [Reação].
 - T2-56: paid cases, not run (needs the OBS tenant's real persona and knowledge; US$ 30 cap still unused).
 - T2-49a: no producer of `retomada` events yet; the gate runs on the D5 return and the expired held slot.
 - Not proven: the model loop against the real model; `app/api/conversations/resolve` change and the "O motor atual respondeu" section on screen.
