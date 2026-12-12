@@ -1,5 +1,7 @@
 // Fixed texts the core sends. The media ones are approved by the owner (F15); "Conversa marcada" is the
 // text of today's n8n node "Notifica grupo" (Q7).
+import { diaIsoSP } from "../../../lib/fuso";
+import { horaTexto, minutosAgoraSP } from "../../../lib/horarios";
 import type { TipoDeMensagem } from "./tipos";
 
 /** D36, media that could not be obtained: the first time and the second in a row. */
@@ -46,3 +48,39 @@ export const ROTULO_SEM_TURNO: Partial<Record<TipoDeMensagem, string>> = {
   reaction: "[Reação]",
   other: "[Mensagem não suportada]",
 };
+
+// Phase 2 fixed texts. Everything else the contact reads is written by the model (plan T8).
+
+const SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+
+/** D19: "Horário agendado: sexta, dia 18, às 10h". */
+export function textoDoHorarioAgendado(inicioMs: number): string {
+  const dia = diaIsoSP(inicioMs);
+  const semana = SEMANA[new Date(`${dia}T12:00:00Z`).getUTCDay()];
+  return `Horário agendado: ${semana}, dia ${Number(dia.slice(8))}, às ${horaTexto(minutosAgoraSP(new Date(inicioMs)))}`;
+}
+
+/** D28. */
+export const AGRADECE_O_RETORNO = "tudo bem, obrigado pelo retorno";
+
+/** W3, the per-message limit. */
+export const VOU_CHAMAR_ALGUEM = "Vou chamar alguém da equipe para te ajudar com isso.";
+
+/** D6 after the fixed sentence above: the wording waits on the owner; `null` = not said. `{quando}` = return. */
+export const FRASE_DA_VOLTA: string | null = null;
+
+/** O5: empty transcription or a non-speech marker. */
+export const NAO_ENTENDI_O_AUDIO = "Não consegui entender o áudio. Pode me escrever o que precisa?";
+
+const O_QUE: Partial<Record<TipoDeMensagem, string>> = { audio: "o áudio", image: "a imagem", video: "o vídeo" };
+
+/** O4: `vez` = consecutive failed rounds, from 1. From the 2nd on the media is named by type. */
+export function textoDaMidiaQueFalhou(vez: number, tipo: TipoDeMensagem): string {
+  const oQue = O_QUE[tipo] ?? "o arquivo";
+  if (vez <= 1) return PEDE_DE_NOVO;
+  if (vez === 2) return `Não estou conseguindo baixar ${oQue}. Pode me mandar por escrito, por favor?`;
+  return `Como te disse, não estou conseguindo baixar ${oQue}. Pode me mandar por escrito, por favor?`;
+}
+
+/** O6, the company's banner. */
+export const AVISOS_NAO_CHEGAM = "Os avisos não estão chegando no número de avisos. Confira o número cadastrado.";
