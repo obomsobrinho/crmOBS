@@ -1,7 +1,11 @@
 // The two ways a write is confirmed (spec 11; plan T2-19). Code, never the model, decides.
 import type { ValidacaoDoHorario } from "../../../lib/agenda";
 
-export type Opcao = { id: number; servico: string; inicio: string; versaoDaConversa: number };
+export type Opcao = { id: number; servico: string; inicio: string; versaoDaConversa: number; expiraEm?: string };
+
+/** D31: an offer stays choosable for 24 hours, or until the company's minimum notice before the slot. */
+export const expiraOpcaoEm = (agora: number, inicio: number, antecedenciaMin: number) =>
+  Math.min(agora + 24 * 3600_000, inicio - antecedenciaMin * 60_000);
 export type Proposta = { estado: "aberta" | "usada" | "substituida" | "vencida"; expiraEm: string; opcoes: Opcao[] };
 
 export type RecusaDaOpcao = "sem_proposta" | "vencida" | "sem_opcao" | "sem_resposta_nova";
@@ -23,6 +27,7 @@ export function confirmaOpcao(a: {
   if (p.estado !== "aberta") return { ok: false, motivo: "sem_proposta" };
   const opcao = p.opcoes.find((o) => o.id === a.opcaoId);
   if (!opcao) return { ok: false, motivo: "sem_opcao" };
+  if (opcao.expiraEm && Date.parse(opcao.expiraEm) <= a.agora) return { ok: false, motivo: "vencida" };
   if (a.versaoDoCliente === null || a.versaoDoCliente <= opcao.versaoDaConversa) return { ok: false, motivo: "sem_resposta_nova" };
   return { ok: true, opcao };
 }

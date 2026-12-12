@@ -42,7 +42,19 @@ export type Rodada = {
   nome: string | null;
   midia_anterior_falhou: boolean;
   eventos: Evento[];
-  acoes: { tipo: string; resultado: { aviso?: string } | null }[];
+  acoes: { tipo: string; resultado: { aviso?: string | null; handoffId?: number } | null }[];
+};
+/** What a write function of the core answers: `resultado.motivo` says why it refused. */
+export type Escrita = {
+  estado: "feita" | "recusada";
+  alvo_id: string | null;
+  resultado: { motivo?: string; segurado?: boolean; handoffId?: number; novo?: boolean; aviso?: string | null } | null;
+};
+export type PropostaGravada = {
+  id: number;
+  estado: "aberta";
+  expiraEm: string;
+  opcoes: { id: number; servico: string; inicio: string; versaoDaConversa: number; expiraEm: string }[];
 };
 export type Midia = { url: string; path: string; tipo: string; mime: string; legenda: string; nomeArquivo: string };
 export type NovaParte = {
@@ -51,6 +63,10 @@ export type NovaParte = {
   midia?: Midia;
   destino?: "cliente" | "aviso";
   sem_digitar?: boolean;
+  /** A help request notice: the accepted send marks the request as told. */
+  handoff_id?: number;
+  /** The values the reply stated and where each came from (spec 10.2). */
+  valores?: unknown[];
 };
 export type ParteDaSaida = {
   id: number;
@@ -72,7 +88,74 @@ const lista = <T>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
 
 export function criarDados(rpc: Rpc) {
   const escopo = (e: Escopo) => ({ p_client_id: e.clientId, p_phone: e.phone });
+  const na = (e: Escopo, rodadaId: string, chave: string) => ({ ...escopo(e), p_rodada_id: rodadaId, p_chave: chave });
   return {
+    async lerProposta(e: Escopo) {
+      return ((await rpc("nucleo_proposta_ler", escopo(e))) as PropostaGravada | null) ?? null;
+    },
+    async acrescentarOpcoes(e: Escopo, opcoes: { servico: string; inicio: string; expiraEm: string }[], versao: number) {
+      return ((await rpc("nucleo_proposta_acrescentar", { ...escopo(e), p_opcoes: opcoes, p_versao: versao })) as PropostaGravada | null) ?? null;
+    },
+    async marcar(e: Escopo, rodadaId: string, chave: string, a: { servicoId: number; inicio: string; resumo: string; propostaId: number | null }) {
+      return (await rpc("nucleo_marcar", {
+        ...na(e, rodadaId, chave),
+        p_servico_id: a.servicoId,
+        p_inicio: a.inicio,
+        p_resumo: a.resumo,
+        p_proposta_id: a.propostaId,
+      })) as Escrita;
+    },
+    async remarcar(e: Escopo, rodadaId: string, chave: string, a: { agendamentoId: number; inicio: string; propostaId: number | null }) {
+      return (await rpc("nucleo_remarcar", {
+        ...na(e, rodadaId, chave),
+        p_agendamento_id: a.agendamentoId,
+        p_inicio: a.inicio,
+        p_proposta_id: a.propostaId,
+      })) as Escrita;
+    },
+    async cancelar(e: Escopo, rodadaId: string, chave: string, agendamentoId: number) {
+      return (await rpc("nucleo_cancelar", { ...na(e, rodadaId, chave), p_agendamento_id: agendamentoId })) as Escrita;
+    },
+    async confirmarPresenca(e: Escopo, rodadaId: string, chave: string, agendamentoId: number) {
+      return (await rpc("nucleo_confirmar_presenca", { ...na(e, rodadaId, chave), p_agendamento_id: agendamentoId })) as Escrita;
+    },
+    async chamarPessoa(
+      e: Escopo,
+      rodadaId: string,
+      chave: string,
+      a: {
+        resumo: string;
+        origem: "cliente" | "ia" | "falha";
+        atualizarId: number | null;
+        servicoId: number | null;
+        inicio: string | null;
+        agenteId: string | null;
+        /** Notice text with `{id}` where the request's number goes; null = no notice. */
+        aviso: string | null;
+      },
+    ) {
+      return (await rpc("nucleo_chamar_pessoa", {
+        ...na(e, rodadaId, chave),
+        p_resumo: a.resumo,
+        p_origem: a.origem,
+        p_motivo: null,
+        p_atualizar_id: a.atualizarId,
+        p_servico_id: a.servicoId,
+        p_inicio: a.inicio,
+        p_agente_id: a.agenteId,
+        p_aviso: a.aviso,
+      })) as Escrita;
+    },
+    async confirmarSegurado(e: Escopo, handoffId: number, rodadaId: string, chave: string) {
+      return (await rpc("nucleo_confirmar_segurado", {
+        p_client_id: e.clientId,
+        p_handoff_id: handoffId,
+        p_rodada_id: rodadaId,
+        p_chave: chave,
+      })) as Escrita;
+    },
+    liberarSegurado: (e: Escopo, handoffId: number) =>
+      rpc("nucleo_liberar_segurado", { p_client_id: e.clientId, p_handoff_id: handoffId }),
     async empresa(q: { instancia?: string; clientId?: string }): Promise<Empresa | null> {
       return ((await rpc("nucleo_empresa", { p_instancia: q.instancia ?? null, p_client_id: q.clientId ?? null })) as Empresa | null) ?? null;
     },
