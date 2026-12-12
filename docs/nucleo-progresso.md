@@ -23,7 +23,7 @@ Not allowed: applying a migration, deploying, changing n8n live (at most a file 
 - Phase 1 plan: `docs/nucleo-plano-fase-1.md` (code map, phase-1 scope table, tasks T0 to T15 in order, contradictions spec vs code, open values, owner answers Q1 to Q12). Questions answered; phase 1 not started.
 
 ## Findings of phase 0 the owner must see
-1. **Messages lost without a trace (attendance bug, current engine).** 22 n8n executions failed since about 2026-11-28, all companies. The 4 opened have the same cause: a new contact sends two messages at the same instant, both executions create the lead, the second fails on the duplicate key before saving the message. Not saved, not answered, no request. One is OBS (execution 11544, 2026-12-11 20:35 UTC). 18 not opened. Breaks 21.1 today. Not fixed (survey only).
+1. **Messages lost without a trace (attendance bug, current engine).** 22 n8n executions failed since about 2026-11-28, all companies. The 4 opened have the same cause: a new contact sends two messages at the same instant, both executions create the lead, the second fails on the duplicate key before saving the message. Not saved, not answered, no request. One is OBS (execution 11544, 2026-12-11 20:35 UTC). 18 not opened. Breaks 21.1 today. Phase 0 only surveyed it; fixed in production by commit `f60b8b5` (branch `fix/mensagem-perdida-lead`, `Cria Lead` with `onError: continueRegularOutput`). The `n8n/obs-atendimento.json` of the core branches is behind: `n8n/proposto/` starts from that commit's file.
 2. Response time target (17.5) is already met today on OBS from the end of the grouping wait (100% within 30 s); from the customer's last message only 59% within 30 s, the grouping wait dominates.
 3. `lib/custo-ia.ts` `DERIVACAO_DO_LIMITE` assumes 6 turns per conversation and about 4,400 tokens per turn; measured about 2 turns and about 8,300 input tokens per turn.
 4. Not measurable today: first part accepted by WhatsApp (only in n8n, about 14 days kept), transcription time, "became a customer", "solved", the three buttons, request origin (`cliente`/`falha` has no column).
@@ -45,4 +45,3 @@ Every subagent call sets `model` explicitly, always smaller than the orchestrato
 ## Waiting on the owner
 - Approve the 25 test cases (17.3) and answer O1 to O14.
 - Approve the two fixed texts (7.3, D36) before `real`.
-- Decide what to do with the lost-message bug (finding 1).
