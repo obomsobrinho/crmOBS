@@ -34,6 +34,9 @@ Not allowed: applying a migration, deploying, changing n8n live (at most a file 
 3. Owner: the two checks still open in phase 0 (iPhone voice message for `getBase64FromMediaMessage`, the 300 s limit in the Vercel panel).
 4. Phase 1 in the smaller-model chat, following the plan's task order.
 
+## Subagent models (owner, 2026-12-11, binding)
+Every subagent call sets `model` explicitly, always smaller than the orchestrator. `haiku`: searching, reading files, logs and test output, read-only SQL, summaries. `sonnet`: writing code, migrations, tests, docs. Never `opus` for a subagent. Phase 0 broke this rule (three subagents inherited Opus): that is why it is written here.
+
 ## Technical decisions and why
 - Subagents get the spec sections of their task as verbatim extracts (sed by line range of the committed spec), never a summary.
 - The phase-1 plan was checked against the code at four points (2,000-character cut at `lib/agent-turn.ts:141`, dryRun adds to the cap at :1651, `/orientar` closes the request first, only three exports in `agent-turn.ts`); all four hold.
