@@ -52,7 +52,7 @@ Not covered by a bump test: agenda refusing (it lives inside today's `processTur
 
 Checks at the end: `tsc --noEmit --incremental false` clean (run it this way: the incremental cache hid errors during the implementation), `npm run build` ok, `vitest run features/nucleo features/pedidos` 76 passed, request and executions screen specs 57 passed. The panel does not show tool results (`nucleo_acoes`) yet. One unrelated central spec (`central-clientes-ajustes`, Uso de IA) fails when run before 08h.
 
-Phase 1 is finished: nothing is half done. Next: the owner steps below, then phase 2 (not started). Not verified: the proposed flow running (it is inactive), any core turn in production, and the screens in `real` mode with a live backend.
+Phase 1 is finished: nothing is half done. The owner steps below are done and `observa` runs on OBS; phase 2 is not started. Not verified: media through the core in production, and `real` mode (screens included) with a live backend.
 
 ### How it works (so another chat can continue)
 - All core database access is `nucleo_*` SQL functions through `rpc(name, args)` (`features/nucleo/server/dados.ts`): production = service client (`deps.ts`), tests = local Postgres (`testes/falsos.ts`, with fake brain and fake Evolution).
@@ -72,8 +72,9 @@ Phase 1 is finished: nothing is half done. Next: the owner steps below, then pha
 ### What only the owner can do, in this order
 Done later on 2026-12-12: (a) the owner created `NUCLEO_SECRET` and the two Vault secrets and redeployed (`dpl_2hGk5xWpSfsne6yYfKo7v5fZ2RyM`, the log line is gone); a call from the database with the Vault bearer answered 202. (b) `20261212162909_nucleo_rede.sql` applied 16:29, three pg_cron jobs active. Left:
 
-c. Replace the n8n workflow by the new one: before, compare the live one with `n8n/obs-atendimento.json`; fill the webhook path and id with the live ones (Evolution keeps calling the same address) and `x-lookup-secret` in the 8 nodes; check `binaryMode` and the credentials.
-d. Turn `observa` on for OBS (`clients.nucleo_modo`).
+(c) The owner replaced the nodes of the live "OBS Atendimento" with the proposed flow (filled from an export of the live one, settings untouched) and published it: validation 0 errors, first reply through the new flow without failures. (d) `observa` on for OBS since 17:07: two real messages, two core executions (`quieta`, about US$ 0.005 each), nothing in `nucleo_saida` or `nucleo_acoes`, and no extra `agent_turns` row.
+
+Nothing left of this list. Next: compare what the core would have answered with what was sent, before phase 2. To undo (d): set OBS `nucleo_modo` back to `desligado`. The inactive "(núcleo, proposto)" workflow can be archived. `n8n/obs-atendimento.json` still mirrors the OLD live flow: re-export it (skill `exportar-n8n`).
 
 ## Still with the owner (does not block phase 1)
 1. Approve the 25 cases (or 20 plus 5) and answer O1 to O14 of the cases document.
