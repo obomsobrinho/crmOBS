@@ -94,7 +94,7 @@ test.describe("Regra das execuções (lib/admin-execucoes.ts)", () => {
   });
 
   test("a função SQL fica fora do alcance do navegador e antes do bloco que revoga", () => {
-    const sql = readFileSync("supabase/migrations/20261212040000_nucleo_fase_1.sql", "utf8");
+    const sql = readFileSync("supabase/migrations/20261212130452_nucleo_fase_1.sql", "utf8");
     const funcao = sql.indexOf("create function public.nucleo_admin_execucoes");
     expect(funcao).toBeGreaterThan(0);
     expect(funcao).toBeLessThan(sql.lastIndexOf("revoke execute on function %s from anon, authenticated, public"));

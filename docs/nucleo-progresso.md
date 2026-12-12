@@ -40,7 +40,7 @@ Not allowed: applying a migration, deploying, changing n8n live (at most a file 
 | T5 Evolution send and search | done |
 | T9 orientation through the queue | done |
 | T10 owner panel (tab "Execuções" in the central) | done |
-| T11 cron migration (`20261212050000_nucleo_rede.sql`) | done, not applied |
+| T11 cron migration (`20261212130500_nucleo_rede.sql`) | done, not applied |
 | T12 export and purge lists, types (hand generated from the test database) | done |
 | T13 n8n proposed flow (`n8n/proposto/`) | done, not validated inside n8n |
 | T14 bumps and the peak bump | done (`features/nucleo/testes/`) |
@@ -62,8 +62,8 @@ Phase 1 is finished: nothing is half done. Next: the owner steps below, then pha
 
 ### What only the owner can do, in this order
 1. `git push` of the branch, so CI runs.
-2. Apply `20261212040000_nucleo_fase_1.sql`, BEFORE the app of this branch is deployed (the account export and the request screen read the new columns).
-3. Create `NUCLEO_SECRET` in Vercel and the two Vault secrets named at the top of `20261212050000_nucleo_rede.sql`; deploy the app; apply that second migration.
+2. Apply `20261212130452_nucleo_fase_1.sql`, BEFORE the app of this branch is deployed (the account export and the request screen read the new columns).
+3. Create `NUCLEO_SECRET` in Vercel and the two Vault secrets named at the top of `20261212130500_nucleo_rede.sql`; deploy the app; apply that second migration.
 4. Regenerate `lib/database.types.ts` with Supabase and compare.
 5. Import `n8n/proposto/obs-atendimento.json` as a new inactive workflow, check it, then replace the live one.
 6. Turn `observa` on for OBS (`clients.nucleo_modo`).

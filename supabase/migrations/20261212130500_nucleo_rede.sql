@@ -1,5 +1,5 @@
 -- Nucleo do agente, a rede por baixo da chamada direta (docs/plano-core-agente-v6.md, 4.3 e 4.4;
--- decisoes F6, F7, F8 e F14 do dono, 11/12/2026). NAO APLICAR antes da 20261212040000.
+-- decisoes F6, F7, F8 e F14 do dono, 11/12/2026). NAO APLICAR antes da 20261212130452.
 --
 -- O dono cadastra no Vault antes (sem isso os jobs nao chamam nada):
 --   select vault.create_secret('<endereco do app>/api/nucleo/rodar', 'nucleo_rodar_url');

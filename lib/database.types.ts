@@ -1300,7 +1300,7 @@ export type Database = {
       nucleo_acoes: {
         Row: {
           alvo_id: string | null
-          argumentos: Json
+          argumentos: NonNullable<Json>
           chave: string
           client_id: string
           criado_em: string
@@ -1314,7 +1314,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           alvo_id?: string | null
-          argumentos?: Json
+          argumentos?: NonNullable<Json>
           chave: string
           client_id: string
           criado_em?: string
@@ -1327,7 +1327,7 @@ export type Database = {
         }
         Update: {
           alvo_id?: string | null
-          argumentos?: Json
+          argumentos?: NonNullable<Json>
           chave?: string
           client_id?: string
           criado_em?: string
@@ -1400,7 +1400,7 @@ export type Database = {
           client_id: string
           consumido_em: string | null
           criado_em: string
-          dados: Json
+          dados: NonNullable<Json>
           desistiu_em: string | null
           disponivel_em: string
           erro: string | null
@@ -1420,7 +1420,7 @@ export type Database = {
           client_id: string
           consumido_em?: string | null
           criado_em?: string
-          dados?: Json
+          dados?: NonNullable<Json>
           desistiu_em?: string | null
           disponivel_em?: string
           erro?: string | null
@@ -1439,7 +1439,7 @@ export type Database = {
           client_id?: string
           consumido_em?: string | null
           criado_em?: string
-          dados?: Json
+          dados?: NonNullable<Json>
           desistiu_em?: string | null
           disponivel_em?: string
           erro?: string | null
@@ -1536,7 +1536,7 @@ export type Database = {
           id: number
           ms: number | null
           ordem: number
-          resumo: Json
+          resumo: NonNullable<Json>
           tipo: string
         }
         ComputedFields: never
@@ -1547,7 +1547,7 @@ export type Database = {
           id?: never
           ms?: number | null
           ordem: number
-          resumo?: Json
+          resumo?: NonNullable<Json>
           tipo: string
         }
         Update: {
@@ -1557,7 +1557,7 @@ export type Database = {
           id?: never
           ms?: number | null
           ordem?: number
-          resumo?: Json
+          resumo?: NonNullable<Json>
           tipo?: string
         }
         Relationships: [
@@ -2384,31 +2384,6 @@ export type Database = {
           mais_antigo: string
         }[]
       }
-      nucleo_admin_execucoes: {
-        Args: {
-          p_antes_id?: string
-          p_antes_inicio?: string
-          p_client_id: string
-          p_conversa_de?: string
-        }
-        Returns: {
-          copia_lida: Json
-          custo_usd: number
-          envios: Json
-          fim: string
-          id: string
-          inicio: string
-          modo: string
-          motivo: string
-          motor_versao: string
-          passos: Json
-          phone: string
-          resultado: string
-          tokens_cache: number
-          tokens_entrada: number
-          tokens_saida: number
-        }[]
-      }
       admin_pedidos_do_cliente: {
         Args: {
           p_client: string
@@ -2612,6 +2587,316 @@ export type Database = {
           id: number
           similarity: number
         }[]
+      }
+      nucleo_abrir_pedido_de_falha: {
+        Args: { p_client_id: string; p_phone: string; p_resumo: string }
+        Returns: number
+      }
+      nucleo_admin_execucoes: {
+        Args: {
+          p_antes_id?: string
+          p_antes_inicio?: string
+          p_client_id: string
+          p_conversa_de?: string
+        }
+        Returns: {
+          copia_lida: Json
+          custo_usd: number
+          envios: Json
+          fim: string
+          id: string
+          inicio: string
+          modo: string
+          motivo: string
+          motor_versao: string
+          passos: Json
+          phone: string
+          resultado: string
+          tokens_cache: number
+          tokens_entrada: number
+          tokens_saida: number
+        }[]
+      }
+      nucleo_conferir_parte: { Args: { p_parte_id: number }; Returns: string }
+      nucleo_empresa: {
+        Args: { p_client_id?: string; p_instancia?: string }
+        Returns: Json
+      }
+      nucleo_empresas_reais: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          avisos: string
+          id: string
+          instancia: string
+          real_desde: string
+        }[]
+      }
+      nucleo_empurrar: {
+        Args: { p_client_id: string; p_na_hora: boolean; p_phone: string }
+        Returns: string
+      }
+      nucleo_encerrar_execucao: {
+        Args: {
+          p_agente_id?: string
+          p_copia?: Json
+          p_custo_usd?: number
+          p_execucao_id: string
+          p_motivo?: string
+          p_resultado: string
+          p_tokens_cache?: number
+          p_tokens_entrada?: number
+          p_tokens_saida?: number
+        }
+        Returns: undefined
+      }
+      nucleo_fechar_rodada: {
+        Args: {
+          p_agente_extra?: boolean
+          p_client_id: string
+          p_eventos: number[]
+          p_execucao_id: string
+          p_partes?: Json
+          p_phone: string
+          p_token: string
+          p_versao_lida: number
+        }
+        Returns: string
+      }
+      nucleo_gravar_leitura: {
+        Args: {
+          p_client_id: string
+          p_evento_id: number
+          p_sem_midia: boolean
+          p_texto: string
+        }
+        Returns: undefined
+      }
+      nucleo_iniciar_execucao: {
+        Args: {
+          p_client_id: string
+          p_modo: string
+          p_motor: string
+          p_phone: string
+          p_rodada_id: string
+        }
+        Returns: string
+      }
+      nucleo_ler_rodada: {
+        Args: { p_client_id: string; p_phone: string; p_rodada_id: string }
+        Returns: Json
+      }
+      nucleo_marcar_parte: {
+        Args: {
+          p_erro?: string
+          p_parte_id: number
+          p_resultado: string
+          p_whatsapp_id?: string
+        }
+        Returns: {
+          desistiu: boolean
+          estado: string
+        }[]
+      }
+      nucleo_mensagem_do_time: {
+        Args: {
+          p_chave: string
+          p_client_id: string
+          p_media_path?: string
+          p_phone: string
+          p_texto: string
+          p_tipo_da_mensagem: string
+          p_whatsapp_id?: string
+        }
+        Returns: string
+      }
+      nucleo_observado: {
+        Args: { p_chave: string; p_client_id: string; p_phone: string }
+        Returns: undefined
+      }
+      nucleo_orientacao: {
+        Args: {
+          p_client_id: string
+          p_handoff_id: number
+          p_instrucao: string
+          p_user_id: string
+        }
+        Returns: string
+      }
+      nucleo_orientacao_fim: {
+        Args: { p_client_id: string; p_erro?: string; p_handoff_id: number }
+        Returns: undefined
+      }
+      nucleo_passo: {
+        Args: {
+          p_erro?: string
+          p_execucao_id: string
+          p_ms?: number
+          p_resumo: Json
+          p_tipo: string
+        }
+        Returns: undefined
+      }
+      nucleo_pedido_avisado: {
+        Args: { p_client_id: string; p_handoff_id: number }
+        Returns: undefined
+      }
+      nucleo_pegar_conversa: {
+        Args: { p_max_por_empresa?: number; p_trava_segundos?: number }
+        Returns: {
+          client_id: string
+          phone: string
+          reinicios: number
+          rodada_id: string
+          trava_token: string
+          versao: number
+        }[]
+      }
+      nucleo_pegar_desconhecida: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          agente_extra: boolean
+          chat_message_id: number | null
+          client_id: string
+          conferida_em: string | null
+          conteudo: string
+          criado_em: string
+          destino: string
+          entregue_em: string | null
+          enviando_em: string | null
+          erro: string | null
+          estado: string
+          execucao_id: string
+          falhou_em: string | null
+          id: number
+          midia: Json | null
+          parte: number
+          phone: string
+          proxima_em: string
+          reinicios: number
+          rodada_id: string
+          sem_digitar: boolean
+          tentativas: number
+          tipo: string
+          versao_lida: number
+          whatsapp_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "nucleo_saida"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      nucleo_pegar_parte: {
+        Args: { p_abandono_segundos?: number }
+        Returns: {
+          agente_extra: boolean
+          chat_message_id: number | null
+          client_id: string
+          conferida_em: string | null
+          conteudo: string
+          criado_em: string
+          destino: string
+          entregue_em: string | null
+          enviando_em: string | null
+          erro: string | null
+          estado: string
+          execucao_id: string
+          falhou_em: string | null
+          id: number
+          midia: Json | null
+          parte: number
+          phone: string
+          proxima_em: string
+          reinicios: number
+          rodada_id: string
+          sem_digitar: boolean
+          tentativas: number
+          tipo: string
+          versao_lida: number
+          whatsapp_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "nucleo_saida"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      nucleo_proxima_em: {
+        Args: { p_client_id: string; p_phone: string }
+        Returns: string
+      }
+      nucleo_receber: {
+        Args: {
+          p_abre_turno: boolean
+          p_chat_message_id?: number
+          p_chave: string
+          p_client_id: string
+          p_dados: Json
+          p_media_path?: string
+          p_modo: string
+          p_nome?: string
+          p_phone: string
+          p_texto?: string
+          p_tipo_da_mensagem?: string
+          p_whatsapp_id?: string
+        }
+        Returns: {
+          chat_message_id: number
+          evento_id: number
+          novo: boolean
+          pronta_em: string
+        }[]
+      }
+      nucleo_registrar_acao: {
+        Args: {
+          p_chave: string
+          p_client_id: string
+          p_phone: string
+          p_resultado: Json
+          p_rodada_id: string
+          p_tipo: string
+        }
+        Returns: boolean
+      }
+      nucleo_registrar_falha: {
+        Args: {
+          p_client_id: string
+          p_desistir: boolean
+          p_erro: string
+          p_espera_ms: number
+          p_eventos: number[]
+          p_phone: string
+          p_token: string
+        }
+        Returns: boolean
+      }
+      nucleo_renovar_trava: {
+        Args: {
+          p_client_id: string
+          p_phone: string
+          p_token: string
+          p_trava_segundos?: number
+        }
+        Returns: boolean
+      }
+      nucleo_respostas_na_hora: {
+        Args: { p_client_id: string; p_phone: string }
+        Returns: number
+      }
+      nucleo_soltar: {
+        Args: {
+          p_client_id: string
+          p_em_ms?: number
+          p_phone: string
+          p_token: string
+        }
+        Returns: boolean
+      }
+      nucleo_tem_trabalho: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
       }
       painel_janelas: {
         Args: {
