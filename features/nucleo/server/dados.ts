@@ -1,6 +1,7 @@
 // THE ONLY door of the core to the database (spec 14, tenant wall): every call is a SQL function with
 // the company in its arguments. Production passes the service client (deps.ts); the tests, the local
 // Postgres (testes/pg.ts).
+import type { ValorAceito } from "../regras/fontes";
 import type { EstadoDaParte, NucleoModo, TipoDeEvento, TipoDeMensagem } from "../regras/tipos";
 
 export type Rpc = (fn: string, args: Record<string, unknown>) => Promise<unknown>;
@@ -90,6 +91,10 @@ export function criarDados(rpc: Rpc) {
   const escopo = (e: Escopo) => ({ p_client_id: e.clientId, p_phone: e.phone });
   const na = (e: Escopo, rodadaId: string, chave: string) => ({ ...escopo(e), p_rodada_id: rodadaId, p_chave: chave });
   return {
+    parouDePuxar: (e: Escopo) => rpc("nucleo_parou_de_puxar", escopo(e)),
+    async valoresAceitos(e: Escopo) {
+      return lista<ValorAceito>(await rpc("nucleo_valores_aceitos", escopo(e)));
+    },
     async lerProposta(e: Escopo) {
       return ((await rpc("nucleo_proposta_ler", escopo(e))) as PropostaGravada | null) ?? null;
     },

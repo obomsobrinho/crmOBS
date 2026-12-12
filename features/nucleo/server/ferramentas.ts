@@ -37,7 +37,7 @@ export type AmbienteDasFerramentas = {
   contexto: ContextoDoModelo;
   /** Notice text for a request; null = nobody to tell. `{id}` stands for the request's number. */
   aviso: (resumo: string, atualizacao: boolean) => string | null;
-  buscar: (pergunta: string) => Promise<string[]>;
+  buscar: (pergunta: string, agenteId: string | null) => Promise<string[]>;
   ocupados: (dia: string) => Promise<Intervalo[] | null>;
   agora: number;
 };
@@ -281,7 +281,7 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     const x = args as never;
     switch (nome) {
       case "buscar_conhecimento": {
-        const trechos = await a.buscar((args as { pergunta: string }).pergunta);
+        const trechos = await a.buscar((args as { pergunta: string }).pergunta, contexto.agenteId);
         return trechos.length ? lido(trechos.join("\n---\n"), trechos) : lido("Nada na base de conhecimento sobre isso.", []);
       }
       case "ver_horarios":

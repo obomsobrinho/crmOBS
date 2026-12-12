@@ -7,6 +7,8 @@ import type { BusinessHours } from "@/lib/agent-prompt";
 import { diaIsoSP } from "@/lib/fuso";
 import { criarDados } from "../server/dados";
 import { criarExecutar, type AmbienteDasFerramentas } from "../server/ferramentas";
+import { criarModeloDoNucleo, type Colhido } from "../server/modelo-do-nucleo";
+import { normalizeOutput } from "@/lib/agent";
 import { criarEmpresa, novoPool, URL_DE_TESTE } from "./banco";
 import { rpcDoPg } from "./falsos";
 import { um } from "./fila";
@@ -133,6 +135,38 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: ferramentas contra o banco", () => {
     const sim = await ambiente({ ordem: { handoffId: Number(id) }, temMensagem: false })("responder_horario_segurado", { decisao: "pode" });
     expect(sim.estado).toBe("feita");
     expect(await agendamentos()).toMatchObject([{ status: "confirmado" }]);
+  });
+
+  it("D14 a reply the check refuses still opens the request, once, with its notice", async () => {
+    let colhido: Colhido | undefined;
+    const modelo = criarModeloDoNucleo({
+      d: criarDados(rpcDoPg(pool)),
+      e: { clientId: c, phone: FONE },
+      modo: "real",
+      rodadaId: randomUUID(),
+      versao: 1,
+      temMensagem: true,
+      ordem: null,
+      aviso: (resumo) => `pedido {id}: ${resumo}`,
+      buscar: async () => [],
+      ocupados: async () => [],
+      aceitos: [{ valor: "R$ 40", origem: "pessoa", fonte: "pedido 1" }],
+      modelo: async () => ({ output: normalizeOutput({ messages: ["Fica R$ 40"] }), usage: null, model: "gpt-5.4-mini" }),
+      agora: () => Date.now(),
+      colher: (x) => (colhido = x),
+    });
+    const contexto = { agenda: null, pedidos: [], midias: [], agoraMs: Date.now(), agenteId: null };
+    const rodada = await modelo({ persona: "P", history: [], message: "quanto custa?", apiKey: "k" }, contexto);
+    // O12: a value a person typed earlier passes the check and is recorded with its source.
+    expect(colhido).toBeUndefined();
+    const fim = await rodada.fechar(rodada.output, false);
+    expect(fim).toEqual({ agendou: false, pedidoNaFila: false });
+    expect(colhido?.valores).toMatchObject([{ valor: "R$ 40", origem: "pessoa" }]);
+    expect((await rodada.fechar(rodada.output, true)).pedidoNaFila).toBe(true);
+    const acoes = await pool.query("select tipo, resultado->>'aviso' as aviso from public.nucleo_acoes where client_id = $1", [c]);
+    expect(acoes.rows).toHaveLength(1);
+    expect(acoes.rows[0]).toMatchObject({ tipo: "abrir_pedido" });
+    expect(acoes.rows[0].aviso).toMatch(/^pedido \d+: /);
   });
 
   it("observa writes nothing", async () => {

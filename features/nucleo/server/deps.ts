@@ -1,4 +1,8 @@
 // The production ports: service client, today's brain (`processTurn`), Evolution and OpenAI.
+import { runAgent } from "@/lib/agent";
+import { ocupadosDoDia } from "@/lib/agenda-servidor";
+import { textoDoAviso, telefoneImpossivel } from "@/lib/avisos";
+import { embedTexts, toVector } from "@/lib/rag";
 import { processTurn } from "@/lib/agent-turn";
 import { enviarAvisoAoTime } from "@/lib/aviso-envio";
 import { envDoServidor } from "@/lib/env";
@@ -9,6 +13,7 @@ import { SOLUCAO_DA_PORTA } from "@/lib/solucoes";
 import { createServiceClient } from "@/lib/supabase/service";
 import { paraOModelo } from "../regras/entrada";
 import { criarDados, ErroDeDados, type Rpc } from "./dados";
+import { criarModeloDoNucleo, type Colhido } from "./modelo-do-nucleo";
 import type { LeituraDaMidia, Portas } from "./portas";
 import { soGrava } from "./so-grava";
 
@@ -45,6 +50,7 @@ function lido(r: { ok: true; texto: string } | { ok: false; status?: number | nu
 
 export function portasDeProducao(): Portas {
   const svc = createServiceClient();
+  const dominio = envDoServidor("VERCEL_PROJECT_PRODUCTION_URL") ?? null;
   const rpc = rpcDoSupabase(svc);
   const d = criarDados(rpc);
   const chaveDaOpenAI = () => {
@@ -58,16 +64,57 @@ export function portasDeProducao(): Portas {
 
     async cerebro(p) {
       const gravador = p.modo === "observa" ? soGrava(svc, p.historicoAte) : null;
+      let colhido: Colhido | undefined;
+      const escopo = { clientId: p.clientId, phone: p.phone };
+      const chave = chaveDaOpenAI();
+      const leitura = gravador?.svc ?? svc;
+      const modeloDoNucleo = criarModeloDoNucleo({
+        d,
+        e: escopo,
+        modo: p.modo,
+        rodadaId: p.rodadaId,
+        versao: p.versao,
+        temMensagem: p.temMensagem,
+        ordem: p.ordem,
+        aceitos: await d.valoresAceitos(escopo),
+        aviso: (resumo, atualizacao) =>
+          p.avisos && !telefoneImpossivel(p.phone)
+            ? textoDoAviso({
+                nome: p.nome,
+                phone: p.phone,
+                resumo,
+                atualizacao,
+                abrir: dominio ? `https://${dominio}/pedidos?abrir={id}` : null,
+              })
+            : null,
+        async buscar(pergunta, agenteId) {
+          const [vetor] = await embedTexts(chave, [pergunta], undefined, BUSCA_TIMEOUT_MS);
+          // Knowledge of the company the agent may use (lib/acesso-do-agente.ts, same rule in SQL).
+          const { data, error } = await leitura.rpc("match_knowledge_chunks_do_agente", {
+            p_client_id: p.clientId,
+            p_query_embedding: toVector(vetor),
+            p_match_count: 5,
+            p_agente_id: agenteId ?? undefined,
+          });
+          if (error) throw error;
+          return (data ?? []).map((m) => m.content).filter((t) => t.trim() !== "");
+        },
+        ocupados: (dia) => ocupadosDoDia(leitura, p.clientId, dia),
+        modelo: runAgent,
+        agora: () => Date.now(),
+        colher: (c) => (colhido = c),
+      });
       const r = await processTurn({
         clientId: p.clientId,
         phone: p.phone,
         message: p.mensagem,
-        apiKey: chaveDaOpenAI(),
+        apiKey: chave,
         retomada: p.retomada ? { instruction: p.retomada } : null,
         nucleo: {
           modeloTimeoutMs: MODELO_TIMEOUT_MS,
           buscaTimeoutMs: BUSCA_TIMEOUT_MS,
           prepararTexto: paraOModelo,
+          modelo: modeloDoNucleo,
           ...(gravador ? { svc: gravador.svc, semAvisos: true } : { respostasNaHora: () => d.respostasNaHora(p) }),
         },
       });
@@ -105,6 +152,8 @@ export function portasDeProducao(): Portas {
           cache: r.uso?.usage?.cachedInputTokens ?? null,
         },
         faria: gravador?.escritas ?? [],
+        ferramentas: colhido,
+        parouDePuxar: r.output.parou_de_puxar === true,
       };
     },
 
@@ -152,6 +201,6 @@ export function portasDeProducao(): Portas {
     agora: () => Date.now(),
     dormir: (ms) => new Promise((ok) => setTimeout(ok, ms)),
     motor: `nucleo-1-${(envDoServidor("VERCEL_GIT_COMMIT_SHA") ?? "local").slice(0, 7)}`,
-    dominio: envDoServidor("VERCEL_PROJECT_PRODUCTION_URL") ?? null,
+    dominio,
   };
 }

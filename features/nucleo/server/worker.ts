@@ -115,11 +115,32 @@ async function umaRodada(
   const historicoAte = modo === "observa" ? Math.max(0, ...mensagens.map((x) => x.chat_message_id ?? 0)) || null : null;
   await d.passo(exec, "contexto", { eventos: ids, mensagens: mensagens.map((x) => x.chat_message_id), historicoAte });
   const t0 = p.agora();
-  const resp = await p.cerebro({ ...e, modo, mensagem: lote, retomada: instrucao, historicoAte });
+  const resp = await p.cerebro({
+    ...e,
+    modo,
+    mensagem: lote,
+    retomada: instrucao,
+    historicoAte,
+    rodadaId: pega.rodada_id,
+    versao: pega.versao,
+    temMensagem: mensagens.length > 0,
+    ordem: ordem ? { handoffId: Number(ordem.dados.handoff_id) } : null,
+    nome: rodada.nome,
+    avisos: empresa.avisos,
+  });
+  // One row per tool and check of the loop (T2-09).
+  for (const passo of resp.ferramentas?.passos ?? []) await d.passo(exec, passo.tipo, passo.dados);
   await d.passo(
     exec,
     "modelo",
-    { action: resp.action, modelo: resp.modelo, respostas: resp.mensagens.map(paraOModelo) },
+    {
+      action: resp.action,
+      modelo: resp.modelo,
+      respostas: resp.mensagens.map(paraOModelo),
+      ...(resp.ferramentas
+        ? { chamadas: resp.ferramentas.chamadasAoModelo, limite: resp.ferramentas.limite }
+        : {}),
+    },
     p.agora() - t0,
   );
   if (resp.recusadaPelaChecagem) await d.passo(exec, "conferencia", { recusada: true });
@@ -144,8 +165,14 @@ async function umaRodada(
   const partes: NovaParte[] = resp.mensagens.map((m) => ({ tipo: "texto", conteudo: m, sem_digitar: !!ordem }));
   if (resp.midia && partes.length > 0) partes.push({ tipo: "midia", conteudo: resp.midia.legenda, midia: resp.midia });
 
+  if (resp.ferramentas && partes[0]?.tipo === "texto") partes[0].valores = resp.ferramentas.valores;
+
   // "Conversa marcada" (Q7): kept as an action of the round, so a restart does not lose the notice.
   const avisos = rodada.acoes.flatMap((a) => (a.tipo === "marcar" && a.resultado?.aviso ? [a.resultado.aviso] : []));
+  // The requests the tools opened in this round, read again because they were written after the first read.
+  const pedidos = (await d.lerRodada(e, pega.rodada_id)).acoes.flatMap((a) =>
+    a.tipo === "abrir_pedido" && a.resultado?.aviso ? [{ aviso: a.resultado.aviso, handoffId: a.resultado.handoffId }] : [],
+  );
   if (resp.action === "agendar" && !telefoneImpossivel(e.phone) && empresa.avisos) {
     const aviso = textoDaConversaMarcada({
       nome: rodada.nome,
@@ -158,8 +185,11 @@ async function umaRodada(
     if (!avisos.includes(aviso)) avisos.push(aviso);
   }
   partes.push(...avisos.map((conteudo): NovaParte => ({ tipo: "texto", conteudo, destino: "aviso" })));
+  partes.push(...pedidos.map((x): NovaParte => ({ tipo: "texto", conteudo: x.aviso, destino: "aviso", handoff_id: x.handoffId })));
 
   const r = await fechar(partes, resp.agenteId !== null);
+  // D10, T2-47: written once the round closed; the person's next message clears it (database trigger).
+  if (r === "fechada" && resp.parouDePuxar) await d.parouDePuxar(e);
   const paraOCliente = resp.mensagens.length > 0;
   const resultado =
     r !== "fechada" ? "descartada" : !paraOCliente ? "quieta" : resp.action === "pausar" ? "pediu_pessoa" : "enviou";

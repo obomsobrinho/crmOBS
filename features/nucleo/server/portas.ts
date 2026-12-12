@@ -2,6 +2,7 @@
 import type { ConteudoDaParte } from "@/lib/evolution";
 import type { MensagemDaInstancia, ResultadoDaParte } from "@/lib/evolution-respostas";
 import type { Escopo, Evento, Midia, Rpc } from "./dados";
+import type { Colhido } from "./modelo-do-nucleo";
 
 export type PedidoAoCerebro = Escopo & {
   modo: "observa" | "real";
@@ -10,6 +11,14 @@ export type PedidoAoCerebro = Escopo & {
   retomada: string | null;
   /** `observa`: read the history only up to this `chat_messages` row. */
   historicoAte: number | null;
+  /** The round being closed: it keys every write of the tools. */
+  rodadaId: string;
+  versao: number;
+  /** The round carries a message of the customer. */
+  temMensagem: boolean;
+  ordem: { handoffId: number } | null;
+  nome: string | null;
+  avisos: string | null;
 };
 
 export type RespostaDoCerebro = {
@@ -26,6 +35,10 @@ export type RespostaDoCerebro = {
   tokens: { entrada: number | null; saida: number | null; cache: number | null };
   /** `observa`: what the turn would have written. */
   faria: string[];
+  /** D10: the person asked not to be approached again. */
+  parouDePuxar?: boolean;
+  /** The tool loop of this turn; absent when the model was not called. */
+  ferramentas?: Colhido;
 };
 
 export type LeituraDaMidia = { estado: "lida"; texto: string } | { estado: "ilegivel" } | { estado: "nao_obtida" };

@@ -640,6 +640,22 @@ returns boolean language sql stable set search_path to '' as $$
 $$;
 
 -- Every nucleo_* function is for service_role only (keep this block last).
+-- D10: the customer said they are not interested; the next message of theirs clears it (trigger above).
+create function public.nucleo_parou_de_puxar(p_client_id uuid, p_phone text)
+returns void language sql set search_path to '' as $$
+  update public.nucleo_conversas c set parou_de_puxar_em = now()
+   where c.client_id = p_client_id and c.phone = p_phone;
+$$;
+
+-- Spec 10.2: the values already accepted in this conversation, newest first.
+create function public.nucleo_valores_aceitos(p_client_id uuid, p_phone text)
+returns jsonb language sql stable set search_path to '' as $$
+  select coalesce(jsonb_agg(v.x), '[]'::jsonb) from (
+    select x from public.nucleo_saida s, jsonb_array_elements(s.valores) x
+     where s.client_id = p_client_id and s.phone = p_phone and s.valores is not null
+     order by s.id desc limit 50) v;
+$$;
+
 do $$
 declare f regprocedure;
 begin
