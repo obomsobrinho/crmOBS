@@ -44,7 +44,7 @@ Not allowed: applying a migration, deploying, changing n8n live (at most a file 
 | T12 export and purge lists, types (hand generated from the test database) | done |
 | T13 n8n proposed flow (`n8n/proposto/`) | done, not validated inside n8n |
 | T14 bumps and the peak bump | done (`features/nucleo/testes/`) |
-| T15 ADRs and rules | pending |
+| T15 ADRs and rules | done |
 
 Peak bump, measured: first answer of company A 18.2 s alone and 18.2 s at the peak, C 18.1 s and 18.2 s; the last answer of B at 24.2 s. With 5 conversations per company (F1), 12 contacts take three waves of the 3 s brain, so the 7 beyond the limit are answered in the same worker call, up to two waves later.
 

@@ -3,6 +3,8 @@ paths:
   - "lib/agent*.ts"
   - "lib/guardrail.ts"
   - "lib/handoffs.ts"
+  - "features/nucleo/**"
+  - "app/api/nucleo/**"
   - "lib/avisos.ts"
   - "lib/horarios.ts"
   - "lib/rag.ts"
@@ -115,3 +117,9 @@ paths:
 - `/pedidos` detail shows WHAT HAPPENED from the source, in section cards stacked in ONE column on every screen, the "Orientar a IA" box last (never side by side, never a timeline, never bubbles; `features/pedidos/historia.ts`, `features/pedidos/components/SecoesDoPedido.tsx`, `Card variant="secao"`), only the ones with content: "O que o cliente escreveu" (verbatim; the messages that led to it, then after a "depois do pedido" divider the ones sent while it waited, 10 newest; empty = one neutral line), "Orientação do time", "Resposta da IA"/"Resposta do time" (who sent it per `lib/mensagem.ts`; only reply rows are read; an OPEN request has no "Resposta da IA", only the team's manual messages). Reason, times and resolution live ONLY in the facts strip, never repeated in a section. The AI summary is labeled "Resumo da IA" on top (and is the row title and the notice text). The sections load only when a request is opened (`FontePedidos.historia`: three bounded `chat_messages` queries by `client_id` + `phone` + window), never in the list query; realtime inserts one row from the payload.  (why: docs/adr/2026-10-08-pedido-detail-shows-source-messages.md)
 - `/pedidos` reads ONLY through `features/pedidos/api/fonte.ts`, in the browser, through the area hooks on the query cache (`features/pedidos/hooks/usePedidos.ts`; the page reads no database since Step 3a): 10 per tab with infinite scroll, server search with debounce, counts from `pedidos_contagens`, and a `handoffs` event fetches ONE conversation queue or one request, never the lists (the bridge `features/pedidos/api/ponte.ts`, mounted in the `(app)` layout). Tab, search, reason and the open request (`?abrir=`) live in the URL (`features/pedidos/components/na-url.ts`). Order and search live in SQL and in `features/pedidos/regras.ts`; keep them equal.  (why: docs/adr/2026-10-02-pedidos-paginated-single-source.md, docs/adr/2026-11-14-realtime-bridge-and-full-prefetch-for-migrated-areas.md)
 - The `msg1 | msg2` storage (n8n joins a multi-message turn with `" | "` in one row) is a known debt, deferred on purpose because it is hot flow. Split on `" | "` when displaying; do not change the storage without the owner.
+
+## Agent core (`features/nucleo`, not in production yet)
+- Business rules of the core live in `features/nucleo/regras/` (pure); the same numbers in SQL (grouping wait, restarts, send retries) stay equal to them.  (why: docs/adr/2026-12-12-agent-core-queue-and-outbox-in-postgres.md)
+- The core reaches the database ONLY through `nucleo_*` functions with the company in the arguments (`features/nucleo/server/dados.ts`); only `deps.ts` holds the service client. A new access is a new SQL function with a test.  (why: docs/adr/2026-12-12-agent-core-queue-and-outbox-in-postgres.md)
+- A round writes nothing outside `nucleo_fechar_rodada`; a part goes out only after `nucleo_conferir_parte`; an unknown send is never repeated.  (why: docs/adr/2026-12-12-agent-core-sends-from-the-app.md)
+- Changing the worker, the sender or a `nucleo_*` function closes with `npx vitest run features/nucleo` (local Postgres, `PGTESTE_URL`), peak and bumps included.  (why: docs/adr/2026-12-12-agent-core-queue-and-outbox-in-postgres.md)
