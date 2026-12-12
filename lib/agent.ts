@@ -64,6 +64,8 @@ export interface AgentOutput {
    * mensagens que chegaram agora são de um robô. Ausente fora de campanha (o esquema não tem o campo).
    */
   resposta_automatica?: boolean;
+  /** D10, agent core only: the person asked not to be approached again. */
+  parou_de_puxar?: boolean;
 }
 
 export interface ChatTurn {
@@ -244,7 +246,7 @@ const OUTPUT_SCHEMA = {
  * O esquema do turno: sem a agenda ligada o enum de `action` não tem `agendar`
  * (`acoesDoTurno`, lib/agenda.ts), então o modelo não consegue marcar nada.
  */
-function esquemaDaSaida(comAgenda: boolean, chavesDeMidia: string[] = [], campanha = false) {
+function esquemaDaSaida(comAgenda: boolean, chavesDeMidia: string[] = [], campanha = false, nucleo = false) {
   const semRobo = {
     ...OUTPUT_SCHEMA,
     properties: {
@@ -263,13 +265,23 @@ function esquemaDaSaida(comAgenda: boolean, chavesDeMidia: string[] = [], campan
   // Sem mídia cadastrada o esquema fica igual ao de sempre (nenhum campo novo
   // para as empresas que não usam). Com mídia, o enum só tem as chaves dela.
   const midia = campoMidiaDoEsquema(chavesDeMidia);
-  if (!midia) return base;
+  const comMidia = midia
+    ? { ...base, properties: { ...base.properties, midia }, required: [...base.required, "midia"] }
+    : base;
+  if (!nucleo) return comMidia;
   return {
-    ...base,
-    properties: { ...base.properties, midia },
-    required: [...base.required, "midia"],
+    ...comMidia,
+    properties: { ...comMidia.properties, parou_de_puxar: CAMPO_PAROU_DE_PUXAR },
+    required: [...comMidia.required, "parou_de_puxar"],
   };
 }
+
+/** D10, agent core only: the customer asked not to be approached. */
+const CAMPO_PAROU_DE_PUXAR = {
+  type: "boolean",
+  description:
+    "true SOMENTE quando a pessoa disse, nesta mensagem, que não tem interesse na empresa ou pediu para não ser mais procurada. Falta de interesse em um assunto, serviço ou horário, ou dizer que vai pensar, é false.",
+} as const;
 
 /** O campo do robô no esquema (conversa de campanha). */
 const CAMPO_DO_ROBO = {
@@ -304,7 +316,18 @@ export interface AgentRun {
   usage: TurnUsage | null;
   /** Modelo que atendeu de fato (o env pode trocar). */
   model: string;
+  /** Agent core only: the model asked for tools instead of replying; `output` is then meaningless. */
+  chamadas?: ChamadaDoModelo[];
 }
+
+/** One tool call asked by the model; `argumentos` is the raw JSON text, checked by whoever runs it. */
+export type ChamadaDoModelo = { id: string; nome: string; argumentos: string };
+
+/** Messages the core loop appends after the customer's message: tool calls, their results, a refused reply. */
+export type MensagemExtra =
+  | { role: "assistant"; content: null; tool_calls: { id: string; type: "function"; function: { name: string; arguments: string } }[] }
+  | { role: "tool"; tool_call_id: string; content: string }
+  | { role: "system"; content: string };
 
 // Roda um turno do agente. Lança AgentError em falha (a rota mapeia para 502).
 export async function runAgent(params: {
@@ -344,11 +367,18 @@ export async function runAgent(params: {
    * do campo `midia`, ou nada quando a empresa não tem mídia disponível.
    */
   midias?: { bloco: string; chaves: string[] } | null;
+  /** Agent core only: tools the model may call. Absent, the request is exactly today's. */
+  ferramentas?: { definicoes: unknown[]; escolha?: "auto" | "none" };
+  /** Agent core only: what happened inside this turn, after the customer's message. */
+  extras?: MensagemExtra[];
+  /** Agent core only: its own rules, right after the persona (static), and the `parou_de_puxar` field. */
+  nucleo?: { regras: string };
 }): Promise<AgentRun> {
   const { persona, history, message, apiKey } = params;
   const model = params.model || AGENT_MODEL;
 
   const parts = [persona];
+  if (params.nucleo) parts.push(params.nucleo.regras);
   if (params.knowledge && params.knowledge.length > 0) {
     parts.push(knowledgeBlock(params.knowledge));
   }
@@ -385,6 +415,7 @@ export async function runAgent(params: {
     message === null
       ? { role: "system", content: DEIXA_RETOMADA }
       : { role: "user", content: message },
+    ...(params.extras ?? []),
   ];
 
   let res: Response;
@@ -401,8 +432,16 @@ export async function runAgent(params: {
         messages,
         response_format: {
           type: "json_schema",
-          json_schema: { name: "resposta_agente", strict: true, schema: esquemaDaSaida(!!params.agenda, params.midias?.chaves ?? [], !!params.robo) },
+          json_schema: {
+            name: "resposta_agente",
+            strict: true,
+            schema: esquemaDaSaida(!!params.agenda, params.midias?.chaves ?? [], !!params.robo, !!params.nucleo),
+          },
         },
+        // One call at a time: parallel calls do not keep the strict argument schema.
+        ...(params.ferramentas
+          ? { tools: params.ferramentas.definicoes, tool_choice: params.ferramentas.escolha ?? "auto", parallel_tool_calls: false }
+          : {}),
       }),
     });
   } catch {
@@ -415,21 +454,26 @@ export async function runAgent(params: {
   }
 
   const data = (await res.json()) as {
-    choices?: { message?: { content?: string } }[];
+    choices?: {
+      message?: { content?: string; tool_calls?: { id: string; function?: { name?: string; arguments?: string } }[] };
+    }[];
     usage?: {
       prompt_tokens?: number;
       completion_tokens?: number;
       prompt_tokens_details?: { cached_tokens?: number };
     };
   };
+  const pedidas = params.ferramentas ? data.choices?.[0]?.message?.tool_calls ?? [] : [];
   const content = data.choices?.[0]?.message?.content;
-  if (!content) throw new AgentError("o modelo não retornou resposta");
+  if (!content && pedidas.length === 0) throw new AgentError("o modelo não retornou resposta");
 
-  let parsed: Partial<AgentOutput>;
-  try {
-    parsed = JSON.parse(content) as Partial<AgentOutput>;
-  } catch {
-    throw new AgentError("o modelo não seguiu o formato esperado");
+  let parsed: Partial<AgentOutput> = {};
+  if (pedidas.length === 0) {
+    try {
+      parsed = JSON.parse(content as string) as Partial<AgentOutput>;
+    } catch {
+      throw new AgentError("o modelo não seguiu o formato esperado");
+    }
   }
 
   // O consumo vem de graça na resposta. Registrar é o que permite saber o custo
@@ -448,7 +492,14 @@ export async function runAgent(params: {
       }
     : null;
 
-  return { output: normalizeOutput(parsed), usage, model };
+  return {
+    output: normalizeOutput(parsed),
+    usage,
+    model,
+    ...(pedidas.length > 0
+      ? { chamadas: pedidas.map((c) => ({ id: c.id, nome: c.function?.name ?? "", argumentos: c.function?.arguments ?? "" })) }
+      : {}),
+  };
 }
 
 // Blindagem: garante 1 a 2 mensagens não vazias e um action válido, mesmo que o
@@ -478,6 +529,7 @@ export function normalizeOutput(raw: Partial<AgentOutput>): AgentOutput {
     agenda: normalizarSaidaDaAgenda(raw.agenda),
     midia: midiaDaSaida(raw.midia),
     ...(raw.resposta_automatica === true ? { resposta_automatica: true } : {}),
+    ...(raw.parou_de_puxar === true ? { parou_de_puxar: true } : {}),
   };
 }
 
