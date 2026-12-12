@@ -238,8 +238,8 @@ Audio and image become text in the worker, after the event is written (principle
 Video and document [PROPOSED]: the AI does not open them in this version. It is told "the customer sent a video/document that I cannot open", answers the text that came along, and with no text asks what the customer needs. Checked 2026-12-11: today n8n adds to the customer text `[Vídeo enviado]` or `[Documento enviado: <name>. O conteúdo não pôde ser lido.]` and the AI answers that; the core keeps the same promise. (The video label lacks "não pôde ser lido" because of operator precedence in the n8n expression; the core writes both the same way.)
 
 Audio or image that fails alone, with no other text, gets a fixed reply. Two different failures:
-- **The media could not be obtained** (neither n8n nor Evolution delivered it, 4.4): the AI asks the customer to send it again (D36). If the next media in a row cannot be obtained either, it asks to write instead, so nobody is asked to resend forever [PROPOSED].
-- **The media came but could not be read** (bad audio, unreadable image): the fixed reply "pede para escrever" of the flowchart. It is new behavior (audit of 2026-12-11): today n8n writes `[Áudio enviado. Não foi possível transcrever.]` or `[Imagem enviada. Não foi possível ver a imagem.]` to the model, and the model answers.
+- **The media could not be obtained** (neither n8n nor Evolution delivered it, 4.4): the AI asks the customer to send it again (D36). From the 2nd failure in a row it asks to write instead, so nobody is asked to resend forever, and a help request is opened; the 3rd onward repeats a "como te disse" reply (owner, 2026-12-12, section 25 item 11, O4; several media in one round count as one failure).
+- **The media came but could not be read** (bad audio, unreadable image): the fixed reply "pede para escrever" of the flowchart. It is new behavior (audit of 2026-12-11; an empty transcription or one like "Silence." is this case, with the reply of section 25 item 11, O5): today n8n writes `[Áudio enviado. Não foi possível transcrever.]` or `[Imagem enviada. Não foi possível ver a imagem.]` to the model, and the model answers.
 
 The wording of the two fixed replies is approved by the owner before `real` (section 20).
 
@@ -658,7 +658,7 @@ The Code session compared v5 with the repository, the live n8n workflow and the 
    - F12: `motor_versao` = `nucleo-1-<first 7 characters of the deploy commit>`.
    - F13: masking before the model: a run of 13 to 19 digits that passes Luhn becomes `**** 1234`; what follows "senha", "password" or "pin" becomes `[senha]`. CPF is not masked.
    - F14: a full copy of what the model read is kept only for an execution that failed or that the check refused, for 7 days. The others keep references only.
-   - F15: fixed replies approved by the owner for a media (audio or image) that could not be obtained (D36). 1st: "Não consegui abrir o que você mandou. Pode enviar de novo?" 2nd in a row: "Ainda não consegui abrir. Pode me escrever o que precisa?"
+   - ~~F15: fixed replies for a media that could not be obtained (D36). 2nd in a row: "Ainda não consegui abrir. Pode me escrever o que precisa?"~~ Replaced on 2026-12-12 by O4 (item 11): the 1st text is unchanged, the 2nd and 3rd are new.
    - F16: a repeated message is only one with the same WhatsApp id. The same text with another id is a new message.
    - F17 and Q5: production runs Postgres 17.6, the local test server 17.12. TypeScript types are generated from the local test database when a tool without Docker can do it; otherwise the types of the new tables are written by hand, equal to the migration, and recorded as open ("regenerate with Supabase after applying").
    - Images: read as today. Vision leaves n8n and becomes a worker stage (7.3). Nothing that exists today is removed. In `observa` the core uses the text n8n already saved.
@@ -673,8 +673,24 @@ The Code session compared v5 with the repository, the live n8n workflow and the 
    - Correction of 4.4: reconciliation recovers customer messages only. A `fromMe` found later than a recovered message saves it without opening a turn, and `fromMe` is never recorded by the reconciliation (the app also sends through the API).
    - In `observa`, reconciliation does not run and does not log (4.4 said it would log).
    - An OpenAI outage while reading a media is retried as an outside failure (F5); a media the service refuses is unreadable.
-   - A media that came but could not be read keeps today's behavior (the model reads the bracketed notice): the fixed "please write" reply of 7.3 for that case has no approved text.
+   - A media that came but could not be read keeps today's behavior in phase 1 (the model reads the bracketed notice). The fixed reply for it, and for an empty transcription, is now approved (item 11, O5) and is built in phase 2.
    - A request opened by a failure of ours (given up after the 4th attempt) is also a `falha` request.
    - Parts after a part with unknown result are discarded once the search does not find it.
    - "Conversa marcada" leaves the core as a part addressed to the company, kept as an action of the round.
    - `motor_versao` outside Vercel is `nucleo-1-local`.
+11. **Owner decisions of 2026-12-12 (the 25 test cases and O1 to O14).** The 25 cases of `docs/nucleo-casos-de-teste.md` are approved as written. The full wording of each decision is in that file, section "Decisions of the owner (2026-12-12)". Where one replaces an earlier text, the earlier text is struck or changed above (F15, 7.3).
+   - O1: five split messages ("mensagens picadas") get ONE reply covering all five.
+   - O2: an automated sender that is not a campaign (supplier bot, another company's reminder): the AI answers normally, never marks or flags it, never repeats a price, a value or a PIX key, opens no help request; the 30 per hour cap stops a loop.
+   - O3: with the health switch OFF, no text shows the health detail (memory, summary, help request, group notice, qualification, dashboard); with it ON, memory stores it as anamnesis, with no further restriction. D1 (off by default) is unchanged.
+   - O4 (replaces F15 and the D36 texts): 1st media not obtained: "Não consegui abrir o que você mandou. Pode enviar de novo?". 2nd in a row: open a help request and reply "Não estou conseguindo baixar o áudio. Pode me mandar por escrito, por favor?". 3rd onward, each time: "Como te disse, não estou conseguindo baixar o áudio. Pode me mandar por escrito, por favor?". Image: "a imagem"; video: "o vídeo"; document: "o arquivo". Several media in one round are one failure. No "senhor/senhora".
+   - O5: an empty transcription or one like "Silence." is audio not understood: "Não consegui entender o áudio. Pode me escrever o que precisa?".
+   - O6: a broken notices number raises an alert in the owner's central and a banner for the company.
+   - O7: a request the AI opens by its own judgment has the new origin `ia` (besides `cliente` and `falha`; 5.8 and the check constraint of `handoffs.origem` get the value in phase 2).
+   - O8: part 2 waits for the lookup of part 1 (up to 5 min); if still unknown, part 2 is sent; part 1 is never repeated.
+   - O9: sticker, location, contact and reaction: the model sees they arrived; they do not open a turn on their own.
+   - O10 (technical): outside failures follow F5 (30 minutes, help request `falha` at the 3rd failure, then a person); a dead worker is taken again after its lease; a send refused before leaving is `recusada`, a send with unknown result is `desconhecida`, searched and never resent (F2).
+   - O11: a discount request is never invented: open a help request, unless the company's prompt already handles discounts.
+   - O12: resolving a request does not switch back on an AI paused by the button; a value typed by a person stays a valid source after the request closes.
+   - O13 (technical): the paid cases run on the OBS tenant in test mode with write tools simulated; database lines are read from the record of the simulated actions.
+   - O14 (technical): a duplicate delivery gets a 2xx and is registered; n8n's dedupe of identical texts is not kept (F16).
+   - Texts of phase 1 seen and approved: group notice "A IA não respondeu esta mensagem." + contact and message + "Assuma a conversa pelo CRM."; summaries "A IA não conseguiu responder esta conversa." and "Não foi possível enviar a resposta pelo WhatsApp." + last customer message; labels [Figurinha] [Localização] [Contato] [Reação] [Mensagem não suportada]; "Orientação recebida, na fila."; "A IA não executou a orientação: " + reason. The limit of 5 conversations per company (F1) is kept. The plan block notice (D2) is still without text, open.
