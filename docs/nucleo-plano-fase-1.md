@@ -73,7 +73,7 @@ Writes: `agent_turns`, `consumo_ia_mensal` (RPC), `handoffs`, `conversations` (h
 | `nucleo_execucoes`, `nucleo_passos` | 1 | "panel" |
 | `nucleo_saida` without `valores` content | 1 | "outbox, sender" |
 | `nucleo_saida.valores` | 2 | new guardrail sources (10.2) |
-| `nucleo_acoes` | ambiguous | checkpoint against double booking (4.1, 6.5, bump "worker killed"), but "actions with proposal" is phase 2. Q2 |
+| `nucleo_acoes` | 1 | checkpoint against double booking (4.1, 6.5, bump "worker killed"); owner, 2026-12-11 (Q2): yes, phase 1 |
 | `nucleo_propostas`, bump "offered and booked in the same round" | 2 | 19 row 2. Q11 |
 | `nucleo_resumos`, `nucleo_pendencias`, `nucleo_memorias`, `guarda_dado_de_saude`, `buscar_conversa_antiga`, delete one contact (D27) | 3 | 19 row 3; 16 |
 | `knowledge_chunks.contexto`, full text | 4 | 19 row 4 |
@@ -84,8 +84,8 @@ Writes: `agent_turns`, `consumo_ia_mensal` (RPC), `handoffs`, `conversations` (h
 | `clients.nucleo_modo` + moment turned to `real` | 1 | 18, 4.4 |
 | `chat_messages.whatsapp_id` | 1 | 5.8, 10.3 |
 | Daily list, notice through outbox, no 30-min repeat | 2 | 12.2 is row 2; 19 lets notices keep today's path. Q11 |
-| Reconciliation every 5 min | ambiguous | not in row 1, but `real` on OBS and gap 11 need it. Q8 |
-| Media in the worker (7.3), D36 and "please write" | 1 for `real` | 4.4, 12.4; texts approved before `real`. Q8 |
+| Reconciliation every 5 min | 1 | `real` on OBS and gap 11 need it; owner, 2026-12-11 (Q8): yes |
+| Media in the worker (7.3), D36 and "please write" | 1 for `real` | 4.4, 12.4; texts approved before `real`; owner, 2026-12-11 (Q8): D36 is phase 1 |
 | Limits 6 calls / 45 s / US$ 0.03 | 2 | tool loop; 10.1 "used only in observa" |
 | Backup vendor, breaker, `fornecedor.ts`, alerts 15.2 | 5 | 19 row 5 |
 | Tenant wall + lint (14) | 1 | |
@@ -125,10 +125,10 @@ Order: T1 ∥ T2 ∥ T5 -> T3 -> T4 -> (T6, T7a, T10, T12) -> T7b -> T7c, T8 -> 
 - **T8 Sender** `features/nucleo/server/enviar.ts` (inside `/api/nucleo/rodar` or its own route, open): check before each customer part, `aceita` + id + `chat_messages`, `recusada` 10 s / 1 min / 5 min then tell the company, `desconhecida` search, never repeat (D24), notices apart, "digitando". Spec 4.2, 10.3, D24, D25, D30.
 - **T9 `/orientar` as event** for `real`; extracted logic run by the worker. Spec 12.3, 19.
 - **T10 Owner panel**: tab in `ABAS_DO_CLIENTE`/`DetalheCliente.tsx`, route `app/api/admin/empresas/[id]/execucoes` (`rotaDoAdmin`, keyset 10, `lerConsulta`), SQL list function, `/design` preview, guard list, `sem-login` spec. No mode control (Q9 answered no, 2026-12-11). Spec 15.3, 18.4.
-- **T11 Cron migration (file only)** `<ts>_nucleo_rede.sql`: seconds job -> `/api/nucleo/rodar` via `net.http_post` + Vault, only when work exists (SQL condition equal to the worker's); `cron.alter_job` cleanup to 24 h (PROPOSED). Reconciliation if Q8 yes. Spec 4.1, 4.4.
+- **T11 Cron migration (file only)** `<ts>_nucleo_rede.sql`: seconds job -> `/api/nucleo/rodar` via `net.http_post` + Vault, only when work exists (SQL condition equal to the worker's); `cron.alter_job` cleanup to 24 h (PROPOSED). Reconciliation included (Q8 yes). Spec 4.1, 4.4.
 - **T12 Purge/export lists** in `lib/admin-purga.ts` (children first: `nucleo_passos`, `nucleo_execucoes`, `nucleo_saida`, `nucleo_acoes`, `nucleo_eventos`, `nucleo_conversas`). Spec 5, 16. Its spec test needs types.
-- **T13 n8n prepared as a file**: observa copy after `Salva recebida`, after `Salva cliente (pausa)` and on the `fromMe` branch (continue on error, no retry, row id); real branch by `nucleo_modo` in `Resolve tenant` (3 retries then `Avisa falha`, second call with media). `validateOnly` only; `exportar-n8n` rules. Location open (Q10). Spec 4.4, 18.
-- **T14 App-level bumps (17.2)**: harness + fake Evolution + fake/slow brain: message at each step, worker killed at each step, person before a send and between parts, slow/dead model, Evolution timeout, function ended by time at each stage; agenda refusal needs T7b.
+- **T13 n8n prepared as a file**: observa copy after `Salva recebida`, after `Salva cliente (pausa)` and on the `fromMe` branch (continue on error, no retry, row id); real branch by `nucleo_modo` in `Resolve tenant` (3 retries then `Avisa falha`, second call with media). `validateOnly` only; `exportar-n8n` rules. The file lives in `n8n/proposto/`, apart from the production mirror in `n8n/` (Q10). Spec 4.4, 18.
+- **T14 App-level bumps (17.2)** (the bumps "option offered and booked in the same round" and "notice while a customer part is unknown" wait for phase 2, Q11): harness + fake Evolution + fake/slow brain: message at each step, worker killed at each step, person before a send and between parts, slow/dead model, Evolution timeout, function ended by time at each stage; agenda refusal needs T7b.
 - **T15 ADRs and rules**: `docs/adr/<date>-queue-in-postgres.md`, `<date>-sending-moves-from-n8n-to-app.md`; update `agent-ai.md`, `n8n.md`, `data.md`, `testing.md`, CLAUDE.md "where things live"/API list, `docs/nucleo-progresso.md`, `docs/handoff.md`.
 
 ## E. Spec against code (each needs a spec fix or an owner answer)
@@ -165,16 +165,23 @@ Order: T1 ∥ T2 ∥ T5 -> T3 -> T4 -> (T6, T7a, T10, T12) -> T7b -> T7c, T8 -> 
 16. Keep n8n's `Set` dedupe of identical messages in a batch?
 17. Postgres image version for CI.
 
-## G. Questions for the owner before phase 1
-- Q1 Allow the minimal refactor of `agent-turn.ts` (C)?
-- Q2 `nucleo_acoes` in phase 1?
-- Q3 `/orientar` close order (E.3)?
-- Q4 One `chat_messages` row per part (E.4)?
-- Q5 How to generate types without applying the migration (E.7)?
-- Q6 Index on `chat_messages` (E.8)?
-- Q7 Who sends "Conversa marcada", the brain-failure fallback and "Atendimento finalizado" in `real` (E.9-E.11)?
-- Q8 Reconciliation and D36 in phase 1?
-- Q9 Mode button in phase 1? **Answered 2026-12-11: no.** Going back is changing `clients.nucleo_modo` in the database.
-- Q10 Where the prepared n8n file lives (`n8n/` mirrors production)?
-- Q11 Do the 17.2 bumps for proposals and notices apply in phase 1?
-- Q12 Phase-2 event types and timer columns now or later?
+## G. Owner answers (all approved 2026-12-11)
+- **Q1 Yes.** The minimal refactor of `agent-turn.ts` (C) is allowed. Before touching it, a test records today's behavior (golden trace, in `scripts/falhas/`) and proves nothing changed. Spec 4 and 25 item 8.
+- **Q2 Yes.** `nucleo_acoes` is phase 1: it is what stops a double booking when the process dies mid-way (5.4, 6.5). Row 76 of table B.
+- **Q3 After.** `/orientar` closes the request only after executing what the team said, and only for companies in `real`. Companies not in `real` keep today's order (the route answers and closes first). Spec 12.3 (E.3).
+- **Q4 Yes.** One `chat_messages` row per part of the reply. The 30 per hour ceiling counts replies, not rows (E.4). Spec 10.3.
+- **Q5** Generate the types from the CI test Postgres, where the migration is applied. If the tool does not accept that, it is recorded as open (E.7). Spec 5, 17.1.
+- **Q6 Yes.** Index on `chat_messages` by the WhatsApp id, created with `concurrently` (E.8). Spec 5.8.
+- **Q7** In `real` the core sends the "Conversa marcada" notice and does the return of the AI with "Atendimento finalizado". The failure reply "Recebi sua mensagem" leaves: by D21 the AI answers anyway (E.9 to E.11). Spec 6.5, 12.4.
+- **Q8 Yes.** Reconciliation with Evolution and D36 are phase 1 (rows 87 and 88 of table B). Spec 19.
+- **Q9 No.** No button; going back is changing `clients.nucleo_modo` in the database.
+- **Q10** The prepared n8n flow lives in `n8n/proposto/`, apart from the production mirror in `n8n/`. Spec 18.
+- **Q11** The 17.2 bumps for proposals and notices wait for phase 2 (rows 77 and 86 of table B). Spec 17.2.
+- **Q12 No.** Each phase creates its own columns and event types (rows 70 and 72 of table B). Spec 19.
+
+### Left open by these answers (recorded, not decided)
+1. Q4: how the hourly ceiling tells replies apart when rows are per part (needs a key shared by the parts of one reply; `rodada_id` is the candidate, not confirmed).
+2. Q5: whether the types tool accepts a database other than the linked project; if not, E.7 stays blocked.
+3. Q6: whether `concurrently` runs inside the migration tool's transaction; if not, the index is applied apart (to check, E.8).
+4. Q7: how the core recognizes the "Atendimento finalizado" text in a team message, and the exact wording and destination of the "Conversa marcada" notice in the outbox (today n8n's `Notifica grupo` and `Finalizado?`).
+5. Q3: what the route returns to the browser while the worker has not yet executed the order.
