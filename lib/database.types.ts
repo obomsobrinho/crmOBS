@@ -141,6 +141,7 @@ export type Database = {
           phone: string
           remarcado_de: number | null
           resumo: string | null
+          segurado_ate: string | null
           servico_id: number | null
           servico_nome: string
           status: string
@@ -163,6 +164,7 @@ export type Database = {
           phone: string
           remarcado_de?: number | null
           resumo?: string | null
+          segurado_ate?: string | null
           servico_id?: number | null
           servico_nome: string
           status?: string
@@ -184,6 +186,7 @@ export type Database = {
           phone?: string
           remarcado_de?: number | null
           resumo?: string | null
+          segurado_ate?: string | null
           servico_id?: number | null
           servico_nome?: string
           status?: string
@@ -1091,6 +1094,7 @@ export type Database = {
           closed_by: string | null
           execucao_erro: string | null
           executando_em: string | null
+          horario_segurado_id: number | null
           id: number
           instruction: string | null
           motivo: string | null
@@ -1111,6 +1115,7 @@ export type Database = {
           closed_by?: string | null
           execucao_erro?: string | null
           executando_em?: string | null
+          horario_segurado_id?: number | null
           id?: never
           instruction?: string | null
           motivo?: string | null
@@ -1130,6 +1135,7 @@ export type Database = {
           closed_by?: string | null
           execucao_erro?: string | null
           executando_em?: string | null
+          horario_segurado_id?: number | null
           id?: never
           instruction?: string | null
           motivo?: string | null
@@ -1351,37 +1357,46 @@ export type Database = {
       nucleo_conversas: {
         Row: {
           client_id: string
+          parou_de_puxar_em: string | null
           phone: string
           primeira_em: string | null
           pronta_em: string | null
+          puxada_em: string | null
           reinicios: number
           rodada_id: string | null
           trava_ate: string | null
           trava_token: string | null
           versao: number
+          volta_da_ia_em: string | null
         }
         ComputedFields: never
         Insert: {
           client_id: string
+          parou_de_puxar_em?: string | null
           phone: string
           primeira_em?: string | null
           pronta_em?: string | null
+          puxada_em?: string | null
           reinicios?: number
           rodada_id?: string | null
           trava_ate?: string | null
           trava_token?: string | null
           versao?: number
+          volta_da_ia_em?: string | null
         }
         Update: {
           client_id?: string
+          parou_de_puxar_em?: string | null
           phone?: string
           primeira_em?: string | null
           pronta_em?: string | null
+          puxada_em?: string | null
           reinicios?: number
           rodada_id?: string | null
           trava_ate?: string | null
           trava_token?: string | null
           versao?: number
+          volta_da_ia_em?: string | null
         }
         Relationships: [
           {
@@ -1528,6 +1543,75 @@ export type Database = {
           },
         ]
       }
+      nucleo_lista_enviada: {
+        Row: {
+          client_id: string
+          dia: string
+          enviada_em: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          dia: string
+          enviada_em?: string
+        }
+        Update: {
+          client_id?: string
+          dia?: string
+          enviada_em?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nucleo_lista_enviada_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nucleo_propostas: {
+        Row: {
+          client_id: string
+          criado_em: string
+          estado: string
+          expira_em: string
+          id: number
+          opcoes: Json
+          phone: string
+          versao_da_conversa: number
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          criado_em?: string
+          estado?: string
+          expira_em: string
+          id?: number
+          opcoes?: Json
+          phone: string
+          versao_da_conversa: number
+        }
+        Update: {
+          client_id?: string
+          criado_em?: string
+          estado?: string
+          expira_em?: string
+          id?: number
+          opcoes?: Json
+          phone?: string
+          versao_da_conversa?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nucleo_propostas_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       nucleo_passos: {
         Row: {
           client_id: string
@@ -1592,6 +1676,7 @@ export type Database = {
           estado: string
           execucao_id: string
           falhou_em: string | null
+          handoff_id: number | null
           id: number
           midia: Json | null
           parte: number
@@ -1602,6 +1687,7 @@ export type Database = {
           sem_digitar: boolean
           tentativas: number
           tipo: string
+          valores: Json | null
           versao_lida: number
           whatsapp_id: string | null
         }
@@ -1620,6 +1706,7 @@ export type Database = {
           estado?: string
           execucao_id: string
           falhou_em?: string | null
+          handoff_id?: number | null
           id?: never
           midia?: Json | null
           parte: number
@@ -1630,6 +1717,7 @@ export type Database = {
           sem_digitar?: boolean
           tentativas?: number
           tipo: string
+          valores?: Json | null
           versao_lida?: number
           whatsapp_id?: string | null
         }
@@ -1647,6 +1735,7 @@ export type Database = {
           estado?: string
           execucao_id?: string
           falhou_em?: string | null
+          handoff_id?: number | null
           id?: never
           midia?: Json | null
           parte?: number
@@ -1657,6 +1746,7 @@ export type Database = {
           sem_digitar?: boolean
           tentativas?: number
           tipo?: string
+          valores?: Json | null
           versao_lida?: number
           whatsapp_id?: string | null
         }

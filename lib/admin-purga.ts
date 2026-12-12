@@ -37,6 +37,8 @@ export const TABELAS_DO_CLIENTE = [
   "nucleo_execucoes",
   "nucleo_eventos",
   "nucleo_conversas",
+  "nucleo_propostas",
+  "nucleo_lista_enviada",
   // Agenda propria (28/10/2026): agendamentos antes dos servicos (chave com set null).
   "agendamentos",
   "agenda_bloqueios",
@@ -92,6 +94,8 @@ export const LEITURA_DA_EXPORTACAO: Partial<
   conversation_qualifications: { ordem: ["created_at", "id"] },
   handoffs: { ordem: ["opened_at", "id"] },
   agendamentos: { ordem: ["inicio", "id"] },
+  nucleo_propostas: { ordem: ["id"] },
+  nucleo_lista_enviada: { ordem: ["dia"] },
   nucleo_execucoes: { ordem: ["inicio", "id"] },
   nucleo_eventos: { ordem: ["chave", "id"] },
   nucleo_acoes: { ordem: ["chave", "id"] },
