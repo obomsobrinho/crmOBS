@@ -1,6 +1,6 @@
 # Prompt for the phase 2 chat (Sonnet)
 
-Paste everything below the line into a new Claude Code chat on Sonnet, in `C:\Users\franck\Desktop\Desk\projetos\crm`. Before pasting, fill the block "Owner answers" with the owner's answers to W1 to W5 (or leave a line as "not answered").
+Paste everything below the line into a new Claude Code chat on Sonnet, in `C:\Users\franck\Desktop\Desk\projetos\crm`. The owner's answers to W1 to W5 are already filled in.
 
 ---
 
@@ -31,12 +31,19 @@ You are implementing PHASE 2 of the agent core (nucleo) in the repo `C:\Users\fr
 - Fixed customer texts of phase 2 already decided: D19 "Horário agendado: ..." and D28 "tudo bem, obrigado pelo retorno". Everything else the customer reads in phase 2 is written by the model in a normal turn (T8).
 - Limit of 5 conversations per company kept. D2 (plan block notice) stays without text: do not build it.
 
-## Owner answers (filled by the orchestrator before pasting)
-- W1 (released held slot vs the "recent conversation" gate): <answer>
-- W2 (daily cap and interval for AI-started messages in phase 2): <answer>
-- W3 (sentence when the per-message limit is hit): <answer>
-- W4 (daily list text): <answer>
-- W5 (spending cap for paid tests): <answer>
+## Owner answers (2026-12-12, all recommendations accepted)
+- W1: the message to the customer when a held slot is released by the clock does NOT pass the 12.5 "recent conversation" gate; it is treated like the appointment reminder (D15), because it answers the customer's own request. Business hours still apply. `PEDIDO_VENCEU_PASSA_NO_GATE = false`.
+- W2: no daily cap and no random interval for AI-started messages in phase 2. `pode-puxar` takes `janelaRecenteMs` and `tetoDiario` as `null` (not applied); their numbers come with Follow-up.
+- W3: when the per-message limit is hit, the customer gets exactly "Vou chamar alguém da equipe para te ajudar com isso." followed, outside business hours, by the D6 sentence (when the team is back).
+- W4: the daily list text is exactly this shape (oldest first; date as "hoje", "ontem" or "dd/mm" plus the time; one link per request):
+  ```
+  Pedidos de ajuda em aberto (2):
+  1. Desconto no pacote, desde ontem às 15:40.
+  https://<crm>/pedidos?abrir=<id>
+  2. Horário de sábado às 9h, desde hoje às 08:10.
+  https://<crm>/pedidos?abrir=<id>
+  ```
+- W5: spending cap US$ 30 for all paid tests of phase 2 (a full round is estimated at about US$ 4.50, at most about US$ 10). Stop at 80% (US$ 24) and report. A different model (D16) is outside this cap.
 A W line that says "not answered" stays in "Waiting on owner": build its task so the answer is one constant or text to fill, leave it out of use, and move on.
 
 ## Scope

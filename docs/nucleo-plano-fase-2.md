@@ -41,6 +41,8 @@ Derived choices of this plan (consequences of the above, not new decisions):
 
 ## 3. Waiting on owner
 
+DECIDED on 2026-12-12: the owner accepted every recommendation below (W1 to W5). Block L is no longer waiting; build it with these values.
+
 Tasks that depend on these go LAST (block L) and are built so the answer is one constant or one text to fill, in `features/nucleo/regras/textos.ts` or `constantes.ts`.
 
 - W1. The message to the customer when a held slot is released by the clock (`pedido_venceu`, possibly days after the request): does it pass the 12.5 "recent conversation" gate? Recommendation: no, treat it like the appointment reminder (D15), because it answers the customer's own request; business hours still apply. Built as one boolean constant `PEDIDO_VENCEU_PASSA_NO_GATE` (default per the recommendation, shown to the owner before use).
