@@ -18,7 +18,8 @@ Not allowed: applying a migration, deploying, changing n8n live (at most a file 
 - Spec v6 in `docs/`, earlier draft removed.
 - Section 20: question 1 closed (reminder of a booked appointment stays as today, D9 does not apply, also written in 12.5); the two fixed texts of 7.3 are proposed by the implementation and approved by the owner before `real`.
 - Phase 0, baseline: `docs/nucleo-linha-de-base.md`. OBS only (43 conversations, 86 turns, 2026-11-04 to 2026-12-11, owner's prospecting, small sample). Every number has its SQL or n8n read for phase 1 to re-run.
-- Phase 0, test cases: `docs/nucleo-casos-de-teste.md`, 20 cases (13 real, 7 invented), NOT approved yet. Cases C01, C04, C08, C10, C14, C15, C16, C17, C19 carry an "Open (owner)" question.
+- Phase 0, test cases: `docs/nucleo-casos-de-teste.md`, 25 cases (C01 to C20 from the first version, 13 real and 7 invented; C21 to C25 added by the review of 2026-12-11, all invented), NOT approved yet. The review added a grading rule (PASS, FAIL, INCONCLUSIVE), the ten dimensions, a run record, a coverage matrix, the list of inconsistencies with the spec and the order to run. Open decisions are numbered O1 to O14 in the document (section "Decisions waiting for the owner").
+- Owner answer Q9 (2026-12-11): no mode button; going back to the previous engine is changing `clients.nucleo_modo` in the database. Spec 18 item 4, 21 item 9 and 25 item 8 corrected; plan section G and tasks updated.
 - Phase 1 plan: `docs/nucleo-plano-fase-1.md` (code map, phase-1 scope table, tasks T0 to T15 in order, contradictions spec vs code, open values, questions Q1 to Q12). Draft, nothing decided.
 
 ## Findings of phase 0 the owner must see
@@ -29,8 +30,8 @@ Not allowed: applying a migration, deploying, changing n8n live (at most a file 
 5. Spec gaps found while mining the cases (each in the cases doc): message time not always stored (n8n writes `created_at = now` on the paused path, breaks 8.1 relative dates); 6.2 says other types are never saved, but with the AI paused there are 91 `other` rows and 479 audios without transcription; D5 return with audios never transcribed; `agenda_servicos` has no price column (10.2 "services and their prices"); D29 vs 10.2 step 3 count differs by one; no rule for a third media failure in a row, a "Silence." transcription, what the model sees of a sticker or contact, part 2 after part 1 unknown, the origin of a request under the minimum notice, D1 covering `handoffs.summary`, notices number broken, a supplier bot outside campaigns.
 
 ## Next (in order)
-1. Owner: approve the 20 cases and answer their "Open (owner)" items.
-2. Owner: answer Q1 to Q12 of `docs/nucleo-plano-fase-1.md` section G; the spec is corrected and section 25 records what changed.
+1. Owner: approve the 25 cases (or 20 plus 5) and answer O1 to O14 of the cases document.
+2. Owner: Q9 answered (no button). Q1 to Q8 and Q10 to Q12 of `docs/nucleo-plano-fase-1.md` section G: the owner said "accepted as recommended in the plan", but the plan file does not write a recommendation for each question, so they are NOT recorded yet; the recommended value of each is needed.
 3. Owner: the two checks still open in phase 0 (iPhone voice message for `getBase64FromMediaMessage`, the 300 s limit in the Vercel panel).
 4. Phase 1 in the smaller-model chat, following the plan's task order.
 
@@ -42,7 +43,7 @@ Every subagent call sets `model` explicitly, always smaller than the orchestrato
 - The phase-1 plan was checked against the code at four points (2,000-character cut at `lib/agent-turn.ts:141`, dryRun adds to the cap at :1651, `/orientar` closes the request first, only three exports in `agent-turn.ts`); all four hold.
 
 ## Waiting on the owner
-- Approve the 20 test cases (17.3).
+- Approve the 25 test cases (17.3) and answer O1 to O14.
 - Approve the two fixed texts (7.3, D36) before `real`.
-- Q1 to Q12 of the phase-1 plan.
+- Q1 to Q8 and Q10 to Q12 of the phase-1 plan (the recommended value of each).
 - Decide what to do with the lost-message bug (finding 1).
