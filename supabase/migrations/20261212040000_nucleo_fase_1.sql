@@ -232,7 +232,7 @@ begin
     update public.nucleo_eventos e set media_path = p_media_path
      where e.client_id = p_client_id and e.chave = p_chave and e.media_path is null and p_media_path is not null;
     if found and p_modo = 'real' then
-      update public.chat_messages m set media_url = p_media_path
+      update public.chat_messages m set media_url = p_media_path, media_type = m.message_type
         from public.nucleo_eventos e
        where e.client_id = p_client_id and e.chave = p_chave and m.id = e.chat_message_id and m.client_id = p_client_id;
     end if;
@@ -245,8 +245,9 @@ begin
     insert into public.dados_cliente (client_id, telefone, nomewpp)
     values (p_client_id, p_phone, p_nome)
     on conflict (client_id, telefone) do nothing;
-    insert into public.chat_messages (client_id, phone, user_message, nomewpp, message_type, whatsapp_id, media_url)
-    values (p_client_id, p_phone, p_texto, p_nome, p_tipo_da_mensagem, p_whatsapp_id, p_media_path)
+    insert into public.chat_messages (client_id, phone, user_message, nomewpp, message_type, whatsapp_id, media_url, media_type)
+    values (p_client_id, p_phone, p_texto, p_nome, p_tipo_da_mensagem, p_whatsapp_id, p_media_path,
+            case when p_media_path is not null then p_tipo_da_mensagem end)
     returning id into v_chat;
   end if;
   update public.nucleo_eventos set chat_message_id = v_chat where id = v_evento;
@@ -313,6 +314,11 @@ begin
    where h.client_id = p_client_id and h.id = p_handoff_id and h.closed_at is null and h.executando_em is null
    returning h.phone into v_phone;
   if v_phone is null then return null; end if;
+  -- Orientar religa a IA e tira o responsavel, como a rota de hoje (IA e pessoa nunca atendem juntas).
+  update public.dados_cliente set atendimento_ia = 'ativa' where client_id = p_client_id and telefone = v_phone;
+  update public.conversations set assigned_user_id = null, pending_instruction = null,
+         pending_instruction_at = null, pending_instruction_by = null
+   where client_id = p_client_id and phone = v_phone;
   insert into public.nucleo_eventos (client_id, phone, tipo, modo, chave, dados)
   values (p_client_id, v_phone, 'orientacao', 'real',
           'orientacao:' || p_handoff_id || ':' || extract(epoch from clock_timestamp())::text,
@@ -614,6 +620,151 @@ returns boolean language sql stable set search_path to '' as $$
   or exists (select 1 from public.nucleo_saida s
               where s.estado = 'enviando' and s.enviando_em < now() - interval '60 seconds')
   or exists (select 1 from public.nucleo_saida s where s.estado = 'desconhecida' and s.conferida_em is null);
+$$;
+
+-- 7. Leitura e escrita do worker: todo acesso do nucleo passa por funcoes (features/nucleo/server/dados.ts).
+
+create function public.nucleo_empresa(p_instancia text default null, p_client_id uuid default null)
+returns jsonb language sql stable set search_path to '' as $$
+  select jsonb_build_object('id', c.id, 'modo', c.nucleo_modo, 'instancia', c.evolution_instance,
+                            'avisos', c.notify_group_jid, 'nome', c.name, 'real_desde', c.nucleo_real_desde)
+    from public.clients c
+   where (p_client_id is not null and c.id = p_client_id)
+      or (p_client_id is null and c.evolution_instance = p_instancia)
+   limit 1;
+$$;
+
+create function public.nucleo_empresas_reais()
+returns table (id uuid, instancia text, avisos text, real_desde timestamptz)
+language sql stable set search_path to '' as $$
+  select c.id, c.evolution_instance, c.notify_group_jid, c.nucleo_real_desde
+    from public.clients c
+   where c.nucleo_modo = 'real' and c.evolution_instance is not null;
+$$;
+
+-- Observa: o que o time digitou so e registrado (18).
+create function public.nucleo_observado(p_client_id uuid, p_phone text, p_chave text)
+returns void language sql set search_path to '' as $$
+  insert into public.nucleo_eventos (client_id, phone, tipo, modo, chave, consumido_em)
+  values (p_client_id, p_phone, 'mensagem_do_time', 'observa', p_chave, now())
+  on conflict (client_id, chave) do nothing;
+$$;
+
+create function public.nucleo_proxima_em(p_client_id uuid, p_phone text)
+returns timestamptz language sql stable set search_path to '' as $$
+  select c.pronta_em from public.nucleo_conversas c where c.client_id = p_client_id and c.phone = p_phone;
+$$;
+
+-- Tudo que a rodada precisa saber, numa leitura.
+create function public.nucleo_ler_rodada(p_client_id uuid, p_phone text, p_rodada_id uuid)
+returns jsonb language sql stable set search_path to '' as $$
+  select jsonb_build_object(
+    'atendimento_ia', (select d.atendimento_ia from public.dados_cliente d
+                        where d.client_id = p_client_id and d.telefone = p_phone),
+    'nome', (select coalesce(d.display_name, d.nomewpp) from public.dados_cliente d
+              where d.client_id = p_client_id and d.telefone = p_phone),
+    'midia_anterior_falhou', coalesce((
+      select (e.dados->>'sem_midia')::boolean from public.nucleo_eventos e
+       where e.client_id = p_client_id and e.phone = p_phone and e.consumido_em is not null
+         and e.dados ? 'sem_midia' order by e.id desc limit 1), false),
+    'eventos', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'id', e.id, 'tipo', e.tipo, 'modo', e.modo, 'dados', e.dados, 'media_path', e.media_path,
+               'chat_message_id', e.chat_message_id, 'criado_em', e.criado_em, 'tentativas', e.tentativas,
+               'primeira_falha_em', e.primeira_falha_em, 'texto', m.user_message, 'tipo_da_mensagem', m.message_type,
+               'whatsapp_id', m.whatsapp_id) order by e.id)
+        from public.nucleo_eventos e
+        left join public.chat_messages m on m.id = e.chat_message_id and m.client_id = e.client_id
+       where e.client_id = p_client_id and e.phone = p_phone and e.consumido_em is null
+         -- Todos os pendentes, mesmo os que esperam nova tentativa: uma mensagem nova leva tudo junto.
+         and e.desistiu_em is null), '[]'::jsonb),
+    'acoes', coalesce((
+      select jsonb_agg(jsonb_build_object('tipo', a.tipo, 'resultado', a.resultado) order by a.id)
+        from public.nucleo_acoes a where a.client_id = p_client_id and a.rodada_id = p_rodada_id), '[]'::jsonb)
+  );
+$$;
+
+-- Midia lida (7.3): o texto fica na mensagem, e um reinicio nao le de novo.
+create function public.nucleo_gravar_leitura(p_client_id uuid, p_evento_id bigint, p_texto text, p_sem_midia boolean)
+returns void language plpgsql set search_path to '' as $$
+declare v_chat bigint;
+begin
+  update public.nucleo_eventos e set dados = e.dados || jsonb_build_object('lida', true, 'sem_midia', p_sem_midia)
+   where e.client_id = p_client_id and e.id = p_evento_id returning e.chat_message_id into v_chat;
+  update public.chat_messages m set user_message = p_texto
+   where m.client_id = p_client_id and m.id = v_chat;
+end $$;
+
+create function public.nucleo_iniciar_execucao(p_client_id uuid, p_phone text, p_rodada_id uuid, p_motor text, p_modo text)
+returns uuid language sql set search_path to '' as $$
+  insert into public.nucleo_execucoes (client_id, phone, rodada_id, motor_versao, modo)
+  values (p_client_id, p_phone, p_rodada_id, p_motor, p_modo) returning id;
+$$;
+
+create function public.nucleo_encerrar_execucao(
+  p_execucao_id uuid, p_resultado text, p_motivo text default null, p_tokens_entrada int default null,
+  p_tokens_saida int default null, p_tokens_cache int default null, p_custo_usd numeric default null,
+  p_agente_id uuid default null, p_copia jsonb default null)
+returns void language sql set search_path to '' as $$
+  update public.nucleo_execucoes set fim = now(), resultado = p_resultado, motivo = left(p_motivo, 300),
+         tokens_entrada = p_tokens_entrada, tokens_saida = p_tokens_saida, tokens_cache = p_tokens_cache,
+         custo_usd = p_custo_usd, agente_id = p_agente_id, copia_lida = p_copia
+   where id = p_execucao_id;
+$$;
+
+create function public.nucleo_passo(
+  p_execucao_id uuid, p_tipo text, p_resumo jsonb, p_ms int default null, p_erro text default null)
+returns void language sql set search_path to '' as $$
+  insert into public.nucleo_passos (execucao_id, client_id, ordem, tipo, resumo, ms, erro)
+  select e.id, e.client_id, (select count(*) from public.nucleo_passos p where p.execucao_id = e.id),
+         p_tipo, p_resumo, p_ms, left(p_erro, 300)
+    from public.nucleo_execucoes e where e.id = p_execucao_id;
+$$;
+
+create function public.nucleo_registrar_acao(
+  p_client_id uuid, p_phone text, p_rodada_id uuid, p_chave text, p_tipo text, p_resultado jsonb)
+returns boolean language plpgsql set search_path to '' as $$
+begin
+  insert into public.nucleo_acoes (client_id, phone, rodada_id, chave, tipo, estado, resultado)
+  values (p_client_id, p_phone, p_rodada_id, p_chave, p_tipo, 'feita', p_resultado)
+  on conflict (client_id, chave) do nothing;
+  return found;
+end $$;
+
+-- Pedido nascido de falha (F5): um aberto por conversa. null = ja havia um.
+create function public.nucleo_abrir_pedido_de_falha(p_client_id uuid, p_phone text, p_resumo text)
+returns bigint language plpgsql set search_path to '' as $$
+declare v_id bigint;
+begin
+  perform pg_advisory_xact_lock(hashtext(p_client_id::text || p_phone));
+  if exists (select 1 from public.handoffs h where h.client_id = p_client_id and h.phone = p_phone
+              and h.closed_at is null and h.origem = 'falha') then
+    return null;
+  end if;
+  insert into public.handoffs (client_id, phone, summary, origem)
+  values (p_client_id, p_phone, p_resumo, 'falha') returning id into v_id;
+  update public.conversations c set handoff_at = coalesce(c.handoff_at, now())
+   where c.client_id = p_client_id and c.phone = p_phone;
+  return v_id;
+end $$;
+
+create function public.nucleo_pedido_avisado(p_client_id uuid, p_handoff_id bigint)
+returns void language sql set search_path to '' as $$
+  update public.handoffs set avisado_em = now() where client_id = p_client_id and id = p_handoff_id;
+$$;
+
+-- O fim de uma ordem do time: com erro, o pedido fica aberto com o motivo.
+create function public.nucleo_orientacao_fim(p_client_id uuid, p_handoff_id bigint, p_erro text default null)
+returns void language sql set search_path to '' as $$
+  update public.handoffs set executando_em = null, execucao_erro = left(p_erro, 300)
+   where client_id = p_client_id and id = p_handoff_id;
+$$;
+
+create function public.nucleo_pegar_desconhecida()
+returns setof public.nucleo_saida language sql stable set search_path to '' as $$
+  select * from public.nucleo_saida
+   where estado = 'desconhecida' and conferida_em is null and falhou_em < now() - interval '5 seconds'
+   order by id limit 1;
 $$;
 
 do $$

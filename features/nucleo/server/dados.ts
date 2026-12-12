@@ -1,0 +1,235 @@
+// THE ONLY door of the core to the database (spec 14, tenant wall): every call is a SQL function with
+// the company in its arguments. Production passes the service client (deps.ts); the tests, the local
+// Postgres (testes/pg.ts).
+import type { EstadoDaParte, NucleoModo, TipoDeEvento, TipoDeMensagem } from "../regras/tipos";
+
+export type Rpc = (fn: string, args: Record<string, unknown>) => Promise<unknown>;
+
+/** A database call that failed: an outside failure (spec 6.5). */
+export class ErroDeDados extends Error {
+  constructor(fn: string, detalhe: string) {
+    super(`${fn}: ${detalhe}`);
+    this.name = "ErroDeDados";
+  }
+}
+
+export type Escopo = { clientId: string; phone: string };
+export type Empresa = {
+  id: string;
+  modo: NucleoModo;
+  instancia: string | null;
+  avisos: string | null;
+  nome: string;
+  real_desde: string | null;
+};
+export type Pega = { client_id: string; phone: string; trava_token: string; rodada_id: string; versao: number; reinicios: number };
+export type Evento = {
+  id: number;
+  tipo: TipoDeEvento;
+  modo: "observa" | "real";
+  dados: Record<string, unknown>;
+  media_path: string | null;
+  chat_message_id: number | null;
+  criado_em: string;
+  tentativas: number;
+  primeira_falha_em: string | null;
+  texto: string | null;
+  tipo_da_mensagem: TipoDeMensagem | null;
+  whatsapp_id: string | null;
+};
+export type Rodada = {
+  atendimento_ia: string | null;
+  nome: string | null;
+  midia_anterior_falhou: boolean;
+  eventos: Evento[];
+  acoes: { tipo: string; resultado: { aviso?: string } | null }[];
+};
+export type Midia = { url: string; path: string; tipo: string; mime: string; legenda: string; nomeArquivo: string };
+export type NovaParte = {
+  tipo: "texto" | "midia";
+  conteudo: string;
+  midia?: Midia;
+  destino?: "cliente" | "aviso";
+  sem_digitar?: boolean;
+};
+export type ParteDaSaida = {
+  id: number;
+  client_id: string;
+  phone: string;
+  parte: number;
+  tipo: "texto" | "midia";
+  conteudo: string;
+  midia: Midia | null;
+  destino: "cliente" | "aviso";
+  sem_digitar: boolean;
+  estado: EstadoDaParte;
+  whatsapp_id: string | null;
+  enviando_em: string | null;
+};
+
+const unico = <T>(x: unknown): T | undefined => (Array.isArray(x) ? (x[0] as T | undefined) : ((x ?? undefined) as T | undefined));
+const lista = <T>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
+
+export function criarDados(rpc: Rpc) {
+  const escopo = (e: Escopo) => ({ p_client_id: e.clientId, p_phone: e.phone });
+  return {
+    async empresa(q: { instancia?: string; clientId?: string }): Promise<Empresa | null> {
+      return ((await rpc("nucleo_empresa", { p_instancia: q.instancia ?? null, p_client_id: q.clientId ?? null })) as Empresa | null) ?? null;
+    },
+    async empresasReais() {
+      return lista<{ id: string; instancia: string; avisos: string | null; real_desde: string }>(await rpc("nucleo_empresas_reais", {}));
+    },
+    async receber(
+      e: Escopo,
+      m: {
+        modo: "observa" | "real";
+        chave: string;
+        dados: Record<string, unknown>;
+        abreTurno: boolean;
+        texto: string;
+        nome: string | null;
+        tipo: TipoDeMensagem;
+        whatsappId: string | null;
+        chatMessageId?: number | null;
+        mediaPath?: string | null;
+      },
+    ) {
+      return unico<{ novo: boolean; evento_id: number }>(
+        await rpc("nucleo_receber", {
+          ...escopo(e),
+          p_modo: m.modo,
+          p_chave: m.chave,
+          p_dados: m.dados,
+          p_abre_turno: m.abreTurno,
+          p_texto: m.texto,
+          p_nome: m.nome,
+          p_tipo_da_mensagem: m.tipo,
+          p_whatsapp_id: m.whatsappId,
+          p_chat_message_id: m.chatMessageId ?? null,
+          p_media_path: m.mediaPath ?? null,
+        }),
+      )!;
+    },
+    async mensagemDoTime(
+      e: Escopo,
+      m: { chave: string; texto: string; tipo: string; whatsappId: string | null; mediaPath?: string | null },
+    ) {
+      return (await rpc("nucleo_mensagem_do_time", {
+        ...escopo(e),
+        p_chave: m.chave,
+        p_texto: m.texto,
+        p_tipo_da_mensagem: m.tipo,
+        p_whatsapp_id: m.whatsappId,
+        p_media_path: m.mediaPath ?? null,
+      })) as "repetida" | "eco" | "reativou" | "pausou";
+    },
+    observado: (e: Escopo, chave: string) => rpc("nucleo_observado", { ...escopo(e), p_chave: chave }),
+    async orientacao(clientId: string, handoffId: number, instrucao: string, userId: string | null) {
+      return (await rpc("nucleo_orientacao", {
+        p_client_id: clientId,
+        p_handoff_id: handoffId,
+        p_instrucao: instrucao,
+        p_user_id: userId,
+      })) as string | null;
+    },
+    orientacaoFim: (e: Escopo, handoffId: number, erro: string | null) =>
+      rpc("nucleo_orientacao_fim", { p_client_id: e.clientId, p_handoff_id: handoffId, p_erro: erro }),
+    async proximaEm(e: Escopo): Promise<number | null> {
+      const v = (await rpc("nucleo_proxima_em", escopo(e))) as string | Date | null;
+      return v ? new Date(v).getTime() : null;
+    },
+    async pegarConversa(): Promise<Pega | null> {
+      return unico<Pega>(await rpc("nucleo_pegar_conversa", {})) ?? null;
+    },
+    async renovar(e: Escopo, token: string) {
+      return (await rpc("nucleo_renovar_trava", { ...escopo(e), p_token: token })) === true;
+    },
+    soltar: (e: Escopo, token: string) => rpc("nucleo_soltar", { ...escopo(e), p_token: token }),
+    async lerRodada(e: Escopo, rodadaId: string) {
+      return (await rpc("nucleo_ler_rodada", { ...escopo(e), p_rodada_id: rodadaId })) as Rodada;
+    },
+    gravarLeitura: (e: Escopo, eventoId: number, texto: string, semMidia: boolean) =>
+      rpc("nucleo_gravar_leitura", { p_client_id: e.clientId, p_evento_id: eventoId, p_texto: texto, p_sem_midia: semMidia }),
+    async iniciarExecucao(e: Escopo, rodadaId: string, motor: string, modo: "observa" | "real") {
+      return (await rpc("nucleo_iniciar_execucao", { ...escopo(e), p_rodada_id: rodadaId, p_motor: motor, p_modo: modo })) as string;
+    },
+    encerrarExecucao: (
+      id: string,
+      r: {
+        resultado: "enviou" | "quieta" | "descartada" | "pediu_pessoa" | "falhou";
+        motivo?: string | null;
+        tokens?: { entrada: number | null; saida: number | null; cache: number | null };
+        custo?: number | null;
+        agenteId?: string | null;
+        copia?: Record<string, unknown> | null;
+      },
+    ) =>
+      rpc("nucleo_encerrar_execucao", {
+        p_execucao_id: id,
+        p_resultado: r.resultado,
+        p_motivo: r.motivo ?? null,
+        p_tokens_entrada: r.tokens?.entrada ?? null,
+        p_tokens_saida: r.tokens?.saida ?? null,
+        p_tokens_cache: r.tokens?.cache ?? null,
+        p_custo_usd: r.custo ?? null,
+        p_agente_id: r.agenteId ?? null,
+        p_copia: r.copia ?? null,
+      }),
+    passo: (id: string, tipo: "contexto" | "modelo" | "ferramenta" | "conferencia" | "saida", resumo: Record<string, unknown>, ms?: number) =>
+      rpc("nucleo_passo", { p_execucao_id: id, p_tipo: tipo, p_resumo: resumo, p_ms: ms === undefined ? null : Math.round(ms) }),
+    registrarAcao: (e: Escopo, rodadaId: string, chave: string, tipo: string, resultado: Record<string, unknown>) =>
+      rpc("nucleo_registrar_acao", { ...escopo(e), p_rodada_id: rodadaId, p_chave: chave, p_tipo: tipo, p_resultado: resultado }),
+    async fecharRodada(
+      e: Escopo,
+      a: { token: string; versao: number; eventos: number[]; execucaoId: string; partes: NovaParte[]; agenteExtra: boolean },
+    ) {
+      return (await rpc("nucleo_fechar_rodada", {
+        ...escopo(e),
+        p_token: a.token,
+        p_versao_lida: a.versao,
+        p_eventos: a.eventos,
+        p_execucao_id: a.execucaoId,
+        // A JSON string: an array argument would otherwise be read as a Postgres array.
+        p_partes: a.partes,
+        p_agente_extra: a.agenteExtra,
+      })) as "perdeu_trava" | "repensar" | "pessoa" | "desligada" | "fechada";
+    },
+    registrarFalha: (e: Escopo, token: string, eventos: number[], esperaMs: number, erro: string, desistir: boolean) =>
+      rpc("nucleo_registrar_falha", {
+        ...escopo(e),
+        p_token: token,
+        p_eventos: eventos,
+        p_espera_ms: esperaMs,
+        p_erro: erro,
+        p_desistir: desistir,
+      }),
+    async abrirPedidoDeFalha(e: Escopo, resumo: string) {
+      return (await rpc("nucleo_abrir_pedido_de_falha", { ...escopo(e), p_resumo: resumo })) as number | null;
+    },
+    pedidoAvisado: (e: Escopo, handoffId: number) =>
+      rpc("nucleo_pedido_avisado", { p_client_id: e.clientId, p_handoff_id: handoffId }),
+    async pegarParte() {
+      return unico<ParteDaSaida>(await rpc("nucleo_pegar_parte", {})) ?? null;
+    },
+    async conferirParte(id: number) {
+      return (await rpc("nucleo_conferir_parte", { p_parte_id: id })) as "enviar" | "descartar" | "repensar";
+    },
+    async marcarParte(
+      id: number,
+      resultado: "aceita" | "recusada" | "desconhecida" | "nao_achada",
+      whatsappId?: string | null,
+      erro?: string | null,
+    ) {
+      return unico<{ estado: EstadoDaParte; desistiu: boolean }>(
+        await rpc("nucleo_marcar_parte", { p_parte_id: id, p_resultado: resultado, p_whatsapp_id: whatsappId ?? null, p_erro: erro ?? null }),
+      )!;
+    },
+    async pegarDesconhecida() {
+      return unico<ParteDaSaida>(await rpc("nucleo_pegar_desconhecida", {})) ?? null;
+    },
+    async respostasNaHora(e: Escopo) {
+      return (await rpc("nucleo_respostas_na_hora", escopo(e))) as number;
+    },
+  };
+}
+export type Dados = ReturnType<typeof criarDados>;

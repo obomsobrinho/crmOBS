@@ -227,6 +227,26 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // Tenant wall of the agent core (spec 14): the only door to the database is server/dados.ts (nucleo_*
+  // functions with the company in the arguments). Only the production wiring holds the service client.
+  {
+    files: ["features/nucleo/**/*.ts"],
+    ignores: ["features/nucleo/server/deps.ts", "features/nucleo/server/so-grava.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/lib/supabase/*", "**/supabase/*", "@supabase/*"],
+              message:
+                "The core reads and writes only through features/nucleo/server/dados.ts (docs/plano-core-agente-v6.md, 14).",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // The agent turn: no silent failure (regrasDoTurno). ERROR: the files are clean.
   {
     files: ARQUIVOS_DO_TURNO,
