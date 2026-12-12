@@ -656,6 +656,26 @@ returns jsonb language sql stable set search_path to '' as $$
      order by s.id desc limit 50) v;
 $$;
 
+-- T2-38: the slot a request is holding, or null.
+create function public.nucleo_horario_segurado(p_client_id uuid, p_handoff_id bigint)
+returns timestamptz language sql stable set search_path to '' as $$
+  select a.inicio from public.handoffs h
+    join public.agendamentos a on a.id = h.horario_segurado_id and a.client_id = h.client_id
+   where h.id = p_handoff_id and h.client_id = p_client_id and a.status = 'segurado';
+$$;
+
+-- D9, T2-37b: a message the AI would start outside business hours waits for the opening.
+create function public.nucleo_adiar(p_client_id uuid, p_phone text, p_token uuid, p_eventos bigint[], p_ate timestamptz)
+returns void language plpgsql set search_path to '' as $$
+begin
+  update public.nucleo_conversas c set trava_token = null, trava_ate = null, pronta_em = p_ate, primeira_em = now()
+   where c.client_id = p_client_id and c.phone = p_phone and c.trava_token = p_token;
+  if found then
+    update public.nucleo_eventos e set disponivel_em = p_ate
+     where e.client_id = p_client_id and e.phone = p_phone and e.id = any (p_eventos);
+  end if;
+end $$;
+
 do $$
 declare f regprocedure;
 begin

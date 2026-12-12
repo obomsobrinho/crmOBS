@@ -132,7 +132,7 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: ferramentas contra o banco", () => {
     expect(await agendamentos()).toMatchObject([{ status: "segurado" }]);
     const { id, origem } = await um<{ id: string; origem: string }>(pool, "select id, origem from public.handoffs where client_id = $1", [c]);
     expect(origem).toBe("ia");
-    const sim = await ambiente({ ordem: { handoffId: Number(id) }, temMensagem: false })("responder_horario_segurado", { decisao: "pode" });
+    const sim = await ambiente({ ordem: { handoffId: Number(id), segurado: inicio }, temMensagem: false })("responder_horario_segurado", { decisao: "pode" });
     expect(sim.estado).toBe("feita");
     expect(await agendamentos()).toMatchObject([{ status: "confirmado" }]);
   });

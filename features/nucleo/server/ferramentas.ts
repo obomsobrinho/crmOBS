@@ -33,7 +33,7 @@ export type AmbienteDasFerramentas = {
   /** The round carries a message of the customer (a reminder, a timer or a team order does not). */
   temMensagem: boolean;
   /** Orientation round over a request: the team already decided (lifts the minimum notice). */
-  ordem: { handoffId: number } | null;
+  ordem: { handoffId: number; segurado: number | null } | null;
   contexto: ContextoDoModelo;
   /** Notice text for a request; null = nobody to tell. `{id}` stands for the request's number. */
   aviso: (resumo: string, atualizacao: boolean) => string | null;
@@ -85,7 +85,7 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     const ocupados = await a.ocupados(diaIsoSP(inicio));
     if (!ocupados) throw new Error("horários ocupados não lidos");
     const v = validarHorario({ agora, inicio, hours: agenda!.hours, ocupados, config: agenda!.config, duracaoMin: s.duracaoMin });
-    return v === "ok" || (v === "antecedencia" && a.ordem) ? null : v;
+    return v === "ok" || (v === "antecedencia" && a.ordem && a.ordem.segurado === null) ? null : v;
   }
 
   /** The chosen option of the open offer, confirmed by a newer customer message. */

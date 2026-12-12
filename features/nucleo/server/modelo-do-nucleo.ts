@@ -52,7 +52,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
           : null,
       },
       regras: REGRAS_DO_NUCLEO,
-      nomes: nomesDoTurno(contexto, !!a.ordem),
+      nomes: nomesDoTurno(contexto, !!a.ordem?.segurado),
       executar,
       conferir,
       voltaDoTime: chamada.hours ? fraseDaVolta(chamada.hours, agora) : null,

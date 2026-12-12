@@ -16,7 +16,7 @@ export type PedidoAoCerebro = Escopo & {
   versao: number;
   /** The round carries a message of the customer. */
   temMensagem: boolean;
-  ordem: { handoffId: number } | null;
+  ordem: { handoffId: number; segurado: number | null } | null;
   nome: string | null;
   avisos: string | null;
 };

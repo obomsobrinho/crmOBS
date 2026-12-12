@@ -1,7 +1,14 @@
 // Shared names of the agent core (docs/plano-core-agente-v6.md, sections 5 and 6).
 export type NucleoModo = "desligado" | "observa" | "real";
 
-export type TipoDeEvento = "mensagem" | "orientacao" | "mensagem_do_time";
+export type TipoDeEvento =
+  | "mensagem"
+  | "orientacao"
+  | "mensagem_do_time"
+  | "lembrete"
+  | "retomada"
+  | "volta_da_ia"
+  | "pedido_venceu";
 
 export type TipoDeMensagem =
   | "text"

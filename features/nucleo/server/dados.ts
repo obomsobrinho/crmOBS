@@ -1,7 +1,9 @@
 // THE ONLY door of the core to the database (spec 14, tenant wall): every call is a SQL function with
 // the company in its arguments. Production passes the service client (deps.ts); the tests, the local
 // Postgres (testes/pg.ts).
+import type { BusinessHours } from "@/lib/agent-prompt";
 import type { ValorAceito } from "../regras/fontes";
+import type { PedidoDaLista } from "../regras/lista-do-dia";
 import type { EstadoDaParte, NucleoModo, TipoDeEvento, TipoDeMensagem } from "../regras/tipos";
 
 export type Rpc = (fn: string, args: Record<string, unknown>) => Promise<unknown>;
@@ -91,6 +93,26 @@ export function criarDados(rpc: Rpc) {
   const escopo = (e: Escopo) => ({ p_client_id: e.clientId, p_phone: e.phone });
   const na = (e: Escopo, rodadaId: string, chave: string) => ({ ...escopo(e), p_rodada_id: rodadaId, p_chave: chave });
   return {
+    async relogio() {
+      return Number(await rpc("nucleo_relogio", {}));
+    },
+    async listasDevidas() {
+      return lista<{ client_id: string }>(await rpc("nucleo_listas_devidas", {})).map((x) => x.client_id);
+    },
+    async listaDoDia(clientId: string) {
+      return (await rpc("nucleo_lista_do_dia", { p_client_id: clientId })) as {
+        hours: BusinessHours | null;
+        hoursConfirmed: boolean | null;
+        pedidos: PedidoDaLista[];
+      } | null;
+    },
+    registrarLista: (clientId: string, dia: string, texto: string, motor: string) =>
+      rpc("nucleo_lista_registrar", { p_client_id: clientId, p_dia: dia, p_texto: texto, p_motor: motor }),
+    async horarioSegurado(e: Escopo, handoffId: number) {
+      return (await rpc("nucleo_horario_segurado", { p_client_id: e.clientId, p_handoff_id: handoffId })) as string | Date | null;
+    },
+    adiar: (e: Escopo, token: string, eventos: number[], ate: number) =>
+      rpc("nucleo_adiar", { ...escopo(e), p_token: token, p_eventos: eventos, p_ate: new Date(ate).toISOString() }),
     parouDePuxar: (e: Escopo) => rpc("nucleo_parou_de_puxar", escopo(e)),
     async valoresAceitos(e: Escopo) {
       return lista<ValorAceito>(await rpc("nucleo_valores_aceitos", escopo(e)));

@@ -1,4 +1,10 @@
 // The worker (spec 4.1, 6, 10.2): claim a conversation, run one round, close it in one SQL call.
+import { quandoFalado } from "@/lib/agenda";
+import { JANELA_DA_CONVERSA_RECENTE_MS, TETO_DIARIO_DE_PUXADAS } from "../regras/constantes";
+import { listaDoDia, textoDaListaDoDia } from "../regras/lista-do-dia";
+import { efeitoDaOrdem } from "../regras/ordem-do-time";
+import { podePuxar } from "../regras/pode-puxar";
+import { abertoAgora, proximaAbertura } from "../regras/volta-do-time";
 import { telefoneImpossivel, textoDoAviso } from "@/lib/avisos";
 import { custoEstimadoUsd } from "@/lib/custo-ia";
 import { paraOModelo, textoDeMidiaNaoAberta } from "../regras/entrada";
@@ -80,6 +86,45 @@ async function umaRodada(
   // Media to text (7.3). `observa` uses the text n8n already stored (18).
   const textos: string[] = [];
   let semMidiaSemTexto = 0;
+
+  // What the clock put in the queue: the AI coming back (D5) and a held slot that expired (D11).
+  const volta = modo === "real" ? rodada.eventos.find((x) => x.tipo === "volta_da_ia") : undefined;
+  const venceu = modo === "real" ? rodada.eventos.find((x) => x.tipo === "pedido_venceu") : undefined;
+  // A message the AI starts waits for business hours (D9, 12.5; W1: the expired slot passes no other gate).
+  if ((volta || venceu) && mensagens.length === 0 && !ordem) {
+    const dados = await d.listaDoDia(e.clientId);
+    const hours = dados && dados.hoursConfirmed !== false ? dados.hours : null;
+    const agora = p.agora();
+    if (volta) {
+      const porta = podePuxar({
+        agora,
+        hours,
+        ultimaDoClienteEm: null,
+        ultimaPuxadaEm: null,
+        parouDePuxar: false,
+        canalConectado: !!empresa.instancia,
+        // A paused conversation already stopped above; the switch is checked when the round closes.
+        fala: {},
+        janelaRecenteMs: JANELA_DA_CONVERSA_RECENTE_MS,
+        tetoDiario: TETO_DIARIO_DE_PUXADAS,
+        puxadasHoje: 0,
+      });
+      if (!porta.pode && porta.motivo !== "fora_do_horario") {
+        await d.passo(exec, "conferencia", { recusada: true, motivo: porta.motivo });
+        return quieta(`não puxou: ${porta.motivo}`);
+      }
+    }
+    if (!hours) return quieta("sem horário de atendimento");
+    if (!abertoAgora(hours, agora)) {
+      const ate = proximaAbertura(hours, agora);
+      if (ate === null) return quieta("sem horário de atendimento");
+      await d.adiar(e, pega.trava_token, ids, ate);
+      return void (await d.encerrarExecucao(exec, { resultado: "descartada", motivo: "fora do horário; espera abrir" }));
+    }
+  }
+  const avisoDoVencido = venceu
+    ? `O time não respondeu a tempo e o horário reservado de ${String(venceu.dados.servico)}, ${quandoFalado(Date.parse(String(venceu.dados.inicio)), p.agora())}, foi liberado. Avise a pessoa com gentileza e ofereça outro horário.`
+    : null;
   for (const ev of mensagens) {
     const tipo = ev.tipo_da_mensagem ?? "text";
     let texto = ev.texto ?? "";
@@ -108,23 +153,27 @@ async function umaRodada(
     return void (await d.encerrarExecucao(exec, { resultado: r === "fechada" ? "enviou" : "descartada", motivo: "mídia não obtida" }));
   }
 
+  if (volta) textos.push(String(volta.dados.texto ?? ""));
+
   const lote = juntarLote(textos);
-  if (!ordem && lote === "") return quieta("nada a responder");
+  if (!ordem && !venceu && lote === "") return quieta("nada a responder");
   if (!(await comecar("cerebro"))) return;
 
   const historicoAte = modo === "observa" ? Math.max(0, ...mensagens.map((x) => x.chat_message_id ?? 0)) || null : null;
   await d.passo(exec, "contexto", { eventos: ids, mensagens: mensagens.map((x) => x.chat_message_id), historicoAte });
   const t0 = p.agora();
+  const segurado = pedido !== null ? await d.horarioSegurado(e, pedido) : null;
   const resp = await p.cerebro({
     ...e,
     modo,
-    mensagem: lote,
-    retomada: instrucao,
+    // With a new message of the customer the expired slot is a note beside it; alone, it is a team-style turn.
+    mensagem: avisoDoVencido && lote ? `${lote}\n[Aviso do sistema: ${avisoDoVencido}]` : lote,
+    retomada: instrucao ?? (lote ? null : avisoDoVencido),
     historicoAte,
     rodadaId: pega.rodada_id,
     versao: pega.versao,
-    temMensagem: mensagens.length > 0,
-    ordem: ordem ? { handoffId: Number(ordem.dados.handoff_id) } : null,
+    temMensagem: mensagens.length > 0 || !!volta,
+    ordem: pedido !== null ? { handoffId: pedido, segurado: segurado ? new Date(segurado).getTime() : null } : null,
     nome: rodada.nome,
     avisos: empresa.avisos,
   });
@@ -204,7 +253,12 @@ async function umaRodada(
 
   // The request closes only after the order was carried out (Q3).
   if (pedido === null || r === "repensar" || r === "perdeu_trava") return;
-  if (r === "fechada" && paraOCliente) {
+  // T2-38: with a held slot the request closes only when the team's decision was carried out.
+  const respondido = !!resp.ferramentas?.passos.some(
+    (x) => x.dados.nome === "responder_horario_segurado" && x.dados.estado === "feita",
+  );
+  const efeito = efeitoDaOrdem({ temHorarioSegurado: !!segurado, decisao: respondido ? "pode" : null, respondeu: paraOCliente });
+  if (r === "fechada" && efeito !== "manter_aberto") {
     await p.fecharPedido(e, pedido, instrucao ?? "", (ordem!.dados.user_id as string | null) ?? null);
     await d.orientacaoFim(e, pedido, null);
   } else {
@@ -252,6 +306,17 @@ export async function chamarPorFalha(p: Portas, d: Dados, e: Escopo, resumo: str
   if (await p.avisar(e, aviso)) await d.pedidoAvisado(e, id);
 }
 
+/** The clock (T2-34): due timers become events, and each company's daily list goes to the outbox (D3). */
+export async function relogios(p: Portas, d: Dados) {
+  await d.relogio();
+  for (const clientId of await d.listasDevidas()) {
+    const x = await d.listaDoDia(clientId);
+    const agora = p.agora();
+    const lista = x && listaDoDia({ pedidos: x.pedidos, hours: x.hoursConfirmed === false ? null : x.hours, agora, jaEnviada: false });
+    if (lista) await d.registrarLista(clientId, lista.dia, textoDaListaDoDia(lista.pedidos, agora, p.dominio), p.motor);
+  }
+}
+
 export type OpcoesDaRodada = {
   orcamentoMs?: number;
   /** Fast path: wait for this conversation's grouping time when it fits (4.1). */
@@ -265,6 +330,7 @@ export async function rodarConversas(p: Portas, o: OpcoesDaRodada = {}): Promise
   const inicio = p.agora();
   const vivas = new Set<Promise<void>>();
   let feitas = 0;
+  await relogios(p, d).catch((erro) => console.error("nucleo: relógios:", erro instanceof Error ? erro.message : erro));
   for (;;) {
     const sobra = orcamento - (p.agora() - inicio);
     const pega = sobra >= TETO_DA_ETAPA_MS.cerebro && vivas.size < VIAS ? await d.pegarConversa() : null;
