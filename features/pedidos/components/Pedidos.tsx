@@ -49,7 +49,9 @@ import { useFimDaLista } from "@/lib/use-fim-da-lista";
 import { MOTIVOS, ehMotivo, rotuloDoMotivo } from "@/lib/motivos";
 import { SOLUCAO_DA_PORTA, solucaoDoBanco, type Solucao } from "@/lib/solucoes";
 import { cn } from "@/lib/utils";
+import { Aviso } from "@/components/ui/aviso";
 import { TEXTO_ORIENTAR_NO_LIMITE } from "@/lib/custo-ia";
+import { TEXTO_ORIENTACAO_NA_FILA } from "../regras";
 
 // PEDIDOS DE AJUDA (refeita em 30/09/2026, docs/plano-fechar-p0.md, itens 1 e 2).
 //
@@ -222,7 +224,12 @@ export default function Pedidos({
       return;
     }
     // A solução que a rota GRAVOU (`fecharPedido`), não um mapa repetido aqui.
-    const data = (await res.json()) as { enviado?: boolean; solucao?: string | null };
+    const data = (await res.json()) as { enviado?: boolean; solucao?: string | null; naFila?: boolean };
+    // Núcleo (Q3): o pedido continua aberto até a IA executar; o fechamento chega pelo tempo real.
+    if (data.naFila) {
+      setResultado({ tom: "ok", texto: TEXTO_ORIENTACAO_NA_FILA });
+      return "na_fila" as const;
+    }
     concluir(
       p,
       data.enviado
@@ -557,7 +564,8 @@ function FichaPedido({
   /** Dono numa conta ativa: a orientação do pedido resolvido pode virar regra. */
   podeSalvarRegra?: boolean;
   onVoltar: () => void;
-  onOrientar?: (t: string) => Promise<void>;
+  /** "na_fila": o pedido segue aberto e a caixa esvazia. */
+  onOrientar?: (t: string) => Promise<void | "na_fila">;
   onResolvido?: () => Promise<void>;
 }) {
   const ehAberto = "posicao" in p;
@@ -568,14 +576,17 @@ function FichaPedido({
   const longa = ehAberto && agora - Date.parse(p.openedAt) >= ESPERA_AVISO_MS;
   const comAcoes = ehAberto && !readOnly;
   // Quem atendia quando o pedido abriu (D7): vem com a história, do mesmo cache das seções.
-  const agenteDoPedido = useHistoriaDoPedido(fonte, p, !ehNumeroDeAvisos(p.phone, numeroAvisos)).data?.agente ?? null;
+  const historia = useHistoriaDoPedido(fonte, p, !ehNumeroDeAvisos(p.phone, numeroAvisos)).data;
+  const agenteDoPedido = historia?.agente ?? null;
+  // Núcleo (Q3): a ordem do time não foi executada e o pedido continua aberto.
+  const erroDaExecucao = ehAberto ? (historia?.erroDaExecucao ?? null) : null;
 
   async function enviarOrientacao() {
     const t = texto.trim();
     if (!t || !onOrientar) return;
     setOrientando(true);
     try {
-      await onOrientar(t);
+      if ((await onOrientar(t)) === "na_fila") setTexto("");
     } finally {
       setOrientando(false);
     }
@@ -662,6 +673,11 @@ function FichaPedido({
           {/* UMA coluna em leitura, em qualquer tela (dono, 08/10/2026): as seções e, no aberto, a caixa de
               orientar EMBAIXO, na largura toda do detalhe (dono, 08/10/2026). */}
           <div className="flex flex-col gap-6">
+            {erroDaExecucao && (
+              <Aviso tom="warn" data-erro-da-execucao="">
+                A IA não executou a orientação: {erroDaExecucao}.
+              </Aviso>
+            )}
             <SecoesDoPedido
               p={p}
               fonte={fonte}

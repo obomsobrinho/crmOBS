@@ -17,6 +17,7 @@ import type { Json } from "@/lib/database.types";
 import type { ChatRow } from "@/lib/types";
 import type { ArquivoDoContato } from "@/lib/arquivos";
 import { TEXTO_ORIENTAR_NO_LIMITE } from "@/lib/custo-ia";
+import { TEXTO_ORIENTACAO_NA_FILA } from "@/features/pedidos/regras";
 
 // Compõe a thread + o painel de contexto. Dono do estado da IA
 // (atendimento_ia) para que header e painel fiquem sempre sincronizados —
@@ -258,9 +259,11 @@ export default function ConversationView({
         if (erro.motivo === "limite_ia") throw new Error(erro.error ?? TEXTO_ORIENTAR_NO_LIMITE);
         return;
       }
-      const data = (await res.json()) as { enviado?: boolean };
+      const data = (await res.json()) as { enviado?: boolean; naFila?: boolean };
       setIaState("ativa");
       setAssigned(null);
+      // Núcleo (Q3): o pedido continua na tela até a IA executar.
+      if (data.naFila) return TEXTO_ORIENTACAO_NA_FILA;
       if (!data.enviado) setInstruction(text);
     },
     [phone]

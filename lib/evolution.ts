@@ -1,5 +1,6 @@
 import "server-only";
 import { envDoServidor } from "@/lib/env";
+import { classificarEnvio, lerMensagens, type MensagemDaInstancia, type ResultadoDaParte } from "@/lib/evolution-respostas";
 import { descricaoDaRecusa, descricaoDoErroDeRede, type ResultadoDoEnvio } from "@/lib/aviso-tentativas";
 
 // Wrapper mínimo da Evolution API (server-only). Usa a apikey GLOBAL, que
@@ -406,4 +407,94 @@ export async function linkDaFotoDePerfil(
   } catch {
     return undefined;
   }
+}
+
+// AGENT CORE (docs/plano-core-agente-v6.md, 4.2 and 10.3). Unlike `enviarTexto`, these keep the
+// WhatsApp id and tell "refused" from "unknown". Reading the answers: lib/evolution-respostas.ts.
+
+/** Ceiling of one send, the "digitando" delay apart (F3). */
+const TETO_DO_ENVIO_MS = 25_000;
+
+export type ConteudoDaParte =
+  | { texto: string }
+  | { arquivo: { tipo: "imagem" | "video" | "documento"; url: string; mime: string; nome: string; legenda?: string } };
+
+/** One part of a reply. Never throws. */
+export async function enviarParte(
+  instanceName: string,
+  destino: string,
+  conteudo: ConteudoDaParte,
+  delayMs: number
+): Promise<ResultadoDaParte> {
+  ensureEnv();
+  const atraso = delayMs ? { delay: delayMs } : {};
+  const [rota, corpo] =
+    "texto" in conteudo
+      ? ["sendText", { number: destino, text: conteudo.texto, linkPreview: false, ...atraso }]
+      : [
+          "sendMedia",
+          {
+            number: destino,
+            mediatype: MEDIATYPE[conteudo.arquivo.tipo],
+            mimetype: conteudo.arquivo.mime,
+            caption: conteudo.arquivo.legenda ?? "",
+            media: conteudo.arquivo.url,
+            fileName: conteudo.arquivo.nome,
+            ...atraso,
+          },
+        ];
+  try {
+    const res = await fetch(`${BASE}/message/${rota}/${encodeURIComponent(instanceName)}`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify(corpo),
+      signal: AbortSignal.timeout(TETO_DO_ENVIO_MS + delayMs),
+    });
+    return classificarEnvio(res.status, await res.json().catch(() => null));
+  } catch (e) {
+    const erro = e as Error & { cause?: { code?: string } };
+    return classificarEnvio(null, null, erro.cause?.code ?? erro.name);
+  }
+}
+
+/** Messages the instance keeps, newest first (`POST /chat/findMessages/{instance}`). Throws on failure. */
+export async function buscarMensagens(
+  instanceName: string,
+  filtro: { id?: string; remoteJid?: string; fromMe?: boolean; desdeMs?: number; ateMs?: number; pagina?: number }
+): Promise<{ paginas: number; mensagens: MensagemDaInstancia[] }> {
+  ensureEnv();
+  const key = {
+    ...(filtro.id ? { id: filtro.id } : {}),
+    ...(filtro.remoteJid ? { remoteJid: filtro.remoteJid } : {}),
+    ...(filtro.fromMe === undefined ? {} : { fromMe: filtro.fromMe }),
+  };
+  const messageTimestamp =
+    filtro.desdeMs === undefined
+      ? {}
+      : { messageTimestamp: { gte: new Date(filtro.desdeMs).toISOString(), lte: new Date(filtro.ateMs ?? Date.now()).toISOString() } };
+  const res = await fetch(`${BASE}/chat/findMessages/${encodeURIComponent(instanceName)}`, {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ where: { key, ...messageTimestamp }, page: filtro.pagina ?? 1, offset: 50 }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error(`findMessages: HTTP ${res.status}`);
+  return lerMensagens(await res.json());
+}
+
+/** Fallback for a media n8n did not deliver (4.4). null = the instance has no file for it. */
+export async function baixarMidiaDaMensagem(
+  instanceName: string,
+  whatsappId: string
+): Promise<{ base64: string; mime: string } | null> {
+  ensureEnv();
+  const res = await fetch(`${BASE}/chat/getBase64FromMediaMessage/${encodeURIComponent(instanceName)}`, {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ message: { key: { id: whatsappId } } }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) return null;
+  const d = (await res.json().catch(() => null)) as { base64?: string; mimetype?: string } | null;
+  return d?.base64 ? { base64: d.base64, mime: d.mimetype ?? "application/octet-stream" } : null;
 }

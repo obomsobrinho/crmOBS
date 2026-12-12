@@ -258,7 +258,14 @@ test.describe("Central: detalhe de um cliente", () => {
     const cab = page.locator('[data-slot="central-detalhe"]');
     await expect(cab.locator('[data-slot="admin-situacao"]').first()).toHaveText("Em teste");
     await expect(cab.locator('[data-slot="admin-alerta"]').first()).toHaveText("Perto do limite de IA");
-    await expect(page.getByRole("tab")).toHaveText(["Visão geral", "Uso de IA", "Atendimento", "Financeiro", "Ações"]);
+    await expect(page.getByRole("tab")).toHaveText([
+      "Visão geral",
+      "Uso de IA",
+      "Atendimento",
+      "Execuções",
+      "Financeiro",
+      "Ações",
+    ]);
     await expect(page.getByRole("tab", { name: "Visão geral" })).toHaveAttribute("aria-selected", "true");
   });
 

@@ -14,6 +14,9 @@ import { diaIsoSP } from "@/lib/fuso";
 import { picosDeHistorico } from "@/lib/picos";
 import type { Cobranca, FinanceiroDoCliente, PedidoDeAcao } from "@/lib/admin-conta";
 import type { EmpresaItem } from "@/lib/admin-empresas";
+import { consultaDasExecucoesDaCentral, paginaDeExecucoes, type Execucao } from "@/lib/admin-execucoes";
+import { chamarApi } from "@/lib/query/api";
+import { ErroDaApi } from "@/lib/query/erro";
 import { PAGINA_PEDIDOS_DA_CENTRAL, consultaDoCursor, ordenarPedidos, type PedidoDaCentral } from "@/lib/admin-pedidos";
 
 // DE ONDE O DETALHE DE UM CLIENTE LE AS ABAS (central do dono). Dois formatos, o
@@ -49,6 +52,11 @@ export interface FonteDoCliente {
   whatsapp(): Promise<EstadoDoWhatsApp>;
   /** A página de pedidos abertos depois de `depois` (a primeira vem com o detalhe). */
   pedidos(depois: PedidoDaCentral): Promise<PedidoDaCentral[]>;
+  /**
+   * As execuções do núcleo, 10 por vez, da mais nova para a mais antiga. `conversa` = id de uma execução da
+   * conversa a filtrar. Lança `ErroDaApi` com a frase da rota.
+   */
+  execucoes(conversa: string | null, depois: Execucao | null): Promise<Execucao[]>;
   /** As cobranças da assinatura no Asaas; `null` = sem assinatura. */
   cobrancas(): Promise<Cobranca[] | null>;
   /** Uma ação do Financeiro ou das Ações (`PUT .../conta`). */
@@ -83,6 +91,9 @@ async function enviar(url: string, metodo: "PUT" | "POST", corpo: unknown): Prom
 
 const FALHA = "Não deu para concluir agora. Tente de novo.";
 
+/** O banco ainda sem a migração do núcleo: a rota e o preview dizem a mesma frase. */
+export const FRASE_SEM_EXECUCOES = "O registro das execuções ainda não está disponível neste banco.";
+
 /**
  * Navegador: as rotas do admin. A fonte só lê: quem lembra a resposta (e deixa o detalhe
  * adiantar a leitura de uma aba no gesto de intenção) é o cache de dados
@@ -105,6 +116,12 @@ export function fonteDoClienteDaApi(id: string): FonteDoCliente {
     async pedidos(depois) {
       const corpo = await lerJson<{ pedidos?: PedidoDaCentral[] }>(`${base}/pedidos?${consultaDoCursor(depois)}`, "pedidos");
       return corpo.pedidos ?? [];
+    },
+    async execucoes(conversa, depois) {
+      const corpo = await chamarApi<{ execucoes: Execucao[] }>(
+        `${base}/execucoes?${consultaDasExecucoesDaCentral(conversa, depois)}`
+      );
+      return corpo.execucoes;
     },
     async cobrancas() {
       const corpo = await lerJson<{ cobrancas?: Cobranca[] | null }>(`${base}/cobrancas`, "cobranças");
@@ -146,6 +163,8 @@ export interface PreviewDoCliente {
   cobrancas: Cobranca[] | null;
   /** TODOS os pedidos abertos falsos; o preview pagina pela mesma ordem do banco. */
   pedidos: PedidoDaCentral[];
+  /** TODAS as execuções falsas do núcleo; `null` = o banco ainda não tem o registro. */
+  execucoes: Execucao[] | null;
 }
 
 /** Preview: responde da memória; as ações validam e não gravam. */
@@ -156,6 +175,10 @@ export function fonteDoClienteDaMemoria(p: PreviewDoCliente): FonteDoCliente {
     atendimento: async () => p.atendimento,
     whatsapp: async () => p.whatsapp,
     cobrancas: async () => p.cobrancas,
+    async execucoes(conversa, depois) {
+      if (!p.execucoes) throw new ErroDaApi(503, FRASE_SEM_EXECUCOES, "nao_disponivel");
+      return paginaDeExecucoes(p.execucoes, conversa, depois);
+    },
     async pedidos(depois) {
       const todos = ordenarPedidos(p.pedidos);
       const i = todos.findIndex((x) => x.id === depois.id);

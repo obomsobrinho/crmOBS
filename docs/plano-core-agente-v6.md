@@ -115,7 +115,7 @@ Reminder, 10 min return, request expired -> job writes an event
                       after sending: one model call for summary, pending and memory
 ```
 
-Placement [PROPOSED]: new code in `features/nucleo/`, pure rules in `features/nucleo/regras/*.ts` (no I/O, unit tested), server code in `features/nucleo/server/*.ts`, SQL in `supabase/migrations/`. The current engine (`lib/agent-turn.ts`) stays untouched and on the air until the last company moves (section 18). Shared modules (`lib/agenda.ts`, `lib/guardrail.ts`, `lib/avisos.ts`, `lib/horarios.ts`, `lib/fila-de-pedidos.ts`, `lib/agent-prompt.ts`) are reused, never copied.
+Placement [PROPOSED]: new code in `features/nucleo/`, pure rules in `features/nucleo/regras/*.ts` (no I/O, unit tested), server code in `features/nucleo/server/*.ts`, SQL in `supabase/migrations/`. The current engine (`lib/agent-turn.ts`) stays on the air until the last company moves (section 18). Only the minimal refactor of the phase-1 plan is allowed in it (owner, 2026-12-11): same behavior when the new parameters are absent, and before touching it a test records today's behavior (golden trace) and proves nothing changed. Shared modules (`lib/agenda.ts`, `lib/guardrail.ts`, `lib/avisos.ts`, `lib/horarios.ts`, `lib/fila-de-pedidos.ts`, `lib/agent-prompt.ts`) are reused, never copied.
 
 ### 4.1 Who wakes the worker [PROPOSED]
 - **Fast path:** `POST /api/nucleo/entrada` writes the event, answers 200, and calls the worker in `after()` from `next/server`. The function may wait for the grouping time only when that wait plus the ceiling of a whole turn (10.1) still fit in its time budget; otherwise it ends at once and the safety net wakes the worker when `pronta_em` arrives [PROPOSED].
@@ -143,7 +143,7 @@ A free scheduled export of the database (Supabase CLI) was offered as a partial 
 
 ## 5. Data model
 
-Every table: RLS on, `client_id` not null, nothing for `anon`, writes by `service_role` only, explicit grants, migration header, types regenerated in the same delivery. Every table enters `TABELAS_DO_CLIENTE` (`lib/admin-purga.ts`). Names are [PROPOSED].
+Every table: RLS on, `client_id` not null, nothing for `anon`, writes by `service_role` only, explicit grants, migration header, types regenerated in the same delivery (owner, 2026-12-11: generated from the CI test Postgres where the migration is applied; if the tool does not accept that, it stays open). Every table enters `TABELAS_DO_CLIENTE` (`lib/admin-purga.ts`). Names are [PROPOSED].
 
 ### 5.1 `nucleo_conversas` (one row per conversation, the lock)
 `client_id`, `phone` (PK together), `versao` bigint (grows on each new customer message), `trava_token` uuid, `trava_ate` timestamptz (lease), `pronta_em` (grouping time), `rodada_id` uuid, `reinicios` int, `parou_de_puxar_em` (D10), `volta_da_ia_em` (D5 timer).
@@ -159,7 +159,7 @@ Execution: `id`, `client_id`, `phone`, `rodada_id`, `motor_versao`, `modo` (`obs
 Steps store references (ids of messages, memories and chunks) and masked short text, not the full prompt. Reason: size. D7 keeps everything while the account exists and the database is on the Free plan (size and limits in 4.3). `agent_turns` continues to be written, without content, so the central and the costs do not change.
 
 ### 5.4 `nucleo_acoes` (what was really done)
-`id`, `client_id`, `phone`, `rodada_id`, `chave` (natural key, unique per `client_id`: proposal + option for booking from an offer, customer message + service + start for the direct booking of D19, appointment + action for the others), `tipo` (`marcar`, `remarcar`, `cancelar`, `confirmar_presenca`, `abrir_pedido`), `argumentos` jsonb, `estado` (`feita`, `recusada`), `resultado` jsonb, `alvo_id`, `criado_em`.
+`id`, `client_id`, `phone`, `rodada_id`, `chave` (natural key, unique per `client_id`: proposal + option for booking from an offer, customer message + service + start for the direct booking of D19, appointment + action for the others), `tipo` (`marcar`, `remarcar`, `cancelar`, `confirmar_presenca`, `abrir_pedido`), `argumentos` jsonb, `estado` (`feita`, `recusada`), `resultado` jsonb, `alvo_id`, `criado_em`. The table is phase 1 (owner, 2026-12-11): it is what stops a double booking when the process dies in the middle.
 
 ### 5.5 `nucleo_propostas` (what the customer still has to confirm)
 `id`, `client_id`, `phone`, `tipo`, `opcoes` jsonb (exact service, start, end, target appointment and, for EACH option, the conversation version at which it was offered), `versao_da_conversa` (the version when the proposal was opened), `expira_em`, `estado` (`aberta`, `usada`, `substituida`, `vencida`).
@@ -178,7 +178,7 @@ Steps store references (ids of messages, memories and chunks) and masked short t
 - `agendamentos.status` gains `segurado`, plus `segurado_ate`. The exclusion constraint `agendamentos_sem_sobreposicao` covers `confirmado` and `segurado`. Reminder, calendar and "appointments of this person" queries must keep counting only `confirmado` (list every query that filters or fails to filter `status` before the migration). Audit of 2026-12-11: the status check accepts only `confirmado` and `cancelado`, the exclusion has `where (status = 'confirmado')` and must be recreated, and migration `20261028193508` has 3 partial indexes on `status = 'confirmado'` to review.
 - `knowledge_chunks`: `contexto` text, text-search column, index.
 - `clients`: `nucleo_modo` (`desligado`, `observa`, `real`), the moment it was turned to `real` (4.4) and `guarda_dado_de_saude` boolean default false.
-- `chat_messages`: a column for the WhatsApp message id [PROPOSED name: `whatsapp_id`], null for old rows. The table has no such column today (audit of 2026-12-11). In `real` the core fills it for what comes in and what goes out; the echo rule (10.3), the quoted message (6.2) and the reconciliation (4.4) use it. In `observa` the link is the row id n8n sends in the copy (18).
+- `chat_messages`: a column for the WhatsApp message id [PROPOSED name: `whatsapp_id`], null for old rows. The table has no such column today (audit of 2026-12-11). In `real` the core fills it for what comes in and what goes out; the echo rule (10.3), the quoted message (6.2) and the reconciliation (4.4) use it. In `observa` the link is the row id n8n sends in the copy (18). An index on the WhatsApp id, created with `concurrently` so writes are not locked (owner, 2026-12-11); whether `concurrently` runs inside the migration tool's transaction is open, and if not the index is applied apart.
 
 ## 6. Input (flowchart zone 1)
 
@@ -215,6 +215,8 @@ Two kinds of failure [PROPOSED]:
 - **Not a failure:** a stage that did not fit in the time left of the function (4.1). The conversation is released as ready and goes on from the checkpoint; no attempt is counted.
 
 Validity of an event: a customer message is always answered by the AI, however late (D21); when it is older than 30 minutes the reply may say sorry for the delay (D26). A reminder expires at the appointment time; a resumed conversation (retomada) after 30 minutes. A team order never expires. Dates written inside a late message: 8.1, item 8.
+
+In `real` the fallback reply of today's n8n ("Recebi sua mensagem, já te respondo por aqui.") is removed: by D21 the AI answers the message anyway, so an outside failure waits and the customer gets the real answer (owner, 2026-12-11).
 
 ## 7. Preparation (zone 2)
 
@@ -328,7 +330,7 @@ The model must answer everything the customer asked in the grouped messages. An 
 - `desconhecida` (timeout): the following parts wait; look for the message in WhatsApp before repeating. Checked 2026-12-11: `findMessages` with `key.id` returns the message and its delivery status (`DELIVERY_ACK` in the OBS test). A timeout may leave no id: then search by `key.remoteJid`, `key.fromMe` and the time window, and compare the text. If it cannot be known, do not repeat and show it to the team: one message missing is better than one doubled (D24). The next turn sees it as "may have arrived" (8.1, item 6), so the AI does not repeat it blindly.
 - Parts to the customer go in order; a part is only sent after the previous one is accepted.
 - Accepted but failed later (delivery status): goes back to checking.
-- `chat_messages` is written when accepted, so the history never shows what was not sent.
+- `chat_messages` is written when accepted, so the history never shows what was not sent. One row per part of the reply (owner, 2026-12-11). The ceiling of 30 per hour counts replies, not rows; how the count tells the parts of one reply apart is open.
 - A sender that dies in `enviando` leaves the part as `desconhecida`, never as `pendente`. The lease of 6.4 belongs to the conversation, not to the sender, so the part keeps the time it entered `enviando`, and after the send timeout it counts as abandoned [PROPOSED].
 
 ## 11. Actions (tab "Ações")
@@ -372,7 +374,7 @@ Opening a request changes nothing in the right of the AI to speak. The turn afte
 - Outside hours (D6): the sentence to the customer says when the team is back, from `lib/horarios.ts`. Hours are required to turn the AI on (D18), so they always exist; a company already on without hours gets the normal sentence only until the owner decides its case (H5).
 
 ### 12.3 The team answers
-- Only a login of that company, only that request. The route writes an `orientacao` event and marks the request `executando_em` in one transaction; it does not call the model itself anymore, so it can never run beside a customer turn. The worker closes the request only after doing what the team said.
+- Only a login of that company, only that request. The route writes an `orientacao` event and marks the request `executando_em` in one transaction; it does not call the model itself anymore, so it can never run beside a customer turn. The worker closes the request only after doing what the team said. This is for companies in `real` only; a company not in `real` keeps today's order, where the route answers and closes first (owner, 2026-12-11).
 - The worker runs it like any turn: if the customer wrote at the same time, the two are answered together.
 - "Pode" from the team lifts the minimum-notice rule for that slot only. Opening hours and overlap still apply. This fixes gap 3 (the "13h" case).
 - `segurado` becomes `confirmado` in place, so nobody can take it in between. Then the AI goes back to the subject and tells the customer.
@@ -393,6 +395,8 @@ Origins and effect:
 Checked 2026-12-11, every writer of `atendimento_ia`: app `/api/contacts` (ativa, on create), `/api/conversations/orientar` and `/api/conversations/resolve` (ativa), `/api/send` (pause); browser `ConversationView.tsx` (pause by the "quem atende" menu and by the switch, reativada); n8n `obs-atendimento` `Pausar IA (Franck digitou)` (pause, typing on the phone) and `Reativar IA` (reativada, the text "Atendimento finalizado"), `crm-envio-manual` `Pausar IA (CRM)` (pause). `Pausa IA (handoff)` and `Pausa IA (agendado)` exist but are disabled. Campaigns write none. Typing after clicking pause keeps `botao`.
 
 Two origins are enough (owner, 2026-12-11). Checked 2026-12-11 against the code: the panel does have a "take over" apart from the pause switch. The map of who writes a pause: the "quem atende" menu (`ConversationView.tsx`, assign) and `/api/send` write `respondeu`; the pause switch (`ConversationView.tsx`) writes `botao`; n8n `Pausar IA (Franck digitou)` and `Pausar IA (CRM)` write `respondeu` once they are changed (production n8n, owner's ok) and, until then, a null origin, which is safe (5.8). Nobody has to clear the origin: the trigger of 5.8 does it when the AI comes back, by `orientar`, `resolve`, `contacts`, the switch or `Reativar IA`.
+
+In `real` the core, not n8n, also does two things n8n does today (owner, 2026-12-11): it sends the "Conversa marcada" notice when a booking is made (through the outbox, `destino = aviso`), and it brings the AI back when the team writes "Atendimento finalizado". How the core recognizes that text in a team message, and the exact wording and destination of the notice, are open.
 
 ### 12.5 "Can it send now?" (AI starting a conversation)
 One pure function, `regras/pode-puxar.ts`, for the conversations the AI starts: the resumed conversation now, Follow-up later. The reminder of a booked appointment does not pass here and keeps the rule of today: it goes out at the time of its cron, even to someone who never wrote (an earlier decision of the owner, in `app/api/agenda/lembretes/route.ts`; D15). It is an agenda matter, not the AI starting a conversation: D9 does not apply to it (owner, 2026-12-11, section 20). The answer to a customer and the answer of the team to a request never pass here. It says yes only if: inside the company's business hours (D9; hours are required to turn the AI on, D18); the conversation is recent (product rule); the customer did not refuse and did not ignore the previous start (D10); the AI is allowed to speak (7.1); the channel is connected. No: waits for the opening or does not send.
@@ -462,7 +466,7 @@ Owner only, in the central (`/clientes/[id]`), one timeline per conversation, no
 Unit tests for every pure rule. For the SQL functions, concurrency tests against a plain Postgres, never production. They need no `pg_cron` and no `pg_net`, so they run in CI with a Postgres service, which `.github/workflows/checagens.yml` does not have yet and phase 1 adds; Docker on the machine is a convenience, not a requirement (owner, 2026-12-11). There is no Supabase test project by owner's decision.
 
 ### 17.2 Bumps ("testes de pancada")
-Ten messages at the same time in one conversation; message arriving at each step of a turn; worker killed at each step; same webhook twice; person taking over right before sending; slow or dead model; Evolution timeout; agenda refusing; a company with 200 waiting messages beside another with 1; the function ended by time at each stage (4.1); a person taking over between two parts of a reply; a notice to the company while a customer part is unknown; an option offered and booked in the same round (must be refused). Expected in all: no lost message, no double reply, no double booking, no reply over a person.
+Ten messages at the same time in one conversation; message arriving at each step of a turn; worker killed at each step; same webhook twice; person taking over right before sending; slow or dead model; Evolution timeout; agenda refusing; a company with 200 waiting messages beside another with 1; the function ended by time at each stage (4.1); a person taking over between two parts of a reply; a notice to the company while a customer part is unknown; an option offered and booked in the same round (must be refused). Expected in all: no lost message, no double reply, no double booking, no reply over a person. In phase 1 two bumps wait for phase 2, because their tables and notices are phase 2: an option offered and booked in the same round, and a notice to the company while a customer part is unknown (owner, 2026-12-11).
 
 ### 17.3 The agent (paid, only when the owner names it)
 - 20 to 50 cases taken from real mistakes (`docs/adr`, `agent_turns`, help requests). Grows with each new mistake.
@@ -490,11 +494,11 @@ Success is measured by: booked, became a customer, solved without a person (comp
 1. `clients.nucleo_modo = 'desligado'` for everyone: current engine, nothing changes.
 2. **`observa` on OBS:** n8n keeps the current path and, AFTER saving the message, also sends a copy to `/api/nucleo/entrada` with the id of the `chat_messages` row it has just saved. The copy never stops production: no retry, and the node continues on error. The core writes ONLY its own tables, marked `modo = observa`: no `chat_messages` (n8n already writes them; the event points to the row by the id sent in the copy), no outbox, no notice, no help request, no agenda, no change of `atendimento_ia` (the D5 return and a team message typed on the phone are only logged), no daily list, no reconciliation write. The core reads the history only up to that row, so it never sees the reply the current engine already gave to that same message. It does not transcribe again: it uses the text n8n already stored [PROPOSED]. Writing tools and timers simulate and log ("would book", "would come back"). Cost is paid by us and does not count in the company's cap.
 3. **`real` on OBS:** n8n writes the event and stops calling `/api/agent` for that company.
-4. One company at a time, owner's word each time. Worse: one button in the central returns to the previous engine.
+4. One company at a time, owner's word each time. Worse: the company goes back to the previous engine by changing `clients.nucleo_modo` in the database (owner, 2026-12-11: there is no button in the central).
 5. Switching never splits a round: it applies to new messages; what the core already claimed it finishes.
 6. The current engine is removed only after the last company has passed and the owner says so.
 
-Every n8n change: `validateOnly` first, explicit confirmation, re-export without secrets (skill `exportar-n8n`).
+Every n8n change: `validateOnly` first, explicit confirmation, re-export without secrets (skill `exportar-n8n`). The prepared n8n flow lives in `n8n/proposto/`, apart from the production mirror in `n8n/` (owner, 2026-12-11).
 
 The test bench (`/api/playground`, `dryRun`) keeps the current engine until the new brain exists (phase 2); from then on it can run the core in `teste` mode (5.3), where every writing tool simulates [PROPOSED].
 
@@ -510,7 +514,7 @@ Each phase ends with its tests, real proof on OBS and the owner's yes. Nothing s
 | H5 | Business hours required to turn the AI on (`publishBlockers`, `lib/onboarding.ts`, D18). Today they are a suggestion (`hoursConfirmed: false`) and do not block. Companies already on without hours: owner decides what happens to them | Nobody runs without hours |
 | H4 | Checked 2026-12-11. (a) Promise without a request: in 30 days, 14 replies of the kind "vou verificar, te retorno", all with a request already open, none without; nothing to fix. (b) What the team types on the phone pauses the AI but is saved only in n8n's own database (`n8n_chat_histories`, credential `postgresn8n`), never in `chat_messages`: the CRM conversation and the AI never see it. Fix: n8n records it in `chat_messages` as a team message (its type decided in `lib/mensagem.ts`; production n8n, owner confirms first) | The team's phone replies show in the CRM and the AI reads them |
 | 0 | Baseline numbers and the first 20 test cases. The checks of 2026-12-11 are done; the audit of 2026-12-11 closed the wait, the "digitando" delay, the "take over" of the panel and `after()` (6.3, 4.2, 12.4, 4.1). Still open: a voice message recorded on an iPhone today, to try `getBase64FromMediaMessage` on a recent media (4.4; it is only the fallback path); the 300 s limit in the Vercel panel (4.1; only needed to go above 60 s). The owner approves the first 20 test cases (17.3). None blocks the approval of this spec: each outcome already has its rule | A report |
-| 1 | Queue, lock, worker, outbox, sender, panel; brain with today's abilities, including the pause when a person types on the phone (12.4). From this phase on, every path that calls the model for a conversation enters as an event [PROPOSED]: the customer message and the team's answer to a request (the `/orientar` route only writes the `orientacao` event, 12.3, and the worker runs today's orientation logic). Otherwise a company in `real` would still have two turns side by side, which is gap 2 of section 3. A fixed text that calls no model (a reminder, a notice) may keep today's path until phase 2. Phase 2 brings the new behavior of these paths, not their entry through the queue. `observa`, then `real` on OBS | Nothing is lost or doubled |
+| 1 | Queue, lock, worker, outbox, sender, panel; brain with today's abilities, including the pause when a person types on the phone (12.4). From this phase on, every path that calls the model for a conversation enters as an event [PROPOSED]: the customer message and the team's answer to a request (the `/orientar` route only writes the `orientacao` event, 12.3, and the worker runs today's orientation logic). Otherwise a company in `real` would still have two turns side by side, which is gap 2 of section 3. A fixed text that calls no model (a reminder, a notice) may keep today's path until phase 2. Phase 2 brings the new behavior of these paths, not their entry through the queue. Phase 1 also brings the reconciliation (4.4) and D36 with the fixed replies of 7.3, both needed before `real` (owner, 2026-12-11). Each phase creates its own columns and event types; none are created ahead of time. `observa`, then `real` on OBS | Nothing is lost or doubled |
 | 2 | Tool loop, actions with proposal, calling a person (D3 to D6, D11, D14), gate 12.5. D5 needs the team's phone replies in `chat_messages` (12.4 in the core, H4 b in the current engine) | The example of the flowchart working |
 | 3 | Summary, pending, memory, old conversation search | The AI remembers |
 | 4 | New knowledge | Better answers from documents |
@@ -551,7 +555,7 @@ Asked after the audit against the code, answered by the owner on 2026-12-11:
 6. No row of another company in the isolation test.
 7. Every behavior decision of D1 to D36 has a passing test (17.4).
 8. Any reply can be explained in the panel: what it read, did and why.
-9. A company goes back to the previous engine with one button.
+9. A company goes back to the previous engine by changing `clients.nucleo_modo` in the database (no button; owner, 2026-12-11).
 10. Cost per conversation and response time measured against the baseline.
 11. Help requests per 100 conversations, split by origin (`cliente`, `falha`), no higher than the current engine in the same period, measured only on companies that use the system as intended.
 
@@ -638,3 +642,39 @@ The Code session compared v5 with the repository, the live n8n workflow and the 
 5. **Paths of today named.** What happens to `avisado_em` and to the 30-minute repetition in the core (12.2); the reminder stays out of the gate (12.5); the test bench (18).
 6. **Test cases.** Whole conversations that sound real and hunt the gaps, approved by the owner (17.3).
 7. **Two owner questions** (section 20).
+8. **Owner answers to the phase-1 plan questions Q1 to Q12 (2026-12-11), all approved.** Q1: minimal refactor of `agent-turn.ts` allowed, behind a golden trace (4). Q2: `nucleo_acoes` is phase 1 (5.4). Q3: `/orientar` closes after executing, only for `real` (12.3). Q4: one `chat_messages` row per part, the 30 per hour ceiling counts replies (10.3). Q5: types generated from the CI test Postgres, open if the tool does not accept it (5). Q6: index on the WhatsApp id with `concurrently` (5.8). Q7: in `real` the core sends "Conversa marcada" and returns the AI on "Atendimento finalizado"; the "Recebi sua mensagem" fallback is removed by D21 (6.5, 12.4). Q8: reconciliation and D36 are phase 1 (19). Q9: no button to go back; going back is changing `clients.nucleo_modo` in the database (18 item 4, 21 item 9; the panel of 15.3 has no mode control). Q10: prepared n8n flow in `n8n/proposto/` (18). Q11: the two 17.2 bumps of proposal and notice wait for phase 2 (17.2). Q12: no, each phase creates its own columns and event types (19). Left open by these answers: how the hourly ceiling tells the parts of one reply apart; whether the types tool and `concurrently` work as hoped; how the core recognizes "Atendimento finalizado" and the exact "Conversa marcada" wording. The same list is in `docs/nucleo-plano-fase-1.md` section G.
+9. **Owner decisions for the implementation of phase 1 (2026-12-11).** They close the open values of the phase-1 plan (section F) and the points left open by item 8. Where a line of this spec says [PROPOSED] and differs, this item wins.
+   - F1: lease 90 s, renewed at every stage; up to 5 conversations of the same company at once.
+   - F2: a part in `enviando` for more than 60 s becomes `desconhecida`; it is searched by the WhatsApp id and never resent.
+   - F3: the worker route has `maxDuration = 300` and stops by itself at 270 s. Ceiling per stage: media 30 s, brain 60 s (including the 25 s campaign wait), send 30 s. A stage that does not fit continues on the next call and does not count as a failure.
+   - F4: timeouts: model 25 s, search 5 s, tool 10 s.
+   - F5: an outside failure on a customer message is retried for 30 minutes. At the 3rd failure a help request is opened (origin `falha`) and the company is told. After 30 minutes it stops trying; a person answers, through the open request.
+   - F6: pg_cron every 10 s, calling only when there is work. New secret `NUCLEO_SECRET` (server only, read through `lib/env.ts`, listed in `data.md`). The value is never in chat or in a commit: the owner registers it.
+   - F7: cron history kept for 24 h.
+   - F8: reconciliation every 5 min, looking 15 min back, never before `nucleo_real_desde`.
+   - F9: names `whatsapp_id`, `mensagem_do_time`, `nucleo_real_desde`.
+   - F10: event key without a WhatsApp id: instance + number + message time + hash of the content.
+   - F11: removed from what the model reads: U+200B, U+2060, U+FEFF, U+202A to U+202E, U+2066 to U+2069 and control characters except `\n` and `\t`. U+200D stays (composed emoji). Cut at 4,000 characters for the model only; the database keeps the whole text.
+   - F12: `motor_versao` = `nucleo-1-<first 7 characters of the deploy commit>`.
+   - F13: masking before the model: a run of 13 to 19 digits that passes Luhn becomes `**** 1234`; what follows "senha", "password" or "pin" becomes `[senha]`. CPF is not masked.
+   - F14: a full copy of what the model read is kept only for an execution that failed or that the check refused, for 7 days. The others keep references only.
+   - F15: fixed replies approved by the owner for a media (audio or image) that could not be obtained (D36). 1st: "Não consegui abrir o que você mandou. Pode enviar de novo?" 2nd in a row: "Ainda não consegui abrir. Pode me escrever o que precisa?"
+   - F16: a repeated message is only one with the same WhatsApp id. The same text with another id is a new message.
+   - F17 and Q5: production runs Postgres 17.6, the local test server 17.12. TypeScript types are generated from the local test database when a tool without Docker can do it; otherwise the types of the new tables are written by hand, equal to the migration, and recorded as open ("regenerate with Supabase after applying").
+   - Images: read as today. Vision leaves n8n and becomes a worker stage (7.3). Nothing that exists today is removed. In `observa` the core uses the text n8n already saved.
+   - Q6: the index on `chat_messages.whatsapp_id` is created without `concurrently` (it cannot run inside a transaction; the table has about 2.3 thousand rows).
+   - Q4: in `real` the 30 per hour ceiling counts, per conversation, the distinct executions with an accepted part in `nucleo_saida` in the last hour. The old engine does not change.
+   - Q7: "Atendimento finalizado": exact equality, case included, coming from the company's phone, as n8n does today. "Conversa marcada": same text and same destination (`notify_group_jid`) as today's n8n node, never for a test phone (`lib/avisos.ts`).
+   - Q3: in `real` `/orientar` answers at once "recebida, na fila". The request stays open until the worker executes and closes it; the screen updates by the realtime of the request row; on failure the request stays open with the reason.
+10. **What the implementation of phase 1 decided or corrected (2026-12-12).** Technical choices, none changes D1 to D36.
+   - Every database access of the core is a `nucleo_*` SQL function behind one port (`features/nucleo/server/dados.ts`); lint forbids the service client elsewhere in the core.
+   - A round reads every pending event of the conversation, including the ones waiting for a retry: a new message carries the failed ones along, in one answer.
+   - `/api/nucleo/rodar` answers 202 and works after the response; workers (20 lanes) and senders (10 lanes) run side by side; the worker claims only while at least 60 s are left.
+   - Correction of 4.4: reconciliation recovers customer messages only. A `fromMe` found later than a recovered message saves it without opening a turn, and `fromMe` is never recorded by the reconciliation (the app also sends through the API).
+   - In `observa`, reconciliation does not run and does not log (4.4 said it would log).
+   - An OpenAI outage while reading a media is retried as an outside failure (F5); a media the service refuses is unreadable.
+   - A media that came but could not be read keeps today's behavior (the model reads the bracketed notice): the fixed "please write" reply of 7.3 for that case has no approved text.
+   - A request opened by a failure of ours (given up after the 4th attempt) is also a `falha` request.
+   - Parts after a part with unknown result are discarded once the search does not find it.
+   - "Conversa marcada" leaves the core as a part addressed to the company, kept as an action of the round.
+   - `motor_versao` outside Vercel is `nucleo-1-local`.

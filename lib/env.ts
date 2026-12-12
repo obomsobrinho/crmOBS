@@ -24,6 +24,8 @@ export type VariavelDoServidor =
   | "OPENAI_AGENT_MODEL"
   | "ADMIN_USER_IDS"
   | "CRON_SECRET"
+  | "NUCLEO_SECRET"
+  | "VERCEL_GIT_COMMIT_SHA"
   | "APIFY_TOKEN"
   | "APIFY_WEBHOOK_SECRET"
   | "ASAAS_API_KEY"

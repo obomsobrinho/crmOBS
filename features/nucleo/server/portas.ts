@@ -1,0 +1,57 @@
+// What the worker and the sender need from outside, injected so the tests use fakes.
+import type { ConteudoDaParte } from "@/lib/evolution";
+import type { MensagemDaInstancia, ResultadoDaParte } from "@/lib/evolution-respostas";
+import type { Escopo, Evento, Midia, Rpc } from "./dados";
+
+export type PedidoAoCerebro = Escopo & {
+  modo: "observa" | "real";
+  mensagem: string;
+  /** The team's order: today's orientation turn. */
+  retomada: string | null;
+  /** `observa`: read the history only up to this `chat_messages` row. */
+  historicoAte: number | null;
+};
+
+export type RespostaDoCerebro = {
+  mensagens: string[];
+  action: "none" | "pausar" | "agendar";
+  resumo: string;
+  preferenciaHorario: string;
+  midia: Midia | null;
+  /** Why the turn was silent (empty messages). */
+  motivoDoSilencio: string | null;
+  recusadaPelaChecagem: boolean;
+  agenteId: string | null;
+  modelo: string | null;
+  tokens: { entrada: number | null; saida: number | null; cache: number | null };
+  /** `observa`: what the turn would have written. */
+  faria: string[];
+};
+
+export type LeituraDaMidia = { estado: "lida"; texto: string } | { estado: "ilegivel" } | { estado: "nao_obtida" };
+
+export type FiltroDaBusca = {
+  id?: string;
+  remoteJid?: string;
+  fromMe?: boolean;
+  desdeMs?: number;
+  ateMs?: number;
+  pagina?: number;
+};
+
+export type Portas = {
+  rpc: Rpc;
+  cerebro: (p: PedidoAoCerebro) => Promise<RespostaDoCerebro>;
+  lerMidia: (e: Escopo & { instancia: string | null; evento: Evento }) => Promise<LeituraDaMidia>;
+  /** A notice by today's path. true = delivered. */
+  avisar: (e: Escopo, texto: string) => Promise<boolean>;
+  fecharPedido: (e: Escopo, handoffId: number, instrucao: string, userId: string | null) => Promise<void>;
+  enviar: (instancia: string, destino: string, conteudo: ConteudoDaParte, digitandoMs: number) => Promise<ResultadoDaParte>;
+  buscar: (instancia: string, filtro: FiltroDaBusca) => Promise<{ paginas: number; mensagens: MensagemDaInstancia[] }>;
+  agora: () => number;
+  dormir: (ms: number) => Promise<void>;
+  /** `nucleo-1-<commit>` (F12). */
+  motor: string;
+  /** Public address of the app, for the "Abrir no CRM" links; null off Vercel. */
+  dominio: string | null;
+};

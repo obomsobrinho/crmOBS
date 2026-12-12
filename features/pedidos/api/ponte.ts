@@ -45,6 +45,10 @@ export function usePonteDePedidos(sessao: SessaoDoApp): void {
       const id = Number((ev.novo ?? ev.antigo)?.id);
       if (Number.isFinite(id) && (ev.tipo === "DELETE" || ev.novo?.closed_at != null)) ids.add(id);
       pendentes.current.set(fone, ids);
+      // Núcleo: a ordem do time falhou, e o motivo mora na história do pedido.
+      if (Number.isFinite(id) && ev.novo?.execucao_erro != null) {
+        void qc.invalidateQueries({ queryKey: chavesDePedidos.historiaDe(id) });
+      }
       if (relogio.current) clearTimeout(relogio.current);
       relogio.current = setTimeout(() => {
         const todos = [...pendentes.current.entries()];

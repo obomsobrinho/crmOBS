@@ -123,7 +123,8 @@ export function chunkText(
 export async function embedTexts(
   apiKey: string,
   texts: string[],
-  model = EMBEDDING_MODEL
+  model = EMBEDDING_MODEL,
+  timeoutMs?: number
 ): Promise<number[][]> {
   const out: number[][] = [];
   const BATCH = 64;
@@ -133,6 +134,7 @@ export async function embedTexts(
     try {
       res = await fetch("https://api.openai.com/v1/embeddings", {
         method: "POST",
+        ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${apiKey}`,

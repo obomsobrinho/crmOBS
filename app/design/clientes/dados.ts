@@ -13,6 +13,7 @@ import type { Cambio } from "@/lib/cambio";
 import type { CambioDaTela } from "@/lib/use-cambio";
 import { janelaDoChip, picosDeHistorico, type DadosDePicos } from "@/lib/picos";
 import type { PreviewDoCliente } from "@/features/central/api/fonte";
+import { execucoesDasLinhas, type Execucao, type LinhaDaExecucao } from "@/lib/admin-execucoes";
 import { financeiroDe, type Cobranca } from "@/lib/admin-conta";
 import { PLAN_ORDER, PLANS } from "@/lib/billing";
 import type { EstadoDoWhatsApp, PedidosEmAberto } from "@/lib/admin-alertas";
@@ -383,6 +384,107 @@ function cobrancasFalsas(e: EmpresaItem, agora: number): Cobranca[] | null {
   ];
 }
 
+/** As execuções falsas do núcleo (aba "Execuções"): só a Barbearia do Zé as tem, em três conversas. */
+export function execucoesFalsas(e: EmpresaItem, agora: number, vazio = false): Execucao[] {
+  if (vazio || e.id !== idFalso(1)) return [];
+  return execucoesDasLinhas(Array.from({ length: 23 }, (_, i) => execucaoFalsa(i, agora)));
+}
+
+/** Telefones impossíveis (DDD 00): dado falso nunca parece o número de alguém. */
+const TELEFONES_DAS_EXECUCOES = ["5500900000001", "5500900000002", "5500900000003"];
+
+const idDaExecucaoFalsa = (i: number) => `00000000-0000-4000-9000-${String(i + 1).padStart(12, "0")}`;
+
+/** A mais nova é a de índice 0. As quatro primeiras mostram os casos: enviou, barrada, falhou e observa. */
+function execucaoFalsa(i: number, agora: number): LinhaDaExecucao {
+  const instante = agora - (i * 37 + 3) * 60_000;
+  const em = (ms: number) => new Date(instante + ms).toISOString();
+  const caso = i % 4;
+  const passo = (ordem: number, tipo: string, resumo: Record<string, string | number | boolean | string[]>, ms: number | null) => ({
+    ordem,
+    tipo,
+    resumo,
+    ms,
+    erro: null,
+  });
+  const envio = (parte: number, estado: string, conteudo: string, tentativas = 0, erro: string | null = null) => ({
+    id: i * 10 + parte + 1,
+    parte,
+    tipo: "texto",
+    destino: "cliente",
+    conteudo,
+    estado,
+    tentativas,
+    criado_em: em(2_000),
+    enviando_em: em(2_500),
+    entregue_em: estado === "aceita" ? em(3_000) : null,
+    falhou_em: estado === "aceita" ? null : em(3_000),
+    erro,
+  });
+  const base: LinhaDaExecucao = {
+    id: idDaExecucaoFalsa(i),
+    phone: TELEFONES_DAS_EXECUCOES[i % 3],
+    inicio: em(0),
+    fim: em(4_200),
+    modo: "real",
+    motor_versao: "nucleo-1-exemplo",
+    resultado: "enviou",
+    motivo: null,
+    tokens_entrada: 12_400,
+    tokens_saida: 320,
+    tokens_cache: 3_000,
+    custo_usd: 0.0089,
+    copia_lida: null,
+    passos: [
+      passo(0, "contexto", { mensagens: ["1", "2"], eventos: ["1", "2"] }, null),
+      passo(1, "modelo", { action: "none", modelo: MODELO, respostas: ["Oi! Temos horário amanhã às 14h."] }, 3_400),
+    ],
+    envios: [envio(0, "aceita", "Oi! Temos horário amanhã às 14h.")],
+  };
+  if (caso === 1) {
+    return {
+      ...base,
+      resultado: "pediu_pessoa",
+      copia_lida: { mensagem: "meu cartão é 4111 1111 1111 1111, quanto fica?" },
+      passos: [
+        passo(0, "contexto", { mensagens: ["3"] }, null),
+        passo(1, "modelo", { action: "pausar", modelo: MODELO, respostas: ["Vou chamar alguém do time."] }, 2_100),
+        passo(2, "conferencia", { recusada: true }, null),
+      ],
+      envios: [envio(0, "recusada", "Vou chamar alguém do time.", 4, "número sem WhatsApp")],
+    };
+  }
+  if (caso === 2) {
+    return {
+      ...base,
+      resultado: "falhou",
+      motivo: "transitoria: o modelo não respondeu a tempo",
+      tokens_entrada: null,
+      tokens_saida: null,
+      tokens_cache: null,
+      custo_usd: null,
+      copia_lida: { mensagem: "a senha: abc123, pode conferir?" },
+      passos: [passo(0, "contexto", { mensagens: ["4"] }, null)],
+      envios: [],
+    };
+  }
+  if (caso === 3) {
+    return {
+      ...base,
+      modo: "observa",
+      resultado: "quieta",
+      motivo: "observa",
+      passos: [
+        passo(0, "contexto", { mensagens: ["5"], historicoAte: 5 }, null),
+        passo(1, "modelo", { action: "none", modelo: MODELO, respostas: ["Claro, posso ajudar."] }, 1_800),
+        passo(2, "saida", { enviaria: 1, faria: ["agent_turns"] }, null),
+      ],
+      envios: [],
+    };
+  }
+  return base;
+}
+
 export function previewDoCliente(
   e: EmpresaItem,
   agora: number,
@@ -399,6 +501,7 @@ export function previewDoCliente(
     whatsapp,
     cobrancas: cobrancasFalsas(e, agora),
     pedidos: pedidosFalsosDe(e, agora),
+    execucoes: execucoesFalsas(e, agora, vazio),
   };
 }
 

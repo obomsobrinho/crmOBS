@@ -2,6 +2,7 @@
 
 import { createParser, parseAsStringLiteral, useQueryState, useQueryStates } from "nuqs";
 import { parametroDeBusca } from "@/lib/url";
+import { ehUuid } from "@/lib/admin-acesso";
 import { FILTROS_DE_SITUACAO } from "@/lib/admin-alertas";
 import { ABAS_DO_CLIENTE, type SelecaoDeUso } from "@/lib/admin-cliente";
 import { ORDEM_PERIODOS, PERIODO_PADRAO, type PeriodoKey } from "@/lib/periodo";
@@ -10,7 +11,7 @@ import { ORDEM_PERIODOS, PERIODO_PADRAO, type PeriodoKey } from "@/lib/periodo";
 // um link compartilhado abrem a mesma visão. Lista: `?q=` e `?situacao=` (substituem a
 // entrada do histórico). Detalhe: `?aba=` (substitui também: com "empilhar", voltar depois de um
 // recarregar mostrava a aba errada, o nuqs não relia a URL restaurada; testado em 16/11/2026),
-// `?uso=` (o filtro da aba Uso de IA) e `?atendimento=` (o período da aba Atendimento), que
+// `?conversa=` (a aba Execuções), `?uso=` (o filtro da aba Uso de IA) e `?atendimento=` (o período da aba Atendimento), que
 // substituem. Voltar sai do cliente para a lista, como antes. Valor torto na URL cai no padrão (o nuqs faz isso; sem Zod aqui).
 
 const SITUACOES = FILTROS_DE_SITUACAO.map((f) => f.chave);
@@ -18,6 +19,13 @@ const SITUACOES = FILTROS_DE_SITUACAO.map((f) => f.chave);
 export function useListaNaUrl() {
   const [u, setU] = useQueryStates({ q: parametroDeBusca, situacao: parseAsStringLiteral(SITUACOES) });
   return { q: u.q, situacao: u.situacao, setU };
+}
+
+/** `?conversa=`: o filtro da aba Execuções, o id de uma execução da conversa (nunca o telefone). */
+const parametroDaConversa = createParser<string>({ parse: (v) => (ehUuid(v) ? v : null), serialize: (v) => v });
+
+export function useConversaNaUrl() {
+  return useQueryState("conversa", parametroDaConversa);
 }
 
 export function useAbaNaUrl() {

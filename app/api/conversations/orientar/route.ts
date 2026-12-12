@@ -10,6 +10,10 @@ import { SOLUCAO_DA_PORTA } from "@/lib/solucoes";
 import { estadoDaEmpresaNoMes } from "@/lib/consumo-ia";
 import { TEXTO_ORIENTAR_NO_LIMITE } from "@/lib/custo-ia";
 import { envDoServidor } from "@/lib/env";
+import { after } from "next/server";
+import { criarDados } from "@/features/nucleo/server/dados";
+import { portasDeProducao, rpcDoSupabase } from "@/features/nucleo/server/deps";
+import { rodarNucleo } from "@/features/nucleo/server/rodar";
 
 // ORIENTAR UM PEDIDO DE AJUDA É RESOLVÊ-LO, E A IA RESPONDE NA HORA
 // (27/09/2026, pedido do dono testando com o chip: "se eu já orientei, esse
@@ -33,6 +37,8 @@ import { envDoServidor } from "@/lib/env";
 // orientou fez a parte do time. `enviado` diz à tela qual dos dois aconteceu.
 //
 // Qualquer MEMBRO do tenant orienta, como no Resolvido.
+export const maxDuration = 300;
+
 export async function POST(req: Request) {
   const r = await sessaoDaRota({ ativa: true });
   if ("erro" in r) return r.erro;
@@ -51,6 +57,36 @@ export async function POST(req: Request) {
   // fechar: o pedido continua aberto e a tela diz o que fazer.
   if ((await estadoDaEmpresaNoMes(svc, client.id, Date.now())) === "parado") {
     return NextResponse.json({ error: TEXTO_ORIENTAR_NO_LIMITE, motivo: "limite_ia" }, { status: 409 });
+  }
+
+  // EMPRESA EM `real` NO NÚCLEO (docs/plano-core-agente-v6.md, 12.3): a orientação vira um evento na
+  // fila e o pedido só fecha depois que o worker a executar. Antes da migration, ou fora de `real`,
+  // vale o caminho abaixo.
+  const nucleo = criarDados(rpcDoSupabase(svc));
+  const empresa = await nucleo.empresa({ clientId: client.id }).catch(() => null);
+  if (empresa?.modo === "real") {
+    let alvo = pedidoId ?? null;
+    if (alvo == null) {
+      const { data } = await svc
+        .from("handoffs")
+        .select("id")
+        .eq("client_id", client.id)
+        .eq("phone", phone)
+        .is("closed_at", null)
+        .order("opened_at", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      alvo = data?.id ?? null;
+    }
+    const fone = alvo == null ? null : await nucleo.orientacao(client.id, alvo, instruction, client.userId);
+    if (fone == null) return NextResponse.json({ error: "nenhum pedido de ajuda aberto" }, { status: 409 });
+    const portas = portasDeProducao();
+    after(async () => {
+      await rodarNucleo(portas, { esperar: { clientId: client.id, phone: fone } }).catch((e) =>
+        console.error("nucleo: orientação:", e),
+      );
+    });
+    return NextResponse.json({ ok: true, enviado: false, naFila: true });
   }
 
   // 1. Fecha O pedido que a caixa mostrava (o mais antigo da fila, ou o

@@ -103,6 +103,8 @@ export type HistoriaComRegra = HistoriaDoPedido & {
    * extra (`agenteNoAviso`, a mesma regra dos avisos); null nas outras. Ausente no preview antigo.
    */
   agente?: string | null;
+  /** Núcleo (Q3): por que a ordem do time não foi executada; o pedido continua aberto. */
+  erroDaExecucao?: string | null;
 };
 
 export function fonteDoBanco(supabase: Supa, clientId: string): FontePedidos {
@@ -183,6 +185,8 @@ export function fonteDoBanco(supabase: Supa, clientId: string): FontePedidos {
         // `agente_id` vem na mesma leitura do pedido (e `regra_salva_em` quando pode virar regra).
         supabase.from("handoffs").select("regra_salva_em, agente_id").eq("client_id", clientId).eq("id", p.id).maybeSingle(),
       ]);
+      // Leitura à parte e tolerante: sem ela a história aparece do mesmo jeito.
+      const execucao = await supabase.from("handoffs").select("execucao_erro").eq("client_id", clientId).eq("id", p.id).maybeSingle();
       // Os agentes da empresa (poucos): só para dizer o nome, e só se existir agente extra.
       const agentes = await supabase.from("agentes").select("id, nome, padrao, arquivado_em").eq("client_id", clientId).limit(50);
       if (agentes.error) throw agentes.error;
@@ -198,6 +202,7 @@ export function fonteDoBanco(supabase: Supa, clientId: string): FontePedidos {
         depois: depois.data ?? [],
         regraSalvaEm: podeVirarRegra(p) ? (regra.data?.regra_salva_em ?? null) : null,
         agente: agenteNoAviso(agentes.data ?? [], regra.data?.agente_id ?? null),
+        erroDaExecucao: execucao.data?.execucao_erro ?? null,
       };
     },
   };

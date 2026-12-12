@@ -1,0 +1,157 @@
+// The production ports: service client, today's brain (`processTurn`), Evolution and OpenAI.
+import { processTurn } from "@/lib/agent-turn";
+import { enviarAvisoAoTime } from "@/lib/aviso-envio";
+import { envDoServidor } from "@/lib/env";
+import { baixarMidiaDaMensagem, buscarMensagens, enviarParte } from "@/lib/evolution";
+import { fecharPedido } from "@/lib/handoffs";
+import { descreverImagem, transcreverAudio } from "@/lib/openai-midia";
+import { SOLUCAO_DA_PORTA } from "@/lib/solucoes";
+import { createServiceClient } from "@/lib/supabase/service";
+import { paraOModelo } from "../regras/entrada";
+import { criarDados, ErroDeDados, type Rpc } from "./dados";
+import type { LeituraDaMidia, Portas } from "./portas";
+import { soGrava } from "./so-grava";
+
+const MODELO_TIMEOUT_MS = 25_000;
+const BUSCA_TIMEOUT_MS = 5_000;
+const MIDIA_TIMEOUT_MS = 25_000;
+const EXTENSAO: Record<string, string> = { "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/wav": "wav", "audio/webm": "webm" };
+
+type Svc = ReturnType<typeof createServiceClient>;
+
+export function rpcDoSupabase(svc: Svc): Rpc {
+  // The nucleo_* functions enter the generated types when the migration is applied.
+  // eslint-disable-next-line no-restricted-syntax -- the nucleo_* functions are typed only after the migration is applied
+  const chamar = svc.rpc.bind(svc) as unknown as (
+    f: string,
+    a: Record<string, unknown>,
+  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+  return async (fn, args) => {
+    const { data, error } = await chamar(fn, args);
+    if (error) throw new ErroDeDados(fn, error.message);
+    return data;
+  };
+}
+
+/** An OpenAI outage is retried (F5); a media it refuses is unreadable. */
+function lido(r: { ok: true; texto: string } | { ok: false; status?: number | null }): LeituraDaMidia {
+  if (r.ok) return r.texto.trim() ? { estado: "lida", texto: r.texto.trim() } : { estado: "ilegivel" };
+  const status = r.status ?? 0;
+  if (status === 0 || status === 429 || status >= 500) {
+    throw Object.assign(new Error(`leitura de mídia indisponível (${status})`), { status: 503 });
+  }
+  return { estado: "ilegivel" };
+}
+
+export function portasDeProducao(): Portas {
+  const svc = createServiceClient();
+  const rpc = rpcDoSupabase(svc);
+  const d = criarDados(rpc);
+  const chaveDaOpenAI = () => {
+    const chave = envDoServidor("OPENAI_API_KEY");
+    if (!chave) throw new Error("sem OPENAI_API_KEY no servidor");
+    return chave;
+  };
+
+  return {
+    rpc,
+
+    async cerebro(p) {
+      const gravador = p.modo === "observa" ? soGrava(svc, p.historicoAte) : null;
+      const r = await processTurn({
+        clientId: p.clientId,
+        phone: p.phone,
+        message: p.mensagem,
+        apiKey: chaveDaOpenAI(),
+        retomada: p.retomada ? { instruction: p.retomada } : null,
+        nucleo: {
+          modeloTimeoutMs: MODELO_TIMEOUT_MS,
+          buscaTimeoutMs: BUSCA_TIMEOUT_MS,
+          prepararTexto: paraOModelo,
+          ...(gravador ? { svc: gravador.svc, semAvisos: true } : { respostasNaHora: () => d.respostasNaHora(p) }),
+        },
+      });
+      const dg = r.diagnostics;
+      const silencio = r.output.messages.length
+        ? null
+        : dg.notPublished
+          ? "agente não publicado"
+          : dg.subscriptionBlocked
+            ? "assinatura"
+            : dg.contaDesativada
+              ? "conta desativada"
+              : dg.numeroDeAvisos
+                ? "número de avisos"
+                : dg.limiteIa
+                  ? "limite de IA do mês"
+                  : dg.tetoDeRespostas !== undefined
+                    ? "teto de respostas por hora"
+                    : dg.respostaAutomatica || dg.robo === "silencio" || dg.fraseFixaEmCampanha
+                      ? "resposta automática do outro lado"
+                      : "a IA não respondeu";
+      return {
+        mensagens: r.output.messages,
+        action: r.output.action,
+        resumo: r.output.summary,
+        preferenciaHorario: r.output.preferencia_horario,
+        midia: r.midia ?? null,
+        motivoDoSilencio: silencio,
+        recusadaPelaChecagem: dg.guardrail.blocked,
+        agenteId: dg.agente?.id ?? null,
+        modelo: r.uso?.model ?? null,
+        tokens: {
+          entrada: r.uso?.usage?.inputTokens ?? null,
+          saida: r.uso?.usage?.outputTokens ?? null,
+          cache: r.uso?.usage?.cachedInputTokens ?? null,
+        },
+        faria: gravador?.escritas ?? [],
+      };
+    },
+
+    async lerMidia({ instancia, evento }) {
+      let arquivo: { bytes: Buffer; mime: string } | null = null;
+      if (evento.media_path) {
+        const { data } = await svc.storage.from("whatsapp-media").download(evento.media_path);
+        if (data) {
+          arquivo = { bytes: Buffer.from(await data.arrayBuffer()), mime: data.type || String(evento.dados.mime ?? "") };
+        }
+      }
+      if (!arquivo && instancia && evento.whatsapp_id) {
+        const m = await baixarMidiaDaMensagem(instancia, evento.whatsapp_id);
+        if (m) arquivo = { bytes: Buffer.from(m.base64, "base64"), mime: m.mime };
+      }
+      if (!arquivo) return { estado: "nao_obtida" };
+      const mime = arquivo.mime.split(";")[0].trim();
+      const sinal = AbortSignal.timeout(MIDIA_TIMEOUT_MS);
+      if (evento.tipo_da_mensagem === "image") {
+        return lido(await descreverImagem(arquivo.bytes.toString("base64"), mime || "image/jpeg", chaveDaOpenAI(), sinal));
+      }
+      const audio = new Blob([new Uint8Array(arquivo.bytes)], { type: mime || "audio/ogg" });
+      return lido(await transcreverAudio(audio, `audio.${EXTENSAO[mime] ?? "ogg"}`, chaveDaOpenAI(), sinal));
+    },
+
+    async avisar(e, texto) {
+      const empresa = await d.empresa({ clientId: e.clientId });
+      if (!empresa?.instancia || !empresa.avisos) return false;
+      return (await enviarAvisoAoTime(empresa.instancia, empresa.avisos, texto)).ok;
+    },
+
+    async fecharPedido(e, handoffId, instrucao, userId) {
+      await fecharPedido(svc, {
+        clientId: e.clientId,
+        phone: e.phone,
+        id: handoffId,
+        solucao: SOLUCAO_DA_PORTA.orientar,
+        por: userId,
+        instrucao,
+      });
+    },
+
+    enviar: enviarParte,
+    buscar: buscarMensagens,
+    agora: () => Date.now(),
+    dormir: (ms) => new Promise((ok) => setTimeout(ok, ms)),
+    motor: `nucleo-1-${(envDoServidor("VERCEL_GIT_COMMIT_SHA") ?? "local").slice(0, 7)}`,
+    dominio: envDoServidor("VERCEL_PROJECT_PRODUCTION_URL") ?? null,
+  };
+}

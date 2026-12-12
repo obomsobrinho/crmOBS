@@ -66,7 +66,7 @@ export default function Thread({
   onAddNote?: (body: string) => void | Promise<void>;
   onInstruct?: (text: string) => void | Promise<void>;
   /** Orientar o pedido de ajuda aberto (a caixa em modo pedido): resolve e a IA responde na hora. */
-  onOrientarPedido?: (text: string, pedidoId: number) => void | Promise<void>;
+  onOrientarPedido?: (text: string, pedidoId: number) => void | string | Promise<void | string>;
   /* A segunda linha do cabeçalho carrega quem é o dono da conversa e como ela
      está classificada. São decisões sobre a conversa, então moram junto dela e
      não a duas colunas de distância, no painel. */
@@ -300,8 +300,9 @@ export default function Thread({
                   total: fila.length,
                   onOrientar: async (t: string) => {
                     if (handoffsPreview || !onOrientarPedido) return;
-                    await onOrientarPedido(t, pedidoAtual.id);
+                    const aviso = await onOrientarPedido(t, pedidoAtual.id);
                     await carregarHandoffs();
+                    return aviso;
                   },
                   onResolvido: async () => {
                     if (handoffsPreview) return;
