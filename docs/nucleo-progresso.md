@@ -34,8 +34,9 @@ Owner decisions of 2026-12-11 recorded (spec 25 item 9, plan section F). Tasks i
 
 | Task | State |
 |---|---|
-| T1 SQL harness + CI Postgres | next |
-| T2 to T15, peak bump | pending |
+| T1 SQL harness + CI Postgres | done |
+| T2 pure rules | next |
+| T3 to T15, peak bump | pending |
 
 ## Still with the owner (does not block phase 1)
 1. Approve the 25 cases (or 20 plus 5) and answer O1 to O14 of the cases document.
