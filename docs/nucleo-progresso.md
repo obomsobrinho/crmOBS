@@ -29,25 +29,40 @@ Not allowed: applying a migration, deploying, changing n8n live (at most a file 
 4. Not measurable today: first part accepted by WhatsApp (only in n8n, about 14 days kept), transcription time, "became a customer", "solved", the three buttons, request origin (`cliente`/`falha` has no column).
 5. Spec gaps found while mining the cases (each in the cases doc): message time not always stored (n8n writes `created_at = now` on the paused path, breaks 8.1 relative dates); 6.2 says other types are never saved, but with the AI paused there are 91 `other` rows and 479 audios without transcription; D5 return with audios never transcribed; `agenda_servicos` has no price column (10.2 "services and their prices"); D29 vs 10.2 step 3 count differs by one; no rule for a third media failure in a row, a "Silence." transcription, what the model sees of a sticker or contact, part 2 after part 1 unknown, the origin of a request under the minimum notice, D1 covering `handoffs.summary`, notices number broken, a supplier bot outside campaigns.
 
-## Phase 1 (in progress, branch `nucleo/fase-1`)
-Owner decisions of 2026-12-11 recorded (spec 25 item 9, plan section F). Tasks in the order of plan section D.
+## Phase 1 (branch `nucleo/fase-1`, built and tested locally; nothing applied, deployed or pushed)
 
 | Task | State |
 |---|---|
-| T1 SQL harness + CI Postgres | done |
+| T1 SQL harness + CI Postgres | done (CI runs on push) |
 | T2 pure rules | done |
-| T3 migration and SQL tests | done |
-| T5 Evolution send/search (lib/evolution-respostas.ts) | done |
-| T7b part 1: processTurn injection (lib/turno-do-nucleo.ts), golden trace equal | done |
-| T4, T6, T7a, T7c, T8, T9 server (features/nucleo/server, /api/nucleo) | in progress |
-| T10 to T15, peak bump | pending |
+| T3 migration and SQL tests | done, not applied |
+| T4 entry, T6 worker, T7 brain and sender, T8 reconciliation | done |
+| T5 Evolution send and search | done |
+| T9 orientation through the queue | done |
+| T10 owner panel | pending |
+| T11 cron migration (`20261212050000_nucleo_rede.sql`) | done, not applied |
+| T12 export and purge lists, types (hand generated from the test database) | done |
+| T13 n8n proposed flow (`n8n/proposto/`) | done, not validated inside n8n |
+| T14 bumps and the peak bump | done (`features/nucleo/testes/`) |
+| T15 ADRs and rules | pending |
 
-### Design of the server part (so another chat can continue)
-- All core DB access is SQL functions (`nucleo_*`) through one port `rpc(name, args)`, in `features/nucleo/server/dados.ts`: production = service client, tests = the local Postgres. So the worker is tested against the real SQL with a fake brain and a fake Evolution.
-- `/api/nucleo/rodar` (bearer `NUCLEO_SECRET`) runs worker lanes and sender lanes together; `/api/nucleo/entrada` wakes it in `after()` and waits for the grouping time.
-- `observa`: `processTurn` with a recording client (`nucleo.svc`) and `semAvisos`.
-- Sender skips Evolution for test phones (DDD 00), like n8n "Telefone real?".
-- Reconciliation recovers customer messages only; a `fromMe` found later than a recovered message means it is saved without opening a turn (spec correction pending, see Waiting on owner).
+Peak bump, measured: first answer of company A 18.2 s alone and 18.2 s at the peak, C 18.1 s and 18.2 s; the last answer of B at 24.2 s. With 5 conversations per company (F1), 12 contacts take three waves of the 3 s brain, so the 7 beyond the limit are answered in the same worker call, up to two waves later.
+
+Not covered by a bump test: agenda refusing (it lives inside today's `processTurn`, unchanged).
+
+### How it works (so another chat can continue)
+- All core database access is `nucleo_*` SQL functions through `rpc(name, args)` (`features/nucleo/server/dados.ts`): production = service client (`deps.ts`), tests = local Postgres (`testes/falsos.ts`, with fake brain and fake Evolution).
+- `/api/nucleo/entrada` (`x-lookup-secret`) saves the message and wakes a run in `after()`; `/api/nucleo/rodar` (bearer `NUCLEO_SECRET`) is the cron net.
+- `observa`: `processTurn` with a client that only notes writes (`so-grava.ts`), nothing sent.
+- Run the tests: `npx vitest run features/nucleo` (reads `PGTESTE_URL` of `.env.pgteste.local`).
+
+### What only the owner can do, in this order
+1. `git push` of the branch, so CI runs.
+2. Apply `20261212040000_nucleo_fase_1.sql`, BEFORE the app of this branch is deployed (the account export and the request screen read the new columns).
+3. Create `NUCLEO_SECRET` in Vercel and the two Vault secrets named at the top of `20261212050000_nucleo_rede.sql`; deploy the app; apply that second migration.
+4. Regenerate `lib/database.types.ts` with Supabase and compare.
+5. Import `n8n/proposto/obs-atendimento.json` as a new inactive workflow, check it, then replace the live one.
+6. Turn `observa` on for OBS (`clients.nucleo_modo`).
 
 ## Still with the owner (does not block phase 1)
 1. Approve the 25 cases (or 20 plus 5) and answer O1 to O14 of the cases document.
@@ -63,3 +78,13 @@ Every subagent call sets `model` explicitly, always smaller than the orchestrato
 ## Waiting on the owner
 - Approve the 25 test cases (17.3) and answer O1 to O14.
 - Two fixed texts (7.3, D36): approved on 2026-12-11 (spec 25 item 9, F15).
+
+### From the implementation of phase 1 (not built, or built with a stand-in)
+- **Text of the group notice when n8n cannot reach the core (`real`)**: today's text says the customer got the waiting notice, which is no longer true. The proposed flow says "A IA não respondeu esta mensagem." plus contact, message and "Assuma a conversa pelo CRM.". Approve or change.
+- **Summaries of the failure requests** (the team reads them): "A IA não conseguiu responder esta conversa." and "Não foi possível enviar a resposta pelo WhatsApp.", followed by the last customer message.
+- **Messages that open no turn** appear to the team as [Figurinha], [Localização], [Contato], [Reação], [Mensagem não suportada].
+- **Orientation in `real`**: the screen says "Orientação recebida, na fila."; a failure shows "A IA não executou a orientação: <motivo>." on the request sheet (`/pedidos`), not on the card inside the conversation.
+- **Media that came but could not be read**: the fixed "please write" reply of 7.3 has no approved text, so it stays as today.
+- **Plan block WhatsApp notice (D2)**: no text, not built.
+- **`ia_pausa_origem` written by the app screens** (`respondeu` or `botao`): not changed; a null origin counts as `botao`, which is safe.
+- **Peak criterion "7 excess in at most one more round"**: with the limit of 5 (F1) it takes two more waves. Keep 5 or raise it?

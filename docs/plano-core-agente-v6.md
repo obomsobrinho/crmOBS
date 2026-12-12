@@ -666,3 +666,15 @@ The Code session compared v5 with the repository, the live n8n workflow and the 
    - Q4: in `real` the 30 per hour ceiling counts, per conversation, the distinct executions with an accepted part in `nucleo_saida` in the last hour. The old engine does not change.
    - Q7: "Atendimento finalizado": exact equality, case included, coming from the company's phone, as n8n does today. "Conversa marcada": same text and same destination (`notify_group_jid`) as today's n8n node, never for a test phone (`lib/avisos.ts`).
    - Q3: in `real` `/orientar` answers at once "recebida, na fila". The request stays open until the worker executes and closes it; the screen updates by the realtime of the request row; on failure the request stays open with the reason.
+10. **What the implementation of phase 1 decided or corrected (2026-12-12).** Technical choices, none changes D1 to D36.
+   - Every database access of the core is a `nucleo_*` SQL function behind one port (`features/nucleo/server/dados.ts`); lint forbids the service client elsewhere in the core.
+   - A round reads every pending event of the conversation, including the ones waiting for a retry: a new message carries the failed ones along, in one answer.
+   - `/api/nucleo/rodar` answers 202 and works after the response; workers (20 lanes) and senders (10 lanes) run side by side; the worker claims only while at least 60 s are left.
+   - Correction of 4.4: reconciliation recovers customer messages only. A `fromMe` found later than a recovered message saves it without opening a turn, and `fromMe` is never recorded by the reconciliation (the app also sends through the API).
+   - In `observa`, reconciliation does not run and does not log (4.4 said it would log).
+   - An OpenAI outage while reading a media is retried as an outside failure (F5); a media the service refuses is unreadable.
+   - A media that came but could not be read keeps today's behavior (the model reads the bracketed notice): the fixed "please write" reply of 7.3 for that case has no approved text.
+   - A request opened by a failure of ours (given up after the 4th attempt) is also a `falha` request.
+   - Parts after a part with unknown result are discarded once the search does not find it.
+   - "Conversa marcada" leaves the core as a part addressed to the company, kept as an action of the round.
+   - `motor_versao` outside Vercel is `nucleo-1-local`.
