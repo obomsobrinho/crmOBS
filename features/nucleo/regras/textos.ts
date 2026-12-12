@@ -6,7 +6,6 @@ import type { TipoDeMensagem } from "./tipos";
 
 /** D36, media that could not be obtained: the first time and the second in a row. */
 export const PEDE_DE_NOVO = "Não consegui abrir o que você mandou. Pode enviar de novo?";
-export const PEDE_PARA_ESCREVER = "Ainda não consegui abrir. Pode me escrever o que precisa?";
 
 export function textoDaConversaMarcada(a: {
   nome: string | null;

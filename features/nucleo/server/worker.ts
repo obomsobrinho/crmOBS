@@ -11,7 +11,13 @@ import { paraOModelo, textoDeMidiaNaoAberta } from "../regras/entrada";
 import { aposFalha, cabeNaChamada, ORCAMENTO_DA_CHAMADA_MS, TETO_DA_ETAPA_MS, type ClasseDeFalha } from "../regras/falhas";
 import { juntarLote } from "../regras/lote";
 import { pessoaAtende } from "../regras/pode-falar";
-import { PEDE_DE_NOVO, PEDE_PARA_ESCREVER, textoDaConversaMarcada, textoDaMidiaLida, textoDaMidiaSemLeitura } from "../regras/textos";
+import {
+  NAO_ENTENDI_O_AUDIO,
+  textoDaConversaMarcada,
+  textoDaMidiaLida,
+  textoDaMidiaQueFalhou,
+  textoDaMidiaSemLeitura,
+} from "../regras/textos";
 import { criarDados, type Dados, type Escopo, type NovaParte, type Pega, type Rodada } from "./dados";
 import type { Portas } from "./portas";
 
@@ -26,6 +32,8 @@ export function classeDaFalha(e: unknown): ClasseDeFalha {
   if (e instanceof TypeError && /fetch|network|socket/i.test(e.message)) return "fora";
   return "nossa";
 }
+
+const SEM_FALA = /^\s*\[?\(?(silence|silêncio|silencio)\)?\]?[\s.]*$/i;
 
 export async function processarConversa(p: Portas, pega: Pega, inicioMs: number, orcamentoMs: number): Promise<void> {
   const d = criarDados(p.rpc);
@@ -86,6 +94,7 @@ async function umaRodada(
   // Media to text (7.3). `observa` uses the text n8n already stored (18).
   const textos: string[] = [];
   let semMidiaSemTexto = 0;
+  let audioSemFala = 0;
 
   // What the clock put in the queue: the AI coming back (D5) and a held slot that expired (D11).
   const volta = modo === "real" ? rodada.eventos.find((x) => x.tipo === "volta_da_ia") : undefined;
@@ -136,6 +145,10 @@ async function umaRodada(
       naoObtida = lida.estado === "nao_obtida";
       texto = lida.estado === "lida" ? textoDaMidiaLida(tipo, legenda, lida.texto) : textoDaMidiaSemLeitura(tipo, legenda, lida.estado);
       await d.gravarLeitura(e, ev.id, texto, naoObtida);
+      // O5: nothing heard (empty transcription, or the model's marker for silence).
+      if (tipo === "audio" && !legenda.trim() && (lida.estado === "ilegivel" || (lida.estado === "lida" && SEM_FALA.test(lida.texto)))) {
+        audioSemFala++;
+      }
     } else if (modo === "real" && ev.dados.lida !== true && (tipo === "video" || tipo === "document")) {
       texto = textoDeMidiaNaoAberta(tipo, String(ev.dados.legenda ?? ""), ev.dados.arquivo as string | undefined);
       await d.gravarLeitura(e, ev.id, texto, false);
@@ -145,12 +158,21 @@ async function umaRodada(
     textos.push(citacao ? `[citando: "${citacao}"] ${texto}` : texto);
   }
 
-  // D36: nothing but media that could not be obtained gets a fixed reply, with no model.
-  if (modo === "real" && !ordem && mensagens.length > 0 && semMidiaSemTexto === mensagens.length) {
-    const fixa = rodada.midia_anterior_falhou ? PEDE_PARA_ESCREVER : PEDE_DE_NOVO;
+  // O4, O5: nothing but media that could not be obtained or heard gets a fixed reply, with no model.
+  const soSemMidia = semMidiaSemTexto === mensagens.length;
+  if (modo === "real" && !ordem && mensagens.length > 0 && (soSemMidia || audioSemFala === mensagens.length)) {
+    // Several media in one round are one failure.
+    const vez = soSemMidia ? (await d.falhasDeMidia(e, pega.rodada_id)) + 1 : 0;
+    const fixa = soSemMidia
+      ? textoDaMidiaQueFalhou(vez, mensagens[mensagens.length - 1].tipo_da_mensagem ?? "text")
+      : NAO_ENTENDI_O_AUDIO;
     await d.passo(exec, "saida", { fixa: true });
     const r = await fechar([{ tipo: "texto", conteudo: fixa }]);
-    return void (await d.encerrarExecucao(exec, { resultado: r === "fechada" ? "enviou" : "descartada", motivo: "mídia não obtida" }));
+    if (r === "fechada" && vez === 2) await chamarPorFalha(p, d, e, FALHA_PARA_O_TIME, rodada.nome, "");
+    return void (await d.encerrarExecucao(exec, {
+      resultado: r === "fechada" ? "enviou" : "descartada",
+      motivo: soSemMidia ? "mídia não obtida" : "áudio sem fala",
+    }));
   }
 
   if (volta) textos.push(String(volta.dados.texto ?? ""));

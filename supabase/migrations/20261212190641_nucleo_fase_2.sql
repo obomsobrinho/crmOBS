@@ -676,6 +676,19 @@ begin
   end if;
 end $$;
 
+-- O4, T2-58: consecutive earlier rounds that were nothing but media the AI could not obtain.
+create function public.nucleo_falhas_de_midia(p_client_id uuid, p_phone text, p_rodada_id uuid)
+returns int language sql stable set search_path to '' as $$
+  with r as (
+    select e.rodada_id, max(e.id) as ultimo, bool_and(coalesce((e.dados->>'sem_midia')::boolean, false)) as falhou
+      from public.nucleo_eventos e
+     where e.client_id = p_client_id and e.phone = p_phone and e.tipo = 'mensagem'
+       and e.consumido_em is not null and e.rodada_id is not null and e.rodada_id <> p_rodada_id
+     group by e.rodada_id)
+  select count(*)::int from r
+   where r.falhou and r.ultimo > coalesce((select max(x.ultimo) from r x where not x.falhou), 0);
+$$;
+
 do $$
 declare f regprocedure;
 begin

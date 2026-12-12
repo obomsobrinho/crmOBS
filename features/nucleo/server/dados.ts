@@ -113,6 +113,9 @@ export function criarDados(rpc: Rpc) {
     },
     adiar: (e: Escopo, token: string, eventos: number[], ate: number) =>
       rpc("nucleo_adiar", { ...escopo(e), p_token: token, p_eventos: eventos, p_ate: new Date(ate).toISOString() }),
+    async falhasDeMidia(e: Escopo, rodadaId: string) {
+      return Number(await rpc("nucleo_falhas_de_midia", { ...escopo(e), p_rodada_id: rodadaId }));
+    },
     parouDePuxar: (e: Escopo) => rpc("nucleo_parou_de_puxar", escopo(e)),
     async valoresAceitos(e: Escopo) {
       return lista<ValorAceito>(await rpc("nucleo_valores_aceitos", escopo(e)));

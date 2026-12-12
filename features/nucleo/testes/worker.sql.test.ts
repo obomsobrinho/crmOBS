@@ -6,7 +6,7 @@ import { receberEntrada, type CorpoDaEntrada } from "../server/entrada";
 import { reconciliar } from "../server/reconciliar";
 import { rodarNucleo } from "../server/rodar";
 import { rodarConversas } from "../server/worker";
-import { PEDE_DE_NOVO, PEDE_PARA_ESCREVER } from "../regras/textos";
+import { PEDE_DE_NOVO, textoDaMidiaQueFalhou } from "../regras/textos";
 import { criarEmpresa, novoPool, URL_DE_TESTE } from "./banco";
 import { falsos, type Falsos } from "./falsos";
 import { amadurecer, um } from "./fila";
@@ -137,7 +137,9 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: da entrada ao envio", () => {
     await chegou("", { type: "audio" });
     await rodada();
     expect(f.pedidos).toEqual([]);
-    expect(f.enviadas.map((e) => e.texto)).toEqual([PEDE_DE_NOVO, PEDE_PARA_ESCREVER]);
+    expect(f.enviadas.map((e) => e.texto)).toEqual([PEDE_DE_NOVO, textoDaMidiaQueFalhou(2, "audio")]);
+    // O4: the second failure in a row opens a request born of a failure.
+    expect(await contar("select count(*) n from public.handoffs where client_id = $1 and origem = 'falha'")).toBe(1);
   });
 
   it("o áudio é transcrito uma vez, gravado na mensagem e vai no lote", async () => {
