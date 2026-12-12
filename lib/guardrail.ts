@@ -115,16 +115,20 @@ function checkOutput(
 // milhar), então "R$ 200" bate com "200,00" mas não com "1200".
 function firstUngroundedPrice(text: string, sources: string): string | null {
   const srcNums = numberSet(sources);
+  return valoresCitados(text).find((v) => !srcNums.has(v.numero))?.texto ?? null;
+}
+
+/** Every price the text states, with its normalized number (the core records the accepted ones). */
+export function valoresCitados(text: string): { texto: string; numero: string }[] {
   const re = /r\$\s?\d[\d.]*(?:,\d{1,2})?|\d[\d.]*(?:,\d{1,2})?\s*(?:reais|real)\b/gi;
-  for (const m of text.match(re) ?? []) {
-    const norm = normalizeNum(m);
-    if (norm && !srcNums.has(norm)) return m.trim();
-  }
-  return null;
+  return (text.match(re) ?? []).flatMap((m) => {
+    const numero = normalizeNum(m);
+    return numero ? [{ texto: m.trim(), numero }] : [];
+  });
 }
 
 // Conjunto dos números presentes nas fontes, normalizados (parte inteira).
-function numberSet(sources: string): Set<string> {
+export function numberSet(sources: string): Set<string> {
   const set = new Set<string>();
   for (const m of sources.match(/\d[\d.]*(?:,\d{1,2})?/g) ?? []) {
     const n = normalizeNum(m);
