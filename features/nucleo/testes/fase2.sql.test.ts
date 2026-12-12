@@ -60,6 +60,19 @@ describe.skipIf(!URL_DE_TESTE)("núcleo fase 2: SQL", () => {
   const evento = (c: string, tipo: string) =>
     pool.query("insert into public.nucleo_eventos (client_id, phone, tipo, modo, chave) values ($1,$2,$3,'real',$4)", [c, FONE, tipo, randomUUID()]);
 
+  it("T2-54 a notice to the company goes out while a customer part is unknown", async () => {
+    const exec = (await rpc("nucleo_iniciar_execucao", { p_client_id: a, p_phone: FONE, p_rodada_id: randomUUID(), p_motor: "t", p_modo: "real" })) as string;
+    for (const [parte, destino, estado] of [[0, "cliente", "desconhecida"], [1, "aviso", "pendente"]] as const) {
+      await pool.query(
+        `insert into public.nucleo_saida (client_id, phone, execucao_id, rodada_id, parte, tipo, conteudo, destino, estado)
+         values ($1,$2,$3,$4,$5,'texto','x',$6,$7)`,
+        [a, FONE, exec, randomUUID(), parte, destino, estado],
+      );
+    }
+    const pega = (await pool.query("select destino from public.nucleo_pegar_parte(60)")).rows;
+    expect(pega).toEqual([{ destino: "aviso" }]);
+  });
+
   it("T2-41 accepts each new event type and refuses any other", async () => {
     for (const t of ["lembrete", "retomada", "volta_da_ia", "pedido_venceu"]) await evento(a, t);
     await expect(evento(a, "outro")).rejects.toThrow();
