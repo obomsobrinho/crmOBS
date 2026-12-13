@@ -35,6 +35,8 @@ export type AmbienteDasFerramentas = {
   /** Orientation round over a request: the team already decided (lifts the minimum notice). */
   ordem: { handoffId: number; segurado: number | null } | null;
   contexto: ContextoDoModelo;
+  /** D6: when the team is back ("amanhã, segunda, às 9h"); null inside business hours or with no hours. */
+  voltaDoTime?: string | null;
   /** Notice text for a request; null = nobody to tell. `{id}` stands for the request's number. */
   aviso: (resumo: string, atualizacao: boolean) => string | null;
   buscar: (pergunta: string, agenteId: string | null) => Promise<string[]>;
@@ -243,7 +245,9 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     // D11: only a slot that is really free is held.
     const segurar = !!s && !Number.isNaN(inicio) && inicio > agora;
     const saida = { action: "pausar" as const, summary: args.resumo };
-    const texto = `Pedido de ajuda aberto para o time: ${args.resumo}.${segurar ? " O horário pedido fica reservado até a resposta." : ""} Diga à pessoa que vai verificar, sem prometer resultado.`;
+    const texto = `Pedido de ajuda aberto para o time: ${args.resumo}.${segurar ? " O horário pedido fica reservado até a resposta." : ""} Diga à pessoa que vai verificar, sem prometer resultado.${
+      a.voltaDoTime ? ` Agora está fora do expediente: diga que a equipe volta ${a.voltaDoTime}.` : ""
+    }`;
     if (a.modo === "observa") return simulada(texto, { saida });
     const w = await d.chamarPessoa(e, a.rodadaId, chave("pessoa", mesmo?.id ?? args.resumo), {
       resumo: args.resumo,

@@ -65,8 +65,8 @@ export const AGRADECE_O_RETORNO = "tudo bem, obrigado pelo retorno";
 /** W3, the per-message limit. */
 export const VOU_CHAMAR_ALGUEM = "Vou chamar alguém da equipe para te ajudar com isso.";
 
-/** D6 after the fixed sentence above: the wording waits on the owner; `null` = not said. `{quando}` = return. */
-export const FRASE_DA_VOLTA: string | null = null;
+/** D6 (owner, 2026-12-12): said after the fixed limit sentence outside business hours. */
+export const FRASE_DA_VOLTA: string = "A equipe volta {quando}.";
 
 /** O5: empty transcription or a non-speech marker. */
 export const NAO_ENTENDI_O_AUDIO = "Não consegui entender o áudio. Pode me escrever o que precisa?";

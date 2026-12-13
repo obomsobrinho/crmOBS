@@ -117,6 +117,9 @@ Every subagent call sets `model` explicitly, always smaller than the orchestrato
 - Commits: a434d0e to 23d75ce (blocks A to C and SQL), bbbf932, 9e0956b, 60153c2, 8fd9289, 8b93c63, a55307e, 3990e03, 5a75bda, 8b60461.
 - Tests: `npx vitest run features/nucleo lib` 335 passing; `e2e/falhas-do-turno` and `agente-do-turno` design specs passing; golden trace unchanged; tsc and `npm run checar` clean.
 
+### Decided by the owner (2026-12-13)
+- D6 sentence after the fixed limit sentence: "A equipe volta {quando}." (`FRASE_DA_VOLTA`); `{quando}` is the app's spoken date, e.g. "amanhã, terça, 15/12, às 9h". Outside business hours `chamar_pessoa` also tells the model when the team is back.
+
 ### Not done (next)
 - T2-57 (O6): alert in the central and company banner for a broken notices number.
 - T2-55: the checked decision table (one named test per decision). Several decisions already have tests, not all under the D names.
@@ -128,5 +131,4 @@ Every subagent call sets `model` explicitly, always smaller than the orchestrato
 - Migrations `20261212190000_nucleo_agenda_segurado` and `20261212190641_nucleo_fase_2` are NOT applied in production; this code must not be deployed before they are (the resolve route and the busy slot query depend on them).
 
 ### Waiting on owner (phase 2)
-- Wording of the D6 sentence after the fixed limit sentence (W3). Recommendation: "A equipe volta {quando}." (example: "A equipe volta amanhã, segunda, às 9h."). Until then nothing is added (`FRASE_DA_VOLTA = null`).
 - Should a held slot show in the calendar and on the contact record? Recommendation: yes, labelled "Segurado", in a later screen change; today it is not shown.

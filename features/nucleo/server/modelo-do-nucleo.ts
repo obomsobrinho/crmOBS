@@ -6,13 +6,13 @@ import type { ContextoDoModelo, NucleoDoTurno } from "@/lib/turno-do-nucleo";
 import { conjuntoDeFontes, valoresDaResposta, type ValorAceito } from "../regras/fontes";
 import type { NomeDaFerramenta } from "../regras/ferramentas";
 import { agendaDoNucleo, REGRAS_DO_NUCLEO } from "../regras/regras-do-prompt";
-import { fraseDaVolta } from "../regras/volta-do-time";
+import { fraseDaVolta, quandoOTimeVolta } from "../regras/volta-do-time";
 import { criarExecutar, type AmbienteDasFerramentas } from "./ferramentas";
 import { pensar, type Modelo, type Pensado } from "./pensar";
 
 export type Colhido = Pick<Pensado, "passos" | "chamadasAoModelo" | "limite" | "feitas"> & { valores: ValorAceito[] };
 
-type Ambiente = Omit<AmbienteDasFerramentas, "contexto" | "agora"> & {
+type Ambiente = Omit<AmbienteDasFerramentas, "contexto" | "agora" | "voltaDoTime"> & {
   /** Values accepted in earlier replies; the ones a person typed stay valid (O12). */
   aceitos: ValorAceito[];
   modelo: Modelo;
@@ -32,7 +32,8 @@ const nomesDoTurno = (c: ContextoDoModelo, comOrdem: boolean): NomeDaFerramenta[
 export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["modelo"]> {
   return async (chamada, contexto) => {
     const agora = a.agora();
-    const executar = criarExecutar({ ...a, contexto, agora });
+    const hours = chamada.hours ?? null;
+    const executar = criarExecutar({ ...a, contexto, agora, voltaDoTime: quandoOTimeVolta(hours, agora) });
     const conhecimento = chamada.knowledge ?? [];
     const digitados = a.aceitos.filter((v) => v.origem === "pessoa").map((v) => v.valor);
     const temAgendamento = !!contexto.agenda?.daPessoa.length;
@@ -57,7 +58,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       nomes: nomesDoTurno(contexto, !!a.ordem?.segurado),
       executar,
       conferir,
-      voltaDoTime: chamada.hours ? fraseDaVolta(chamada.hours, agora) : null,
+      voltaDoTime: fraseDaVolta(hours, agora),
       modelo: a.modelo,
       agora: a.agora,
     });

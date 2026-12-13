@@ -12,6 +12,10 @@ describe("D6 quando o time volta", () => {
     expect(quandoOTimeVolta(hours, em("2026-12-14T20:00"))).toMatch(/amanhã.*9h/);
     expect(quandoOTimeVolta(hours, em("2026-12-14T10:00"))).toBeNull();
   });
+  it("D6 the approved sentence after the limit sentence", () => {
+    expect(fraseDaVolta(hours, em("2026-12-14T20:00"))).toBe("A equipe volta amanhã, terça, 15/12, às 9h.");
+    expect(fraseDaVolta(hours, em("2026-12-14T10:00"))).toBeNull();
+  });
   it("a company with no hours gets no sentence", () => {
     expect(quandoOTimeVolta(null, em("2026-12-12T10:00"))).toBeNull();
     expect(fraseDaVolta(hours, em("2026-12-12T10:00"), null)).toBeNull();
