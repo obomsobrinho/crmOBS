@@ -79,6 +79,59 @@ describe.skipIf(!URL_DE_TESTE)("núcleo fase 2: SQL", () => {
     expect(pegas).toEqual(["aviso"]);
   });
 
+  // R1 (O6, T2-57, case C16): a notice that gives up marks the company; the next accepted
+  // notice clears the mark, and the other company is never touched.
+  it("R1 a broken notices number is marked and the next accepted notice clears it", async () => {
+    const mark = async (c: string) =>
+      (await um<{ avisos_falhando_desde: string | null }>(pool, "select avisos_falhando_desde from public.clients where id = $1", [c]))
+        .avisos_falhando_desde;
+    const parte = async (c: string, estado: string, tentativas = 0) => {
+      const exec = (await rpc("nucleo_iniciar_execucao", {
+        p_client_id: c, p_phone: FONE, p_rodada_id: randomUUID(), p_motor: "t", p_modo: "real",
+      })) as string;
+      return Number(
+        (await um<{ id: string }>(
+          pool,
+          `insert into public.nucleo_saida (client_id, phone, execucao_id, rodada_id, parte, tipo, conteudo, destino, estado, tentativas)
+           values ($1,$2,$3,$4,0,'texto','aviso','aviso',$5,$6) returning id`,
+          [c, FONE, exec, randomUUID(), estado, tentativas],
+        )).id,
+      );
+    };
+    const marcarParte = async (id: number, resultado: string) => {
+      const linhas = (await rpc("nucleo_marcar_parte", {
+        p_parte_id: id,
+        p_resultado: resultado,
+        p_whatsapp_id: null,
+        p_erro: "HTTP 400",
+      })) as { estado: string; desistiu: boolean }[];
+      return linhas[0];
+    };
+
+    expect(await mark(a)).toBeNull();
+    expect(await mark(b)).toBeNull();
+
+    // The last retry is refused (a 4xx, the number does not exist): the company is marked.
+    const recusada = await marcarParte(await parte(a, "enviando", 3), "recusada");
+    expect(recusada).toEqual({ estado: "recusada", desistiu: true });
+    expect(await mark(a)).not.toBeNull();
+    expect(await mark(b)).toBeNull();
+
+    // The next notice accepted by WhatsApp clears it.
+    const aceita = await marcarParte(await parte(a, "enviando"), "aceita");
+    expect(aceita).toEqual({ estado: "aceita", desistiu: false });
+    expect(await mark(a)).toBeNull();
+
+    // WhatsApp says the notices number was not found: marked again.
+    expect(await marcarParte(await parte(a, "desconhecida"), "nao_achada")).toEqual({ estado: "desconhecida", desistiu: false });
+    expect(await mark(a)).not.toBeNull();
+
+    // The immediate notice of the core (`avisar` -> `nucleo_pedido_avisado`) clears it too.
+    const pedido = await pedir(a, "r1", {});
+    await rpc("nucleo_pedido_avisado", { p_client_id: a, p_handoff_id: pedido.resultado.handoffId });
+    expect(await mark(a)).toBeNull();
+  });
+
   it("T2-41 accepts each new event type and refuses any other", async () => {
     for (const t of ["lembrete", "retomada", "volta_da_ia", "pedido_venceu"]) await evento(a, t);
     await expect(evento(a, "outro")).rejects.toThrow();

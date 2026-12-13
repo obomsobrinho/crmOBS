@@ -4,6 +4,7 @@ import AvisoMontagem from "@/components/AvisoMontagem";
 import BillingBanner from "@/components/BillingBanner";
 import WhatsAppBanner from "@/components/WhatsAppBanner";
 import BannerLimiteIa from "@/components/BannerLimiteIa";
+import BannerAvisos from "@/components/BannerAvisos";
 import { Suspense } from "react";
 import { ehAdminPeloAmbiente } from "@/lib/admin-acesso";
 import { barrarContaDesativada, getMyClient } from "@/lib/auth";
@@ -107,6 +108,10 @@ export default async function AppLayout({
             WhatsApp não caiu, ele ainda não existe, e quem diz isso é a linha
             da montagem logo abaixo (um sinal por fato). */}
         {client.evolution_instance && <WhatsAppBanner clientId={client.id} />}
+        {/* Número de avisos que não recebe (R1, O6): um aviso desistiu e nada
+            chegou ao time desde então. Vem do mesmo select da sessão e some
+            quando o próximo aviso é aceito. */}
+        {client.avisosFalhandoDesde && <BannerAvisos />}
         {/* Teto de IA do mês (P1 item 6): a empresa parada no limite vê a
             faixa em toda página. Em Suspense para nunca segurar a navegação:
             são duas leituras pela chave primária, no servidor. */}

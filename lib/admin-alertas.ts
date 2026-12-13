@@ -126,6 +126,7 @@ export type AlertaChave =
   | "limite_parado"
   | "pagamento"
   | "whatsapp"
+  | "avisos"
   | "limite_aviso"
   | "sem_atividade"
   | "montagem";
@@ -177,6 +178,8 @@ export interface EntradaDeAlertas {
   ultimaAtividade: string | null;
   criadaEm: string;
   agora: number;
+  /** `clients.avisos_falhando_desde` preenchido: um aviso ao numero de avisos desistiu. */
+  avisosFalhando: boolean;
   /** So o detalhe sabe (consulta ao vivo). Ausente = nao entra no alerta. */
   whatsapp?: EstadoDoWhatsApp;
 }
@@ -192,8 +195,8 @@ export function diasSemAtividade(ultimaAtividade: string | null, criadaEm: strin
 
 /**
  * Os alertas, do mais urgente ao menos. A ORDEM e esta: IA parada no limite,
- * pagamento atrasado, WhatsApp desconectado, perto do limite, sem atividade,
- * montagem nao terminada. O principal e o primeiro.
+ * pagamento atrasado, WhatsApp desconectado, avisos nao chegando, perto do
+ * limite, sem atividade, montagem nao terminada. O principal e o primeiro.
  */
 export function alertasDaConta(e: EntradaDeAlertas): Alerta[] {
   const acesso = accessState(e.conta, new Date(e.agora));
@@ -215,6 +218,10 @@ export function alertasDaConta(e: EntradaDeAlertas): Alerta[] {
   }
   if (e.temInstancia && e.whatsapp === "desconectado") {
     alertas.push({ chave: "whatsapp", rotulo: "WhatsApp desconectado", tom: "perigo" });
+  }
+  // R1, O6: o numero de avisos recusou (ou nao existe) e nenhum aviso chega desde entao.
+  if (e.avisosFalhando) {
+    alertas.push({ chave: "avisos", rotulo: "Avisos não chegam", tom: "perigo" });
   }
   if (ia === "aviso") {
     alertas.push({ chave: "limite_aviso", rotulo: "Perto do limite de IA", tom: "aviso" });

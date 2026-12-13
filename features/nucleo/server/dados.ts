@@ -321,6 +321,9 @@ export function criarDados(rpc: Rpc) {
     },
     pedidoAvisado: (e: Escopo, handoffId: number) =>
       rpc("nucleo_pedido_avisado", { p_client_id: e.clientId, p_handoff_id: handoffId }),
+    // R1: the immediate notice gave up (three tries); the company is marked so the
+    // owner's central and the company banner say that notices are not arriving.
+    avisosFalhando: (e: Escopo) => rpc("nucleo_marcar_avisos_falhando", { p_client_id: e.clientId }),
     async pegarParte() {
       return unico<ParteDaSaida>(await rpc("nucleo_pegar_parte", {})) ?? null;
     },

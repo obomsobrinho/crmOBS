@@ -75,6 +75,7 @@ function entrada(extra: Partial<EntradaDeAlertas> = {}): EntradaDeAlertas {
     ultimaAtividade: iso(AGORA - 2 * H),
     criadaEm: iso(AGORA - 60 * D),
     agora: AGORA,
+    avisosFalhando: false,
     ...extra,
   };
 }
@@ -147,10 +148,11 @@ test.describe("Alertas (lib/admin-alertas.ts)", () => {
         conta: conta("past_due", { grace: 3 * D }),
         estado: ia("parado"),
         whatsapp: "desconectado",
+        avisosFalhando: true,
         ultimaAtividade: iso(AGORA - 9 * D),
       })
     );
-    expect(tudo.map((a) => a.chave)).toEqual(["limite_parado", "pagamento", "whatsapp", "sem_atividade"]);
+    expect(tudo.map((a) => a.chave)).toEqual(["limite_parado", "pagamento", "whatsapp", "avisos", "sem_atividade"]);
     expect(tudo[0].tom).toBe("perigo");
     expect(tudo.find((a) => a.chave === "pagamento")?.tom).toBe("aviso");
 
@@ -215,6 +217,20 @@ test.describe("Alertas (lib/admin-alertas.ts)", () => {
     expect(normalizarEstado("connecting")).toBe("connecting");
     expect(normalizarEstado(42)).toBe("unknown");
     expect(estadoDoWhatsApp(undefined)).toBe("desconhecido");
+  });
+
+  test("avisos: o número não recebe conta, e vem logo depois do WhatsApp", () => {
+    expect(alertasDaConta(entrada())).toEqual([]);
+    expect(alertasDaConta(entrada({ avisosFalhando: true }))).toEqual([
+      { chave: "avisos", rotulo: "Avisos não chegam", tom: "perigo" },
+    ]);
+    // Depois do WhatsApp desconectado e antes do perto do limite (R1, O6, caso C16).
+    const dois = alertasDaConta(entrada({ whatsapp: "desconectado", avisosFalhando: true }));
+    expect(dois.map((a) => a.chave)).toEqual(["whatsapp", "avisos"]);
+    // Sem instância o WhatsApp não alerta, mas o número de avisos que não recebe alerta.
+    expect(alertasDaConta(entrada({ temInstancia: false, avisosFalhando: true })).map((a) => a.chave)).toEqual([
+      "avisos",
+    ]);
   });
 
   test("nenhum texto leva travessão", () => {

@@ -182,7 +182,12 @@ export function portasDeProducao(): Portas {
     async avisar(e, texto) {
       const empresa = await d.empresa({ clientId: e.clientId });
       if (!empresa?.instancia || !empresa.avisos) return false;
-      return (await enviarAvisoAoTime(empresa.instancia, empresa.avisos, texto)).ok;
+      const enviado = await enviarAvisoAoTime(empresa.instancia, empresa.avisos, texto);
+      // R1 (O6): the notice gave up after its three tries. The next accepted notice
+      // clears the mark inside `nucleo_pedido_avisado`; the mark is what the owner's
+      // central alerts on and what the company's banner shows.
+      if (!enviado.ok) await d.avisosFalhando(e);
+      return enviado.ok;
     },
 
     async fecharPedido(e, handoffId, instrucao, userId) {

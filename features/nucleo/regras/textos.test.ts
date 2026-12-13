@@ -14,6 +14,10 @@ describe("fixed texts", () => {
     expect(t.textoDaMidiaQueFalhou(2, "video")).toContain("o vídeo");
     expect(t.textoDaMidiaQueFalhou(2, "document")).toContain("o arquivo");
   });
+  it("O6 banner says exactly the owner's sentence", () =>
+    expect(t.AVISOS_NAO_CHEGAM).toBe(
+      "Os avisos não estão chegando no número de avisos. Confira o número cadastrado.",
+    ));
   it("no dash in any fixed text", () => {
     const todos = Object.values(t).filter((v): v is string => typeof v === "string");
     expect(todos.join(" ")).not.toMatch(/[—–]/);

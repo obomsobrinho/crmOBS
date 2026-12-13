@@ -621,6 +621,7 @@ export type Database = {
           agent_config_updated_at: string | null
           agent_enabled: boolean
           agent_published_at: string | null
+          avisos_falhando_desde: string | null
           billing_customer_id: string | null
           billing_plan: string | null
           billing_provider: string | null
@@ -663,6 +664,7 @@ export type Database = {
           agent_config_updated_at?: string | null
           agent_enabled?: boolean
           agent_published_at?: string | null
+          avisos_falhando_desde?: string | null
           billing_customer_id?: string | null
           billing_plan?: string | null
           billing_provider?: string | null
@@ -704,6 +706,7 @@ export type Database = {
           agent_config_updated_at?: string | null
           agent_enabled?: boolean
           agent_published_at?: string | null
+          avisos_falhando_desde?: string | null
           billing_customer_id?: string | null
           billing_plan?: string | null
           billing_provider?: string | null
@@ -2402,6 +2405,7 @@ export type Database = {
         Returns: {
           agent_enabled: boolean
           agent_published_at: string
+          avisos_falhando_desde: string
           billing_plan: string
           bloqueado_em: string
           created_at: string

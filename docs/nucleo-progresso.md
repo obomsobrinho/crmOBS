@@ -120,15 +120,21 @@ Every subagent call sets `model` explicitly, always smaller than the orchestrato
 ### Decided by the owner (2026-12-13)
 - D6 sentence after the fixed limit sentence: "A equipe volta {quando}." (`FRASE_DA_VOLTA`); `{quando}` is the app's spoken date, e.g. "amanhã, terça, 15/12, às 9h". Outside business hours `chamar_pessoa` also tells the model when the team is back.
 
+### Decisions taken during implementation (phase 2 restante)
+- R1: the mark `clients.avisos_falhando_desde` is set and cleared inside SQL only: `nucleo_marcar_parte` sets it on a final `recusada` and on `nao_achada` when the part is `destino = 'aviso'`, and clears it on any accepted notice part; `nucleo_pedido_avisado` clears it too, because it is called only after a delivered immediate notice. The trigger `nucleo_ao_aceitar_aviso` is untouched (it only covers parts with `handoff_id`).
+- R1: the core immediate notice (`avisar`, `features/nucleo/server/deps.ts`) sets the mark through `nucleo_marcar_avisos_falhando` when `enviarAvisoAoTime` gives up after its three tries, whatever the reason (the error is a sentence, not a status, so reading "the number does not exist" out of it would be a guess).
+- R1: the legacy path (`enviarAvisoAoTime` called from `lib/agent-turn.ts`) is left alone: it has no `clientId` in its signature and adding a query there would move the golden trace, which the spec forbids. Recorded as not done for the legacy path.
+- R1: the company banner is a server component (`components/BannerAvisos.tsx`, `Aviso` `tom="warn"` `forma="faixa"`), shown by the `(app)` layout from the scalar `avisosFalhandoDesde` of the same `clients` select of `getMyClient` (no extra query, no `persona`/`agent_config`).
+- R1: the alert is `chave: "avisos"`, label "Avisos não chegam", tone `perigo`, right after "WhatsApp desconectado". Its input is `EmpresaItem.avisosFalhandoDesde`, carried by `admin_empresas_pagina` (new column in the returns).
+
 ### Not done (next)
-- T2-57 (O6): alert in the central and company banner for a broken notices number.
 - T2-55: the checked decision table (one named test per decision). Several decisions already have tests, not all under the D names.
 - T2-59 (O10): recheck of the phase 1 failure paths against the cases doc.
 - T2-50 (O9): not rechecked that the history given to the model shows [Figurinha], [Localização], [Contato] and [Reação].
 - T2-56: paid cases, not run (needs the OBS tenant's real persona and knowledge; US$ 30 cap still unused).
 - T2-49a: no producer of `retomada` events yet; the gate runs on the D5 return and the expired held slot.
 - Not proven: the model loop against the real model; `app/api/conversations/resolve` change and the "O motor atual respondeu" section on screen.
-- Migrations `20261212190000_nucleo_agenda_segurado` and `20261212190641_nucleo_fase_2` are NOT applied in production; this code must not be deployed before they are (the resolve route and the busy slot query depend on them).
+- Migrations `20261212190000_nucleo_agenda_segurado`, `20261212190641_nucleo_fase_2` and `20261213230500_nucleo_avisos_falhando` are NOT applied in production; this code must not be deployed before they are (the resolve route, the busy slot query and the notices mark depend on them).
 
 ### Waiting on owner (phase 2)
 - Should a held slot show in the calendar and on the contact record? Recommendation: yes, labelled "Segurado", in a later screen change; today it is not shown.
