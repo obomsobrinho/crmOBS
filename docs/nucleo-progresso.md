@@ -134,6 +134,24 @@ Every subagent call sets `model` explicitly, always smaller than the orchestrato
 - R7: the missing tests were written in their natural homes (`ferramentas.sql.test.ts` for the tools, `worker.sql.test.ts` and `relogios.sql.test.ts` for the worker, `fase2.sql.test.ts` for the SQL, `pensar.test.ts` for the prompt rules), each named by its decision where one exists; existing tests that already proved a point were renamed instead of duplicated (C01 in `worker.sql.test.ts`, T2-44 in `pancada.sql.test.ts` with the pause marked `botao`, T2-46 and T2-21 in `fase2.sql.test.ts`). `features/nucleo/testes/decisoes.md` is the T2-55 table: one existing test per decision D3, D4, D5, D6, D9, D10, D11, D12, D14, D15, D17, D19, D22, D23, D28, D31, D32, D33, D35.
 - R7: two small code fixes the tests exposed. (a) `PEDIDO_VENCEU_PASSA_NO_GATE` was dead: the worker never read it. It now gates the expired-slot message only when the constant is true; the built value stays false (owner W1), so behavior is unchanged, and both values are proven (`relogios.sql.test.ts` for false with the channel down, `pedido-venceu-gate.sql.test.ts` for true with the constant flipped by a module mock). (b) The per-round counters were not recorded: the worker now writes `tokens` and `custoUsd` in the `modelo` step, so the steps of three rounds sum to the `nucleo_execucoes` totals (T2-09).
 - R7: the discount skip (T2-51, O11) is prompt level, as built: the core rule says never invent a discount, and to call a person only when the company information does not say how to treat a discount request. No code detects "the company prompt handles discounts" (that would be a guess at the prompt text); the test proves the conditional line reaches the model. In the core path an updated request carries no new notice at all (`aviso` null in `chamar_pessoa`), which is stricter than the current engine's 30 minute rule (`avisoDoPedidoAberto`, tested in `lib/fila-de-pedidos.test.ts`); the T2-28 test proves the update and the silent second notice.
+- R8: two-company isolation for the phase 2 migrations. New file `features/nucleo/testes/isolamento-fase2.sql.test.ts` (3 tests) covers what had no wall test yet; the rest was already proven and stays where it was (table below). A held slot of A does not block B (C21) was already proven and is kept.
+
+Phase 2 object | isolation test
+--- | ---
+`nucleo_propostas` (ler, consumir, vencer, abrir, acrescentar) | D31 in `fase2.sql.test.ts` (read and consume across companies); R8 proposals test in `isolamento-fase2.sql.test.ts` (both companies hold offers at once, expiring or replacing B does not touch A)
+`nucleo_lista_enviada`, `nucleo_lista_do_dia`, `nucleo_lista_registrar` | R8 in `isolamento-fase2.sql.test.ts` (A's open request is not in B's list; the same day sends for both, second send refused)
+`nucleo_marcar`, `nucleo_inserir_horario` (exclusion constraint with `client_id`, service of another company) | C21 concurrent test and service refusal in `fase2.sql.test.ts`
+`nucleo_remarcar`, `nucleo_confirmar_presenca` | R8 in `isolamento-fase2.sql.test.ts` (B on A's appointment: `alvo` refusal, nothing moves)
+`nucleo_cancelar` | wall in `fase2.sql.test.ts` ("cancel needs the contact's own slot")
+`nucleo_confirmar_segurado`, `nucleo_liberar_segurado`, `nucleo_horario_segurado` | R8 in `isolamento-fase2.sql.test.ts` (B cannot read, confirm or release A's hold; A's own confirm stands, B's hold at the same time stands)
+`nucleo_chamar_pessoa` (update door) | R8 in `isolamento-fase2.sql.test.ts` (aiming at A's request from B opens B's own, A's summary unchanged)
+`nucleo_acao_feita` | wall in `fase2.sql.test.ts` (T2-20)
+`nucleo_parou_de_puxar`, `nucleo_valores_aceitos`, `nucleo_falhas_de_midia`, `nucleo_adiar` | R8 in `isolamento-fase2.sql.test.ts` (mark, values and media count per company; adiar with the other company and A's token moves nothing)
+`nucleo_relogio` (expiry per company) | R8 in `isolamento-fase2.sql.test.ts` (A's expired hold frees and events only for A; B's hold stands); the one-event rule itself in `fase2.sql.test.ts` (T2-37a)
+`nucleo_marcar_avisos_falhando`, `nucleo_limpar_avisos_falhando`, `nucleo_pedido_avisado`, `nucleo_marcar_parte` (R1 file) | R8 in `isolamento-fase2.sql.test.ts` (mark and clear per company; `pedido_avisado` cannot mark another company's request told); the outbox give-up wall in `fase2.sql.test.ts` (R1)
+`agendamentos` segurado column and exclusion (20261212190000) | C21 and D11 in `fase2.sql.test.ts`; the power wall in `isolamento-fase2.sql.test.ts`
+`nucleo_admin_execucoes` (replaced in fase 2) | `painel.sql.test.ts` (walks one company only, filters by its own execution)
+`nucleo_proposta_abrir` | R8 proposals test (replacing B's proposals does not touch A's)
 
 Agendamentos query | includes `segurado` | Correct because
 --- | --- | ---
