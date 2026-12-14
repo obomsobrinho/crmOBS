@@ -1,5 +1,5 @@
-// R8 (gate 5): two-company isolation for what phase 2 added (migrations 20261212190000,
-// 20261212190641 and 20261213230500). The points already proven elsewhere stay there: the same
+// R8 (gate 5): two-company isolation for what phase 2 added (migrations 20261214135009,
+// 20261214135124 and 20261214135145). The points already proven elsewhere stay there: the same
 // slot booked by two companies at once (C21, fase2.sql.test.ts), the proposal read/consume wall
 // (D31, same file), the action key wall (T2-20, same file), the cancel wall (same file) and the
 // broken-notices mark wall (R1, same file). Here: the rest of the phase 2 functions.

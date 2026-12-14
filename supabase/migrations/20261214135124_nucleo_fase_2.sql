@@ -1,5 +1,5 @@
 -- Agent core, phase 2 (docs/nucleo-plano-fase-2.md). NOT applied in production: only with the owner's
--- explicit order, outside attendance hours, after 20261212190000_nucleo_agenda_segurado.
+-- explicit order, outside attendance hours, after 20261214135009_nucleo_agenda_segurado.
 -- Rollback: drop what this file creates and recreate nucleo_admin_execucoes, nucleo_tem_trabalho and the
 -- nucleo_eventos type check as in 20261212130452.
 

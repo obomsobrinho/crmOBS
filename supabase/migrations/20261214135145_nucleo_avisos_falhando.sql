@@ -8,7 +8,7 @@
 -- service_role functions below (no browser column grant).
 --
 -- NOT applied in production: apply only with the owner's explicit order, outside attendance hours,
--- after 20261212190641_nucleo_fase_2. Until then the hand-added column in lib/database.types.ts is
+-- after 20261214135124_nucleo_fase_2. Until then the hand-added column in lib/database.types.ts is
 -- the only place it exists for the app.
 
 alter table public.clients add column avisos_falhando_desde timestamptz;

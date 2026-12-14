@@ -278,7 +278,7 @@ Gates, in order, before the phase is called done:
 - I1. The loop lives in `features/nucleo/server/pensar.ts` and enters `processTurn` only through a core hook (`nucleo.modelo`, in place of the `runAgent` call). Context, checks, cap, guardrail and logging stay the ones of today's engine; in core mode `processTurn` writes no appointment and no request (the tools do). Reason: no second copy of those rules, and the golden trace does not move without the hook.
 - I2. A tenth tool, `responder_horario_segurado` (`pode`/`nao_pode`), offered only in the team's order round over a held slot. Reason: the model reads the free text, code executes.
 - I3. A released hold deletes the `agendamentos` row. Reason: it was never an appointment; history and screens stay as before.
-- I4. `nucleo_agenda_segurado` (20261212190000) runs BEFORE `nucleo_fase_2`. Reason: the clock functions read `segurado_ate`.
+- I4. `nucleo_agenda_segurado` (20261214135009) runs BEFORE `nucleo_fase_2`. Reason: the clock functions read `segurado_ate`.
 - I5. The "reminder proposal" of `confirmar_presenca` is an appointment with `lembrete_enviado_em`. Reason: the reminder route is today's and stays untouched.
 - I6. Daily list: subject cut at 160 characters, "Sem assunto" when there is none, no link line off Vercel.
 - I7. Each proposal option carries its own expiry (D31 is per slot).

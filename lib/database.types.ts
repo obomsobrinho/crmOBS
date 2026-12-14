@@ -1164,6 +1164,13 @@ export type Database = {
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "handoffs_horario_segurado_id_fkey"
+            columns: ["horario_segurado_id"]
+            isOneToOne: false
+            referencedRelation: "agendamentos"
+            referencedColumns: ["id"]
+          },
         ]
       }
       knowledge_chunks: {
@@ -1573,48 +1580,6 @@ export type Database = {
           },
         ]
       }
-      nucleo_propostas: {
-        Row: {
-          client_id: string
-          criado_em: string
-          estado: string
-          expira_em: string
-          id: number
-          opcoes: Json
-          phone: string
-          versao_da_conversa: number
-        }
-        ComputedFields: never
-        Insert: {
-          client_id: string
-          criado_em?: string
-          estado?: string
-          expira_em: string
-          id?: number
-          opcoes?: Json
-          phone: string
-          versao_da_conversa: number
-        }
-        Update: {
-          client_id?: string
-          criado_em?: string
-          estado?: string
-          expira_em?: string
-          id?: number
-          opcoes?: Json
-          phone?: string
-          versao_da_conversa?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "nucleo_propostas_client_id_fkey"
-            columns: ["client_id"]
-            isOneToOne: false
-            referencedRelation: "clients"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       nucleo_passos: {
         Row: {
           client_id: string
@@ -1660,6 +1625,48 @@ export type Database = {
             columns: ["execucao_id"]
             isOneToOne: false
             referencedRelation: "nucleo_execucoes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nucleo_propostas: {
+        Row: {
+          client_id: string
+          criado_em: string
+          estado: string
+          expira_em: string
+          id: number
+          opcoes: NonNullable<Json>
+          phone: string
+          versao_da_conversa: number
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          criado_em?: string
+          estado?: string
+          expira_em: string
+          id?: never
+          opcoes?: NonNullable<Json>
+          phone: string
+          versao_da_conversa: number
+        }
+        Update: {
+          client_id?: string
+          criado_em?: string
+          estado?: string
+          expira_em?: string
+          id?: never
+          opcoes?: NonNullable<Json>
+          phone?: string
+          versao_da_conversa?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nucleo_propostas_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
             referencedColumns: ["id"]
           },
         ]
@@ -1766,6 +1773,13 @@ export type Database = {
             columns: ["execucao_id"]
             isOneToOne: false
             referencedRelation: "nucleo_execucoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nucleo_saida_handoff_id_fkey"
+            columns: ["handoff_id"]
+            isOneToOne: false
+            referencedRelation: "handoffs"
             referencedColumns: ["id"]
           },
         ]
@@ -2686,6 +2700,20 @@ export type Database = {
         Args: { p_client_id: string; p_phone: string; p_resumo: string }
         Returns: number
       }
+      nucleo_acao_feita: {
+        Args: { p_chave: string; p_client_id: string }
+        Returns: Json
+      }
+      nucleo_adiar: {
+        Args: {
+          p_ate: string
+          p_client_id: string
+          p_eventos: number[]
+          p_phone: string
+          p_token: string
+        }
+        Returns: undefined
+      }
       nucleo_admin_execucoes: {
         Args: {
           p_antes_id?: string
@@ -2712,7 +2740,66 @@ export type Database = {
           tokens_saida: number
         }[]
       }
+      nucleo_anotar_acao: {
+        Args: {
+          p_alvo: string
+          p_chave: string
+          p_client_id: string
+          p_estado: string
+          p_phone: string
+          p_resultado: Json
+          p_rodada_id: string
+          p_tipo: string
+        }
+        Returns: Json
+      }
+      nucleo_cancelar: {
+        Args: {
+          p_agendamento_id: number
+          p_chave: string
+          p_client_id: string
+          p_phone: string
+          p_rodada_id: string
+        }
+        Returns: Json
+      }
+      nucleo_chamar_pessoa: {
+        Args: {
+          p_agente_id?: string
+          p_atualizar_id?: number
+          p_aviso?: string
+          p_chave: string
+          p_client_id: string
+          p_inicio?: string
+          p_motivo?: string
+          p_origem: string
+          p_phone: string
+          p_resumo: string
+          p_rodada_id: string
+          p_servico_id?: number
+        }
+        Returns: Json
+      }
       nucleo_conferir_parte: { Args: { p_parte_id: number }; Returns: string }
+      nucleo_confirmar_presenca: {
+        Args: {
+          p_agendamento_id: number
+          p_chave: string
+          p_client_id: string
+          p_phone: string
+          p_rodada_id: string
+        }
+        Returns: Json
+      }
+      nucleo_confirmar_segurado: {
+        Args: {
+          p_chave: string
+          p_client_id: string
+          p_handoff_id: number
+          p_rodada_id: string
+        }
+        Returns: Json
+      }
       nucleo_empresa: {
         Args: { p_client_id?: string; p_instancia?: string }
         Returns: Json
@@ -2744,6 +2831,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      nucleo_falhas_de_midia: {
+        Args: { p_client_id: string; p_phone: string; p_rodada_id: string }
+        Returns: number
+      }
       nucleo_fechar_rodada: {
         Args: {
           p_agente_extra?: boolean
@@ -2766,6 +2857,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      nucleo_horario_segurado: {
+        Args: { p_client_id: string; p_handoff_id: number }
+        Returns: string
+      }
       nucleo_iniciar_execucao: {
         Args: {
           p_client_id: string
@@ -2776,9 +2871,63 @@ export type Database = {
         }
         Returns: string
       }
+      nucleo_inserir_horario: {
+        Args: {
+          p_client_id: string
+          p_inicio: string
+          p_phone: string
+          p_remarcado_de: number
+          p_resumo: string
+          p_servico_id: number
+          p_status: string
+        }
+        Returns: Json
+      }
       nucleo_ler_rodada: {
         Args: { p_client_id: string; p_phone: string; p_rodada_id: string }
         Returns: Json
+      }
+      nucleo_liberar_segurado: {
+        Args: { p_client_id: string; p_handoff_id: number }
+        Returns: Json
+      }
+      nucleo_limpar_avisos_falhando: {
+        Args: { p_client_id: string }
+        Returns: undefined
+      }
+      nucleo_lista_devida: { Args: { p_client_id: string }; Returns: boolean }
+      nucleo_lista_do_dia: { Args: { p_client_id: string }; Returns: Json }
+      nucleo_lista_registrar: {
+        Args: {
+          p_client_id: string
+          p_dia: string
+          p_motor: string
+          p_texto: string
+        }
+        Returns: boolean
+      }
+      nucleo_listas_devidas: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          client_id: string
+        }[]
+      }
+      nucleo_marcar: {
+        Args: {
+          p_chave: string
+          p_client_id: string
+          p_inicio: string
+          p_phone: string
+          p_proposta_id?: number
+          p_resumo?: string
+          p_rodada_id: string
+          p_servico_id: number
+        }
+        Returns: Json
+      }
+      nucleo_marcar_avisos_falhando: {
+        Args: { p_client_id: string }
+        Returns: undefined
       }
       nucleo_marcar_parte: {
         Args: {
@@ -2819,6 +2968,10 @@ export type Database = {
       }
       nucleo_orientacao_fim: {
         Args: { p_client_id: string; p_erro?: string; p_handoff_id: number }
+        Returns: undefined
+      }
+      nucleo_parou_de_puxar: {
+        Args: { p_client_id: string; p_phone: string }
         Returns: undefined
       }
       nucleo_passo: {
@@ -2862,6 +3015,7 @@ export type Database = {
           estado: string
           execucao_id: string
           falhou_em: string | null
+          handoff_id: number | null
           id: number
           midia: Json | null
           parte: number
@@ -2872,6 +3026,7 @@ export type Database = {
           sem_digitar: boolean
           tentativas: number
           tipo: string
+          valores: Json | null
           versao_lida: number
           whatsapp_id: string | null
         }[]
@@ -2898,6 +3053,7 @@ export type Database = {
           estado: string
           execucao_id: string
           falhou_em: string | null
+          handoff_id: number | null
           id: number
           midia: Json | null
           parte: number
@@ -2908,6 +3064,7 @@ export type Database = {
           sem_digitar: boolean
           tentativas: number
           tipo: string
+          valores: Json | null
           versao_lida: number
           whatsapp_id: string | null
         }[]
@@ -2918,6 +3075,33 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      nucleo_proposta_abrir: {
+        Args: {
+          p_client_id: string
+          p_opcoes: Json
+          p_phone: string
+          p_versao: number
+        }
+        Returns: Json
+      }
+      nucleo_proposta_acrescentar: {
+        Args: {
+          p_client_id: string
+          p_opcoes: Json
+          p_phone: string
+          p_versao: number
+        }
+        Returns: Json
+      }
+      nucleo_proposta_consumir: {
+        Args: { p_client_id: string; p_proposta_id: number }
+        Returns: boolean
+      }
+      nucleo_proposta_ler: {
+        Args: { p_client_id: string; p_phone: string }
+        Returns: Json
+      }
+      nucleo_proposta_vencer: { Args: { p_client_id: string }; Returns: number }
       nucleo_proxima_em: {
         Args: { p_client_id: string; p_phone: string }
         Returns: string
@@ -2967,6 +3151,19 @@ export type Database = {
         }
         Returns: boolean
       }
+      nucleo_relogio: { Args: Record<PropertyKey, never>; Returns: number }
+      nucleo_remarcar: {
+        Args: {
+          p_agendamento_id: number
+          p_chave: string
+          p_client_id: string
+          p_inicio: string
+          p_phone: string
+          p_proposta_id?: number
+          p_rodada_id: string
+        }
+        Returns: Json
+      }
       nucleo_renovar_trava: {
         Args: {
           p_client_id: string
@@ -2992,6 +3189,10 @@ export type Database = {
       nucleo_tem_trabalho: {
         Args: Record<PropertyKey, never>
         Returns: boolean
+      }
+      nucleo_valores_aceitos: {
+        Args: { p_client_id: string; p_phone: string }
+        Returns: Json
       }
       painel_janelas: {
         Args: {
