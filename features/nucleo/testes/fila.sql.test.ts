@@ -66,6 +66,27 @@ describe.skipIf(!URL_DE_TESTE)("core queue SQL (spec 17.1)", () => {
     expect((await um<{ ok: boolean }>(pool, "select public.nucleo_renovar_trava($1,$2,$3) ok", [id, FONE, velho.trava_token])).ok).toBe(false);
   });
 
+  it("O10: a dead worker's expired lease counts one failed attempt when the round is taken again", async () => {
+    const id = await criarEmpresa(pool, "morta");
+    const tentativas = () => contar("select coalesce(max(tentativas), 0) n from public.nucleo_eventos where client_id = $1", [id]);
+    const vence = () =>
+      pool.query("update public.nucleo_conversas set trava_ate = now() - interval '1 second' where client_id = $1", [id]);
+    await receber(pool, id, "m1");
+    await amadurecer(pool, id);
+    const primeira = (await pegar(pool))!;
+    // A normal claim does not count a failure.
+    expect(await tentativas()).toBe(0);
+    // The worker dies holding the lease: the retake counts one attempt, on the same round.
+    await vence();
+    const segunda = (await pegar(pool))!;
+    expect(segunda.rodada_id).toBe(primeira.rodada_id);
+    expect(await tentativas()).toBe(1);
+    await vence();
+    const terceira = (await pegar(pool))!;
+    expect(await tentativas()).toBe(2);
+    expect(await fechar(pool, terceira, [texto("oi")], await eventos(pool, terceira))).toBe("fechada");
+  });
+
   it("D29: a new message means think again 3 times, then the reply goes", async () => {
     const id = await criarEmpresa(pool, "d29");
     await receber(pool, id, "m0");
