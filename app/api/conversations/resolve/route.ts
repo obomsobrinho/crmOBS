@@ -80,11 +80,13 @@ export async function POST(req: Request) {
 
   // Devolve o atendimento para a IA. Best-effort: se falhar, o handoff já está
   // fechado (que é o que a pessoa pediu) e a chave da IA continua na tela.
-  const { error: iaErr } = await svc
-    .from("dados_cliente")
-    .update({ atendimento_ia: "ativa" })
-    .eq("client_id", client.id)
-    .eq("telefone", phone);
+  // Agent core (O12, T2-52): resolving never switches back on an AI paused by the button.
+  const { data: empresa, error: modoErr } = await svc.from("clients").select("nucleo_modo").eq("id", client.id).maybeSingle();
+  if (modoErr) console.error("falha ao ler o motor da empresa:", modoErr.message);
+  const religar = svc.from("dados_cliente").update({ atendimento_ia: "ativa" }).eq("client_id", client.id).eq("telefone", phone);
+  const { error: iaErr } = await (empresa?.nucleo_modo === "real"
+    ? religar.or("ia_pausa_origem.is.null,ia_pausa_origem.neq.botao")
+    : religar);
   if (iaErr) console.error("falha ao devolver o atendimento à IA:", iaErr.message);
 
   // `limpou` é CONTRATO, e não enfeite: é o único jeito de um teste com login

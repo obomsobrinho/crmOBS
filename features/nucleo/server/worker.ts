@@ -1,11 +1,23 @@
 // The worker (spec 4.1, 6, 10.2): claim a conversation, run one round, close it in one SQL call.
+import { quandoFalado } from "@/lib/agenda";
+import { JANELA_DA_CONVERSA_RECENTE_MS, PEDIDO_VENCEU_PASSA_NO_GATE, TETO_DIARIO_DE_PUXADAS } from "../regras/constantes";
+import { listaDoDia, textoDaListaDoDia } from "../regras/lista-do-dia";
+import { efeitoDaOrdem } from "../regras/ordem-do-time";
+import { podePuxar } from "../regras/pode-puxar";
+import { abertoAgora, proximaAbertura } from "../regras/volta-do-time";
 import { telefoneImpossivel, textoDoAviso } from "@/lib/avisos";
 import { custoEstimadoUsd } from "@/lib/custo-ia";
 import { paraOModelo, textoDeMidiaNaoAberta } from "../regras/entrada";
 import { aposFalha, cabeNaChamada, ORCAMENTO_DA_CHAMADA_MS, TETO_DA_ETAPA_MS, type ClasseDeFalha } from "../regras/falhas";
 import { juntarLote } from "../regras/lote";
 import { pessoaAtende } from "../regras/pode-falar";
-import { PEDE_DE_NOVO, PEDE_PARA_ESCREVER, textoDaConversaMarcada, textoDaMidiaLida, textoDaMidiaSemLeitura } from "../regras/textos";
+import {
+  NAO_ENTENDI_O_AUDIO,
+  textoDaConversaMarcada,
+  textoDaMidiaLida,
+  textoDaMidiaQueFalhou,
+  textoDaMidiaSemLeitura,
+} from "../regras/textos";
 import { criarDados, type Dados, type Escopo, type NovaParte, type Pega, type Rodada } from "./dados";
 import type { Portas } from "./portas";
 
@@ -20,6 +32,8 @@ export function classeDaFalha(e: unknown): ClasseDeFalha {
   if (e instanceof TypeError && /fetch|network|socket/i.test(e.message)) return "fora";
   return "nossa";
 }
+
+const SEM_FALA = /^\s*\[?\(?(silence|silêncio|silencio)\)?\]?[\s.]*$/i;
 
 export async function processarConversa(p: Portas, pega: Pega, inicioMs: number, orcamentoMs: number): Promise<void> {
   const d = criarDados(p.rpc);
@@ -80,6 +94,46 @@ async function umaRodada(
   // Media to text (7.3). `observa` uses the text n8n already stored (18).
   const textos: string[] = [];
   let semMidiaSemTexto = 0;
+  let audioSemFala = 0;
+
+  // What the clock put in the queue: the AI coming back (D5) and a held slot that expired (D11).
+  const volta = modo === "real" ? rodada.eventos.find((x) => x.tipo === "volta_da_ia") : undefined;
+  const venceu = modo === "real" ? rodada.eventos.find((x) => x.tipo === "pedido_venceu") : undefined;
+  // A message the AI starts waits for business hours (D9, 12.5; W1: the expired slot passes no other gate).
+  if ((volta || venceu) && mensagens.length === 0 && !ordem) {
+    const dados = await d.listaDoDia(e.clientId);
+    const hours = dados && dados.hoursConfirmed !== false ? dados.hours : null;
+    const agora = p.agora();
+    if (volta || PEDIDO_VENCEU_PASSA_NO_GATE) {
+      const porta = podePuxar({
+        agora,
+        hours,
+        ultimaDoClienteEm: null,
+        ultimaPuxadaEm: null,
+        parouDePuxar: false,
+        canalConectado: !!empresa.instancia,
+        // A paused conversation already stopped above; the switch is checked when the round closes.
+        fala: {},
+        janelaRecenteMs: JANELA_DA_CONVERSA_RECENTE_MS,
+        tetoDiario: TETO_DIARIO_DE_PUXADAS,
+        puxadasHoje: 0,
+      });
+      if (!porta.pode && porta.motivo !== "fora_do_horario") {
+        await d.passo(exec, "conferencia", { recusada: true, motivo: porta.motivo });
+        return quieta(`não puxou: ${porta.motivo}`);
+      }
+    }
+    if (!hours) return quieta("sem horário de atendimento");
+    if (!abertoAgora(hours, agora)) {
+      const ate = proximaAbertura(hours, agora);
+      if (ate === null) return quieta("sem horário de atendimento");
+      await d.adiar(e, pega.trava_token, ids, ate);
+      return void (await d.encerrarExecucao(exec, { resultado: "descartada", motivo: "fora do horário; espera abrir" }));
+    }
+  }
+  const avisoDoVencido = venceu
+    ? `O time não respondeu a tempo e o horário reservado de ${String(venceu.dados.servico)}, ${quandoFalado(Date.parse(String(venceu.dados.inicio)), p.agora())}, foi liberado. Avise a pessoa com gentileza e ofereça outro horário.`
+    : null;
   for (const ev of mensagens) {
     const tipo = ev.tipo_da_mensagem ?? "text";
     let texto = ev.texto ?? "";
@@ -91,6 +145,10 @@ async function umaRodada(
       naoObtida = lida.estado === "nao_obtida";
       texto = lida.estado === "lida" ? textoDaMidiaLida(tipo, legenda, lida.texto) : textoDaMidiaSemLeitura(tipo, legenda, lida.estado);
       await d.gravarLeitura(e, ev.id, texto, naoObtida);
+      // O5: nothing heard (empty transcription, or the model's marker for silence).
+      if (tipo === "audio" && !legenda.trim() && (lida.estado === "ilegivel" || (lida.estado === "lida" && SEM_FALA.test(lida.texto)))) {
+        audioSemFala++;
+      }
     } else if (modo === "real" && ev.dados.lida !== true && (tipo === "video" || tipo === "document")) {
       texto = textoDeMidiaNaoAberta(tipo, String(ev.dados.legenda ?? ""), ev.dados.arquivo as string | undefined);
       await d.gravarLeitura(e, ev.id, texto, false);
@@ -100,36 +158,74 @@ async function umaRodada(
     textos.push(citacao ? `[citando: "${citacao}"] ${texto}` : texto);
   }
 
-  // D36: nothing but media that could not be obtained gets a fixed reply, with no model.
-  if (modo === "real" && !ordem && mensagens.length > 0 && semMidiaSemTexto === mensagens.length) {
-    const fixa = rodada.midia_anterior_falhou ? PEDE_PARA_ESCREVER : PEDE_DE_NOVO;
+  // O4, O5: nothing but media that could not be obtained or heard gets a fixed reply, with no model.
+  const soSemMidia = semMidiaSemTexto === mensagens.length;
+  if (modo === "real" && !ordem && mensagens.length > 0 && (soSemMidia || audioSemFala === mensagens.length)) {
+    // Several media in one round are one failure.
+    const vez = soSemMidia ? (await d.falhasDeMidia(e, pega.rodada_id)) + 1 : 0;
+    const fixa = soSemMidia
+      ? textoDaMidiaQueFalhou(vez, mensagens[mensagens.length - 1].tipo_da_mensagem ?? "text")
+      : NAO_ENTENDI_O_AUDIO;
     await d.passo(exec, "saida", { fixa: true });
     const r = await fechar([{ tipo: "texto", conteudo: fixa }]);
-    return void (await d.encerrarExecucao(exec, { resultado: r === "fechada" ? "enviou" : "descartada", motivo: "mídia não obtida" }));
+    if (r === "fechada" && vez === 2) await chamarPorFalha(p, d, e, FALHA_PARA_O_TIME, rodada.nome, "");
+    return void (await d.encerrarExecucao(exec, {
+      resultado: r === "fechada" ? "enviou" : "descartada",
+      motivo: soSemMidia ? "mídia não obtida" : "áudio sem fala",
+    }));
   }
 
+  if (volta) textos.push(String(volta.dados.texto ?? ""));
+
   const lote = juntarLote(textos);
-  if (!ordem && lote === "") return quieta("nada a responder");
+  if (!ordem && !venceu && lote === "") return quieta("nada a responder");
   if (!(await comecar("cerebro"))) return;
 
   const historicoAte = modo === "observa" ? Math.max(0, ...mensagens.map((x) => x.chat_message_id ?? 0)) || null : null;
   await d.passo(exec, "contexto", { eventos: ids, mensagens: mensagens.map((x) => x.chat_message_id), historicoAte });
   const t0 = p.agora();
-  const resp = await p.cerebro({ ...e, modo, mensagem: lote, retomada: instrucao, historicoAte });
+  const segurado = pedido !== null ? await d.horarioSegurado(e, pedido) : null;
+  const resp = await p.cerebro({
+    ...e,
+    modo,
+    // With a new message of the customer the expired slot is a note beside it; alone, it is a team-style turn.
+    mensagem: avisoDoVencido && lote ? `${lote}\n[Aviso do sistema: ${avisoDoVencido}]` : lote,
+    retomada: instrucao ?? (lote ? null : avisoDoVencido),
+    historicoAte,
+    rodadaId: pega.rodada_id,
+    versao: pega.versao,
+    temMensagem: mensagens.length > 0 || !!volta,
+    ordem: pedido !== null ? { handoffId: pedido, segurado: segurado ? new Date(segurado).getTime() : null } : null,
+    nome: rodada.nome,
+    avisos: empresa.avisos,
+  });
+  const custo = custoEstimadoUsd(
+    { entrada: resp.tokens.entrada ?? 0, cache: resp.tokens.cache ?? 0, saida: resp.tokens.saida ?? 0 },
+    resp.modelo,
+  );
+  // One row per tool and check of the loop (T2-09). The model row also carries this round's counters,
+  // so the steps of every round sum to the execution totals.
+  for (const passo of resp.ferramentas?.passos ?? []) await d.passo(exec, passo.tipo, passo.dados);
   await d.passo(
     exec,
     "modelo",
-    { action: resp.action, modelo: resp.modelo, respostas: resp.mensagens.map((m) => paraOModelo(m).slice(0, 300)) },
+    {
+      action: resp.action,
+      modelo: resp.modelo,
+      respostas: resp.mensagens.map(paraOModelo),
+      tokens: resp.tokens,
+      custoUsd: custo,
+      ...(resp.ferramentas
+        ? { chamadas: resp.ferramentas.chamadasAoModelo, limite: resp.ferramentas.limite }
+        : {}),
+    },
     p.agora() - t0,
   );
   if (resp.recusadaPelaChecagem) await d.passo(exec, "conferencia", { recusada: true });
 
   const medida = {
     tokens: resp.tokens,
-    custo: custoEstimadoUsd(
-      { entrada: resp.tokens.entrada ?? 0, cache: resp.tokens.cache ?? 0, saida: resp.tokens.saida ?? 0 },
-      resp.modelo,
-    ),
+    custo,
     agenteId: resp.agenteId,
     // F14: the full copy only for what the check refused (failures save theirs in tratarFalha).
     copia: resp.recusadaPelaChecagem ? { mensagem: paraOModelo(lote) } : null,
@@ -144,8 +240,14 @@ async function umaRodada(
   const partes: NovaParte[] = resp.mensagens.map((m) => ({ tipo: "texto", conteudo: m, sem_digitar: !!ordem }));
   if (resp.midia && partes.length > 0) partes.push({ tipo: "midia", conteudo: resp.midia.legenda, midia: resp.midia });
 
+  if (resp.ferramentas && partes[0]?.tipo === "texto") partes[0].valores = resp.ferramentas.valores;
+
   // "Conversa marcada" (Q7): kept as an action of the round, so a restart does not lose the notice.
   const avisos = rodada.acoes.flatMap((a) => (a.tipo === "marcar" && a.resultado?.aviso ? [a.resultado.aviso] : []));
+  // The requests the tools opened in this round, read again because they were written after the first read.
+  const pedidos = (await d.lerRodada(e, pega.rodada_id)).acoes.flatMap((a) =>
+    a.tipo === "abrir_pedido" && a.resultado?.aviso ? [{ aviso: a.resultado.aviso, handoffId: a.resultado.handoffId }] : [],
+  );
   if (resp.action === "agendar" && !telefoneImpossivel(e.phone) && empresa.avisos) {
     const aviso = textoDaConversaMarcada({
       nome: rodada.nome,
@@ -158,8 +260,11 @@ async function umaRodada(
     if (!avisos.includes(aviso)) avisos.push(aviso);
   }
   partes.push(...avisos.map((conteudo): NovaParte => ({ tipo: "texto", conteudo, destino: "aviso" })));
+  partes.push(...pedidos.map((x): NovaParte => ({ tipo: "texto", conteudo: x.aviso, destino: "aviso", handoff_id: x.handoffId })));
 
   const r = await fechar(partes, resp.agenteId !== null);
+  // D10, T2-47: written once the round closed; the person's next message clears it (database trigger).
+  if (r === "fechada" && resp.parouDePuxar) await d.parouDePuxar(e);
   const paraOCliente = resp.mensagens.length > 0;
   const resultado =
     r !== "fechada" ? "descartada" : !paraOCliente ? "quieta" : resp.action === "pausar" ? "pediu_pessoa" : "enviou";
@@ -174,7 +279,12 @@ async function umaRodada(
 
   // The request closes only after the order was carried out (Q3).
   if (pedido === null || r === "repensar" || r === "perdeu_trava") return;
-  if (r === "fechada" && paraOCliente) {
+  // T2-38: with a held slot the request closes only when the team's decision was carried out.
+  const respondido = !!resp.ferramentas?.passos.some(
+    (x) => x.dados.nome === "responder_horario_segurado" && x.dados.estado === "feita",
+  );
+  const efeito = efeitoDaOrdem({ temHorarioSegurado: !!segurado, decisao: respondido ? "pode" : null, respondeu: paraOCliente });
+  if (r === "fechada" && efeito !== "manter_aberto") {
     await p.fecharPedido(e, pedido, instrucao ?? "", (ordem!.dados.user_id as string | null) ?? null);
     await d.orientacaoFim(e, pedido, null);
   } else {
@@ -222,6 +332,17 @@ export async function chamarPorFalha(p: Portas, d: Dados, e: Escopo, resumo: str
   if (await p.avisar(e, aviso)) await d.pedidoAvisado(e, id);
 }
 
+/** The clock (T2-34): due timers become events, and each company's daily list goes to the outbox (D3). */
+export async function relogios(p: Portas, d: Dados) {
+  await d.relogio();
+  for (const clientId of await d.listasDevidas()) {
+    const x = await d.listaDoDia(clientId);
+    const agora = p.agora();
+    const lista = x && listaDoDia({ pedidos: x.pedidos, hours: x.hoursConfirmed === false ? null : x.hours, agora, jaEnviada: false });
+    if (lista) await d.registrarLista(clientId, lista.dia, textoDaListaDoDia(lista.pedidos, agora, p.dominio), p.motor);
+  }
+}
+
 export type OpcoesDaRodada = {
   orcamentoMs?: number;
   /** Fast path: wait for this conversation's grouping time when it fits (4.1). */
@@ -235,6 +356,7 @@ export async function rodarConversas(p: Portas, o: OpcoesDaRodada = {}): Promise
   const inicio = p.agora();
   const vivas = new Set<Promise<void>>();
   let feitas = 0;
+  await relogios(p, d).catch((erro) => console.error("nucleo: relógios:", erro instanceof Error ? erro.message : erro));
   for (;;) {
     const sobra = orcamento - (p.agora() - inicio);
     const pega = sobra >= TETO_DA_ETAPA_MS.cerebro && vivas.size < VIAS ? await d.pegarConversa() : null;

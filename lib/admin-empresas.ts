@@ -76,6 +76,8 @@ export interface EmpresaItem {
   pedidos: PedidosEmAberto;
   /** Lembretes da agenda que não saíram (`admin_lembretes_com_falha`); outro ícone da lista. */
   lembretes: LembretesComFalha;
+  /** `clients.avisos_falhando_desde`: um aviso ao número de avisos desistiu (R1, O6). */
+  avisosFalhandoDesde: string | null;
 }
 
 /** O item sem os alertas (os alertas dependem do resto dele). */
@@ -92,6 +94,7 @@ export type LinhaEmpresa = LinhaRpc<
   | "vitalicio_desde"
   | "bloqueado_em"
   | "desativada_em"
+  | "avisos_falhando_desde"
 >;
 
 /**
@@ -149,6 +152,7 @@ export function paraEmpresa(
     criadaEm: l.created_at,
     pedidos,
     lembretes,
+    avisosFalhandoDesde: l.avisos_falhando_desde ?? null,
   };
   return { ...base, alertas: alertasDaEmpresa(base, agora) };
 }
@@ -168,6 +172,7 @@ export function alertasDaEmpresa(e: EmpresaBase, agora: number, whatsapp?: Estad
     ultimaAtividade: e.ultimaAtividade,
     criadaEm: e.criadaEm,
     agora,
+    avisosFalhando: !!e.avisosFalhandoDesde,
     whatsapp,
   });
 }

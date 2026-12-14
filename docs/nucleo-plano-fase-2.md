@@ -272,3 +272,18 @@ Gates, in order, before the phase is called done:
 - R1. Two engines, one set of rules. The loop sits beside `processTurn` (T1); the risk is rule drift (booking, requests, guardrail, notices). Mitigation: `pensar.ts` calls the `lib/` modules, a test per rule that both engines use the same function, and the golden trace of the current engine as the alarm. The booking transaction risk is closed by T2 (one SQL function per write), but each function re-implements the booking checks in SQL: keep the check list in one place and compare with `lib/agenda.ts` in a test.
 - R2. Held slot and the agenda constraint. The recreated `agendamentos_sem_sobreposicao` must keep the `client_id` term, or one company's hold blocks another's (C21). Every query that filters `status`, and the 3 partial indexes of `20261028193508`, need review; a miss is a double booking or a lost reminder. That is why `nucleo_agenda_segurado` is its own file (T2-35).
 - R3. Clock driven behavior. D5, the daily list, the hold expiry and D22 need events at fixed times, and the 10 s cron only starts the worker when `nucleo_tem_trabalho()` says there is work. Each timer must be idempotent (company + date for the list, no `volta_da_ia` after a team reply), the zone only through `lib/fuso.ts`, and the loop's 45 s limit sits under the worker's 60 s brain stage and the 300 s route: a long loop may be split by the stage rule (F3) and repeat a model call on the next call. T2-08 and T2-10 count rounds across stage splits.
+
+## Decisions taken during implementation
+
+- I1. The loop lives in `features/nucleo/server/pensar.ts` and enters `processTurn` only through a core hook (`nucleo.modelo`, in place of the `runAgent` call). Context, checks, cap, guardrail and logging stay the ones of today's engine; in core mode `processTurn` writes no appointment and no request (the tools do). Reason: no second copy of those rules, and the golden trace does not move without the hook.
+- I2. A tenth tool, `responder_horario_segurado` (`pode`/`nao_pode`), offered only in the team's order round over a held slot. Reason: the model reads the free text, code executes.
+- I3. A released hold deletes the `agendamentos` row. Reason: it was never an appointment; history and screens stay as before.
+- I4. `nucleo_agenda_segurado` (20261214135009) runs BEFORE `nucleo_fase_2`. Reason: the clock functions read `segurado_ate`.
+- I5. The "reminder proposal" of `confirmar_presenca` is an appointment with `lembrete_enviado_em`. Reason: the reminder route is today's and stays untouched.
+- I6. Daily list: subject cut at 160 characters, "Sem assunto" when there is none, no link line off Vercel.
+- I7. Each proposal option carries its own expiry (D31 is per slot).
+- I8. Tool writes are keyed by the round (`rodada_id`), so a restarted round never writes twice.
+- I9. A cancel is confirmed with the proposal of `nucleo_propostas`: the first call records it, a newer customer message executes it.
+- I10. The "marquei" and computed value checks exist only when the core passes `nucleo` to the guardrail, so the current engine checks as before.
+- I11. The D5 return waits for business hours (12.5 lists the resumed conversation as started by the AI); the expired held slot also waits (W1).
+- I12. Resolving keeps a button pause only for companies in `real`.

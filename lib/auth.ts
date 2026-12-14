@@ -60,6 +60,11 @@ export interface MyClient {
    * `processTurn` para todo mundo.
    */
   contaDesativada: boolean;
+  /**
+   * Um aviso ao número de avisos desistiu (`clients.avisos_falhando_desde`,
+   * R1/O6): a empresa vê a faixa `BannerAvisos`. Nulo = nada pendente.
+   */
+  avisosFalhandoDesde: string | null;
   /** `clients.created_at`: quem vê a nota de Novidades (lib/novidades.ts). */
   criadaEm: string;
   /**
@@ -110,7 +115,7 @@ export const getMyClient = cache(async function getMyClient(): Promise<MyClient 
     supabase
       .from("clients")
       .select(
-        "id, name, created_at, evolution_instance, imported_at, subscription_status, trial_ends_at, grace_until, billing_plan, agent_config_updated_at, agent_published_at, agent_enabled, onboarding_tested_at, notify_group_jid, vitalicio_desde, bloqueado_em, desativada_em, agenda_ativa:agenda_config->ativa"
+        "id, name, created_at, evolution_instance, imported_at, subscription_status, trial_ends_at, grace_until, billing_plan, agent_config_updated_at, agent_published_at, agent_enabled, onboarding_tested_at, notify_group_jid, vitalicio_desde, bloqueado_em, desativada_em, avisos_falhando_desde, agenda_ativa:agenda_config->ativa"
       )
       // ⚠️ `order` ANTES do `limit(1)`, e não é detalhe (achado A2): sem ordenação
       // o banco devolve qualquer uma das linhas que a RLS liberou, então um
@@ -170,6 +175,7 @@ export const getMyClient = cache(async function getMyClient(): Promise<MyClient 
       hasNotify: !!client.notify_group_jid,
     }),
     avisos: client.notify_group_jid ?? null,
+    avisosFalhandoDesde: client.avisos_falhando_desde ?? null,
     contaDesativada: access.kind === "desativado" && !ehAdminPeloAmbiente(userId),
     criadaEm: client.created_at,
     agendaAtiva: normalizarConfigDaAgenda({ ativa: client.agenda_ativa }).ativa,

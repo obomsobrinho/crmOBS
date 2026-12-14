@@ -1,0 +1,215 @@
+// The core's model loop (docs/nucleo-plano-fase-2.md, T2-02, T2-08 to T2-11). No database here: the tools,
+// the reply check, the clock and the model are injected.
+import type { AgentOutput, AgentRun, ChamadaDoModelo, MensagemExtra, TurnUsage, runAgent } from "@/lib/agent";
+import { custoEstimadoUsd } from "@/lib/custo-ia";
+import { LIMITE_DE_CHAMADAS, LIMITE_DE_CUSTO_USD, LIMITE_DE_TEMPO_MS } from "../regras/constantes";
+import {
+  chaveDaChamada,
+  FERRAMENTAS,
+  ferramentasDaChamada,
+  lerArgumentos,
+  tempoDaFerramenta,
+  type Argumentos,
+  type NomeDaFerramenta,
+} from "../regras/ferramentas";
+import { AGRADECE_O_RETORNO, VOU_CHAMAR_ALGUEM } from "../regras/textos";
+
+export type Modelo = typeof runAgent;
+export type ParametrosDoModelo = Parameters<Modelo>[0];
+
+export type EstadoDaFerramenta = "lido" | "feita" | "recusada" | "desconhecida" | "faria" | "erro";
+
+export type ResultadoDaFerramenta = {
+  estado: EstadoDaFerramenta;
+  /** What the model reads as the tool answer. */
+  texto: string;
+  /** Text the tool brought that counts as a source of values (knowledge, system). */
+  fontes?: string[];
+  /** A fixed reply that ends the turn (D19). */
+  resposta?: string;
+  /** Fields of the final reply decided by the tool. */
+  saida?: Partial<Pick<AgentOutput, "action" | "summary" | "preferencia_horario" | "midia" | "motivo">>;
+};
+
+/** `porFalha`: the code itself is calling the team, the model did not ask for it. */
+export type Executar = (nome: NomeDaFerramenta, args: Argumentos, porFalha?: boolean) => Promise<ResultadoDaFerramenta>;
+
+export type Passo = { tipo: "ferramenta" | "conferencia"; dados: { [k: string]: string | number | boolean | null } };
+export type Limite = "chamadas" | "tempo" | "custo";
+
+export type Pensado = AgentRun & {
+  passos: Passo[];
+  /** Sources the tools brought during the turn. */
+  fontes: string[];
+  chamadasAoModelo: number;
+  limite: Limite | null;
+  /** Write tools that ran and answered `feita` (or `faria`, when nothing is written). */
+  feitas: NomeDaFerramenta[];
+};
+
+/** What the team reads when the loop stops at a limit (approved phase 1 text). */
+export const RESUMO_DA_FALHA = "A IA não conseguiu responder esta conversa.";
+const TEMPO = Symbol("tempo");
+const escreve = (n: NomeDaFerramenta) => FERRAMENTAS[n].efeito === "escreve";
+
+async function comTempo<T>(p: Promise<T>, ms: number): Promise<T | typeof TEMPO> {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([p, new Promise<typeof TEMPO>((r) => (t = setTimeout(() => r(TEMPO), ms)))]);
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/** A write that failed or timed out may have happened: it is never repeated and never affirmed (T3). */
+const semResposta = (nome: NomeDaFerramenta, motivo: string): ResultadoDaFerramenta =>
+  escreve(nome)
+    ? { estado: "desconhecida", texto: `Não foi possível confirmar se a ação foi feita (${motivo}). Não afirme que foi feita.` }
+    : { estado: "erro", texto: JSON.stringify({ erro: motivo }) };
+
+const somar = (a: number | null, b: number | null) => (a === null && b === null ? null : (a ?? 0) + (b ?? 0));
+
+export async function pensar(p: {
+  chamada: ParametrosDoModelo;
+  regras: string;
+  nomes: NomeDaFerramenta[];
+  executar: Executar;
+  /** Reason the reply cannot go out, or null. Asked once: the model gets one chance to redo it. */
+  conferir: (saida: AgentOutput, fontes: string[], feitas: string[]) => string | null;
+  /** D6 sentence for outside business hours, or null. */
+  voltaDoTime?: string | null;
+  modelo: Modelo;
+  agora?: () => number;
+}): Promise<Pensado> {
+  const agora = p.agora ?? Date.now;
+  const inicio = agora();
+  const extras: MensagemExtra[] = [];
+  const passos: Passo[] = [];
+  const fontes: string[] = [];
+  const feitas: NomeDaFerramenta[] = [];
+  const vistas = new Map<string, string>();
+  let ajustes: ResultadoDaFerramenta["saida"] = {};
+  let uso = null as TurnUsage | null;
+  let custo = 0;
+  let chamadas = 0;
+  let conferida = false;
+  let modeloUsado = p.chamada.model ?? "";
+  const definicoes = ferramentasDaChamada(p.nomes);
+
+  const fim = (output: AgentOutput, limite: Limite | null = null): Pensado => ({
+    output,
+    usage: uso,
+    model: modeloUsado,
+    passos,
+    fontes,
+    chamadasAoModelo: chamadas,
+    limite,
+    feitas,
+  });
+  const resposta = (messages: string[]): AgentOutput => ({
+    messages,
+    action: "none",
+    summary: "",
+    preferencia_horario: "",
+    pedido_novo: false,
+    motivo: "",
+    pedido_aberto: 0,
+    informacao_nova: false,
+    agenda: { acao: "", servico: "", dia: "", periodo: "", hora: "", agendamento: "" },
+    midia: "",
+    ...ajustes,
+  });
+
+  async function rodar(nome: NomeDaFerramenta, args: Argumentos, porFalha = false): Promise<ResultadoDaFerramenta> {
+    const t0 = agora();
+    let r: ResultadoDaFerramenta;
+    try {
+      const resposta = await comTempo(p.executar(nome, args, porFalha), tempoDaFerramenta(nome));
+      r = resposta === TEMPO ? semResposta(nome, "tempo_esgotado") : resposta;
+    } catch {
+      r = semResposta(nome, "falha");
+    }
+    passos.push({ tipo: "ferramenta", dados: { nome, estado: r.estado, ms: agora() - t0, ...(porFalha ? { porFalha } : {}) } });
+    if (r.fontes) fontes.push(...r.fontes);
+    if (escreve(nome) && (r.estado === "feita" || r.estado === "faria")) feitas.push(nome);
+    if (r.saida) ajustes = { ...ajustes, ...r.saida };
+    return r;
+  }
+
+  /** Stops at a limit: a person is called and the customer gets the fixed sentence (W3). */
+  async function noLimite(limite: Limite): Promise<Pensado> {
+    const r = await rodar("chamar_pessoa", { resumo: RESUMO_DA_FALHA, cliente_pediu: false, horario: null }, true);
+    ajustes = { ...ajustes, ...r.saida, action: "pausar", summary: RESUMO_DA_FALHA };
+    return fim(resposta([VOU_CHAMAR_ALGUEM, ...(p.voltaDoTime ? [p.voltaDoTime] : [])]), limite);
+  }
+
+  for (;;) {
+    const gasto = agora() - inicio;
+    if (chamadas >= LIMITE_DE_CHAMADAS) return noLimite("chamadas");
+    if (gasto >= LIMITE_DE_TEMPO_MS) return noLimite("tempo");
+    if (custo >= LIMITE_DE_CUSTO_USD) return noLimite("custo");
+
+    const r = await p.modelo({
+      ...p.chamada,
+      // The model's own timeout applies per call, never past what is left of the message's budget.
+      timeoutMs: Math.min(p.chamada.timeoutMs ?? LIMITE_DE_TEMPO_MS, LIMITE_DE_TEMPO_MS - gasto),
+      nucleo: { regras: p.regras },
+      ferramentas: { definicoes },
+      extras: [...extras],
+    });
+    chamadas++;
+    modeloUsado = r.model;
+    if (r.usage) {
+      uso = {
+        inputTokens: somar(uso?.inputTokens ?? null, r.usage.inputTokens),
+        outputTokens: somar(uso?.outputTokens ?? null, r.usage.outputTokens),
+        cachedInputTokens: somar(uso?.cachedInputTokens ?? null, r.usage.cachedInputTokens),
+      };
+      custo +=
+        custoEstimadoUsd(
+          { entrada: r.usage.inputTokens ?? 0, saida: r.usage.outputTokens ?? 0, cache: r.usage.cachedInputTokens ?? 0 },
+          r.model
+        ) ?? 0;
+    }
+
+    if (r.chamadas?.length) {
+      extras.push({
+        role: "assistant",
+        content: null,
+        tool_calls: r.chamadas.map((c) => ({ id: c.id, type: "function", function: { name: c.nome, arguments: c.argumentos } })),
+      });
+      let fixa: string | null = null;
+      for (const c of r.chamadas) {
+        const texto = await atender(c);
+        extras.push({ role: "tool", tool_call_id: c.id, content: texto.texto });
+        fixa ??= texto.resposta ?? null;
+      }
+      if (fixa) return fim(resposta([fixa]));
+      continue;
+    }
+
+    let saida: AgentOutput = { ...r.output, ...ajustes };
+    // D28: whoever said they are not interested gets one short fixed line.
+    if (saida.parou_de_puxar) saida = { ...saida, messages: [AGRADECE_O_RETORNO], action: "none", summary: "", midia: "" };
+    const motivo = conferida ? null : p.conferir(saida, fontes, feitas);
+    if (motivo === null) return fim(saida);
+    conferida = true;
+    passos.push({ tipo: "conferencia", dados: { recusada: true, motivo } });
+    extras.push({ role: "system", content: `Sua resposta anterior não pode ser enviada (${motivo}). Responda de novo sem isso.` });
+  }
+
+  async function atender(c: ChamadaDoModelo): Promise<{ texto: string; resposta?: string }> {
+    const lidos = lerArgumentos(c.nome, c.argumentos);
+    if (!lidos.ok) {
+      passos.push({ tipo: "ferramenta", dados: { nome: c.nome, estado: "recusada", erro: lidos.erro } });
+      return { texto: JSON.stringify({ erro: lidos.erro, detalhe: lidos.detalhe }) };
+    }
+    if (!p.nomes.includes(lidos.nome)) return { texto: JSON.stringify({ erro: "ferramenta_indisponivel" }) };
+    const chave = chaveDaChamada(lidos.nome, lidos.args);
+    const anterior = vistas.get(chave);
+    if (anterior !== undefined) return { texto: `Já chamada neste turno. Resultado: ${anterior}` };
+    const r = await rodar(lidos.nome, lidos.args);
+    vistas.set(chave, r.texto);
+    return r;
+  }
+}

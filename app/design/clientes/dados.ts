@@ -68,6 +68,7 @@ function linhasFalsas(agora: number): LinhaEmpresa[] {
     vitalicio_desde: null,
     bloqueado_em: null,
     desativada_em: null,
+    avisos_falhando_desde: null,
     ...extra,
   });
 
@@ -145,6 +146,8 @@ function linhasFalsas(agora: number): LinhaEmpresa[] {
     ...Array.from({ length: 8 }, (_, i) =>
       linha(10 + i, `Cliente de exemplo ${String(i + 1).padStart(2, "0")}`, [300_000 * (i + 1), 100_000, 5_000 * (i + 1)], {
         billing_plan: i % 2 === 0 ? "essencial" : "profissional",
+        // O primeiro mostra o alerta de avisos que não chegam (R1, O6).
+        avisos_falhando_desde: i === 0 ? iso(2 * D) : null,
       })
     ),
   ];

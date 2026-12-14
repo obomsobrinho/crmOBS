@@ -241,6 +241,7 @@ test.describe("Admin (lib/admin-acesso.ts)", () => {
         vitalicio_desde: null,
         bloqueado_em: null,
         desativada_em: null,
+        avisos_falhando_desde: null,
       },
       "gpt-9-turbo",
       Date.parse("2026-10-14T12:00:00Z")

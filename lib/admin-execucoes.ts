@@ -34,7 +34,7 @@ export type LinhaDaExecucao = Pick<
   | "tokens_cache"
   | "custo_usd"
   | "copia_lida"
-> & { passos: Json; envios: Json };
+> & { passos: Json; envios: Json; atual?: Json };
 
 export interface PassoDaExecucao {
   ordem: number;
@@ -76,6 +76,8 @@ export interface Execucao {
   copia: string | null;
   passos: PassoDaExecucao[];
   envios: EnvioDaExecucao[];
+  /** `observa`: what today's engine answered to the same message. */
+  atual: string[];
 }
 
 type Tom = "bom" | "aviso" | "perigo" | "neutro";
@@ -233,6 +235,7 @@ export function execucoesDasLinhas(linhas: LinhaDaExecucao[]): Execucao[] {
     copia: copiaLida(l.copia_lida),
     passos: objetos(l.passos).map(passoDaLinha),
     envios: objetos(l.envios).map(envioDaLinha),
+    atual: Array.isArray(l.atual) ? l.atual.flatMap((t) => mascarado(t) ?? []) : [],
   }));
 }
 

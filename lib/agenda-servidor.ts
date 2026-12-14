@@ -51,7 +51,7 @@ export async function ocupadosDoTenant(
       .from("agendamentos")
       .select("id, inicio, fim")
       .eq("client_id", clientId)
-      .eq("status", "confirmado")
+      .in("status", ["confirmado", "segurado"])
       .lt("inicio", ateIso)
       .gt("fim", deIso)
       // eslint-disable-next-line no-restricted-syntax -- horizonte de no maximo 60 dias de uma agenda de uma pessoa: a conta de horario livre precisa de todos os ocupados, nao e lista

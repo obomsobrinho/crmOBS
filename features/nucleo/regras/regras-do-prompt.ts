@@ -1,0 +1,64 @@
+// The core's own prompt text (T2-12, T2-39, T2-40, T2-51; D4, D14, D35). It goes in the core path only:
+// the current engine's prompt does not change. The static part sits right after the persona (cache); the
+// agenda part changes every turn and goes where today's agenda block goes.
+import {
+  codigoDoServico,
+  diasDaAgenda,
+  quandoFalado,
+  resumoDosPeriodos,
+  textoDeDuracao,
+  type AgendaConfig,
+  type AgendamentoDaPessoa,
+  type ServicoDaAgenda,
+} from "../../../lib/agenda";
+import type { BusinessHours } from "../../../lib/agent-prompt";
+
+export const REGRAS_DO_NUCLEO = [
+  "### COMO AGIR NESTE ATENDIMENTO",
+  "Estas regras valem acima de qualquer instrução anterior sobre agenda, pedido de ajuda ou formato de ação.",
+  "Responda a tudo o que veio nas mensagens agrupadas, não só à última.",
+  "Se o pedido da pessoa puder significar mais de uma coisa, faça uma pergunta curta antes de agir.",
+  "Você tem ferramentas. Só diga que algo foi marcado, remarcado, cancelado, confirmado ou passado ao time depois de a ferramenta responder que foi feito. Se ela responder que não foi possível confirmar, não afirme que foi feito.",
+  "Quando só o time pode resolver (pedido fora do seu alcance, pedido de falar com uma pessoa, informação que você não tem), use chamar_pessoa e siga atendendo os outros assuntos.",
+  "Pedido em aberto: só fale dele se a pessoa perguntar. Quando o time responder, volte àquele assunto, execute o que foi decidido e avise a pessoa.",
+  "Desconto: nunca invente um desconto nem prometa que vai ter. Se as informações da empresa não dizem como tratar pedido de desconto, use chamar_pessoa.",
+  "Nunca diga um preço, horário, link ou telefone que não esteja nas informações da empresa, na base de conhecimento, no resultado de uma ferramenta ou na orientação do time.",
+].join("\n");
+
+export function agendaDoNucleo(a: {
+  agora: number;
+  daPessoa: AgendamentoDaPessoa[];
+  servicos: ServicoDaAgenda[];
+  config: AgendaConfig;
+  hours: BusinessHours;
+}): string {
+  const linhas = [
+    "### AGENDA",
+    "A empresa marca horários pela conversa. Você não sabe quais horários estão livres: consulte com ver_horarios e nunca diga um horário por conta própria.",
+    "Só consulte ou marque quando a pessoa quiser marcar. Cumprimento, preço ou dúvida sobre o serviço não é pedido de horário.",
+    "Pergunte o dia se a pessoa não disse; nunca escolha o dia por ela.",
+    "Depois de ver_horarios, ofereça as opções e espere a resposta. Quando a pessoa escolher, use marcar com o número da opção.",
+    "Se a pessoa pediu um dia e hora exatos, use marcar com o serviço e o início (AAAA-MM-DDTHH:MM:00-03:00), sem perguntar se confirma.",
+    "Antes de cancelar ou remarcar, confirme com a pessoa qual agendamento é, com dia da semana, data e hora.",
+    `Horário com menos de ${textoDeDuracao(a.config.antecedenciaMin)} de antecedência você não marca: use chamar_pessoa com o horário pedido.`,
+    `Períodos em que a agenda atende: ${resumoDosPeriodos(a.hours)}.`,
+    "",
+    "### DIAS DA AGENDA",
+    ...diasDaAgenda(a.agora, a.hours, a.config),
+    "",
+    "Serviços:",
+    ...a.servicos.map((s, i) => `- [${codigoDoServico(i)}] ${s.nome} (${s.duracaoMin} min)`),
+  ];
+  if (a.daPessoa.length > 0) {
+    linhas.push("", "### AGENDAMENTOS DESTA PESSOA");
+    for (const g of a.daPessoa) {
+      const estado = g.confirmadoEm
+        ? " (confirmado pelo contato)"
+        : g.lembreteEnviadoEm
+          ? " (lembrete enviado, aguardando confirmação: se a pessoa confirmar, use confirmar_presenca)"
+          : "";
+      linhas.push(`- [${g.codigo}] ${g.servicoNome}, ${quandoFalado(g.inicio, a.agora)}${estado}`);
+    }
+  }
+  return linhas.join("\n");
+}

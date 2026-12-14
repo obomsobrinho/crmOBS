@@ -268,6 +268,7 @@ test.describe("Situação, alertas e filtros mapeiam do tipo de acesso (lib/admi
       ultimaAtividade: iso(AGORA - H),
       criadaEm: iso(AGORA - 60 * D),
       agora: AGORA,
+      avisosFalhando: false,
     });
     expect(alertasDaConta(entrada(conta("past_due", { grace: D })))[0]).toMatchObject({ chave: "pagamento", tom: "aviso" });
     expect(alertasDaConta(entrada(conta("past_due")))[0]).toMatchObject({ chave: "pagamento", tom: "perigo" });

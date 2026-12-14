@@ -47,9 +47,12 @@ const OVER_PROMISES = [
 // o que ele autorizou também vale como fonte (ele pode legitimamente mandar a IA
 // dizer um preço/telefone). Um dado inventado que NÃO esteja na orientação nem na
 // base continua bloqueado.
+/** Agent core only: what really happened in the turn, for the checks the current engine does not make. */
+export type AcoesDoTurno = { feitas: string[]; temAgendamento: boolean };
+
 export function applyGuardrail(
   output: AgentOutput,
-  ctx: { persona: string; knowledge: string[]; instruction?: string | null }
+  ctx: { persona: string; knowledge: string[]; instruction?: string | null; nucleo?: AcoesDoTurno }
 ): { output: AgentOutput; guardrail: GuardrailDiag; erro?: string } {
   let reason: string | null = null;
   let erro: string | undefined;
@@ -89,12 +92,17 @@ export function applyGuardrail(
 // Retorna o motivo (pt-BR) da primeira regra violada, ou null se passou.
 function checkOutput(
   output: AgentOutput,
-  ctx: { persona: string; knowledge: string[]; instruction?: string | null }
+  ctx: { persona: string; knowledge: string[]; instruction?: string | null; nucleo?: AcoesDoTurno }
 ): string | null {
   const text = output.messages.join("\n");
   const sources = `${ctx.persona}\n${ctx.knowledge.join("\n")}\n${ctx.instruction ?? ""}`;
 
-  const price = firstUngroundedPrice(text, sources);
+  if (ctx.nucleo) {
+    const claim = firstUnrecordedClaim(text, ctx.nucleo);
+    if (claim) return `afirmou uma ação que não foi feita ("${claim}")`;
+  }
+
+  const price = firstUngroundedPrice(text, sources, !!ctx.nucleo);
   if (price) return `mencionou um valor (${price}) que não está na base`;
 
   const link = firstUngroundedLink(text, sources);
@@ -113,18 +121,55 @@ function checkOutput(
 // Um valor citado na resposta só é autorizado se o MESMO número aparecer nas
 // fontes. Comparação por token de dígitos (sem centavos, sem separador de
 // milhar), então "R$ 200" bate com "200,00" mas não com "1200".
-function firstUngroundedPrice(text: string, sources: string): string | null {
+function firstUngroundedPrice(text: string, sources: string, computed: boolean): string | null {
   const srcNums = numberSet(sources);
-  const re = /r\$\s?\d[\d.]*(?:,\d{1,2})?|\d[\d.]*(?:,\d{1,2})?\s*(?:reais|real)\b/gi;
-  for (const m of text.match(re) ?? []) {
-    const norm = normalizeNum(m);
-    if (norm && !srcNums.has(norm)) return m.trim();
+  const cited = valoresCitados(text);
+  return (
+    cited.find((v) => !srcNums.has(v.numero) && !(computed && isComputed(Number(v.numero), text, srcNums, cited)))?.texto ?? null
+  );
+}
+
+/**
+ * Spec 10.2, agent core: a value the model computed is accepted when the code gets the same number from
+ * grounded ones: the sum of two grounded values stated in the reply, or a quantity or installment the
+ * reply states ("3x", "3 vezes", "3 parcelas") times or into a source value.
+ */
+function isComputed(value: number, text: string, srcNums: Set<string>, cited: { numero: string }[]): boolean {
+  const grounded = cited.filter((v) => srcNums.has(v.numero)).map((v) => Number(v.numero));
+  if (grounded.some((a, i) => grounded.some((b, j) => i < j && a + b === value))) return true;
+  const times = [...text.matchAll(/\b(\d{1,2})\s*(?:x\b|vezes\b|parcelas\b)/gi)].map((m) => Number(m[1])).filter((n) => n > 1);
+  return times.some((n) => [...srcNums].map(Number).some((s) => s * n === value || Math.floor(s / n) === value));
+}
+
+/** "marquei", "ficou cancelado": only true with a write that answered done (agent core). */
+function firstUnrecordedClaim(text: string, acoes: AcoesDoTurno): string | null {
+  const done = (...names: string[]) => names.some((n) => acoes.feitas.includes(n));
+  const claims: [RegExp, boolean][] = [
+    [/\b(remarquei|(?:ficou|foi|está) remarcad[oa])/i, done("remarcar")],
+    [
+      /\b(marquei|agendei|horário agendado|(?:ficou|foi|está) (?:marcad|agendad)[oa])/i,
+      acoes.temAgendamento || done("marcar", "remarcar", "responder_horario_segurado"),
+    ],
+    [/\b(cancelei|(?:ficou|foi|está) cancelad[oa])/i, done("cancelar")],
+  ];
+  for (const [re, ok] of claims) {
+    const m = re.exec(text);
+    if (m && !ok && !/\bn(ã|a)o\s+$/i.test(text.slice(0, m.index))) return m[0];
   }
   return null;
 }
 
+/** Every price the text states, with its normalized number (the core records the accepted ones). */
+export function valoresCitados(text: string): { texto: string; numero: string }[] {
+  const re = /r\$\s?\d[\d.]*(?:,\d{1,2})?|\d[\d.]*(?:,\d{1,2})?\s*(?:reais|real)\b/gi;
+  return (text.match(re) ?? []).flatMap((m) => {
+    const numero = normalizeNum(m);
+    return numero ? [{ texto: m.trim(), numero }] : [];
+  });
+}
+
 // Conjunto dos números presentes nas fontes, normalizados (parte inteira).
-function numberSet(sources: string): Set<string> {
+export function numberSet(sources: string): Set<string> {
   const set = new Set<string>();
   for (const m of sources.match(/\d[\d.]*(?:,\d{1,2})?/g) ?? []) {
     const n = normalizeNum(m);

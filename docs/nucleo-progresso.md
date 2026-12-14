@@ -104,3 +104,98 @@ Every subagent call sets `model` explicitly, always smaller than the orchestrato
 - **Plan block WhatsApp notice (D2)**: no text, not built.
 - **`ia_pausa_origem` written by the app screens** (`respondeu` or `botao`): not changed; a null origin counts as `botao`, which is safe.
 - **Peak criterion "7 excess in at most one more round"**: with the limit of 5 (F1) it takes two more waves. Decided 2026-12-12: keep 5.
+
+## Phase 2 (branch `nucleo/fase-2`, from `main`, 2026-12-12)
+
+### T2-00 (observa records what it would send)
+- The `modelo` step now keeps every reply part whole (masked, the 4,000-character model cut); the central executions tab also shows what the current engine answered (`atual`, new column of `nucleo_admin_execucoes`, migration `nucleo_fase_2`).
+- `primeira_em` and `pronta_em` NULL after 2 runs: by design. `nucleo_fechar_rodada` clears both when no pending event is left.
+- `resultado = quieta` with "enviaria = 1": by design. `observa` closes the round with no parts; the reason is `observa` and "enviaria" counts what it would send.
+
+### Where phase 2 stands (branch `nucleo/fase-2`)
+- Done and committed: T2-00 to T2-05, T2-07 to T2-14, T2-15, T2-16, T2-17 to T2-54 (blocks A to I and the code of J, K, M's bumps), except what is listed below. Loop in `features/nucleo/server/pensar.ts`, tools in `server/ferramentas.ts`, wiring in `server/modelo-do-nucleo.ts`.
+- Commits: a434d0e to 23d75ce (blocks A to C and SQL), bbbf932, 9e0956b, 60153c2, 8fd9289, 8b93c63, a55307e, 3990e03, 5a75bda, 8b60461.
+- Tests: `npx vitest run features/nucleo lib` 335 passing; `e2e/falhas-do-turno` and `agente-do-turno` design specs passing; golden trace unchanged; tsc and `npm run checar` clean.
+
+### Decided by the owner (2026-12-13)
+- D6 sentence after the fixed limit sentence: "A equipe volta {quando}." (`FRASE_DA_VOLTA`); `{quando}` is the app's spoken date, e.g. "amanhã, terça, 15/12, às 9h". Outside business hours `chamar_pessoa` also tells the model when the team is back.
+
+### Decisions taken during implementation (phase 2 restante)
+- R1: the mark `clients.avisos_falhando_desde` is set and cleared inside SQL only: `nucleo_marcar_parte` sets it on a final `recusada` and on `nao_achada` when the part is `destino = 'aviso'`, and clears it on any accepted notice part; `nucleo_pedido_avisado` clears it too, because it is called only after a delivered immediate notice. The trigger `nucleo_ao_aceitar_aviso` is untouched (it only covers parts with `handoff_id`).
+- R1: the core immediate notice (`avisar`, `features/nucleo/server/deps.ts`) sets the mark through `nucleo_marcar_avisos_falhando` when `enviarAvisoAoTime` gives up after its three tries, whatever the reason (the error is a sentence, not a status, so reading "the number does not exist" out of it would be a guess).
+- R1: the legacy path (`enviarAvisoAoTime` called from `lib/agent-turn.ts`) is left alone: it has no `clientId` in its signature and adding a query there would move the golden trace, which the spec forbids. Recorded as not done for the legacy path.
+- R1: the company banner is a server component (`components/BannerAvisos.tsx`, `Aviso` `tom="warn"` `forma="faixa"`), shown by the `(app)` layout from the scalar `avisosFalhandoDesde` of the same `clients` select of `getMyClient` (no extra query, no `persona`/`agent_config`).
+- R1: the alert is `chave: "avisos"`, label "Avisos não chegam", tone `perigo`, right after "WhatsApp desconectado". Its input is `EmpresaItem.avisosFalhandoDesde`, carried by `admin_empresas_pagina` (new column in the returns).
+- R2: the D5 ten minutes live only in `VOLTA_DA_IA_MS` (`features/nucleo/regras/constantes.ts`); the trigger `nucleo_ao_chegar_evento` repeats the number in SQL with a comment saying so, and the migration `20261214135124_nucleo_fase_2.sql` (not applied anywhere) received that comment in place. The module `regras/volta-da-ia.ts` and its test were deleted: the server never used them and a second opinion about the same number is exactly what the spec forbids. The SQL test asserts the gap equals the constant.
+- R3: the only difference found against O10 was the dead worker: the expired lease returned the round but no event counted the attempt. Migration `20261214135153_nucleo_trava_vencida.sql` replaces `nucleo_pegar_conversa` (phase 1 is in production, so a new file, not an edit) and, when the claimed row still has `trava_ate` (a lease that ran out), adds one `tentativas` and the first failure time to its pending events. A normal claim counts nothing. `features/nucleo/testes/fila.sql.test.ts` proves both.
+- R4: the core path keeps today's history builder (`buildHistory` in `lib/agent-turn.ts`, exported only for the test). The label of `ROTULO_SEM_TURNO` is what `receberEntrada` writes into the stored message, so the model reads it as a customer turn. No change to today's engine and no golden trace move. Tests: `features/nucleo/testes/entrada.test.ts` (each of the four types opens no turn and stores its label) and `features/nucleo/testes/historico-o9.test.ts` (the four labels, verbatim, arrive in the history).
+- R5: no producer of `retomada` events is built in phase 2: the AI starts no other message yet (owner W1/W2), so the type stays for Follow-up with a comment in `regras/tipos.ts`. The refused gate already recorded its reason (`worker.ts`: `d.passo(exec, "conferencia", { recusada: true, motivo })` before `quieta`), now proven by `worker.sql.test.ts` "T2-49a: a refused gate records its reason in the steps and sends nothing": with the channel down, `nucleo_passos` carries `recusada` and `canal_desconectado`, the execution ends `quieta` with the same sentence and nothing is sent.
+- R6: the held-slot migration `20261214135009_nucleo_agenda_segurado.sql` was reviewed against EVERY reader of `agendamentos.status` (table below) and nothing needed a code fix: the busy slot already counts the hold and the contact record already hides it (comment T2-35). (b) `features/nucleo/testes/segurado.sql.test.ts` proves the reminder window and the owner's failed-reminder alert ignore a held slot, while the busy-slot predicate counts it. (c) the same file inserts 2,000 booked rows and runs `explain` on the three partial-index queries of `20261028193508` (contact list, pending reminder, failed reminder), asserting each one's index is used. The test DB `scripts/sql-teste/preparo.sql` gained the failed-reminder index and `admin_lembretes_com_falha` mirrored from that migration, so the alert is proven against the real shape.
+- R7: the missing tests were written in their natural homes (`ferramentas.sql.test.ts` for the tools, `worker.sql.test.ts` and `relogios.sql.test.ts` for the worker, `fase2.sql.test.ts` for the SQL, `pensar.test.ts` for the prompt rules), each named by its decision where one exists; existing tests that already proved a point were renamed instead of duplicated (C01 in `worker.sql.test.ts`, T2-44 in `pancada.sql.test.ts` with the pause marked `botao`, T2-46 and T2-21 in `fase2.sql.test.ts`). `features/nucleo/testes/decisoes.md` is the T2-55 table: one existing test per decision D3, D4, D5, D6, D9, D10, D11, D12, D14, D15, D17, D19, D22, D23, D28, D31, D32, D33, D35.
+- R7: two small code fixes the tests exposed. (a) `PEDIDO_VENCEU_PASSA_NO_GATE` was dead: the worker never read it. It now gates the expired-slot message only when the constant is true; the built value stays false (owner W1), so behavior is unchanged, and both values are proven (`relogios.sql.test.ts` for false with the channel down, `pedido-venceu-gate.sql.test.ts` for true with the constant flipped by a module mock). (b) The per-round counters were not recorded: the worker now writes `tokens` and `custoUsd` in the `modelo` step, so the steps of three rounds sum to the `nucleo_execucoes` totals (T2-09).
+- R7: the discount skip (T2-51, O11) is prompt level, as built: the core rule says never invent a discount, and to call a person only when the company information does not say how to treat a discount request. No code detects "the company prompt handles discounts" (that would be a guess at the prompt text); the test proves the conditional line reaches the model. In the core path an updated request carries no new notice at all (`aviso` null in `chamar_pessoa`), which is stricter than the current engine's 30 minute rule (`avisoDoPedidoAberto`, tested in `lib/fila-de-pedidos.test.ts`); the T2-28 test proves the update and the silent second notice.
+- R8: two-company isolation for the phase 2 migrations. New file `features/nucleo/testes/isolamento-fase2.sql.test.ts` (3 tests) covers what had no wall test yet; the rest was already proven and stays where it was (table below). A held slot of A does not block B (C21) was already proven and is kept.
+
+Phase 2 object | isolation test
+--- | ---
+`nucleo_propostas` (ler, consumir, vencer, abrir, acrescentar) | D31 in `fase2.sql.test.ts` (read and consume across companies); R8 proposals test in `isolamento-fase2.sql.test.ts` (both companies hold offers at once, expiring or replacing B does not touch A)
+`nucleo_lista_enviada`, `nucleo_lista_do_dia`, `nucleo_lista_registrar` | R8 in `isolamento-fase2.sql.test.ts` (A's open request is not in B's list; the same day sends for both, second send refused)
+`nucleo_marcar`, `nucleo_inserir_horario` (exclusion constraint with `client_id`, service of another company) | C21 concurrent test and service refusal in `fase2.sql.test.ts`
+`nucleo_remarcar`, `nucleo_confirmar_presenca` | R8 in `isolamento-fase2.sql.test.ts` (B on A's appointment: `alvo` refusal, nothing moves)
+`nucleo_cancelar` | wall in `fase2.sql.test.ts` ("cancel needs the contact's own slot")
+`nucleo_confirmar_segurado`, `nucleo_liberar_segurado`, `nucleo_horario_segurado` | R8 in `isolamento-fase2.sql.test.ts` (B cannot read, confirm or release A's hold; A's own confirm stands, B's hold at the same time stands)
+`nucleo_chamar_pessoa` (update door) | R8 in `isolamento-fase2.sql.test.ts` (aiming at A's request from B opens B's own, A's summary unchanged)
+`nucleo_acao_feita` | wall in `fase2.sql.test.ts` (T2-20)
+`nucleo_parou_de_puxar`, `nucleo_valores_aceitos`, `nucleo_falhas_de_midia`, `nucleo_adiar` | R8 in `isolamento-fase2.sql.test.ts` (mark, values and media count per company; adiar with the other company and A's token moves nothing)
+`nucleo_relogio` (expiry per company) | R8 in `isolamento-fase2.sql.test.ts` (A's expired hold frees and events only for A; B's hold stands); the one-event rule itself in `fase2.sql.test.ts` (T2-37a)
+`nucleo_marcar_avisos_falhando`, `nucleo_limpar_avisos_falhando`, `nucleo_pedido_avisado`, `nucleo_marcar_parte` (R1 file) | R8 in `isolamento-fase2.sql.test.ts` (mark and clear per company; `pedido_avisado` cannot mark another company's request told); the outbox give-up wall in `fase2.sql.test.ts` (R1)
+`agendamentos` segurado column and exclusion (20261214135009) | C21 and D11 in `fase2.sql.test.ts`; the power wall in `isolamento-fase2.sql.test.ts`
+`nucleo_admin_execucoes` (replaced in fase 2) | `painel.sql.test.ts` (walks one company only, filters by its own execution)
+`nucleo_proposta_abrir` | R8 proposals test (replacing B's proposals does not touch A's)
+
+Agendamentos query | includes `segurado` | Correct because
+--- | --- | ---
+`lib/agenda-servidor.ts` `ocupadosDoTenant` (busy slot) | yes | a held slot is occupied for everyone until it expires or the team releases it; this is where C21 and the no-double-booking rule live
+`lib/agenda-servidor.ts` `agendamentosDaPessoa` (prompt code `A1..A5`) | no | the hold is not an appointment yet; listing it would let the model cancel or remind something never booked
+`lib/agenda-servidor.ts` `cancelarAgendamento` | no | releasing a hold is the core's `nucleo_liberar_segurado`, tied to the request; a team cancel must never touch a hold
+`lib/agenda-servidor.ts` `remarcarAgendamento` (old row and rollback) | no | only a booked appointment is remade; the hold path belongs to the core
+`app/api/agenda/agendamentos/[id]/route.ts` (remarcar) | no | same reason as the line above
+`app/api/agenda/lembretes/route.ts` `pendentesDaEmpresa` (window and retries) | no | requirement (b): a reminder must never go to a held slot; proven by the test
+`app/api/agenda/lembretes/route.ts` claim update (line 226) | n/a | updates one id already selected; it filters no status
+`features/agenda/api/fonte.ts` `semana` (team grid) | no | the grid shows bookings; a hold lives minutes, and a manual booking over it is refused by the exclusion constraint (now including `segurado`) with 409
+`components/ContactAgendamentos.tsx` | no (excluded with `neq`) | already correct (comment T2-35): the contact record shows bookings and history
+`lib/agent-turn.ts` confirm of today's engine | no | the old engine only confirms a booked appointment; holds belong to the core
+`20261028193508_agenda_propria.sql`: `agendamentos_do_contato`, `agendamentos_lembrete_pendente`, `admin_lembretes_com_falha` | no | their readers (contact list, reminders, owner alert) only want booked slots; proven by the `explain` test (c)
+`20261214135124_nucleo_fase_2.sql`: `nucleo_confirmar_segurado`, `nucleo_liberar_segurado`, due holds in `nucleo_relogio` | yes | the core owns the hold: `pode` turns the same row into the appointment, `não pode` deletes it, the clock expires it
+`n8n/` workflows | none | no workflow reads `agendamentos`
+
+O10 point | where in code | test
+--- | --- | ---
+30 minutes of retries | `INSISTENCIA_MS` in `features/nucleo/regras/falhas.ts` (`aposFalha`) | `regras.test.ts` "outside failures"; `worker.sql.test.ts` F5
+3rd failure opens a request `origem = 'falha'` and the company is told | `aposFalha` -> `chamarPorFalha` (`features/nucleo/server/worker.ts`), `nucleo_abrir_pedido_de_falha` (migration `20261212130452_nucleo_fase_1`) | `worker.sql.test.ts` F5 (origem and notice)
+Dead worker loses the 90 s lease and the event is taken again counting one attempt | `nucleo_pegar_conversa` (migration `20261214135153_nucleo_trava_vencida.sql`) | `fila.sql.test.ts` "an expired lease..." and "O10: a dead worker's expired lease counts one failed attempt"
+Send refused before leaving is `recusada` | `classificarEnvio` (`lib/evolution-respostas.ts`: 4xx and no-connection codes) | `lib/evolution-respostas.test.ts` 400 and ECONNREFUSED; `worker.sql.test.ts` D25
+Unknown result (5xx, timeout) is `desconhecida`, looked up and never resent | `classificarEnvio`; `resolverDesconhecidas` (`features/nucleo/server/enviar.ts`); `nucleo_pegar_desconhecida` | `lib/evolution-respostas.test.ts` 503 and TimeoutError; `worker.sql.test.ts` "envio sem resposta: achado na instância vira aceito, não achado nunca é reenviado"
+
+### Phase 2 restante closed (R1 to R9, 2026-12-14)
+One commit per item, no push and no merge to `main` (the owner does both).
+- R1 `89a1c4d` broken notices number (T2-57); R2 `5d3416d` one source for the D5 ten minutes (T2-42); R3 `27a52a2` dead worker counts one attempt (T2-59); R4 `584577a` O9 labels reach the model history (T2-50); R5 `102babe` retomada type and refused gate reason (T2-49a); R6 `cfec186` held-slot review, reminder ignores hold, partial indexes (T2-35); R7 `50efbe7` missing tests and decision table (T2-05b..T2-55); R8 `7417c6a` two-company isolation for phase 2 (gate 5); R9 this closing commit.
+- Closing checks (R9): `npx vitest run features/nucleo lib` 372 passed (51 files, golden trace inside, unchanged); `e2e/falhas-do-turno.design.spec.ts` and `e2e/agente-do-turno.design.spec.ts` in `sem-login` 71 passed; `npx tsc --noEmit --incremental false` clean; `npm run checar` 0 errors; eslint with `--max-warnings 0` clean on every file the R1 to R9 commits touched (a full-repo run shows only 5 pre-existing warnings in `components/AgentPowerToggle.tsx` and `components/AgentPromptDrawer.tsx`, untouched here).
+- Nothing was applied in production, no paid test ran, and no temporary file of this round is left in the tree (the untracked `.claude/skills/orquestrar-opencode/`, `.opencode/agents/` and `supabase/.temp/` predate it and were not touched).
+
+### Not done (next)
+- T2-56: paid cases, not run (needs the OBS tenant's real persona and knowledge; US$ 30 cap still unused).
+- Not proven: the model loop against the real model; `app/api/conversations/resolve` change and the "O motor atual respondeu" section on screen.
+
+### Production (2026-12-14, owner's order)
+- Read-only preflight against production: GO for the four files (no name conflicts, `agendamentos` empty, `handoffs.origem` all NULL, event types within the new check, no new env var, no n8n change).
+- Applied in this order: `20261214135009_nucleo_agenda_segurado`, `20261214135124_nucleo_fase_2`, `20261214135145_nucleo_avisos_falhando`, `20261214135153_nucleo_trava_vencida` (files renamed to the applied versions; the old names were 20261212190000, 20261212190641, 20261213230500, 20261214090000). Checked after: the four constraints, the four new columns, 60 `nucleo_*` functions, the three cron jobs active.
+- `lib/database.types.ts` regenerated from production (the hand-added `avisos_falhando_desde` now comes from the generator).
+- Added before the merge: test `D5 resposta do time cancela a volta da IA` (`25e7597`).
+- Then: branch merged into `main` and pushed (deploy).
+
+### Waiting on owner (phase 2)
+- Gate 1 and gate 6: observa on OBS with the new loop, the core's reply compared with today's engine, cost per run against US$ 0.0051. Needs the deploy.
+- T2-56 paid cases run after the deploy, with the owner's go.
+- Should a held slot show in the calendar and on the contact record? Recommendation: yes, labelled "Segurado", in a later screen change; today it is not shown.
+- D2 plan block notice (no text) and the two phase 0 checks (iPhone voice message for `getBase64FromMediaMessage`, Vercel 300 s limit).

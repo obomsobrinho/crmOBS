@@ -34,6 +34,8 @@ async function lerPagina(clientId: string, phone: string, depois: AgendamentoDoC
   let q = createClient()
     .from("agendamentos")
     .select("id, servico_nome, inicio, fim, status, origem, confirmado_em")
+      // A held slot is not an appointment yet (T2-35).
+      .neq("status", "segurado")
     .eq("client_id", clientId)
     .eq("phone", phone)
     .order("inicio", { ascending: false })

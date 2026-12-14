@@ -1,0 +1,11 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Same project instructions Claude Code loads. AGENTS.md at the root is
+  // discovered on its own; CLAUDE.md is not, because AGENTS.md exists, so it
+  // is listed here. Skills in .claude/skills are discovered on their own.
+  "instructions": [
+    "CLAUDE.md",
+    ".claude/rules/*.md",
+    ".opencode/regras-opencode.md"
+  ]
+}

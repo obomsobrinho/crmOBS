@@ -912,7 +912,7 @@ export async function processTurn(
   const blocoMidias = blocoDeMidias(disponiveis);
 
   // Modelo. Lança AgentError em falha (a rota mapeia para 502).
-  const run = await runAgent({
+  const chamada: Parameters<typeof runAgent>[0] = {
     persona,
     history,
     // The core cuts at 4,000 for the model (F11); the current engine at MAX_TURN_CHARS.
@@ -933,13 +933,23 @@ export async function processTurn(
     robo: origem && !retomada ? blocoDoRobo(robo !== "atender") : null,
     // Na retomada a resposta sai pelo "CRM Envio IA", que não manda mídia.
     midias: blocoMidias ? { bloco: blocoMidias, chaves: chavesParaOModelo(disponiveis) } : null,
-  });
+  };
+  const doNucleo = nucleo?.modelo
+    ? await nucleo.modelo(chamada, {
+        agenda,
+        pedidos: listaDoModelo,
+        midias: disponiveis,
+        agoraMs: agoraMsAgenda,
+        agenteId: agenteDoTurno.id,
+      })
+    : null;
+  const run = doNucleo ?? (await runAgent(chamada));
   const raw = run.output;
 
   // Guardrail: checa a resposta pronta antes de sair. Se reprovar, degrada com
   // segurança (pausar) e marca o diagnóstico. Nunca lança. A orientação do
   // operador também vale como fonte autorizada deste turno.
-  const guarded = applyGuardrail(raw, { persona, knowledge, instruction });
+  const guarded = applyGuardrail(raw, { persona, knowledge: doNucleo ? [...knowledge, ...doNucleo.fontes] : knowledge, instruction, nucleo: doNucleo?.acoes });
   const guardrail = guarded.guardrail;
   if (guarded.erro) anotar("guardrail", guarded.erro);
 
@@ -1053,7 +1063,7 @@ export async function processTurn(
   // A pessoa disse o dia e o modelo não consultou (perguntou o período ou
   // passou para o time "para ver horário"): o código consulta no lugar dele
   // (`consultaDeSeguranca`, lib/agenda.ts). Nunca com o guardrail barrando.
-  if (agenda && !guardrail.blocked) {
+  if (agenda && !guardrail.blocked && !doNucleo) {
     // Primeira resposta a um lead de campanha que não pediu horário: nada de
     // lista de horários (`consultaBarradaNaAbertura`, lib/agenda.ts). Decidido
     // ANTES da rede, para um pedido de ajuda do modelo seguir intacto.
@@ -1082,7 +1092,7 @@ export async function processTurn(
   }
   // Pedido de ajuda (do modelo ou do guardrail que barrou) ganha da agenda: o
   // turno segue como pausar, sem marcar nem oferecer, e o time assume.
-  if (agenda && output.action !== "pausar" && !guardrail.blocked) {
+  if (agenda && output.action !== "pausar" && !guardrail.blocked && !doNucleo) {
     const r = await aplicarAgenda({
       svc,
       semAvisos: nucleo?.semAvisos,
@@ -1152,8 +1162,11 @@ export async function processTurn(
   // dono entra em contato. Antes, todo `agendar` virava pedido aberto também.
   // A regra (com a rede e a exceção do pedido apontado pelo modelo) é pura e
   // testada: `entraNaFila`, lib/fila-de-pedidos.ts.
+  // The core's tools already wrote what there was to write; here the turn writes no request.
+  const doFim = doNucleo ? await doNucleo.fechar(output, guardrail.blocked) : null;
+  if (doFim?.agendou) agendou = true;
   const naFila = entraNaFila({
-    retomada: !!retomada,
+    retomada: !!retomada || !!doNucleo,
     action: output.action,
     guardrailBarrou: guardrail.blocked,
     semPedido,
@@ -1177,7 +1190,7 @@ export async function processTurn(
   // (`pedido_aberto`) e se é informação nova (`informacao_nova`); a regra pura
   // (lib/fila-de-pedidos.ts) só valida. NUNCA avisa no WhatsApp: só pedido novo.
   const atualizacao = atualizacaoDoPedido({
-    retomada: !!retomada,
+    retomada: !!retomada || !!doNucleo,
     action: output.action,
     guardrailBarrou: guardrail.blocked,
     entraNaFila: naFila,
@@ -1279,7 +1292,7 @@ export async function processTurn(
   // (`avisado_em` nulo) sai no próximo turno do contato, e um pedido que ganhou informação nova
   // avisa de novo, no máximo uma vez a cada 30 minutos (`avisoDoPedidoAberto`). Só turno real do
   // cliente (nem dryRun nem retomada) que não abriu pedido novo (esse já avisou).
-  if (!dryRun && !retomada && !naFila) {
+  if (!dryRun && !retomada && !naFila && !doNucleo) {
     const devido = avisoDoPedidoAberto({
       abertos,
       atualizadoId: atualizacao.tipo === "atualizar" ? atualizacao.id : null,
@@ -1333,7 +1346,7 @@ export async function processTurn(
     stageWouldMove,
     guardrail,
     handoffOpened: output.action === "pausar" || guardrail.blocked,
-    pedidoNaFila: naFila,
+    pedidoNaFila: naFila || (doFim?.pedidoNaFila ?? false),
     ...(atualizacao.tipo === "atualizar" ? { pedidoAtualizado: true } : {}),
     ...(avisoAgendado ? { avisoAgendado: true } : {}),
     ...(diagAgenda ? { agenda: diagAgenda } : {}),
@@ -1858,8 +1871,9 @@ function sanitizeHistory(input: ChatTurn[] | undefined): ChatTurn[] {
   return out;
 }
 
-// Reconstrói o histórico a partir das linhas de chat_messages (produção).
-function buildHistory(
+// Reconstrói o histórico a partir das linhas de chat_messages (produção). Exportada para o teste
+// de O9 provar o que o modelo lê de uma figurinha, localização, contato e reação.
+export function buildHistory(
   rows: { user_message: string | null; bot_message: string | null; media_url?: string | null; message_type?: string | null }[] | null,
   catalogo: MidiaDoCatalogo[] = []
 ): ChatTurn[] {

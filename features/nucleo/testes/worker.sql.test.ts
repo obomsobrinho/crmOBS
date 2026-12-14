@@ -6,7 +6,7 @@ import { receberEntrada, type CorpoDaEntrada } from "../server/entrada";
 import { reconciliar } from "../server/reconciliar";
 import { rodarNucleo } from "../server/rodar";
 import { rodarConversas } from "../server/worker";
-import { PEDE_DE_NOVO, PEDE_PARA_ESCREVER } from "../regras/textos";
+import { PEDE_DE_NOVO, textoDaMidiaQueFalhou } from "../regras/textos";
 import { criarEmpresa, novoPool, URL_DE_TESTE } from "./banco";
 import { falsos, type Falsos } from "./falsos";
 import { amadurecer, um } from "./fila";
@@ -62,7 +62,7 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: da entrada ao envio", () => {
   const pausada = async () =>
     (await um<{ a: string } | undefined>(pool, "select atendimento_ia a from public.dados_cliente where client_id = $1 and telefone = $2", [clientId, FONE]))?.a;
 
-  it("duas mensagens picadas viram um lote e uma resposta", async () => {
+  it("C01 duas mensagens picadas viram um lote e uma resposta", async () => {
     await chegou("oi");
     await chegou("tudo bem?");
     await rodada();
@@ -71,6 +71,66 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: da entrada ao envio", () => {
     expect(await contar("select count(*) n from public.nucleo_execucoes where client_id = $1 and resultado = 'enviou'")).toBe(1);
     expect(await contar("select count(*) n from public.chat_messages where client_id = $1 and bot_message is not null")).toBe(1);
     expect(await contar("select count(*) n from public.nucleo_eventos where client_id = $1 and consumido_em is null")).toBe(0);
+  });
+
+  it("T2-05b enviar_midia adds the media part to the reply", async () => {
+    f.cerebro(() => ({
+      mensagens: ["veja a tabela"],
+      midia: {
+        url: "https://cdn.test/tabela.jpg", path: `${clientId}/tabela.jpg`, tipo: "image",
+        mime: "image/jpeg", legenda: "Tabela de preços", nomeArquivo: "tabela.jpg",
+      },
+    }));
+    await chegou("quanto custa?");
+    await rodada();
+    expect(f.enviadas.map((e) => e.texto)).toEqual(["veja a tabela", "https://cdn.test/tabela.jpg"]);
+    const tipos = (await pool.query("select tipo from public.nucleo_saida where client_id = $1 order by parte", [clientId])).rows.map((r) => r.tipo);
+    expect(tipos).toEqual(["texto", "midia"]);
+  });
+
+  it("T2-09 per-round counters in nucleo_passos sum to the nucleo_execucoes totals", async () => {
+    let i = 0;
+    f.cerebro(() => {
+      i++;
+      return { mensagens: [`r${i}`], modelo: "gpt-5.4-mini", tokens: { entrada: 100 * i, saida: 10 * i, cache: 5 * i } };
+    });
+    for (let k = 0; k < 3; k++) {
+      await chegou(`m${k}`);
+      await rodada();
+    }
+    const passos = await um<{ entrada: string; saida: string; cache: string; custo: string }>(
+      pool,
+      `select coalesce(sum((resumo->'tokens'->>'entrada')::numeric), 0) entrada,
+              coalesce(sum((resumo->'tokens'->>'saida')::numeric), 0) saida,
+              coalesce(sum((resumo->'tokens'->>'cache')::numeric), 0) cache,
+              coalesce(sum((resumo->>'custoUsd')::numeric), 0) custo
+         from public.nucleo_passos where client_id = $1 and tipo = 'modelo'`,
+      [clientId],
+    );
+    const execs = await um<{ entrada: string; saida: string; cache: string; custo: string }>(
+      pool,
+      `select coalesce(sum(tokens_entrada), 0) entrada, coalesce(sum(tokens_saida), 0) saida,
+              coalesce(sum(tokens_cache), 0) cache, coalesce(sum(custo_usd), 0) custo
+         from public.nucleo_execucoes where client_id = $1`,
+      [clientId],
+    );
+    expect(Number(passos.entrada)).toBe(Number(execs.entrada));
+    expect(Number(passos.saida)).toBe(Number(execs.saida));
+    expect(Number(passos.cache)).toBe(Number(execs.cache));
+    expect(Number(passos.custo)).toBeCloseTo(Number(execs.custo), 10);
+    expect(Number(execs.entrada)).toBe(600);
+  });
+
+  it("D10 parou de puxar writes the stop mark, and a new customer message clears it (T2-47)", async () => {
+    f.cerebro(() => ({ mensagens: ["tudo bem, obrigado pelo retorno"], parouDePuxar: true }));
+    await chegou("não preciso mais, obrigado");
+    await rodada();
+    const marca = async () =>
+      (await um<{ parou_de_puxar_em: string | null }>(pool, "select parou_de_puxar_em from public.nucleo_conversas where client_id = $1", [clientId]))
+        .parou_de_puxar_em;
+    expect(await marca()).not.toBeNull();
+    await chegou("só mais uma dúvida");
+    expect(await marca()).toBeNull();
   });
 
   it("o mesmo webhook duas vezes é um evento só", async () => {
@@ -90,7 +150,8 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: da entrada ao envio", () => {
 
   it("observa roda o turno sem enviar, sem gravar mensagem e lendo o histórico até a linha do n8n", async () => {
     await pool.query("update public.clients set nucleo_modo = 'observa' where id = $1", [clientId]);
-    f.cerebro(() => ({ mensagens: ["eu diria isto"], faria: ["insert agent_turns"] }));
+    const longa = `eu diria isto ${"x".repeat(600)}`;
+    f.cerebro(() => ({ mensagens: [longa], faria: ["insert agent_turns"] }));
     const linha = await um<{ id: string }>(
       pool,
       "insert into public.chat_messages (client_id, phone, user_message, message_type) values ($1,$2,'oi','text') returning id",
@@ -102,7 +163,17 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: da entrada ao envio", () => {
     expect(f.enviadas).toEqual([]);
     expect(await contar("select count(*) n from public.nucleo_saida where client_id = $1")).toBe(0);
     expect(await contar("select count(*) n from public.chat_messages where client_id = $1")).toBe(1);
-    expect(await contar("select count(*) n from public.nucleo_execucoes where client_id = $1 and resultado = 'quieta'")).toBe(1);
+    expect(await contar("select count(*) n from public.nucleo_execucoes where client_id = $1 and resultado = 'quieta' and motivo = 'observa'")).toBe(1);
+    // T2-00: the whole text is kept for comparison, and the sender has nothing to read it from.
+    const passo = await um<{ r: string[] }>(pool, "select resumo->'respostas' r from public.nucleo_passos where client_id = $1 and tipo = 'modelo'", [clientId]);
+    expect(passo.r).toEqual([longa]);
+    await enviarPendentes(f.portas);
+    expect(f.enviadas).toEqual([]);
+    // By design: a closed round with nothing pending clears both grouping columns.
+    expect(await contar("select count(*) n from public.nucleo_conversas where client_id = $1 and primeira_em is null and pronta_em is null")).toBe(1);
+    await pool.query("update public.chat_messages set bot_message = 'motor atual', created_at = now() where id = $1", [linha.id]);
+    const lista = await um<{ atual: string[] }>(pool, "select atual from public.nucleo_admin_execucoes($1)", [clientId]);
+    expect(lista.atual).toEqual(["motor atual"]);
   });
 
   it("mensagem digitada no celular pausa a IA e o eco do que o núcleo enviou não pausa", async () => {
@@ -126,7 +197,9 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: da entrada ao envio", () => {
     await chegou("", { type: "audio" });
     await rodada();
     expect(f.pedidos).toEqual([]);
-    expect(f.enviadas.map((e) => e.texto)).toEqual([PEDE_DE_NOVO, PEDE_PARA_ESCREVER]);
+    expect(f.enviadas.map((e) => e.texto)).toEqual([PEDE_DE_NOVO, textoDaMidiaQueFalhou(2, "audio")]);
+    // O4: the second failure in a row opens a request born of a failure.
+    expect(await contar("select count(*) n from public.handoffs where client_id = $1 and origem = 'falha'")).toBe(1);
   });
 
   it("o áudio é transcrito uma vez, gravado na mensagem e vai no lote", async () => {
@@ -245,6 +318,47 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: da entrada ao envio", () => {
     }
     expect(f.avisos).toHaveLength(1);
     expect(f.avisos[0]).toContain("enviar a resposta");
+  });
+
+  it("T2-49a: a refused gate records its reason in the steps and sends nothing", async () => {
+    // A first turn creates the contact and the AI answers.
+    await chegou("oi");
+    await rodada();
+    // The contact writes while a reply paused the AI: that round consumes the message silently.
+    await pool.query(
+      "update public.dados_cliente set atendimento_ia = 'pause', ia_pausa_origem = 'respondeu' where client_id = $1 and telefone = $2",
+      [clientId, FONE],
+    );
+    await chegou("quando vocês voltam?");
+    await amadurecer(pool, clientId);
+    await rodarConversas(f.portas);
+    expect(
+      await contar("select count(*) n from public.nucleo_execucoes where client_id = $1 and motivo = 'pessoa_atendendo'"),
+    ).toBe(1);
+    f.pedidos.length = 0;
+    f.enviadas.length = 0;
+    const respostas = await contar("select count(*) n from public.chat_messages where client_id = $1 and bot_message is not null");
+    // The D5 timer comes due with the channel down: the gate refuses before the model.
+    await pool.query("update public.nucleo_conversas set volta_da_ia_em = now() where client_id = $1", [clientId]);
+    await pool.query("update public.clients set evolution_instance = null where id = $1", [clientId]);
+    await f.portas.rpc("nucleo_relogio", {});
+    await amadurecer(pool, clientId);
+    await rodarConversas(f.portas);
+    const passo = await um<{ resumo: { recusada?: boolean; motivo?: string } }>(
+      pool,
+      "select resumo from public.nucleo_passos where client_id = $1 and tipo = 'conferencia' order by id desc limit 1",
+      [clientId],
+    );
+    expect(passo.resumo).toMatchObject({ recusada: true, motivo: "canal_desconectado" });
+    const exec = await um<{ resultado: string; motivo: string }>(
+      pool,
+      "select resultado, motivo from public.nucleo_execucoes where client_id = $1 order by inicio desc limit 1",
+      [clientId],
+    );
+    expect(exec).toEqual({ resultado: "quieta", motivo: "não puxou: canal_desconectado" });
+    expect(f.pedidos).toEqual([]);
+    expect(f.enviadas).toEqual([]);
+    expect(await contar("select count(*) n from public.chat_messages where client_id = $1 and bot_message is not null")).toBe(respostas);
   });
 
   it("uma chamada do núcleo responde e envia", async () => {
