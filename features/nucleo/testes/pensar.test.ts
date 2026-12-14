@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 import type { AgentRun } from "@/lib/agent";
 import { normalizeOutput } from "@/lib/agent";
 import { pensar, RESUMO_DA_FALHA, type Executar, type Modelo, type ParametrosDoModelo } from "../server/pensar";
+import { REGRAS_DO_NUCLEO } from "../regras/regras-do-prompt";
 import { AGRADECE_O_RETORNO, VOU_CHAMAR_ALGUEM } from "../regras/textos";
 
 vi.mock("server-only", () => ({}));
@@ -132,5 +133,32 @@ describe("pensar", () => {
   test("D28 no interest gets the fixed line", async () => {
     const { r } = await rodar([fala({ parou_de_puxar: true, action: "pausar" })]);
     expect(r.output).toMatchObject({ messages: [AGRADECE_O_RETORNO], action: "none", parou_de_puxar: true });
+  });
+
+  // R7 prompt rules (T2-12, T2-39/T2-40, T2-51): the core rules reach the model as `nucleo.regras`.
+  test("T2-12 ambiguous request becomes a short question", async () => {
+    const { pedidas } = await rodar([fala()], { regras: REGRAS_DO_NUCLEO });
+    expect(pedidas[0].nucleo?.regras).toContain("Se o pedido da pessoa puder significar mais de uma coisa, faça uma pergunta curta antes de agir.");
+    expect(pedidas[0].nucleo?.regras).toContain("Responda a tudo o que veio nas mensagens agrupadas, não só à última.");
+  });
+
+  test("D4 so menciona se perguntado", async () => {
+    const { pedidas } = await rodar([fala()], { regras: REGRAS_DO_NUCLEO });
+    expect(pedidas[0].nucleo?.regras).toContain("Pedido em aberto: só fale dele se a pessoa perguntar.");
+  });
+
+  test("D14 conversa continua com pedido aberto: volta ao assunto quando o time responder", async () => {
+    const { pedidas } = await rodar([fala()], { regras: REGRAS_DO_NUCLEO });
+    expect(pedidas[0].nucleo?.regras).toContain("Quando o time responder, volte àquele assunto, execute o que foi decidido e avise a pessoa.");
+    expect(pedidas[0].nucleo?.regras).toContain("use chamar_pessoa e siga atendendo os outros assuntos");
+  });
+
+  test("T2-51 discount rule in the core prompt, skipped when the company prompt handles discounts", async () => {
+    const { pedidas } = await rodar([fala()], { regras: REGRAS_DO_NUCLEO });
+    // The skip is prompt-level (O11): when the company information already says how to treat a
+    // discount request, that wins; otherwise the model never invents one and calls a person.
+    expect(pedidas[0].nucleo?.regras).toContain(
+      "Desconto: nunca invente um desconto nem prometa que vai ter. Se as informações da empresa não dizem como tratar pedido de desconto, use chamar_pessoa.",
+    );
   });
 });

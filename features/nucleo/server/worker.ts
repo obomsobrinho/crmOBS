@@ -1,6 +1,6 @@
 // The worker (spec 4.1, 6, 10.2): claim a conversation, run one round, close it in one SQL call.
 import { quandoFalado } from "@/lib/agenda";
-import { JANELA_DA_CONVERSA_RECENTE_MS, TETO_DIARIO_DE_PUXADAS } from "../regras/constantes";
+import { JANELA_DA_CONVERSA_RECENTE_MS, PEDIDO_VENCEU_PASSA_NO_GATE, TETO_DIARIO_DE_PUXADAS } from "../regras/constantes";
 import { listaDoDia, textoDaListaDoDia } from "../regras/lista-do-dia";
 import { efeitoDaOrdem } from "../regras/ordem-do-time";
 import { podePuxar } from "../regras/pode-puxar";
@@ -104,7 +104,7 @@ async function umaRodada(
     const dados = await d.listaDoDia(e.clientId);
     const hours = dados && dados.hoursConfirmed !== false ? dados.hours : null;
     const agora = p.agora();
-    if (volta) {
+    if (volta || PEDIDO_VENCEU_PASSA_NO_GATE) {
       const porta = podePuxar({
         agora,
         hours,
@@ -199,7 +199,12 @@ async function umaRodada(
     nome: rodada.nome,
     avisos: empresa.avisos,
   });
-  // One row per tool and check of the loop (T2-09).
+  const custo = custoEstimadoUsd(
+    { entrada: resp.tokens.entrada ?? 0, cache: resp.tokens.cache ?? 0, saida: resp.tokens.saida ?? 0 },
+    resp.modelo,
+  );
+  // One row per tool and check of the loop (T2-09). The model row also carries this round's counters,
+  // so the steps of every round sum to the execution totals.
   for (const passo of resp.ferramentas?.passos ?? []) await d.passo(exec, passo.tipo, passo.dados);
   await d.passo(
     exec,
@@ -208,6 +213,8 @@ async function umaRodada(
       action: resp.action,
       modelo: resp.modelo,
       respostas: resp.mensagens.map(paraOModelo),
+      tokens: resp.tokens,
+      custoUsd: custo,
       ...(resp.ferramentas
         ? { chamadas: resp.ferramentas.chamadasAoModelo, limite: resp.ferramentas.limite }
         : {}),
@@ -218,10 +225,7 @@ async function umaRodada(
 
   const medida = {
     tokens: resp.tokens,
-    custo: custoEstimadoUsd(
-      { entrada: resp.tokens.entrada ?? 0, cache: resp.tokens.cache ?? 0, saida: resp.tokens.saida ?? 0 },
-      resp.modelo,
-    ),
+    custo,
     agenteId: resp.agenteId,
     // F14: the full copy only for what the check refused (failures save theirs in tratarFalha).
     copia: resp.recusadaPelaChecagem ? { mensagem: paraOModelo(lote) } : null,

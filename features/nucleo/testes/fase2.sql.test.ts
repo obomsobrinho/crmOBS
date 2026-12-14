@@ -239,7 +239,7 @@ describe.skipIf(!URL_DE_TESTE)("núcleo fase 2: SQL", () => {
     expect((await marcar(a, "c3", daqui(3), servicoB)).resultado).toMatchObject({ motivo: "servico" });
   });
 
-  it("a rollback leaves no action row", async () => {
+  it("T2-21 a rollback leaves no booking and no action row", async () => {
     const c = await pool.connect();
     try {
       await c.query("begin");
@@ -249,6 +249,16 @@ describe.skipIf(!URL_DE_TESTE)("núcleo fase 2: SQL", () => {
       c.release();
     }
     expect(await contar("select count(*) n from public.nucleo_acoes where client_id = $1", [a])).toBe(0);
+    expect(await contar("select count(*) n from public.agendamentos where client_id = $1", [a])).toBe(0);
+  });
+
+  it("T2-29 a duplicate delivery (C22) does not double the request or its notice", async () => {
+    const primeiro = await pedir(a, "dup", {});
+    const repetido = await pedir(a, "dup", {});
+    expect([primeiro.resultado.novo, repetido.estado, repetido.repetida]).toEqual([true, "feita", true]);
+    expect(repetido.resultado.handoffId).toBe(primeiro.resultado.handoffId);
+    expect(await contar("select count(*) n from public.handoffs where client_id = $1", [a])).toBe(1);
+    expect(await contar("select count(*) n from public.nucleo_acoes where client_id = $1 and tipo = 'abrir_pedido'", [a])).toBe(1);
   });
 
   it("reschedule keeps the old one on refusal, cancel needs the contact's own slot", async () => {
@@ -339,7 +349,7 @@ describe.skipIf(!URL_DE_TESTE)("núcleo fase 2: SQL", () => {
     expect(await ativa()).toBe("pause");
   });
 
-  it("T2-46 the contact's new message clears the stop mark", async () => {
+  it("D10 parou de puxar: the contact's new message clears the stop mark (T2-46)", async () => {
     await chegou();
     await pool.query("update public.nucleo_conversas set parou_de_puxar_em = now() where client_id = $1", [a]);
     await chegou();

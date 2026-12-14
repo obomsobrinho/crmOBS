@@ -53,6 +53,17 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: relógios no worker", () => {
     expect(f.pedidos[0].retomada).toContain("o horário reservado de Corte");
   });
 
+  it("T2-37b PEDIDO_VENCEU_PASSA_NO_GATE=false: the expired-slot message goes even with the channel down", async () => {
+    await conversa();
+    // The 12.5 gate would refuse this (canal_desconectado); with the constant false it does not apply.
+    await pool.query("update public.clients set evolution_instance = null where id = $1", [c]);
+    await venceu();
+    const f = falsos(pool);
+    await rodarConversas(f.portas);
+    expect(f.pedidos).toHaveLength(1);
+    expect(f.pedidos[0].retomada).toContain("o horário reservado de Corte");
+  });
+
   it("D9 outside business hours the message waits for the opening", async () => {
     await conversa();
     const amanha = new Date(Date.now() + 86_400_000);

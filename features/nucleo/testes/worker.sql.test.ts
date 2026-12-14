@@ -62,7 +62,7 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: da entrada ao envio", () => {
   const pausada = async () =>
     (await um<{ a: string } | undefined>(pool, "select atendimento_ia a from public.dados_cliente where client_id = $1 and telefone = $2", [clientId, FONE]))?.a;
 
-  it("duas mensagens picadas viram um lote e uma resposta", async () => {
+  it("C01 duas mensagens picadas viram um lote e uma resposta", async () => {
     await chegou("oi");
     await chegou("tudo bem?");
     await rodada();
@@ -71,6 +71,66 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: da entrada ao envio", () => {
     expect(await contar("select count(*) n from public.nucleo_execucoes where client_id = $1 and resultado = 'enviou'")).toBe(1);
     expect(await contar("select count(*) n from public.chat_messages where client_id = $1 and bot_message is not null")).toBe(1);
     expect(await contar("select count(*) n from public.nucleo_eventos where client_id = $1 and consumido_em is null")).toBe(0);
+  });
+
+  it("T2-05b enviar_midia adds the media part to the reply", async () => {
+    f.cerebro(() => ({
+      mensagens: ["veja a tabela"],
+      midia: {
+        url: "https://cdn.test/tabela.jpg", path: `${clientId}/tabela.jpg`, tipo: "image",
+        mime: "image/jpeg", legenda: "Tabela de preços", nomeArquivo: "tabela.jpg",
+      },
+    }));
+    await chegou("quanto custa?");
+    await rodada();
+    expect(f.enviadas.map((e) => e.texto)).toEqual(["veja a tabela", "https://cdn.test/tabela.jpg"]);
+    const tipos = (await pool.query("select tipo from public.nucleo_saida where client_id = $1 order by parte", [clientId])).rows.map((r) => r.tipo);
+    expect(tipos).toEqual(["texto", "midia"]);
+  });
+
+  it("T2-09 per-round counters in nucleo_passos sum to the nucleo_execucoes totals", async () => {
+    let i = 0;
+    f.cerebro(() => {
+      i++;
+      return { mensagens: [`r${i}`], modelo: "gpt-5.4-mini", tokens: { entrada: 100 * i, saida: 10 * i, cache: 5 * i } };
+    });
+    for (let k = 0; k < 3; k++) {
+      await chegou(`m${k}`);
+      await rodada();
+    }
+    const passos = await um<{ entrada: string; saida: string; cache: string; custo: string }>(
+      pool,
+      `select coalesce(sum((resumo->'tokens'->>'entrada')::numeric), 0) entrada,
+              coalesce(sum((resumo->'tokens'->>'saida')::numeric), 0) saida,
+              coalesce(sum((resumo->'tokens'->>'cache')::numeric), 0) cache,
+              coalesce(sum((resumo->>'custoUsd')::numeric), 0) custo
+         from public.nucleo_passos where client_id = $1 and tipo = 'modelo'`,
+      [clientId],
+    );
+    const execs = await um<{ entrada: string; saida: string; cache: string; custo: string }>(
+      pool,
+      `select coalesce(sum(tokens_entrada), 0) entrada, coalesce(sum(tokens_saida), 0) saida,
+              coalesce(sum(tokens_cache), 0) cache, coalesce(sum(custo_usd), 0) custo
+         from public.nucleo_execucoes where client_id = $1`,
+      [clientId],
+    );
+    expect(Number(passos.entrada)).toBe(Number(execs.entrada));
+    expect(Number(passos.saida)).toBe(Number(execs.saida));
+    expect(Number(passos.cache)).toBe(Number(execs.cache));
+    expect(Number(passos.custo)).toBeCloseTo(Number(execs.custo), 10);
+    expect(Number(execs.entrada)).toBe(600);
+  });
+
+  it("D10 parou de puxar writes the stop mark, and a new customer message clears it (T2-47)", async () => {
+    f.cerebro(() => ({ mensagens: ["tudo bem, obrigado pelo retorno"], parouDePuxar: true }));
+    await chegou("não preciso mais, obrigado");
+    await rodada();
+    const marca = async () =>
+      (await um<{ parou_de_puxar_em: string | null }>(pool, "select parou_de_puxar_em from public.nucleo_conversas where client_id = $1", [clientId]))
+        .parou_de_puxar_em;
+    expect(await marca()).not.toBeNull();
+    await chegou("só mais uma dúvida");
+    expect(await marca()).toBeNull();
   });
 
   it("o mesmo webhook duas vezes é um evento só", async () => {

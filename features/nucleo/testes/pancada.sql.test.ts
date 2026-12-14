@@ -62,7 +62,10 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: pancadas da fase 1", () => {
   };
   const textos = () => f.enviadas.map((e) => e.texto);
   const pausar = () =>
-    pool.query("update public.dados_cliente set atendimento_ia = 'pause' where client_id = $1 and telefone = $2", [clientId, FONE]);
+    pool.query(
+      "update public.dados_cliente set atendimento_ia = 'pause', ia_pausa_origem = 'botao' where client_id = $1 and telefone = $2",
+      [clientId, FONE],
+    );
   const pendentes = async () =>
     Number(
       (
@@ -129,7 +132,7 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: pancadas da fase 1", () => {
     expect(textos()).toEqual(["parte A", "parte B", "r: dois"]);
   });
 
-  it("pessoa assume logo antes de enviar: nada sai", async () => {
+  it("T2-44 before sending, the recheck sees the AI turned off by hand (button): nothing goes out", async () => {
     await chegou("um");
     await trabalhar();
     await pausar();
@@ -138,7 +141,7 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: pancadas da fase 1", () => {
     expect(await pendentes()).toBe(0);
   });
 
-  it("pessoa assume entre duas partes: a segunda não sai", async () => {
+  it("T2-44 turned off between two parts: the second does not go out", async () => {
     f.cerebro(() => ({ mensagens: ["parte A", "parte B"] }));
     const original = f.portas.enviar;
     f.portas.enviar = async (...a) => {
