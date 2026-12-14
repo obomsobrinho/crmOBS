@@ -177,10 +177,20 @@ Dead worker loses the 90 s lease and the event is taken again counting one attem
 Send refused before leaving is `recusada` | `classificarEnvio` (`lib/evolution-respostas.ts`: 4xx and no-connection codes) | `lib/evolution-respostas.test.ts` 400 and ECONNREFUSED; `worker.sql.test.ts` D25
 Unknown result (5xx, timeout) is `desconhecida`, looked up and never resent | `classificarEnvio`; `resolverDesconhecidas` (`features/nucleo/server/enviar.ts`); `nucleo_pegar_desconhecida` | `lib/evolution-respostas.test.ts` 503 and TimeoutError; `worker.sql.test.ts` "envio sem resposta: achado na instância vira aceito, não achado nunca é reenviado"
 
+### Phase 2 restante closed (R1 to R9, 2026-12-14)
+One commit per item, no push and no merge to `main` (the owner does both).
+- R1 `89a1c4d` broken notices number (T2-57); R2 `5d3416d` one source for the D5 ten minutes (T2-42); R3 `27a52a2` dead worker counts one attempt (T2-59); R4 `584577a` O9 labels reach the model history (T2-50); R5 `102babe` retomada type and refused gate reason (T2-49a); R6 `cfec186` held-slot review, reminder ignores hold, partial indexes (T2-35); R7 `50efbe7` missing tests and decision table (T2-05b..T2-55); R8 `7417c6a` two-company isolation for phase 2 (gate 5); R9 this closing commit.
+- Closing checks (R9): `npx vitest run features/nucleo lib` 372 passed (51 files, golden trace inside, unchanged); `e2e/falhas-do-turno.design.spec.ts` and `e2e/agente-do-turno.design.spec.ts` in `sem-login` 71 passed; `npx tsc --noEmit --incremental false` clean; `npm run checar` 0 errors; eslint with `--max-warnings 0` clean on every file the R1 to R9 commits touched (a full-repo run shows only 5 pre-existing warnings in `components/AgentPowerToggle.tsx` and `components/AgentPromptDrawer.tsx`, untouched here).
+- Nothing was applied in production, no paid test ran, and no temporary file of this round is left in the tree (the untracked `.claude/skills/orquestrar-opencode/`, `.opencode/agents/` and `supabase/.temp/` predate it and were not touched).
+
 ### Not done (next)
 - T2-56: paid cases, not run (needs the OBS tenant's real persona and knowledge; US$ 30 cap still unused).
 - Not proven: the model loop against the real model; `app/api/conversations/resolve` change and the "O motor atual respondeu" section on screen.
-- Migrations `20261212190000_nucleo_agenda_segurado`, `20261212190641_nucleo_fase_2` and `20261213230500_nucleo_avisos_falhando` are NOT applied in production; this code must not be deployed before they are (the resolve route, the busy slot query and the notices mark depend on them).
+- Migrations `20261212190000_nucleo_agenda_segurado`, `20261212190641_nucleo_fase_2`, `20261213230500_nucleo_avisos_falhando` and `20261214090000_nucleo_trava_vencida` are NOT applied in production; this code must not be deployed before they are (the resolve route, the busy slot query and the notices mark depend on them).
 
 ### Waiting on owner (phase 2)
+- Needs the owner or production (spec `docs/nucleo-fase-2-restante.md` section 2): applying the phase 2 migrations in production, only by the owner's explicit order outside attendance hours, and never deploying this branch before them.
+- Gate 1 and gate 6: observa on OBS with the new loop, the core's reply compared with today's engine, cost per run against US$ 0.0051. Needs the deploy.
+- T2-56 paid cases run after the deploy, with the owner's go.
 - Should a held slot show in the calendar and on the contact record? Recommendation: yes, labelled "Segurado", in a later screen change; today it is not shown.
+- D2 plan block notice (no text) and the two phase 0 checks (iPhone voice message for `getBase64FromMediaMessage`, Vercel 300 s limit).
