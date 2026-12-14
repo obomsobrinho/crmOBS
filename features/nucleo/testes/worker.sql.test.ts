@@ -260,6 +260,47 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: da entrada ao envio", () => {
     expect(f.avisos[0]).toContain("enviar a resposta");
   });
 
+  it("T2-49a: a refused gate records its reason in the steps and sends nothing", async () => {
+    // A first turn creates the contact and the AI answers.
+    await chegou("oi");
+    await rodada();
+    // The contact writes while a reply paused the AI: that round consumes the message silently.
+    await pool.query(
+      "update public.dados_cliente set atendimento_ia = 'pause', ia_pausa_origem = 'respondeu' where client_id = $1 and telefone = $2",
+      [clientId, FONE],
+    );
+    await chegou("quando vocês voltam?");
+    await amadurecer(pool, clientId);
+    await rodarConversas(f.portas);
+    expect(
+      await contar("select count(*) n from public.nucleo_execucoes where client_id = $1 and motivo = 'pessoa_atendendo'"),
+    ).toBe(1);
+    f.pedidos.length = 0;
+    f.enviadas.length = 0;
+    const respostas = await contar("select count(*) n from public.chat_messages where client_id = $1 and bot_message is not null");
+    // The D5 timer comes due with the channel down: the gate refuses before the model.
+    await pool.query("update public.nucleo_conversas set volta_da_ia_em = now() where client_id = $1", [clientId]);
+    await pool.query("update public.clients set evolution_instance = null where id = $1", [clientId]);
+    await f.portas.rpc("nucleo_relogio", {});
+    await amadurecer(pool, clientId);
+    await rodarConversas(f.portas);
+    const passo = await um<{ resumo: { recusada?: boolean; motivo?: string } }>(
+      pool,
+      "select resumo from public.nucleo_passos where client_id = $1 and tipo = 'conferencia' order by id desc limit 1",
+      [clientId],
+    );
+    expect(passo.resumo).toMatchObject({ recusada: true, motivo: "canal_desconectado" });
+    const exec = await um<{ resultado: string; motivo: string }>(
+      pool,
+      "select resultado, motivo from public.nucleo_execucoes where client_id = $1 order by inicio desc limit 1",
+      [clientId],
+    );
+    expect(exec).toEqual({ resultado: "quieta", motivo: "não puxou: canal_desconectado" });
+    expect(f.pedidos).toEqual([]);
+    expect(f.enviadas).toEqual([]);
+    expect(await contar("select count(*) n from public.chat_messages where client_id = $1 and bot_message is not null")).toBe(respostas);
+  });
+
   it("uma chamada do núcleo responde e envia", async () => {
     await chegou("oi");
     await amadurecer(pool, clientId);

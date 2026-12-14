@@ -6,6 +6,7 @@ export type TipoDeEvento =
   | "orientacao"
   | "mensagem_do_time"
   | "lembrete"
+  // No producer in phase 2: the AI starts no other message yet (owner W1/W2). Kept for Follow-up.
   | "retomada"
   | "volta_da_ia"
   | "pedido_venceu";

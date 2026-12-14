@@ -129,6 +129,7 @@ Every subagent call sets `model` explicitly, always smaller than the orchestrato
 - R2: the D5 ten minutes live only in `VOLTA_DA_IA_MS` (`features/nucleo/regras/constantes.ts`); the trigger `nucleo_ao_chegar_evento` repeats the number in SQL with a comment saying so, and the migration `20261212190641_nucleo_fase_2.sql` (not applied anywhere) received that comment in place. The module `regras/volta-da-ia.ts` and its test were deleted: the server never used them and a second opinion about the same number is exactly what the spec forbids. The SQL test asserts the gap equals the constant.
 - R3: the only difference found against O10 was the dead worker: the expired lease returned the round but no event counted the attempt. Migration `20261214090000_nucleo_trava_vencida.sql` replaces `nucleo_pegar_conversa` (phase 1 is in production, so a new file, not an edit) and, when the claimed row still has `trava_ate` (a lease that ran out), adds one `tentativas` and the first failure time to its pending events. A normal claim counts nothing. `features/nucleo/testes/fila.sql.test.ts` proves both.
 - R4: the core path keeps today's history builder (`buildHistory` in `lib/agent-turn.ts`, exported only for the test). The label of `ROTULO_SEM_TURNO` is what `receberEntrada` writes into the stored message, so the model reads it as a customer turn. No change to today's engine and no golden trace move. Tests: `features/nucleo/testes/entrada.test.ts` (each of the four types opens no turn and stores its label) and `features/nucleo/testes/historico-o9.test.ts` (the four labels, verbatim, arrive in the history).
+- R5: no producer of `retomada` events is built in phase 2: the AI starts no other message yet (owner W1/W2), so the type stays for Follow-up with a comment in `regras/tipos.ts`. The refused gate already recorded its reason (`worker.ts`: `d.passo(exec, "conferencia", { recusada: true, motivo })` before `quieta`), now proven by `worker.sql.test.ts` "T2-49a: a refused gate records its reason in the steps and sends nothing": with the channel down, `nucleo_passos` carries `recusada` and `canal_desconectado`, the execution ends `quieta` with the same sentence and nothing is sent.
 
 O10 point | where in code | test
 --- | --- | ---
@@ -141,7 +142,6 @@ Unknown result (5xx, timeout) is `desconhecida`, looked up and never resent | `c
 ### Not done (next)
 - T2-55: the checked decision table (one named test per decision). Several decisions already have tests, not all under the D names.
 - T2-56: paid cases, not run (needs the OBS tenant's real persona and knowledge; US$ 30 cap still unused).
-- T2-49a: no producer of `retomada` events yet; the gate runs on the D5 return and the expired held slot.
 - Not proven: the model loop against the real model; `app/api/conversations/resolve` change and the "O motor atual respondeu" section on screen.
 - Migrations `20261212190000_nucleo_agenda_segurado`, `20261212190641_nucleo_fase_2` and `20261213230500_nucleo_avisos_falhando` are NOT applied in production; this code must not be deployed before they are (the resolve route, the busy slot query and the notices mark depend on them).
 
