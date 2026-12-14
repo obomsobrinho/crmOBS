@@ -349,6 +349,37 @@ describe.skipIf(!URL_DE_TESTE)("núcleo fase 2: SQL", () => {
     expect(await ativa()).toBe("pause");
   });
 
+  it("D5 resposta do time cancela a volta da IA", async () => {
+    const voltaECriado = () =>
+      um<{ volta: Date | null; criado: Date }>(
+        pool,
+        `select c.volta_da_ia_em volta,
+                (select max(e.criado_em) from public.nucleo_eventos e
+                  where e.client_id = c.client_id and e.phone = c.phone and e.tipo = 'mensagem') criado
+           from public.nucleo_conversas c where c.client_id = $1 and c.phone = $2`,
+        [a, FONE],
+      );
+    await pausar("respondeu");
+
+    // The customer writes: the timer starts, exactly VOLTA_DA_IA_MS after that message.
+    await chegou();
+    const primeira = await voltaECriado();
+    expect(primeira.volta).not.toBeNull();
+    expect(primeira.volta!.getTime() - primeira.criado.getTime()).toBe(VOLTA_DA_IA_MS);
+
+    // A team message after the customer's cancels it.
+    await rpc("nucleo_mensagem_do_time", {
+      p_client_id: a, p_phone: FONE, p_chave: randomUUID(), p_texto: "já vejo", p_tipo_da_mensagem: "text", p_whatsapp_id: null, p_media_path: null,
+    });
+    expect((await voltaECriado()).volta).toBeNull();
+
+    // The next customer message starts it again.
+    await chegou();
+    const segunda = await voltaECriado();
+    expect(segunda.volta).not.toBeNull();
+    expect(segunda.volta!.getTime() - segunda.criado.getTime()).toBe(VOLTA_DA_IA_MS);
+  });
+
   it("D10 parou de puxar: the contact's new message clears the stop mark (T2-46)", async () => {
     await chegou();
     await pool.query("update public.nucleo_conversas set parou_de_puxar_em = now() where client_id = $1", [a]);
