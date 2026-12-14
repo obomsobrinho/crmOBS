@@ -155,3 +155,23 @@ create index agendamentos_do_tenant on public.agendamentos (client_id, inicio, i
 create index agendamentos_do_contato on public.agendamentos (client_id, phone, inicio) where status = 'confirmado';
 create index agendamentos_lembrete_pendente on public.agendamentos (client_id, inicio)
   where status = 'confirmado' and lembrete_enviado_em is null;
+
+-- Mirror of 20261028193508 (the failed-reminder alert). The test DB must match production
+-- for the reminder review of T2-35 to prove the partial index.
+create index agendamentos_lembrete_com_falha on public.agendamentos (client_id, inicio)
+  where lembrete_falhou_em is not null and lembrete_enviado_em is null;
+
+create function public.admin_lembretes_com_falha(p_clients uuid[])
+returns table (client_id uuid, falhas integer, mais_antiga timestamptz)
+language sql stable security invoker set search_path = '' as $$
+  select a.client_id, count(*)::integer, min(a.lembrete_falhou_em)
+  from public.agendamentos a
+  where a.client_id = any (p_clients[1:50])
+    and a.lembrete_falhou_em is not null
+    and a.lembrete_enviado_em is null
+    and a.status = 'confirmado'
+    and a.inicio > now()
+  group by a.client_id;
+$$;
+revoke execute on function public.admin_lembretes_com_falha(uuid[]) from public, anon, authenticated;
+grant execute on function public.admin_lembretes_com_falha(uuid[]) to service_role;
