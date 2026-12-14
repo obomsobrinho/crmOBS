@@ -126,6 +126,7 @@ Every subagent call sets `model` explicitly, always smaller than the orchestrato
 - R1: the legacy path (`enviarAvisoAoTime` called from `lib/agent-turn.ts`) is left alone: it has no `clientId` in its signature and adding a query there would move the golden trace, which the spec forbids. Recorded as not done for the legacy path.
 - R1: the company banner is a server component (`components/BannerAvisos.tsx`, `Aviso` `tom="warn"` `forma="faixa"`), shown by the `(app)` layout from the scalar `avisosFalhandoDesde` of the same `clients` select of `getMyClient` (no extra query, no `persona`/`agent_config`).
 - R1: the alert is `chave: "avisos"`, label "Avisos não chegam", tone `perigo`, right after "WhatsApp desconectado". Its input is `EmpresaItem.avisosFalhandoDesde`, carried by `admin_empresas_pagina` (new column in the returns).
+- R2: the D5 ten minutes live only in `VOLTA_DA_IA_MS` (`features/nucleo/regras/constantes.ts`); the trigger `nucleo_ao_chegar_evento` repeats the number in SQL with a comment saying so, and the migration `20261212190641_nucleo_fase_2.sql` (not applied anywhere) received that comment in place. The module `regras/volta-da-ia.ts` and its test were deleted: the server never used them and a second opinion about the same number is exactly what the spec forbids. The SQL test asserts the gap equals the constant.
 
 ### Not done (next)
 - T2-55: the checked decision table (one named test per decision). Several decisions already have tests, not all under the D names.

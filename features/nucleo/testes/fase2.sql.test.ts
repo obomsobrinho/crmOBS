@@ -4,7 +4,8 @@ import type pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { criarEmpresa, novoPool, URL_DE_TESTE } from "./banco";
 import { rpcDoPg } from "./falsos";
-import { um } from "./fila";
+import { receber, um } from "./fila";
+import { VOLTA_DA_IA_MS } from "../regras/constantes";
 
 const FONE = "5511900000002@s.whatsapp.net";
 type Json = Record<string, unknown> & { resultado?: Record<string, unknown> };
@@ -59,6 +60,40 @@ describe.skipIf(!URL_DE_TESTE)("núcleo fase 2: SQL", () => {
     }) as Promise<Json & { resultado: { handoffId: number; segurado: boolean; aviso: string; novo: boolean } }>;
   const evento = (c: string, tipo: string) =>
     pool.query("insert into public.nucleo_eventos (client_id, phone, tipo, modo, chave) values ($1,$2,$3,'real',$4)", [c, FONE, tipo, randomUUID()]);
+
+  // R2 (D5): the SQL trigger and `VOLTA_DA_IA_MS` are one number. The trigger starts the
+  // ten minutes from the contact's message when the pause came from a reply.
+  it("R2 the D5 return is exactly VOLTA_DA_IA_MS after the contact's message", async () => {
+    // The pause born of a reply already exists when the contact writes again.
+    await pool.query(
+      `insert into public.dados_cliente (client_id, telefone, atendimento_ia, ia_pausa_origem)
+       values ($1, $2, 'pause', 'respondeu')
+       on conflict (client_id, telefone) do update
+         set atendimento_ia = 'pause', ia_pausa_origem = 'respondeu'`,
+      [a, FONE],
+    );
+    const r = await receber(pool, a, "d5", { fone: FONE });
+    const { volta, criado } = await um<{ volta: Date; criado: Date }>(
+      pool,
+      `select c.volta_da_ia_em volta, e.criado_em criado
+         from public.nucleo_conversas c
+         join public.nucleo_eventos e on e.client_id = c.client_id and e.phone = c.phone
+        where c.client_id = $1 and e.id = $2`,
+      [a, r.evento_id],
+    );
+    expect(volta.getTime() - criado.getTime()).toBe(VOLTA_DA_IA_MS);
+
+    // The button pause never starts a timer (only the pause born of a reply).
+    await pool.query("update public.dados_cliente set ia_pausa_origem = 'botao' where client_id = $1", [a]);
+    const b2 = await receber(pool, a, "d5-botao", { fone: FONE });
+    expect(b2.novo).toBe(true);
+    const semVolta = await um<{ volta: string | null }>(
+      pool,
+      "select volta_da_ia_em volta from public.nucleo_conversas where client_id = $1 and phone = $2",
+      [a, FONE],
+    );
+    expect(semVolta.volta).toBeNull();
+  });
 
   it("T2-54 a notice to the company goes out while a customer part is unknown", async () => {
     const exec = (await rpc("nucleo_iniciar_execucao", { p_client_id: a, p_phone: FONE, p_rodada_id: randomUUID(), p_motor: "t", p_modo: "real" })) as string;

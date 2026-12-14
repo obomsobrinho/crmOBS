@@ -7,7 +7,8 @@ export const LIMITE_DE_CUSTO_USD = 0.03;
 /** F4. */
 export const TEMPO_DA_FERRAMENTA_MS = 10_000;
 export const TEMPO_DA_BUSCA_MS = 5_000;
-/** D5. */
+/** D5. The trigger `nucleo_ao_chegar_evento` (migration `20261212190641_nucleo_fase_2`)
+ *  repeats it as `interval '10 minutes'`: keep the two equal. */
 export const VOLTA_DA_IA_MS = 10 * 60_000;
 /** W1: the message after a held slot is released answers the customer's own request. */
 export const PEDIDO_VENCEU_PASSA_NO_GATE = false;

@@ -125,6 +125,7 @@ begin
       case when exists (select 1 from public.dados_cliente d
                          where d.client_id = new.client_id and d.telefone = new.phone
                            and d.atendimento_ia = 'pause' and d.ia_pausa_origem = 'respondeu')
+           -- Keep equal to VOLTA_DA_IA_MS (features/nucleo/regras/constantes.ts).
            then new.criado_em + interval '10 minutes' end)
     on conflict (client_id, phone)
     do update set volta_da_ia_em = excluded.volta_da_ia_em, parou_de_puxar_em = null;
