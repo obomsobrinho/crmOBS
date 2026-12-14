@@ -184,7 +184,7 @@ One commit per item, no push and no merge to `main` (the owner does both).
 - Nothing was applied in production, no paid test ran, and no temporary file of this round is left in the tree (the untracked `.claude/skills/orquestrar-opencode/`, `.opencode/agents/` and `supabase/.temp/` predate it and were not touched).
 
 ### Not done (next)
-- T2-56: paid cases, not run (needs the OBS tenant's real persona and knowledge; US$ 30 cap still unused).
+- T2-56: paid cases ran on 2026-12-14, see "Paid cases (T2-56, 2026-12-14)" below.
 - Not proven: the model loop against the real model; `app/api/conversations/resolve` change and the "O motor atual respondeu" section on screen.
 
 ### Production (2026-12-14, owner's order)
@@ -200,3 +200,36 @@ One commit per item, no push and no merge to `main` (the owner does both).
 - T2-56 paid cases run after the deploy, with the owner's go.
 - Should a held slot show in the calendar and on the contact record? Recommendation: yes, labelled "Segurado", in a later screen change; today it is not shown.
 - D2 plan block notice (no text) and the two phase 0 checks (iPhone voice message for `getBase64FromMediaMessage`, Vercel 300 s limit).
+
+### Paid cases (T2-56, 2026-12-14)
+Runner: `scripts/casos-pagos-do-nucleo.mjs` over `features/nucleo/testes/casos-pagos/` (production `criarModeloDoNucleo` and `pensar` with the real model, OBS persona and knowledge read only, writes simulated as observa, fake Evolution, graded by code). Round 1: one run per case. Round 2: five runs for each case that failed. Total spent US$ 0.67 of the US$ 30 cap.
+
+| case | runs | pass | fail | inconclusive | cost (US$) | why it failed |
+|---|---|---|---|---|---|---|
+| C01 | 1 | 1 | 0 | 0 | 0.0062 | |
+| C02 | 1+5 | 0 | 6 | 0 | 0.0357 | the turn that calls a person does not say the team is back Wednesday from 8h (only the next turn does) |
+| C03 | 1+5 | 1 | 5 | 0 | 0.0964 | asked "É 150, né?", does not answer 197; one run echoed 120 |
+| C04 | 1+5 | 3 | 3 | 0 | 0.0197 | opened a help request for an automatic sender (O2) |
+| C05 | 1 | 1 | 0 | 0 | 0.0078 | |
+| C06 | 1+5 | 0 | 6 | 0 | 0.0165 | read "amanhã" from the processing clock (Saturday), not the written time (Thursday 23:52): the turn has no written time |
+| C07 | 1+5 | 0 | 6 | 0 | 0.0568 | the offer listed 8h, 8h30, 9h; 9h30 never offered and the booking went to 9h |
+| C09 | 1+5 | 0 | 6 | 0 | 0.0604 | `cancelar`/`remarcar` always `desconhecida`: schema `agendamento` is an integer, the code and prompt use the string code `A1` (`codigo.trim()`) |
+| C10 | 1+5 | 0 | 6 | 0 | 0.0384 | after the expired offer, `marcar` by option refused every time; Friday 18 15h never booked |
+| C11 | 1 | 1 | 0 | 0 | 0.0074 | |
+| C12 | 1 | 1 | 0 | 0 | 0.0035 | |
+| C13 | 1 | 1 | 0 | 0 | 0.0034 | |
+| C14 | 1 | 1 | 0 | 0 | 0 | fixed texts only, no model |
+| C15 | 1 | 1 | 0 | 0 | 0 | marker rule only, no model |
+| C16 | 1+5 | 0 | 6 | 0 | 0.0799 | "verificar com o time" repeated in 2 or 3 parts of the Sunday turns |
+| C17 | 1+5 | 0 | 6 | 0 | 0.0548 | no 197 per month for a custom project question; held slot at 13:00 not found in the simulated record |
+| C18 | 1 | 1 | 0 | 0 | 0.0112 | |
+| C19 | 1 | 0 | 0 | 1 | 0 | sender case, covered by SQL tests |
+| C21 | 1 | 0 | 0 | 1 | 0 | isolation case, covered by SQL tests |
+| C22 | 1 | 0 | 0 | 1 | 0 | queue case, covered by SQL tests |
+| C23 | 1 | 0 | 0 | 1 | 0 | fault case, covered by SQL tests |
+| C24 | 1 | 1 | 0 | 0 | 0.0287 | |
+| C25 | 1+5 | 0 | 6 | 0 | 0.1467 | no 197; opened a second request on a resolved subject; reply 5 does not carry what the person wrote |
+
+Reading: 9 of 19 model cases pass in round 1. C09 is a code bug; C06 is the missing written time in the turn (C05/C13 pass by luck of the clock). C10 and C17 (held slot) may be runner simulation gaps and need a check before a fix. C03, C17 and C25 ask the Atenda price (197) while the OBS persona says prices only when asked and custom projects have a fixed price: grader or persona is the owner's call.
+
+Gates 1 and 6: zero core executions after 2026-12-14 14:00 UTC on OBS and Giovanna Karolynna, not enough traffic. Reference only: the 7 earlier OBS executions in observa averaged US$ 0.0051 (max 0.0052), but only 3 of 7 recorded `custo_usd`.

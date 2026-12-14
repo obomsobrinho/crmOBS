@@ -33,7 +33,7 @@ export function classeDaFalha(e: unknown): ClasseDeFalha {
   return "nossa";
 }
 
-const SEM_FALA = /^\s*\[?\(?(silence|silêncio|silencio)\)?\]?[\s.]*$/i;
+export const SEM_FALA = /^\s*\[?\(?(silence|silêncio|silencio)\)?\]?[\s.]*$/i;
 
 export async function processarConversa(p: Portas, pega: Pega, inicioMs: number, orcamentoMs: number): Promise<void> {
   const d = criarDados(p.rpc);
