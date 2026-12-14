@@ -12,6 +12,7 @@ import { diaMesHoraSP } from "@/lib/fuso";
 import { applyGuardrail } from "@/lib/guardrail";
 import type { ContextoDoModelo } from "@/lib/turno-do-nucleo";
 import { paraOModelo } from "../../regras/entrada";
+import { marcaDaHoraEscrita } from "../../regras/hora-escrita";
 import { juntarLote } from "../../regras/lote";
 import { criarDados, type Rpc } from "../../server/dados";
 import { criarModeloDoNucleo, type Colhido } from "../../server/modelo-do-nucleo";
@@ -244,7 +245,7 @@ export function criarMotor(o: OpcoesDoMotor) {
   const rpc = rpcSimulado(mundo, () => agenda?.servicos ?? []);
   const d = criarDados(rpc);
   const historia: ChatTurn[] = [];
-  let pendentes: string[] = [];
+  let pendentes: { texto: string; escritaMs: number | null }[] = [];
   const turnos: ResultadoDoTurno[] = [];
   let custo = 0;
   const persona = (() => {
@@ -267,7 +268,8 @@ export function criarMotor(o: OpcoesDoMotor) {
     const agora = sp(a.em);
     mundo.turnoAtual = a.id;
     const retomada = a.ordem !== undefined;
-    const lote = retomada ? "" : juntarLote(pendentes);
+    const linhas = pendentes.map((x) => `${marcaDaHoraEscrita(x.escritaMs, agora)}${x.texto}`);
+    const lote = retomada ? "" : juntarLote(linhas);
     if (!retomada && lote === "") throw new SemEvidencia(`turno ${a.id}: nenhuma mensagem do cliente pendente`);
     const abertos = mundo.pedidos.filter((p) => !p.fechado);
     const alvoDaOrdem = a.ordem ? (a.ordem.pedidoId ? abertos.find((p) => p.id === a.ordem!.pedidoId) : abertos[abertos.length - 1]) : null;
@@ -389,7 +391,7 @@ export function criarMotor(o: OpcoesDoMotor) {
       fontes: [persona, ...conhecimento, ...run.fontes].join("\n"),
     };
     // The next turn reads this one as history, like `chat_messages`.
-    for (const t of pendentes) historia.push({ role: "user", content: t });
+    for (const t of pendentes) historia.push({ role: "user", content: t.texto });
     pendentes = [];
     historia.push({ role: "assistant", content: saida.messages.join("\n") });
     if (alvoDaOrdem) {
@@ -405,30 +407,30 @@ export function criarMotor(o: OpcoesDoMotor) {
     turnos,
     persona,
     custo: () => custo,
-    /** A customer message; it grows the conversation version. */
-    cliente(texto: string) {
+    /** A customer message; it grows the conversation version. `escritaMs` is when it was written (spec 8.1). */
+    cliente(texto: string, escritaMs: number | null = null) {
       mundo.versao++;
-      pendentes.push(texto);
+      pendentes.push({ texto, escritaMs });
     },
     /** A message that opens no turn (sticker, contact): in the batch of the next turn, no version growth (6.2). */
     semTurno(texto: string) {
-      pendentes.push(texto);
+      pendentes.push({ texto, escritaMs: null });
     },
     /** A line the AI already said before the turn under test (history the test loads). */
     ia(texto: string) {
-      for (const t of pendentes) historia.push({ role: "user", content: t });
+      for (const t of pendentes) historia.push({ role: "user", content: t.texto });
       pendentes = [];
       historia.push({ role: "assistant", content: texto });
     },
     /** A person of the company types on the WhatsApp: the model reads it as the company's line. */
     pessoa(texto: string) {
-      for (const t of pendentes) historia.push({ role: "user", content: t });
+      for (const t of pendentes) historia.push({ role: "user", content: t.texto });
       pendentes = [];
       historia.push({ role: "assistant", content: texto });
     },
     /** The messages that arrived while a person attended: read later as history, no turn. */
     quieta() {
-      for (const t of pendentes) historia.push({ role: "user", content: t });
+      for (const t of pendentes) historia.push({ role: "user", content: t.texto });
       pendentes = [];
     },
     /** The person closes the open requests ("resolver"). */

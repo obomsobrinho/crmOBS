@@ -18,7 +18,7 @@ import { mesmoAssunto } from "@/lib/fila-de-pedidos";
 import { diaIsoSP } from "@/lib/fuso";
 import type { ContextoDoModelo } from "@/lib/turno-do-nucleo";
 import { confirmaDireto, confirmaOpcao, expiraOpcaoEm, type RecusaDaOpcao } from "../regras/confirmacao";
-import type { Argumentos, NomeDaFerramenta } from "../regras/ferramentas";
+import { pertoDaHora, type Argumentos, type NomeDaFerramenta } from "../regras/ferramentas";
 import { textoDoHorarioAgendado } from "../regras/textos";
 import type { Dados, Escopo, Escrita } from "./dados";
 import type { Executar, ResultadoDaFerramenta } from "./pensar";
@@ -117,7 +117,7 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     preferencia_horario: preferenciaDoHorario(s.nome, inicio, agora),
   });
 
-  async function verHorarios(args: { servico: string; dia: string | null; periodo: string | null }) {
+  async function verHorarios(args: { servico: string; dia: string | null; periodo: string | null; hora: string | null }) {
     if (!agenda) return semAgenda();
     const s = servico(args.servico);
     if (!s) return lido(`Pergunte qual serviço: ${agenda.servicos.map((x, i) => `[${codigoDoServico(i)}] ${x.nome}`).join(", ")}.`);
@@ -131,7 +131,8 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     }
     const ocupados = await a.ocupados(dia);
     if (!ocupados) throw new Error("horários ocupados não lidos");
-    const r = consultarPeriodo({ agora, dia, periodo, hours: agenda.hours, ocupados, config: agenda.config, duracaoMin: s.duracaoMin });
+    const perto = pertoDaHora(dia, args.hora);
+    const r = consultarPeriodo({ agora, dia, periodo, hours: agenda.hours, ocupados, config: agenda.config, duracaoMin: s.duracaoMin, perto });
     switch (r.tipo) {
       case "fechado":
         return lido(r.feriado ? `A agenda não atende nesse dia (feriado: ${r.feriado}).` : "A agenda não atende nesse dia.");

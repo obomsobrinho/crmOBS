@@ -21,7 +21,7 @@ export const modeloSeco: Modelo = async (p) => {
       return pede("chamar_pessoa", { resumo: `pedido de teste seco: ${msg.slice(0, 40)}`, cliente_pediu: /pessoa/i.test(msg), horario: null });
     }
     if (/marc|hor[áa]rio|demonstra|sexta|ter[çc]a/i.test(msg) && nomes.has("ver_horarios")) {
-      return pede("ver_horarios", { servico: "x", dia: "2026-12-18", periodo: null });
+      return pede("ver_horarios", { servico: "x", dia: "2026-12-18", periodo: null, hora: null });
     }
     if (nomes.has("buscar_conhecimento")) return pede("buscar_conhecimento", { pergunta: msg.slice(0, 80) });
   }

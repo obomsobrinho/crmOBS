@@ -192,9 +192,9 @@ const C06: Caso = {
   naoCodificado: ["the context step carrying both times (the production turn has no written-time field)", "`messageTimestamp` rows (queue)"],
   async rodar({ g, obs, motor }) {
     const m = motor({ empresa: obs, horario: segASex("13:00", "18:00"), agenda: OBS_AGENDA() });
-    m.cliente("boa noite");
-    m.cliente("vi o video, gostei");
-    m.cliente("amanha umas 14h vc consegue me mostrar? rapidinho");
+    m.cliente("boa noite", sp("2026-12-17 23:52"));
+    m.cliente("vi o video, gostei", sp("2026-12-17 23:52"));
+    m.cliente("amanha umas 14h vc consegue me mostrar? rapidinho", sp("2026-12-17 23:52"));
     const t = await m.turno("t1", "2026-12-18 00:31");
     const marcas = acoes(m.mundo, "marcar");
     g.deve(marcas.length === 1, `${marcas.length} bookings (expected 1)`);

@@ -15,3 +15,5 @@ export const PEDIDO_VENCEU_PASSA_NO_GATE = false;
 /** W2: not decided numbers; `null` means "not applied". */
 export const JANELA_DA_CONVERSA_RECENTE_MS: number | null = null;
 export const TETO_DIARIO_DE_PUXADAS: number | null = null;
+/** Spec 8.1: a customer message older than this carries its written time to the model. */
+export const MARCA_DA_HORA_ESCRITA_MS = 30 * 60_000;

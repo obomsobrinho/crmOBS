@@ -9,6 +9,7 @@ import { telefoneImpossivel, textoDoAviso } from "@/lib/avisos";
 import { custoEstimadoUsd } from "@/lib/custo-ia";
 import { paraOModelo, textoDeMidiaNaoAberta } from "../regras/entrada";
 import { aposFalha, cabeNaChamada, ORCAMENTO_DA_CHAMADA_MS, TETO_DA_ETAPA_MS, type ClasseDeFalha } from "../regras/falhas";
+import { marcaDaHoraEscrita } from "../regras/hora-escrita";
 import { juntarLote } from "../regras/lote";
 import { pessoaAtende } from "../regras/pode-falar";
 import {
@@ -93,6 +94,7 @@ async function umaRodada(
 
   // Media to text (7.3). `observa` uses the text n8n already stored (18).
   const textos: string[] = [];
+  const escritas: (string | null)[] = [];
   let semMidiaSemTexto = 0;
   let audioSemFala = 0;
 
@@ -154,8 +156,13 @@ async function umaRodada(
       await d.gravarLeitura(e, ev.id, texto, false);
     }
     if (naoObtida && !String(ev.dados.legenda ?? "").trim()) semMidiaSemTexto++;
+    const escritaBruta = ev.dados.escrita_em;
+    const escritaMs = typeof escritaBruta === "string" ? Date.parse(escritaBruta) : Number.NaN;
+    const escritaValida = Number.isFinite(escritaMs) ? escritaMs : null;
+    escritas.push(escritaValida === null ? null : new Date(escritaValida).toISOString());
+    const marca = marcaDaHoraEscrita(escritaValida, p.agora());
     const citacao = ev.dados.citacao as string | undefined;
-    textos.push(citacao ? `[citando: "${citacao}"] ${texto}` : texto);
+    textos.push(`${marca}${citacao ? `[citando: "${citacao}"] ${texto}` : texto}`);
   }
 
   // O4, O5: nothing but media that could not be obtained or heard gets a fixed reply, with no model.
@@ -182,7 +189,12 @@ async function umaRodada(
   if (!(await comecar("cerebro"))) return;
 
   const historicoAte = modo === "observa" ? Math.max(0, ...mensagens.map((x) => x.chat_message_id ?? 0)) || null : null;
-  await d.passo(exec, "contexto", { eventos: ids, mensagens: mensagens.map((x) => x.chat_message_id), historicoAte });
+  await d.passo(exec, "contexto", {
+    eventos: ids,
+    mensagens: mensagens.map((x) => x.chat_message_id),
+    escritas,
+    historicoAte,
+  });
   const t0 = p.agora();
   const segurado = pedido !== null ? await d.horarioSegurado(e, pedido) : null;
   const resp = await p.cerebro({

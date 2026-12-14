@@ -18,7 +18,7 @@ const pede = (nome: string, args: object, id = "c1"): AgentRun => ({
   ...fala(),
   chamadas: [{ id, nome, argumentos: JSON.stringify(args) }],
 });
-const HORARIOS = { servico: "Corte", dia: null, periodo: null };
+const HORARIOS = { servico: "Corte", dia: null, periodo: null, hora: null };
 const chamada: ParametrosDoModelo = { persona: "P", history: [], message: "oi", apiKey: "k" };
 
 async function rodar(

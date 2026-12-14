@@ -2,6 +2,7 @@
 // or the conversation: the server injects them, and an extra field is refused.
 import { z } from "zod";
 import { PERIODOS_DA_AGENDA } from "../../../lib/agenda";
+import { inicioDoDiaSP } from "../../../lib/fuso";
 import { TEMPO_DA_FERRAMENTA_MS } from "./constantes";
 
 const periodos = PERIODOS_DA_AGENDA.map((p) => p.chave) as [string, ...string[]];
@@ -27,8 +28,13 @@ export const FERRAMENTAS = {
     "le",
   ),
   ver_horarios: def(
-    "Consulta os horários livres de um serviço. As opções devolvidas são as únicas que podem ser oferecidas.",
-    z.strictObject({ servico: z.string(), dia: z.string().nullable(), periodo: z.enum(periodos).nullable() }),
+    "Consulta os horários livres de um serviço. As opções devolvidas são as únicas que podem ser oferecidas. Preencha `hora` quando a pessoa disse um horário, para as opções ficarem perto dele.",
+    z.strictObject({
+      servico: z.string(),
+      dia: z.string().nullable(),
+      periodo: z.enum(periodos).nullable(),
+      hora: z.string().nullable(),
+    }),
     "le",
   ),
   marcar: def(
@@ -126,3 +132,13 @@ function canonico(v: unknown): unknown {
 
 /** T2-11: same tool and same canonical arguments in one round are one call. */
 export const chaveDaChamada = (nome: string, args: Argumentos) => `${nome}:${JSON.stringify(canonico(args))}`;
+
+/**
+ * The instant of a time the person named ("HH:MM") on a day, in Sao Paulo time.
+ * Anything else (null, a missing field, "25:00") is ignored: undefined, no error.
+ */
+export function pertoDaHora(dia: string, hora: string | null): number | undefined {
+  if (typeof hora !== "string") return undefined;
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(hora);
+  return m ? inicioDoDiaSP(dia) + (Number(m[1]) * 60 + Number(m[2])) * 60_000 : undefined;
+}
