@@ -128,8 +128,10 @@ Every subagent call sets `model` explicitly, always smaller than the orchestrato
 - R1: the alert is `chave: "avisos"`, label "Avisos não chegam", tone `perigo`, right after "WhatsApp desconectado". Its input is `EmpresaItem.avisosFalhandoDesde`, carried by `admin_empresas_pagina` (new column in the returns).
 - R2: the D5 ten minutes live only in `VOLTA_DA_IA_MS` (`features/nucleo/regras/constantes.ts`); the trigger `nucleo_ao_chegar_evento` repeats the number in SQL with a comment saying so, and the migration `20261212190641_nucleo_fase_2.sql` (not applied anywhere) received that comment in place. The module `regras/volta-da-ia.ts` and its test were deleted: the server never used them and a second opinion about the same number is exactly what the spec forbids. The SQL test asserts the gap equals the constant.
 - R3: the only difference found against O10 was the dead worker: the expired lease returned the round but no event counted the attempt. Migration `20261214090000_nucleo_trava_vencida.sql` replaces `nucleo_pegar_conversa` (phase 1 is in production, so a new file, not an edit) and, when the claimed row still has `trava_ate` (a lease that ran out), adds one `tentativas` and the first failure time to its pending events. A normal claim counts nothing. `features/nucleo/testes/fila.sql.test.ts` proves both.
+- R4: the core path keeps today's history builder (`buildHistory` in `lib/agent-turn.ts`, exported only for the test). The label of `ROTULO_SEM_TURNO` is what `receberEntrada` writes into the stored message, so the model reads it as a customer turn. No change to today's engine and no golden trace move. Tests: `features/nucleo/testes/entrada.test.ts` (each of the four types opens no turn and stores its label) and `features/nucleo/testes/historico-o9.test.ts` (the four labels, verbatim, arrive in the history).
 
 O10 point | where in code | test
+--- | --- | ---
 30 minutes of retries | `INSISTENCIA_MS` in `features/nucleo/regras/falhas.ts` (`aposFalha`) | `regras.test.ts` "outside failures"; `worker.sql.test.ts` F5
 3rd failure opens a request `origem = 'falha'` and the company is told | `aposFalha` -> `chamarPorFalha` (`features/nucleo/server/worker.ts`), `nucleo_abrir_pedido_de_falha` (migration `20261212130452_nucleo_fase_1`) | `worker.sql.test.ts` F5 (origem and notice)
 Dead worker loses the 90 s lease and the event is taken again counting one attempt | `nucleo_pegar_conversa` (migration `20261214090000_nucleo_trava_vencida.sql`) | `fila.sql.test.ts` "an expired lease..." and "O10: a dead worker's expired lease counts one failed attempt"
@@ -138,8 +140,6 @@ Unknown result (5xx, timeout) is `desconhecida`, looked up and never resent | `c
 
 ### Not done (next)
 - T2-55: the checked decision table (one named test per decision). Several decisions already have tests, not all under the D names.
-- T2-59 (O10): recheck of the phase 1 failure paths against the cases doc.
-- T2-50 (O9): not rechecked that the history given to the model shows [Figurinha], [Localização], [Contato] and [Reação].
 - T2-56: paid cases, not run (needs the OBS tenant's real persona and knowledge; US$ 30 cap still unused).
 - T2-49a: no producer of `retomada` events yet; the gate runs on the D5 return and the expired held slot.
 - Not proven: the model loop against the real model; `app/api/conversations/resolve` change and the "O motor atual respondeu" section on screen.

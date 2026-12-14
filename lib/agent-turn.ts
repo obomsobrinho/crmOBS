@@ -1871,8 +1871,9 @@ function sanitizeHistory(input: ChatTurn[] | undefined): ChatTurn[] {
   return out;
 }
 
-// Reconstrói o histórico a partir das linhas de chat_messages (produção).
-function buildHistory(
+// Reconstrói o histórico a partir das linhas de chat_messages (produção). Exportada para o teste
+// de O9 provar o que o modelo lê de uma figurinha, localização, contato e reação.
+export function buildHistory(
   rows: { user_message: string | null; bot_message: string | null; media_url?: string | null; message_type?: string | null }[] | null,
   catalogo: MidiaDoCatalogo[] = []
 ): ChatTurn[] {
