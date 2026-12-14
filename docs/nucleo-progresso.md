@@ -192,7 +192,8 @@ One commit per item, no push and no merge to `main` (the owner does both).
 - Applied in this order: `20261214135009_nucleo_agenda_segurado`, `20261214135124_nucleo_fase_2`, `20261214135145_nucleo_avisos_falhando`, `20261214135153_nucleo_trava_vencida` (files renamed to the applied versions; the old names were 20261212190000, 20261212190641, 20261213230500, 20261214090000). Checked after: the four constraints, the four new columns, 60 `nucleo_*` functions, the three cron jobs active.
 - `lib/database.types.ts` regenerated from production (the hand-added `avisos_falhando_desde` now comes from the generator).
 - Added before the merge: test `D5 resposta do time cancela a volta da IA` (`25e7597`).
-- Then: branch merged into `main` and pushed (deploy).
+- Then: branch merged into `main` and pushed (`ae7a0b8`); CI caught two export gaps (`avisos_falhando_desde` missing from `COLUNAS_DO_CLIENTE`, `nucleo_lista_enviada` ordered by a non-id column), fixed in `d37b16b`; CI green and deploy done. No customer event reached the core between the deploy and 14:00 UTC.
+- Next: paid cases and gates 1/6, prompt in `docs/nucleo-prompt-casos-pagos.md` (owner: start with one execution per case).
 
 ### Waiting on owner (phase 2)
 - Gate 1 and gate 6: observa on OBS with the new loop, the core's reply compared with today's engine, cost per run against US$ 0.0051. Needs the deploy.
