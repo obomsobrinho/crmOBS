@@ -6,6 +6,8 @@ import { TEMPO_DA_FERRAMENTA_MS } from "./constantes";
 
 const periodos = PERIODOS_DA_AGENDA.map((p) => p.chave) as [string, ...string[]];
 const inteiro = z.number().int();
+/** The appointment code the prompt lists in AGENDAMENTOS DESTA PESSOA, e.g. "A1" (lib/agenda-servidor.ts). */
+const codigo = z.string();
 const horario = z.strictObject({ servico: z.string(), inicio: z.string() });
 
 export type Efeito = "le" | "escreve";
@@ -36,20 +38,20 @@ export const FERRAMENTAS = {
     true,
   ),
   remarcar: def(
-    "Troca um horário marcado por uma opção já oferecida e aceita pelo contato.",
-    z.strictObject({ agendamento: inteiro, opcao: inteiro }),
+    "Troca um horário marcado (`agendamento` = código da lista, por exemplo A1) por uma opção já oferecida e aceita pelo contato.",
+    z.strictObject({ agendamento: codigo, opcao: inteiro }),
     "escreve",
     true,
   ),
   cancelar: def(
-    "Cancela um horário marcado, só depois de o contato confirmar qual (dia da semana, data e hora).",
-    z.strictObject({ agendamento: inteiro }),
+    "Cancela um horário marcado (`agendamento` = código da lista, por exemplo A1), só depois de o contato confirmar qual (dia da semana, data e hora).",
+    z.strictObject({ agendamento: codigo }),
     "escreve",
     true,
   ),
   confirmar_presenca: def(
-    "Registra que o contato confirmou presença num horário marcado.",
-    z.strictObject({ agendamento: inteiro }),
+    "Registra que o contato confirmou presença num horário marcado (`agendamento` = código da lista, por exemplo A1).",
+    z.strictObject({ agendamento: codigo }),
     "escreve",
     true,
   ),

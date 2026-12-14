@@ -10,16 +10,16 @@ describe("tool registry (T2-04)", () => {
     for (const f of ferramentasDaChamada(nomes)) expect(f.function.parameters).toMatchObject({ additionalProperties: false });
   });
   it("an argument cannot override the injected scope", () => {
-    const r = lerArgumentos("cancelar", JSON.stringify({ agendamento: 1, client_id: "x" }));
+    const r = lerArgumentos("cancelar", JSON.stringify({ agendamento: "A1", client_id: "x" }));
     expect(r).toMatchObject({ ok: false, erro: "argumentos_invalidos" });
   });
   it.each([
     ["buscar_conhecimento", { pergunta: "preço?" }],
     ["ver_horarios", { servico: "Corte", dia: null, periodo: "tarde" }],
     ["marcar", { opcao: 2, servico: null, inicio: null }],
-    ["remarcar", { agendamento: 1, opcao: 2 }],
-    ["cancelar", { agendamento: 1 }],
-    ["confirmar_presenca", { agendamento: 1 }],
+    ["remarcar", { agendamento: "A1", opcao: 2 }],
+    ["cancelar", { agendamento: "A1" }],
+    ["confirmar_presenca", { agendamento: "A1" }],
     ["chamar_pessoa", { resumo: "desconto", cliente_pediu: false, horario: null }],
     ["enviar_midia", { chave: "tabela" }],
     ["responder_horario_segurado", { decisao: "pode" }],
@@ -38,6 +38,6 @@ describe("dedupe (T2-11)", () => {
     const a = chaveDaChamada("marcar", { servico: "Corte", inicio: "2026-12-18T10:00:00-03:00", opcao: null });
     const b = chaveDaChamada("marcar", { inicio: "2026-12-18T13:00:00Z", servico: "Corte " });
     expect(a).toBe(b);
-    expect(chaveDaChamada("cancelar", { agendamento: 1 })).not.toBe(chaveDaChamada("confirmar_presenca", { agendamento: 1 }));
+    expect(chaveDaChamada("cancelar", { agendamento: "A1" })).not.toBe(chaveDaChamada("confirmar_presenca", { agendamento: "A1" }));
   });
 });

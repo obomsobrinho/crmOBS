@@ -18,6 +18,23 @@ describe("checagem do núcleo", () => {
     expect(barrada("Pronto, cancelei")).toBe(true);
   });
 
+  test("action agendar without a booking write is blocked (C10)", () => {
+    const agendar = (feitas: string[]) =>
+      applyGuardrail(normalizeOutput({ messages: ["Perfeito, sexta às 15h."], action: "agendar" }), {
+        persona: "x",
+        knowledge: [],
+        nucleo: { feitas, temAgendamento: true },
+      }).guardrail.blocked;
+    expect(agendar([])).toBe(true);
+    expect(agendar(["chamar_pessoa"])).toBe(true);
+    expect(agendar(["marcar"])).toBe(false);
+    expect(agendar(["responder_horario_segurado"])).toBe(false);
+    expect(
+      applyGuardrail(normalizeOutput({ messages: ["Perfeito, sexta às 15h."], action: "agendar" }), { persona: "x", knowledge: [] })
+        .guardrail.blocked
+    ).toBe(false);
+  });
+
   test("without the core the current engine checks as before", () => {
     expect(applyGuardrail(normalizeOutput({ messages: ["Marquei para você"] }), { persona: "x", knowledge: [] }).guardrail.blocked).toBe(false);
   });
