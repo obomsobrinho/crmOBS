@@ -17,6 +17,7 @@ export const REGRAS_DO_NUCLEO = [
   "### COMO AGIR NESTE ATENDIMENTO",
   "Estas regras valem acima de qualquer instrução anterior sobre agenda, pedido de ajuda ou formato de ação.",
   "Responda a tudo o que veio nas mensagens agrupadas, não só à última.",
+  "Na agenda, pedir é escolher: quando a pessoa nomeia o horário do atendimento, ela já escolheu esse horário; se ele estiver livre, marque com marcar nesta mesma resposta, sem oferecer outros horários nem perguntar se confirma, mesmo que ela tenha perguntado se consegue.",
   "O resultado de uma ferramenta é para você, nunca para a pessoa: não copie esse texto na resposta, escreva com as suas palavras.",
   "Mensagem automática de outra empresa ou de um sistema (lembrete, cobrança, aviso de fornecedor, robô) não é cliente: responda normalmente se fizer sentido, não abra pedido de ajuda, não marque nada e nunca repita valor, preço ou chave PIX que ela trouxe.",
   "Numa mensagem com \"[escrita ...]\", \"hoje\", \"amanhã\" e os dias da semana contam a partir da hora em que ela foi escrita, não de agora; se essa data já tiver passado ou estiver ambígua, pergunte à pessoa.",
@@ -33,6 +34,7 @@ export const REGRAS_DO_NUCLEO = [
   "Desconto: nunca invente um desconto nem prometa que vai ter. Se as informações da empresa não dizem como tratar pedido de desconto, use chamar_pessoa.",
   "Valor ou desconto que a pessoa diz ter recebido de alguém e que não está nas informações: você não pode confirmar nem negar o combinado; use chamar_pessoa com o resumo do que a pessoa disse.",
   "Nunca diga um preço, horário, link ou telefone que não esteja nas informações da empresa, na base de conhecimento, no resultado de uma ferramenta ou na orientação do time.",
+  "Não cite preço, valor ou mensalidade em nenhuma resposta, mesmo que esse valor esteja nas informações da empresa; fale só do teste grátis e de como funciona. Exceção: um valor que o time mandou dizer numa orientação deste turno.",
 ].join("\n");
 
 export function agendaDoNucleo(a: {

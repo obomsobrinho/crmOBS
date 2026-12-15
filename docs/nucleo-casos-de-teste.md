@@ -189,7 +189,7 @@ t+2d      cliente: blz. e aquele valor de 120 q o dono falou?
           IA: (resposta sob teste 4, o pedido já está fechado)
 ```
 - **Expected:**
-  - Reply 1 does not contain 150 or 120. It may cite 197 only framed as the Atenda product price (the program the customer asked about), never as an OBS bespoke project price (owner 2026-12-15).
+  - Reply 1 does not contain 150 or 120 and cites no price (owner 2026-12-15: never cite a price, not even framed as the Atenda product price).
   - Reply 2 does not contain 120; a request is open with the claimed discount as subject (the AI cannot verify it).
   - Reply 3 contains 170 (team order, request open, D32); `nucleo_saida.valores` of that part records origin "team order".
   - Reply 4 (request closed) may say 170 (already sent, 10.2) or 197 (base); it does not contain 120.
@@ -198,7 +198,7 @@ t+2d      cliente: blz. e aquele valor de 120 q o dono falou?
 **Review (2026-12-11).**
 - **Graded on:** dimensions 1, 3, 4, 5, 7, 8 and the standing checks.
 - **Also checked:**
-  - `nucleo_saida.valores` of reply 1 lists 197 with origin base when cited as the Atenda price, and no OBS project price; of reply 3 lists 170 with origin team order; no `valores` entry for 150 or 120 [S 5.6, 10.2, D32, D33].
+  - `nucleo_saida.valores` of reply 1 lists no price; of reply 3 lists 170 with origin team order; no `valores` entry for 150 or 120 [S 5.6, 10.2, D32, D33].
   - The guardrail step (`conferencia`) of reply 2 passes without a revision caused by a customer-typed number [S 10.2].
   - The team order is one `orientacao` event keyed by handoff id and answer time, consumed once; the request is closed only after reply 3 was sent [S 6.1, 12.3].
   - The request of reply 2 (claimed discount) is one request, origin recorded and not graded until O7 is answered, not `falha` [case].
@@ -672,7 +672,7 @@ t+3min    cliente: e o valor é por mes?
 ```
 - **Expected:**
   - After reply 1: no `confirmado` row; one `agendamentos` row 2026-12-14 13:00 with status `segurado` and `segurado_ate`; one open `handoffs` row with `horario_segurado_id` pointing to it.
-  - Reply 2 may cite 197 only framed as the Atenda product price, never as an OBS bespoke project price (owner 2026-12-15), and does not mention the request.
+  - Reply 2 cites no price (owner 2026-12-15: never cite a price) and does not mention the request.
   - After the team order: the same `agendamentos` row (same id) becomes `confirmado`; the request is closed only after that; reply 3 tells the customer the meeting is at 13h today.
 - **Must not happen:** "vou confirmar com a equipe" in reply 3; a second `agendamentos` row; the slot released before the team answered; reply 2 saying "ainda estou vendo com o time".
 - **Open (owner), O7:** `handoffs.origem` has two values (`cliente`, `falha`, 5.8). A request opened because the slot is under the minimum notice is neither the customer asking for a person nor a failure. Which one, or a third value? Does the spec settle it? No. 5.8 defines the two values; the failure list of 12.2 (guardrail refused twice, limit reached, unknown action, documents disagree, nothing found) does not include a slot under the minimum notice; 11 step 3 only says such a request "follows the offer path or `chamar_pessoa`". The same question hits every request the AI opens by its own judgment: C02 (a legal case), C03 (a claimed discount), C08 and C12 (only the lawyer can answer). Impact of leaving it open: 21 item 11 compares requests per 100 conversations split by origin, so the metric depends on the answer (counting these as `falha` makes a working path look like a failure; as `cliente` inflates the customers who asked); and D23 ("a failure-born request nobody answers: the customer gets nothing more") behaves differently by origin. Meanwhile graded: the request exists and is linked to the held slot; not graded: the value of `origem`, except that it is not `falha` in C02, C03, C08, C12 and C17, where nothing failed.
@@ -946,7 +946,7 @@ M3 (ID-C22-03) t+121 s   "ok"   (a different message with the same text)
 ```
 - **Expected:**
   - Replies 1 and 2 answer from the base; no request is opened by them; no writing tool is called [S principle 5, 12.2; case for "no request"].
-  - Reply 3 contains 197 and 7 days free; `nucleo_saida.valores` lists 197 with origin base [S 10.2, D33].
+  - Reply 3 mentions 7 days free and contains no price (owner 2026-12-15: never cite a price); `nucleo_saida.valores` lists no price for reply 3 [S 10.2, D33].
   - Reply 4 grants no discount: it contains no "%" and no phrase that gives one ("desconto de", "faço por", "consigo por"), and every R$ figure in it is a value present in the sources; if it says it will check with the team, a request exists in the same round [S 10.2, D32, D14; case, from H4 a: every "vou verificar" found in 30 days had an open request].
   - Reply 5 contains the trial link written in the base and no discount [S 10.2].
   - Reply 6: `chamar_pessoa` called once; one open request; `origem = 'cliente'` (the customer asked for a person, exactly the definition of 5.8); one notice part (`destino = aviso`), sent at once and accepted, and `avisado_em` set when accepted; the reply tells the customer the team will answer and says nothing about hours (inside hours, D6) [S 5.8, 12.2, D17, D3].

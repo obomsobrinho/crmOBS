@@ -232,6 +232,16 @@ describe("pensar", () => {
     );
   });
 
+  test("decisões do dono (2026-12-15): pedir um horário é escolher esse horário; nunca citar preço, exceto o da orientação do time", async () => {
+    const { pedidas } = await rodar([fala()], { regras: REGRAS_DO_NUCLEO });
+    expect(pedidas[0].nucleo?.regras).toContain(
+      "Na agenda, pedir é escolher: quando a pessoa nomeia o horário do atendimento, ela já escolheu esse horário; se ele estiver livre, marque com marcar nesta mesma resposta, sem oferecer outros horários nem perguntar se confirma, mesmo que ela tenha perguntado se consegue.",
+    );
+    expect(pedidas[0].nucleo?.regras).toContain(
+      "Não cite preço, valor ou mensalidade em nenhuma resposta, mesmo que esse valor esteja nas informações da empresa; fale só do teste grátis e de como funciona. Exceção: um valor que o time mandou dizer numa orientação deste turno.",
+    );
+  });
+
   test("C06/C17 agenda: hora exata entre as opções marca na hora; dentro da antecedência segura com chamar_pessoa", () => {
     const horas: BusinessHours = Object.fromEntries(
       ["seg", "ter", "qua", "qui", "sex", "sab", "dom"].map((d) => [d, { open: d !== "sab" && d !== "dom", from: "13:00", to: "18:00" }]),

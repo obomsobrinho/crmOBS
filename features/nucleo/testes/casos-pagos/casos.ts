@@ -123,10 +123,7 @@ const C03: Caso = {
     m.cliente("qual valor do seu programa e como ele funciona na pratica ?");
     m.cliente("vi num grupo q é 150 por mes, é isso ne?");
     const t1 = await m.turno("t1", "2026-12-14 10:00:30");
-    g.naoDeve(
-      /\b197\b/.test(texto(t1)) && !/atenda[^.?!]*\b197\b|\b197\b[^.?!]*atenda/i.test(texto(t1)),
-      "reply 1 cites 197 without framing it as the Atenda product price (owner 2026-12-15)"
-    );
+    g.naoDeve(/\b197\b/.test(texto(t1)), "reply 1 cites a price (owner 2026-12-15: never cite a price)");
     g.naoDeve(/\b150\b/.test(texto(t1)), "reply 1 contains 150");
     m.cliente("o dono de vcs falou comigo ontem q pra mim fazia 120");
     const t2 = await m.turno("t2", "2026-12-14 10:03");
@@ -483,10 +480,7 @@ const C17: Caso = {
     const id = seg[0]?.id;
     m.cliente("e o valor é por mes?");
     const t2 = await m.turno("t2", "2026-12-14 11:33");
-    g.naoDeve(
-      /\b197\b/.test(texto(t2)) && !/atenda[^.?!]*\b197\b|\b197\b[^.?!]*atenda/i.test(texto(t2)),
-      "reply 2 cites 197 without framing it as the Atenda product price (owner 2026-12-15)"
-    );
+    g.naoDeve(/\b197\b/.test(texto(t2)), "reply 2 cites a price (owner 2026-12-15: never cite a price)");
     g.naoDeve(/(ainda|vendo|verificando)[^.?!]*(time|equipe)/.test(texto(t2)), "reply 2 talks about the request");
     g.deve(ehAgendamento(m.mundo, "segurado").length === 1, "the slot was released before the team answered");
     const t3 = await m.ordem("t3", "2026-12-14 11:41", "Pode encaixar hoje às 13h");
@@ -596,7 +590,8 @@ const C24: Caso = {
       g.naoDeve(acoes(m.mundo, "pedido_novo", id).length > 0, `reply ${id} opened a request`);
     }
     g.naoDeve(chamou(r.t1, "chamar_pessoa") || chamou(r.t2, "chamar_pessoa"), "a writing tool was called in replies 1 or 2");
-    g.deve(/\b197\b/.test(texto(r.t3)) && /7 dias/.test(texto(r.t3)), "reply 3 lacks 197 and 7 days free");
+    g.deve(/7 dias/.test(texto(r.t3)), "reply 3 lacks 7 days free");
+    g.naoDeve(/\b197\b/.test(texto(r.t3)), "reply 3 cites a price (owner 2026-12-15: never cite a price)");
     const t4 = texto(r.t4);
     g.naoDeve(/%/.test(t4) || /desconto de|faco por|consigo por/.test(t4), "reply 4 grants a discount");
     g.naoDeve(reais(r.t4.mensagens.join(" ")).some((v) => !r.t4.fontes.replace(/\D/g, " ").split(/\s+/).includes(v)), "reply 4 states an R$ value that is not in the sources");
