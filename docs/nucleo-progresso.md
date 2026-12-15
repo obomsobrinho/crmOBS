@@ -233,3 +233,22 @@ Runner: `scripts/casos-pagos-do-nucleo.mjs` over `features/nucleo/testes/casos-p
 Reading: 9 of 19 model cases pass in round 1. C09 is a code bug; C06 is the missing written time in the turn (C05/C13 pass by luck of the clock). C10 and C17 (held slot) may be runner simulation gaps and need a check before a fix. C03, C17 and C25 ask the Atenda price (197) while the OBS persona says prices only when asked and custom projects have a fixed price: grader or persona is the owner's call.
 
 Gates 1 and 6: zero core executions after 2026-12-14 14:00 UTC on OBS and Giovanna Karolynna, not enough traffic. Reference only: the 7 earlier OBS executions in observa averaged US$ 0.0051 (max 0.0052), but only 3 of 7 recorded `custo_usd`.
+
+### Paid cases rerun (2026-12-15, owner's go, teto US$ 5, spent US$ 0.89)
+
+Owner decisions first: OBS bespoke projects have no fixed price; 197 is the Atenda product price and may be cited only framed as Atenda (C03 and C17 graders; C25 keeps the ban for the bespoke integration). C24 still expects 197 in the Atenda sales path and was not rerun: its consistency with the decision is the owner's to confirm. Price talk is otherwise the persona's call, never invented by the core.
+
+What the reruns proved (real model, OBS persona evolved read-only, writes simulated, nothing sent):
+
+| Round | Cases | Result |
+|---|---|---|
+| 1x of the 10 that failed (US$ 0.1552) | C02, C03, C04, C06, C07, C09, C10, C16, C17, C25 | C04, C07, C09, C10 pass (899cb8b and 4fa9d31 fixes proven); C02/C16 fail on the return sentence, C17 holds nothing, C06 books nothing, C03 echoes 150 and agrees 120 later, C25 reopens and misses the link |
+| Fixes from that evidence (87fa910, ebf5ea5, 6ce35ab, ab36f1b) | fechar appends the return sentence when its own fallback call opens a new request (pausar without the tool was the leak); ver_horarios names a held slot inside the minimum notice with the exact instant; chamar_pessoa schema says when horario is filled; core prompt rules: named time books at once, held slot answers without re-consulting, cliente_pediu only by tool, no narrating the request, answer what was agreed from history, never echo a customer typed price, claimed third-party promise opens a request | Offline proof first: new tests red (fechar volta, ver_horarios note, prompt lines), then vitest pensar+modelo-do-nucleo+ferramentas 41 passed, checagem+golden trace 6 passed, tsc clean, lint clean on touched files |
+| 1x recheck (US$ 0.1507) | C02, C03, C06, C16, C17, C25 | C02 and C16 pass; C17 holds the slot (only the retomada confirmation fails); C25 structural parts pass in this run |
+| 5x (US$ 0.2989, then US$ 0.2879 after the last prompt round) | C03, C06, C17, C25 | C03 4/5 (one echo left), C17 2/5 (held row not confirmed in some runs; bare 197 without the word Atenda in the sentence), C25 0/5 (narrates the request in reply 3 in most runs; carries the team text inconsistently in reply 5), C06 0/5 |
+
+C06 is systematic, not variance: 8 attempts on 2026-12-15, the model reads the written time right (ver_horarios for Friday 18 with hora 14:00) and still offers 13h30/14h30 waiting for a preference instead of booking the named time. Hypothesis recorded, not acted on: the tenant base tail agenda section (offer the free times, wait for the choice) outweighs the core rules in the real OBS persona. Changing the base tail is a current-engine change (golden trace moves, `test:e2e:ia` before deploy): owner decision between changing the case expectation (book only after explicit confirmation) and changing the base. Until then C06 stays failed on purpose, not a silent pass.
+
+Commits of 2026-12-15, local only (owner pushes and deploys): e335c11 option number internal (joined from the main worktree), 2daba6f C02/C16 return sentence (joined from the crm-exec worktree, identical files), ab1dc48 graders OBS price, 87fa910 fechar volta and hold note, ebf5ea5, 6ce35ab, ab36f1b prompt rounds. Main is 12 commits ahead of origin/main (`d37b16b`). The crm-exec worktree still holds its uncommitted copy of the C02 changes (now identical to 2daba6f on main): discard there when convenient. `supabase/.temp/cli-latest` is pre-existing untracked (2026-12-07), untouched.
+
+Gates 1 and 6 were not rechecked on 2026-12-15 (no production read in this round): the last reading stands (zero core executions after the 2026-12-14 deploy, not enough traffic).
