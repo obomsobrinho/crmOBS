@@ -10,7 +10,7 @@ Nothing deletes ONE contact today (the browser cannot delete `dados_cliente`; on
 ## Decision
 
 - ONE SQL function (`apagar_contato`) in its own migration, reviewed alone because it deletes. It receives the table list from ONE pure module (`lib/apagar-contato.ts`, `TABELAS_DO_CONTATO` in delete order, like `lib/admin-purga.ts`) and the kept list (`agent_turns`, accounting rows without content, spec 16).
-- The function ABORTS before deleting anything when a public table with `client_id` and a `phone` or `telefone` column is in neither list (TD24) — the same guard that keeps the company purge honest. `nucleo_passos` (no phone column) goes by its executions.
+- The function ABORTS before deleting anything when a public table with `client_id` and a `phone` or `telefone` column is in neither list (TD24), the same guard that keeps the company purge honest. `nucleo_passos` (no phone column) goes by its executions.
 - Deleting one memory blanks text and embedding in `nucleo_apagar_memoria` (TD16); the row stays as the empty record that it existed (business row 7 recommendation). The central panel then shows that the AI read a memory, not what it said.
 - The door is owner only, enforced in the routes (`DELETE /api/contacts/[id]/memorias`, `POST /api/contacts/[id]/apagar`), with a typed confirmation (phone or name) for the whole contact. Another company's contact is a 404. Media files of the deleted messages are removed after the rows, by their stored paths; a failed removal is reported as pending, never silent.
 - No audit row is written for a tenant contact deletion: there is no tenant audit table that fits, and none is invented.
