@@ -88,6 +88,24 @@ create table public.handoffs (
 revoke all on public.handoffs from anon, authenticated;
 grant select on public.handoffs to authenticated;
 
+-- Stubs added for the phase 3 delete-one-contact tests (T3-18): the real shapes
+-- the apagar_contato guard and delete list touch.
+create table public.conversation_qualifications (
+  id bigint generated always as identity primary key,
+  client_id uuid not null references public.clients(id) on delete cascade,
+  phone text not null,
+  action text not null default 'none',
+  summary text,
+  preferencia_horario text,
+  created_at timestamptz not null default now()
+);
+create table public.agent_turns (
+  id bigint generated always as identity primary key,
+  client_id uuid not null references public.clients(id) on delete cascade,
+  phone text not null,
+  created_at timestamptz not null default now()
+);
+
 create table public.conversations (
   id bigint generated always as identity primary key,
   client_id uuid not null references public.clients(id) on delete cascade,
