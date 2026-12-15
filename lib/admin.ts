@@ -775,7 +775,9 @@ async function* csvDaTabela(svc: Supa, tabela: TabelaDaExportacao, id: string): 
       for (const l of data ?? []) if (ehObjeto(l.linha)) linhas.push(l.linha);
       if (linhas.length > 0) {
         const primeira = colunas === null;
-        const cols: string[] = colunas ?? Object.keys(linhas[0]);
+        // TD21 (phase 3): a 1536-number vector is not readable data; embedding
+        // columns never enter the LGPD CSV.
+        const cols: string[] = colunas ?? Object.keys(linhas[0]).filter((c) => c !== "embedding");
         colunas = cols;
         yield* csvDoLote(linhas, cols, primeira);
       }
