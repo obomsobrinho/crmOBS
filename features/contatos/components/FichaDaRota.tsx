@@ -13,6 +13,8 @@ import { agoraMs } from "@/lib/periodo";
 import { useSessao } from "@/lib/sessao";
 import { fichaDoNavegador } from "../api/navegador";
 import { useFichaDoContato } from "../hooks/useContatos";
+import Memoria from "./Memoria";
+import ApagarContato from "./ApagarContato";
 
 /**
  * A ficha na tela de Contatos. É a MESMA do painel da conversa (`FichaContato`), com
@@ -66,6 +68,23 @@ export default function FichaDaRota({ id }: { id: number }) {
             fotoPath={q.data.contato.foto_path ?? null}
             contactExists
           />
+        )}
+        {q.data && (
+          <div className="px-4 pb-6">
+            <Memoria
+              contatoId={q.data.contato.id}
+              clientId={s.clientId}
+              phone={q.data.contato.telefone}
+              dono={s.papel === "dono"}
+            />
+            {s.papel === "dono" && (
+              <ApagarContato
+                contatoId={q.data.contato.id}
+                nome={nomeDoContato(q.data.contato)}
+                phone={q.data.contato.telefone}
+              />
+            )}
+          </div>
         )}
       </AreaRolavel>
     </div>

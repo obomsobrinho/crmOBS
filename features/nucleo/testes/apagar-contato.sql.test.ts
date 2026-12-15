@@ -60,7 +60,7 @@ describe.skipIf(!URL_DE_TESTE)("T3-18 apagar um contato", () => {
       p_phone: FONE_JID,
       p_lista: listaDeTabelasDoContato(),
       p_mantidas: [...TABELAS_MANTIDAS_DO_CONTATO],
-    })) as unknown as { apagou: boolean; contagens: Record<string, number> };
+    })) as { apagou: boolean; contagens: Record<string, number> };
     expect(r.apagou).toBe(true);
     for (const t of listaDeTabelasDoContato()) {
       if (t === "dados_cliente") {
