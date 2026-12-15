@@ -2950,6 +2950,28 @@ export type Database = {
         }
         Returns: undefined
       }
+      nucleo_admin_consolidacoes: {
+        Args: {
+          p_antes_em?: string
+          p_antes_id?: number
+          p_client_id: string
+          p_phone?: string
+        }
+        Returns: {
+          criado_em: string
+          custo_usd: number | null
+          erro: string | null
+          estado: string
+          id: number
+          modo: string
+          ms: number | null
+          phone: string
+          tentativas: number
+          tokens_cache: number | null
+          tokens_entrada: number | null
+          tokens_saida: number | null
+        }[]
+      }
       nucleo_admin_execucoes: {
         Args: {
           p_antes_id?: string

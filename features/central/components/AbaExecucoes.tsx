@@ -10,6 +10,7 @@ import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { custoCurto, notaDoCambio, type Cambio } from "@/lib/cambio";
 import {
   duracaoCurta,
+  estadoDaConsolidacao,
   estadoDoEnvio,
   resultadoDaExecucao,
   rotuloDoModo,
@@ -22,7 +23,7 @@ import { prettyPhone } from "@/lib/format";
 import { diaMesHoraSP } from "@/lib/fuso";
 import { useFimDaLista } from "@/lib/use-fim-da-lista";
 import type { FonteDoCliente } from "@/features/central/api/fonte";
-import { useExecucoesDaCentral } from "@/features/central/hooks/useCentral";
+import { useConsolidacoesDaCentral, useExecucoesDaCentral } from "@/features/central/hooks/useCentral";
 import { useConversaNaUrl } from "./na-url";
 
 // ABA "EXECUÇÕES" (docs/plano-core-agente-v6.md, 15.3; fase 1): o que o núcleo fez, execução por
@@ -157,6 +158,43 @@ function Linha({ e, cambio, aoFiltrar }: { e: Execucao; cambio: Cambio | null; a
   );
 }
 
+/** Phase 3 (T3-25): o registro do job de consolidação desta conversa. */
+function Consolidacoes({ id, conversa, fonte, cambio }: { id: string; conversa: string; fonte: FonteDoCliente; cambio: Cambio | null }) {
+  const lista = useConsolidacoesDaCentral(id, conversa, fonte.consolidacoes);
+  if (lista.isPending) return <p className="text-legenda text-ink-3">Carregando as consolidações…</p>;
+  if (lista.isError || lista.itens.length === 0) return null;
+  return (
+    <div data-slot="consolidacoes-lista">
+      <h3 className="text-legenda font-semibold text-ink-2">Consolidações desta conversa</h3>
+      <ul className="mt-1.5 flex flex-col gap-1.5">
+        {lista.itens.map((c) => {
+          const estado = estadoDaConsolidacao(c.estado);
+          const custo = custoCurto(c.custoUsd, cambio);
+          return (
+            <li key={c.id} data-slot="consolidacao" data-estado={c.estado} className="text-apoio text-ink-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <Badge variant={`estado-${estado.tom}`}>{estado.rotulo}</Badge>
+                <span className="tabular-nums text-ink-3">{diaMesHoraSP(c.criadoEm)}</span>
+                <span className="text-legenda text-ink-3">
+                  {custo ?? "sem custo medido"} · {textoDosTokens(c.tokens)}
+                  {c.ms !== null ? ` · ${duracaoCurta(c.ms)}` : ""}
+                  {c.tentativas > 1 ? ` · ${c.tentativas} tentativas` : ""}
+                </span>
+              </div>
+              {c.erro && <p className="mt-0.5 break-words text-danger-ink">{c.erro}</p>}
+            </li>
+          );
+        })}
+      </ul>
+      {lista.hasNextPage && (
+        <Button variant="link" size="link" onClick={() => void lista.fetchNextPage()} carregando={lista.isFetchingNextPage}>
+          Mostrar mais
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function AbaExecucoes({ id, fonte, cambio }: { id: string; fonte: FonteDoCliente; cambio: Cambio | null }) {
   const [conversa, setConversa] = useConversaNaUrl();
   const lista = useExecucoesDaCentral(id, conversa, fonte.execucoes);
@@ -192,6 +230,7 @@ function AbaExecucoes({ id, fonte, cambio }: { id: string; fonte: FonteDoCliente
           </Button>
         </div>
       )}
+      {conversa && <Consolidacoes id={id} conversa={conversa} fonte={fonte} cambio={cambio} />}
 
       {lista.isError && itens.length === 0 ? (
         <ErroDoBloco frase={lista.error.message} aoTentar={() => void lista.refetch()} tentando={lista.isFetching} />

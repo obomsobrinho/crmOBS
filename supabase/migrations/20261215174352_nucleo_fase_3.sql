@@ -572,6 +572,25 @@ begin
   end if;
 end $$;
 
+create function public.nucleo_admin_consolidacoes(
+  p_client_id uuid, p_phone text,
+  p_antes_em timestamptz default null, p_antes_id bigint default null)
+returns table (
+  id bigint, phone text, estado text, tokens_entrada int, tokens_cache int, tokens_saida int,
+  custo_usd numeric, ms int, erro text, modo text, tentativas int, criado_em timestamptz)
+language plpgsql stable set search_path to '' set plan_cache_mode = force_custom_plan as $$
+begin
+  return query
+    select x.id, x.phone, x.estado, x.tokens_entrada, x.tokens_cache, x.tokens_saida,
+           x.custo_usd, x.ms, x.erro, x.modo, x.tentativas, x.criado_em
+      from public.nucleo_consolidacoes x
+     where x.client_id = p_client_id
+       and (p_phone is null or x.phone = p_phone)
+       and (p_antes_id is null or (x.criado_em, x.id) < (p_antes_em, p_antes_id))
+     order by x.criado_em desc, x.id desc
+     limit 10;
+end $$;
+
 create or replace function public.nucleo_tem_trabalho()
 returns boolean language sql stable set search_path to '' as $$
   select exists (
@@ -600,6 +619,7 @@ revoke all on function public.nucleo_apagar_memoria(uuid, text, bigint) from pub
 revoke all on function public.nucleo_apagar_memorias(uuid, text) from public, anon, authenticated;
 revoke all on function public.nucleo_apagar_memorias_de_saude(uuid) from public, anon, authenticated;
 revoke all on function public.nucleo_buscar_conversa_antiga(uuid, text, text, bigint, int) from public, anon, authenticated;
+revoke all on function public.nucleo_admin_consolidacoes(uuid, text, timestamptz, bigint) from public, anon, authenticated;
 grant execute on function public.nucleo_memorias_contar(uuid, text),
   public.nucleo_contexto_da_memoria(uuid, text, extensions.vector),
   public.nucleo_consolidar_ler(uuid, text),
@@ -610,5 +630,6 @@ grant execute on function public.nucleo_memorias_contar(uuid, text),
   public.nucleo_apagar_memoria(uuid, text, bigint),
   public.nucleo_apagar_memorias(uuid, text),
   public.nucleo_apagar_memorias_de_saude(uuid),
-  public.nucleo_buscar_conversa_antiga(uuid, text, text, bigint, int)
+  public.nucleo_buscar_conversa_antiga(uuid, text, text, bigint, int),
+  public.nucleo_admin_consolidacoes(uuid, text, timestamptz, bigint)
   to service_role;

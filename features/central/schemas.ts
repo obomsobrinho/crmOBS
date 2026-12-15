@@ -49,6 +49,22 @@ export const consultaDasExecucoes = z
     return { conversa, depois: { em: q.em as string, id: q.id as string } };
   });
 
+/** `GET .../consolidacoes?conversa=&em=&id=`: as consolidações de UMA conversa (fase 3). */
+export const consultaDasConsolidacoes = z
+  .object({ conversa: z.string(), em: z.string().optional(), id: z.string().optional() })
+  .transform((q, ctx) => {
+    const recusar = (message: string) => {
+      ctx.addIssue({ code: "custom", message });
+      return z.NEVER;
+    };
+    if (!ehUuid(q.conversa)) return recusar("conversa inválida");
+    if (q.em === undefined && q.id === undefined) return { conversa: q.conversa, depois: null };
+    const depoisId = Number(q.id);
+    if (!z.iso.datetime({ offset: true }).safeParse(q.em).success || !Number.isInteger(depoisId) || depoisId <= 0)
+      return recusar("cursor inválido");
+    return { conversa: q.conversa, depois: { em: q.em as string, id: depoisId } };
+  });
+
 /** `GET .../uso`: `?mes=`, `?tudo=1` ou `?de=&ate=`; a conferência depende do relógio e fica no handler. */
 export const consultaDoUso = z.object({
   mes: z.string().optional(),

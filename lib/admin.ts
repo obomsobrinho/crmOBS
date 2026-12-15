@@ -5,7 +5,13 @@ import { createClient } from "@/lib/supabase/server";
 import type { Supa } from "@/lib/supabase/tipos";
 import { ehAdminPeloAmbiente, ehUuid, idsDeAdmin, listaDeAdmins } from "@/lib/admin-acesso";
 import { custoEstimadoUsd, mesSP } from "@/lib/custo-ia";
-import { execucoesDasLinhas, type Execucao, type LinhaDaExecucao } from "@/lib/admin-execucoes";
+import {
+  consolidacoesDasLinhas,
+  execucoesDasLinhas,
+  type Consolidacao,
+  type Execucao,
+  type LinhaDaExecucao,
+} from "@/lib/admin-execucoes";
 import { diaIsoSP } from "@/lib/fuso";
 import { grafiasDoNumeroDeAvisos, mesmoDestino } from "@/lib/avisos";
 import { PAGINA_EMPRESAS, paraEmpresa, type EmpresaItem } from "@/lib/admin-empresas";
@@ -443,6 +449,44 @@ export async function execucoesDoCliente(
   // O gerador marca toda coluna de RPC como não nula; fim, resultado, custo e cópia podem ser nulos.
   const linhas: LinhaDaExecucao[] = data ?? [];
   return execucoesDasLinhas(linhas);
+}
+
+/**
+ * Phase 3 (T3-25): the consolidation rows of ONE conversation, resolved from an
+ * execution id (the phone never travels in the URL). `"indisponivel"` before
+ * the phase 3 migration; `null` = the read failed.
+ */
+export async function consolidacoesDoCliente(
+  svc: Supa,
+  id: string,
+  recorte: { conversa: string | null; depois: { em: string; id: number } | null }
+): Promise<Consolidacao[] | "indisponivel" | null> {
+  let phone: string | null = null;
+  if (recorte.conversa) {
+    const { data: exec, error: erroExec } = await svc
+      .from("nucleo_execucoes")
+      .select("phone")
+      .eq("id", recorte.conversa)
+      .eq("client_id", id)
+      .maybeSingle();
+    if (erroExec) {
+      console.error("central: falha ao resolver a conversa das consolidações:", erroExec.message);
+      return FUNCAO_AUSENTE.includes(erroExec.code) ? "indisponivel" : null;
+    }
+    if (!exec) return [];
+    phone = exec.phone;
+  }
+  const { data, error } = await svc.rpc("nucleo_admin_consolidacoes", {
+    p_client_id: id,
+    p_phone: phone ?? undefined,
+    p_antes_em: recorte.depois?.em,
+    p_antes_id: recorte.depois?.id,
+  });
+  if (error) {
+    console.error("central: falha ao ler as consolidações do núcleo:", error.message);
+    return FUNCAO_AUSENTE.includes(error.code) ? "indisponivel" : null;
+  }
+  return consolidacoesDasLinhas(data ?? []);
 }
 
 /** PostgREST sem a função no esquema, Postgres sem a função ou sem a tabela. */

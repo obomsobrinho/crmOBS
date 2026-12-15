@@ -18,5 +18,7 @@ export const chavesDaCentral = {
   atendimento: (id: string) => [...chavesDaCentral.cliente(id), "atendimento"] as const,
   whatsapp: (id: string) => [...chavesDaCentral.cliente(id), "whatsapp"] as const,
   execucoes: (id: string, conversa: string | null) => [...chavesDaCentral.cliente(id), "execucoes", { conversa }] as const,
+  consolidacoes: (id: string, conversa: string | null) =>
+    [...chavesDaCentral.cliente(id), "consolidacoes", { conversa }] as const,
   cobrancas: (id: string) => [...chavesDaCentral.cliente(id), "cobrancas"] as const,
 };

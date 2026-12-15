@@ -162,6 +162,13 @@ export function linhasDoPasso(tipo: string, resumo: Json | undefined): string[] 
     }
     const ate = numero(resumo.historicoAte);
     if (ate !== null) linhas.push(`Histórico lido até a mensagem ${ate}`);
+    // Phase 3: the second contexto step lists what the turn read from memory.
+    const resumoId = numero(resumo.resumoId);
+    if (resumoId !== null) linhas.push(`Resumo lido: ${resumoId}`);
+    const memoriaIds = Array.isArray(resumo.memoriaIds) ? resumo.memoriaIds : [];
+    if (memoriaIds.length > 0) linhas.push(`Memórias lidas: ${memoriaIds.join(", ")}`);
+    const pendenciaIds = Array.isArray(resumo.pendenciaIds) ? resumo.pendenciaIds : [];
+    if (pendenciaIds.length > 0) linhas.push(`Pendências lidas: ${pendenciaIds.join(", ")}`);
   } else if (tipo === "modelo") {
     const acao = texto(resumo.action);
     if (acao) linhas.push(`Decisão: ${acao === "none" ? "só responder" : acao}`);
@@ -254,6 +261,77 @@ export function consultaDasExecucoesDaCentral(
     q.set("id", depois.id);
   }
   return q.toString();
+}
+
+export interface Consolidacao {
+  id: number;
+  phone: string;
+  estado: string;
+  tokens: { entrada: number; cache: number; saida: number } | null;
+  custoUsd: number | null;
+  ms: number | null;
+  erro: string | null;
+  modo: string;
+  tentativas: number;
+  criadoEm: string;
+}
+
+const ESTADOS_CONSOLIDACAO: Record<string, { rotulo: string; tom: Tom }> = {
+  feita: { rotulo: "Consolidada", tom: "bom" },
+  pulou: { rotulo: "Pulou (sem novidade)", tom: "neutro" },
+  falhou: { rotulo: "Falhou", tom: "perigo" },
+  desistiu: { rotulo: "Desistiu", tom: "perigo" },
+  teto: { rotulo: "No teto de memórias", tom: "aviso" },
+};
+
+export function estadoDaConsolidacao(estado: string): { rotulo: string; tom: Tom } {
+  return ESTADOS_CONSOLIDACAO[estado] ?? { rotulo: estado, tom: "neutro" };
+}
+
+type LinhaConsolidacao = {
+  id: number;
+  phone: string;
+  estado: string;
+  tokens_entrada: number | null;
+  tokens_cache: number | null;
+  tokens_saida: number | null;
+  custo_usd: number | null;
+  ms: number | null;
+  erro: string | null;
+  modo: string;
+  tentativas: number;
+  criado_em: string;
+};
+
+export function consolidacoesDasLinhas(linhas: LinhaConsolidacao[]): Consolidacao[] {
+  return linhas.map((l) => ({
+    id: l.id,
+    phone: l.phone,
+    estado: l.estado,
+    tokens:
+      l.tokens_entrada === null && l.tokens_saida === null
+        ? null
+        : { entrada: l.tokens_entrada ?? 0, cache: l.tokens_cache ?? 0, saida: l.tokens_saida ?? 0 },
+    custoUsd: l.custo_usd,
+    ms: l.ms,
+    erro: l.erro === null ? null : mascarar(l.erro),
+    modo: l.modo,
+    tentativas: l.tentativas,
+    criadoEm: l.criado_em,
+  }));
+}
+
+/** Uma página das consolidações em memória (preview), pela ordem do banco. */
+export function paginaDeConsolidacoes(
+  todas: Consolidacao[],
+  phone: string | null,
+  depois: Consolidacao | null,
+): Consolidacao[] {
+  const recorte = todas
+    .filter((c) => phone === null || c.phone === phone)
+    .sort((x, y) => Date.parse(y.criadoEm) - Date.parse(x.criadoEm) || y.id - x.id);
+  const i = depois ? recorte.findIndex((c) => c.id === depois.id) + 1 : 0;
+  return recorte.slice(i, i + PAGINA_EXECUCOES);
 }
 
 /** A ordem do banco em memória (preview): da mais nova para a mais antiga; empate pelo id. */

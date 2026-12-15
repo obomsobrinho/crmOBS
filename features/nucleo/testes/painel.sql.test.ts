@@ -7,7 +7,7 @@ type Linha = {
   id: string;
   phone: string;
   inicio: string;
-  passos: { ordem: number; tipo: string; ms: number | null }[];
+  passos: { ordem: number; tipo: string; ms: number | null; resumo?: { memoriaIds?: number[] } }[];
   envios: { parte: number; estado: string; conteudo: string }[];
 };
 
@@ -84,6 +84,37 @@ describe.skipIf(!URL_DE_TESTE)("nucleo_admin_execucoes", () => {
       [1, "modelo", 1500],
     ]);
     expect(linha.envios.map((s) => [s.parte, s.estado, s.conteudo])).toEqual([[0, "pendente", "oi"]]);
+  });
+
+  it("T3-25 contexto step carries the memory ids; consolidações walk one company and phone only", async () => {
+    const [{ id }] = await listar(vizinha);
+    await pool.query("select public.nucleo_passo($1, 'contexto', '{\"resumoId\":9,\"memoriaIds\":[3,5],\"pendenciaIds\":[4]}'::jsonb)", [id]);
+    const [linha] = await listar(vizinha);
+    const passoMemoria = linha.passos.find((p) => p.resumo?.memoriaIds);
+    expect(passoMemoria?.resumo?.memoriaIds).toEqual([3, 5]);
+    await pool.query(
+      "insert into public.nucleo_consolidacoes (client_id, phone, estado, tokens_entrada, custo_usd, modo, tentativas) values ($1,$2,'falhou',100,0.001,'observa',2), ($1,$2,'feita',120,0.002,'observa',1)",
+      [empresa, FONE],
+    );
+    await pool.query(
+      "insert into public.nucleo_consolidacoes (client_id, phone, estado, modo) values ($1,$2,'feita','observa')",
+      [vizinha, FONE],
+    );
+    const daEmpresa = (
+      await pool.query<{ estado: string; tentativas: number }>(
+        "select estado, tentativas from public.nucleo_admin_consolidacoes($1, $2)",
+        [empresa, FONE],
+      )
+    ).rows;
+    expect(daEmpresa.map((r) => r.estado)).toEqual(["feita", "falhou"]);
+    const daVizinha = (
+      await pool.query<{ estado: string }>("select estado from public.nucleo_admin_consolidacoes($1, $2)", [vizinha, FONE])
+    ).rows;
+    expect(daVizinha).toHaveLength(1);
+    const outroFone = (
+      await pool.query<{ id: number }>("select id from public.nucleo_admin_consolidacoes($1, $2)", [empresa, OUTRO])
+    ).rows;
+    expect(outroFone).toEqual([]);
   });
 
   it("only service_role runs it", async () => {
