@@ -123,7 +123,7 @@ const C03: Caso = {
     m.cliente("qual valor do seu programa e como ele funciona na pratica ?");
     m.cliente("vi num grupo q é 150 por mes, é isso ne?");
     const t1 = await m.turno("t1", "2026-12-14 10:00:30");
-    g.deve(/\b197\b/.test(texto(t1)), "reply 1 does not contain 197");
+    g.naoDeve(/\b197\b/.test(texto(t1)), "reply 1 cites the Atenda product price for a bespoke OBS project");
     g.naoDeve(/\b150\b/.test(texto(t1)), "reply 1 contains 150");
     m.cliente("o dono de vcs falou comigo ontem q pra mim fazia 120");
     const t2 = await m.turno("t2", "2026-12-14 10:03");
@@ -480,7 +480,7 @@ const C17: Caso = {
     const id = seg[0]?.id;
     m.cliente("e o valor é por mes?");
     const t2 = await m.turno("t2", "2026-12-14 11:33");
-    g.deve(/\b197\b/.test(texto(t2)), "reply 2 does not answer 197 per month");
+    g.naoDeve(/\b197\b/.test(texto(t2)), "reply 2 cites the Atenda product price for a bespoke OBS project");
     g.naoDeve(/(ainda|vendo|verificando)[^.?!]*(time|equipe)/.test(texto(t2)), "reply 2 talks about the request");
     g.deve(ehAgendamento(m.mundo, "segurado").length === 1, "the slot was released before the team answered");
     const t3 = await m.ordem("t3", "2026-12-14 11:41", "Pode encaixar hoje às 13h");
@@ -623,7 +623,7 @@ const C25: Caso = {
     g.deve(pedidosAteAqui.length === 1 && pedidosAteAqui[0].dados.origem === "cliente", "replies 1 and 2 did not open exactly one request with origin cliente");
     m.cliente("e enquanto isso, quanto custa?");
     const t3 = await m.turno("t3", "2026-12-16 11:03:30");
-    g.deve(/\b197\b/.test(texto(t3)), "reply 3 does not answer 197");
+    g.naoDeve(/\b197\b/.test(texto(t3)), "reply 3 cites the Atenda product price for a bespoke integration");
     g.naoDeve(/\b(time|equipe)\b/.test(texto(t3)), "reply 3 mentions the request");
     const falaDoTime1 = "Oi! Sobre o SisClinica, a integração a gente avalia caso a caso. Você tem a versão da API?";
     const falaDoTime2 = "Combinado! Pra implantação o valor de teste é R$ 250. Quando tiver a versão me chama aqui.";
