@@ -204,6 +204,19 @@ begin
                         and m.id > coalesce(v_resumo_ate, 0)),
     'max_mensagem_id', (select coalesce(max(m.id), v_ate) from public.chat_messages m
                          where m.client_id = p_client_id and m.phone = p_phone),
+    'tentativas', case
+      when exists (select 1 from public.chat_messages m
+                    where m.client_id = p_client_id and m.phone = p_phone
+                      and m.id > coalesce((select max(x.ate_mensagem_id) from public.nucleo_consolidacoes x
+                                            where x.client_id = p_client_id and x.phone = p_phone
+                                              and x.estado in ('falhou', 'desistiu')), 0))
+        and exists (select 1 from public.nucleo_consolidacoes x
+                     where x.client_id = p_client_id and x.phone = p_phone and x.estado = 'desistiu')
+      then 0
+      else coalesce((select max(x.tentativas) from public.nucleo_consolidacoes x
+                      where x.client_id = p_client_id and x.phone = p_phone
+                        and x.estado = 'falhou' and x.ate_mensagem_id > v_ate), 0)
+    end,
     'memorias', coalesce((
       select jsonb_agg(to_jsonb(x) order by x.id)
         from (select m.id, m.texto, m.categoria, m.quem_disse, m.vale_ate

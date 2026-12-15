@@ -18,6 +18,7 @@ import { mesmoAssunto } from "@/lib/fila-de-pedidos";
 import { diaIsoSP } from "@/lib/fuso";
 import type { ContextoDoModelo } from "@/lib/turno-do-nucleo";
 import { confirmaDireto, confirmaOpcao, expiraOpcaoEm, type RecusaDaOpcao } from "../regras/confirmacao";
+import { limparConsulta, montarTrechos, textoDoResultadoDaBusca } from "../regras/busca-antiga";
 import { pertoDaHora, type Argumentos, type NomeDaFerramenta } from "../regras/ferramentas";
 import { textoDoHorarioAgendado } from "../regras/textos";
 import type { Dados, Escopo, Escrita } from "./dados";
@@ -40,6 +41,8 @@ export type AmbienteDasFerramentas = {
   /** Notice text for a request; null = nobody to tell. `{id}` stands for the request's number. */
   aviso: (resumo: string, atualizacao: boolean) => string | null;
   buscar: (pergunta: string, agenteId: string | null) => Promise<string[]>;
+  /** T3-14: the old-search window of this turn; absent, the tool is not offered. */
+  buscaAntiga?: { antesDe: number | null; numeroDeAvisos: string | null };
   ocupados: (dia: string) => Promise<Intervalo[] | null>;
   agora: number;
 };
@@ -291,6 +294,16 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     // The arguments were checked against the registry schema (`lerArgumentos`).
     const x = args as never;
     switch (nome) {
+      case "buscar_conversa_antiga": {
+        // T3-14 (TD11, TD12, TD14): injected scope only; the result is never a
+        // guardrail source (fontes empty).
+        const consulta = limparConsulta((args as { texto: string }).texto);
+        if (!consulta) return recusada("A busca precisa de pelo menos 3 caracteres.");
+        if (!a.buscaAntiga) return recusada("Não há conversa antiga para buscar neste contato.");
+        const linhas = await d.buscarConversaAntiga(e, consulta, a.buscaAntiga.antesDe ?? null);
+        const trechos = montarTrechos(linhas, a.buscaAntiga.numeroDeAvisos);
+        return { estado: "lido", texto: textoDoResultadoDaBusca(trechos), fontes: [] } as ResultadoDaFerramenta;
+      }
       case "buscar_conhecimento": {
         const trechos = await a.buscar((args as { pergunta: string }).pergunta, contexto.agenteId);
         return trechos.length ? lido(trechos.join("\n---\n"), trechos) : lido("Nada na base de conhecimento sobre isso.", []);

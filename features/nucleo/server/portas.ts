@@ -67,4 +67,6 @@ export type Portas = {
   motor: string;
   /** Public address of the app, for the "Abrir no CRM" links; null off Vercel. */
   dominio: string | null;
+  /** Phase 3 (T3-11): one consolidation of this conversation (summary, pending, memory). */
+  consolidar: (e: Escopo & { modo: "observa" | "real" }) => Promise<{ estado: string }>;
 };

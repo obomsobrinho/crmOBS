@@ -86,6 +86,44 @@ export type ParteDaSaida = {
   enviando_em: string | null;
 };
 
+export type MemoriaDoContextoBanco = {
+  id: number;
+  texto: string;
+  categoria: string;
+  quem_disse: "cliente" | "time";
+  mensagem_id: number | null;
+  dita_em: string | null;
+  vale_ate: string | null;
+  criado_em: string;
+};
+export type ContextoDaMemoria = {
+  resumo: { id: number; texto: string; ate_mensagem_id: number; criado_em: string } | null;
+  guarda_saude: boolean;
+  pendencias: { id: number; quer: string; ja_fez: string; falta: string; vale_ate: string | null; resolvida_em: string | null; handoff_id: number | null }[];
+  memorias: MemoriaDoContextoBanco[];
+};
+export type LeituraDaConsolidacao = {
+  guarda_saude: boolean;
+  consolidada_ate: number;
+  resumo_anterior: { id: number; texto: string; ate_mensagem_id: number } | null;
+  resumo_ate: number | null;
+  novas: number;
+  desde_resumo: number;
+  max_mensagem_id: number;
+  tentativas: number;
+  memorias: { id: number; texto: string; categoria: string; quem_disse: string; vale_ate: string | null }[];
+  ativas: number;
+  pendencias: { id: number; quer: string; ja_fez: string; falta: string; vale_ate: string | null; handoff_id: number | null }[];
+  pedidos_abertos: { id: number; summary: string | null; motivo: string | null }[];
+  mensagens: {
+    id: number;
+    user_message: string | null;
+    bot_message: string | null;
+    message_type: string | null;
+    created_at: string | null;
+  }[];
+};
+
 const unico = <T>(x: unknown): T | undefined => (Array.isArray(x) ? (x[0] as T | undefined) : ((x ?? undefined) as T | undefined));
 const lista = <T>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
 
@@ -345,6 +383,97 @@ export function criarDados(rpc: Rpc) {
     },
     async respostasNaHora(e: Escopo) {
       return (await rpc("nucleo_respostas_na_hora", escopo(e))) as number;
+    },
+    // Phase 3 (plan T3-08 to T3-10): memory context, consolidation job, old search.
+    async contarMemorias(e: Escopo) {
+      return Number(await rpc("nucleo_memorias_contar", escopo(e)));
+    },
+    async contextoDaMemoria(e: Escopo, embedding: string | null) {
+      return (await rpc("nucleo_contexto_da_memoria", { ...escopo(e), p_embedding: embedding })) as ContextoDaMemoria;
+    },
+    async consolidarLer(e: Escopo) {
+      return (await rpc("nucleo_consolidar_ler", escopo(e))) as LeituraDaConsolidacao;
+    },
+    async consolidacoesDevidas(limite = 3) {
+      return lista<{ client_id: string; phone: string; consolidada_ate: number; novas: number }>(
+        await rpc("nucleo_consolidacoes_devidas", { p_limite: limite }),
+      );
+    },
+    async consolidarGravar(a: {
+      escopo: Escopo;
+      modo: string;
+      de: number;
+      ate: number;
+      memorias: unknown[];
+      pendencias: unknown[];
+      resolver: number[];
+      resumoTexto: string | null;
+      resumoAte: number | null;
+      tokens: { entrada: number | null; cache: number | null; saida: number | null };
+      custoUsd: number | null;
+      ms: number;
+      teto: boolean;
+    }) {
+      return (await rpc("nucleo_consolidar_gravar", {
+        ...escopo(a.escopo),
+        p_modo: a.modo,
+        p_de: a.de,
+        p_ate: a.ate,
+        p_memorias: a.memorias,
+        p_pendencias: a.pendencias,
+        p_resolver: a.resolver,
+        p_resumo_texto: a.resumoTexto,
+        p_resumo_ate: a.resumoAte,
+        p_tokens_entrada: a.tokens.entrada,
+        p_tokens_cache: a.tokens.cache,
+        p_tokens_saida: a.tokens.saida,
+        p_custo_usd: a.custoUsd,
+        p_ms: Math.round(a.ms),
+        p_teto: a.teto,
+      })) as { gravou: boolean; motivo?: string; memorias?: number; resumo?: boolean; teto?: boolean };
+    },
+    async consolidarFalhou(a: {
+      escopo: Escopo;
+      modo: string;
+      de: number;
+      ate: number | null;
+      tentativas: number;
+      erro: string;
+      ms?: number | null;
+      tokens?: { entrada: number | null; cache: number | null; saida: number | null };
+      custoUsd?: number | null;
+    }) {
+      return (await rpc("nucleo_consolidar_falhou", {
+        ...escopo(a.escopo),
+        p_modo: a.modo,
+        p_de: a.de,
+        p_ate: a.ate,
+        p_tentativas: a.tentativas,
+        p_erro: a.erro,
+        p_ms: a.ms ?? null,
+        p_tokens_entrada: a.tokens?.entrada ?? null,
+        p_tokens_cache: a.tokens?.cache ?? null,
+        p_tokens_saida: a.tokens?.saida ?? null,
+        p_custo_usd: a.custoUsd ?? null,
+      })) as { estado: string; proxima_em: string };
+    },
+    consolidarPulou: (e: Escopo, modo: string, de: number, ate: number) =>
+      rpc("nucleo_consolidar_pulou", { ...escopo(e), p_modo: modo, p_de: de, p_ate: ate }),
+    async apagarMemoria(e: Escopo, id: number) {
+      return (await rpc("nucleo_apagar_memoria", { ...escopo(e), p_id: id })) as { apagou: boolean };
+    },
+    async apagarMemoriasDeSaude(clientId: string) {
+      return Number(await rpc("nucleo_apagar_memorias_de_saude", { p_client_id: clientId }));
+    },
+    async buscarConversaAntiga(e: Escopo, texto: string, antesDe: number | null, limite = 5) {
+      return lista<{
+        id: number;
+        phone: string;
+        user_message: string | null;
+        bot_message: string | null;
+        message_type: string | null;
+        created_at: string | null;
+      }>(await rpc("nucleo_buscar_conversa_antiga", { ...escopo(e), p_texto: texto, p_antes_de: antesDe, p_limite: limite }));
     },
   };
 }

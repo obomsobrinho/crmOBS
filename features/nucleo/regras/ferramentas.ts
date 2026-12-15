@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { PERIODOS_DA_AGENDA } from "../../../lib/agenda";
 import { inicioDoDiaSP } from "../../../lib/fuso";
-import { TEMPO_DA_FERRAMENTA_MS } from "./constantes";
+import { TEMPO_DA_BUSCA_MS, TEMPO_DA_FERRAMENTA_MS } from "./constantes";
 
 const periodos = PERIODOS_DA_AGENDA.map((p) => p.chave) as [string, ...string[]];
 const inteiro = z.number().int();
