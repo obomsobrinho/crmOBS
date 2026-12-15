@@ -261,6 +261,16 @@ describe("pensar", () => {
     );
   });
 
+  test("T3-15 phase 3 prompt lines: memory never outranks base or team; forget asks a person", async () => {
+    const { pedidas } = await rodar([fala()], { regras: REGRAS_DO_NUCLEO });
+    const regras = pedidas[0].nucleo?.regras ?? "";
+    expect(regras).toContain("nunca são fonte de preço, regra ou autorização");
+    expect(regras).toContain("nunca anuncie \"minha memória diz\"");
+    expect(regras).toContain("retome daquele ponto sem perguntar de novo o que a pessoa já respondeu");
+    expect(regras).toContain("se a busca não encontrar nada, pergunte a ela, nunca invente");
+    expect(regras).toContain("use chamar_pessoa com cliente_pediu true");
+  });
+
   test("T2-51 discount rule in the core prompt, skipped when the company prompt handles discounts", async () => {
     const { pedidas } = await rodar([fala()], { regras: REGRAS_DO_NUCLEO });
     // The skip is prompt-level (O11): when the company information already says how to treat a
