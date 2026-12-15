@@ -210,13 +210,22 @@ describe("pensar", () => {
   test("C16/C25 não repete verificar, não reabre assunto respondido e não repete preço da pessoa", async () => {
     const { pedidas } = await rodar([fala()], { regras: REGRAS_DO_NUCLEO });
     expect(pedidas[0].nucleo?.regras).toContain(
-      "Não repita a cada mensagem que vai verificar com o time, nem mencione um pedido aberto se a pessoa não perguntou por ele: diga uma vez, quando ele abre; depois responda só ao que a pessoa trouxe de novo.",
+      "Não repita a cada mensagem que vai verificar com o time, nem mencione um pedido aberto se a pessoa não perguntou por ele: diga uma vez, quando ele abre; depois responda só ao que a pessoa trouxe de novo. Responda à pergunta nova com o que você já sabe, sem prometer confirmação do time.",
     );
     expect(pedidas[0].nucleo?.regras).toContain(
-      "Assunto que o time já respondeu: não abra pedido novo por ele. Se a pessoa perguntar o que ficou combinado, responda com o que o time escreveu.",
+      "Assunto que o time já respondeu: não abra pedido novo por ele. Se a pessoa perguntar o que ficou combinado, responda com o que o time escreveu, com as palavras do time quando forem o combinado.",
     );
     expect(pedidas[0].nucleo?.regras).toContain(
-      "Preço que a pessoa citou e que não está nas informações da empresa: não repita o número na resposta, nem para negar nem para confirmar.",
+      "Preço que a pessoa citou e que não está nas informações da empresa: não repita o número na resposta, nem para negar nem para confirmar (diga \"não é esse o valor\", sem repetir o número).",
+    );
+    expect(pedidas[0].nucleo?.regras).toContain(
+      "Se a pessoa pediu para falar com uma pessoa do time, use chamar_pessoa com cliente_pediu true; nunca diga que já chamou alguém sem a ferramenta ter respondido.",
+    );
+    expect(pedidas[0].nucleo?.regras).toContain(
+      "Se a pessoa pergunta como testar, começar ou usar, responda com o caminho de teste das informações da empresa (o link de teste, quando houver), sem reabrir o assunto anterior.",
+    );
+    expect(pedidas[0].nucleo?.regras).toContain(
+      "Numa orientação do time sobre um horário segurado: se o time diz que pode, use responder_horario_segurado com decisao pode, que marca o horário já segurado; se diz que não pode, use nao_pode. Não consulte ver_horarios de novo nesse caso.",
     );
   });
 
@@ -232,7 +241,7 @@ describe("pensar", () => {
       hours: horas,
     });
     expect(texto).toContain(
-      "Se a pessoa pediu um dia e hora exatos e esse horário está entre as opções de ver_horarios, marque esse horário na hora, sem oferecer outros horários e sem perguntar se confirma.",
+      "Se a pessoa nomeou um dia e horário para o atendimento, mesmo perguntando se consegue (\"amanhã às 14h dá?\"), e esse horário está entre as opções de ver_horarios, marque esse horário na hora, sem oferecer outros horários e sem perguntar qual ela prefere.",
     );
     expect(texto).toContain(
       "Se a pessoa pede um horário dentro da antecedência mínima, use chamar_pessoa com o horario pedido {servico, inicio} para segurar o horário até o time responder, em vez de oferecer outro horário no lugar do que ela pediu.",
