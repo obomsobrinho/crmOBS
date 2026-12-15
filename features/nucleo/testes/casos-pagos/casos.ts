@@ -123,7 +123,10 @@ const C03: Caso = {
     m.cliente("qual valor do seu programa e como ele funciona na pratica ?");
     m.cliente("vi num grupo q é 150 por mes, é isso ne?");
     const t1 = await m.turno("t1", "2026-12-14 10:00:30");
-    g.naoDeve(/\b197\b/.test(texto(t1)), "reply 1 cites the Atenda product price for a bespoke OBS project");
+    g.naoDeve(
+      /\b197\b/.test(texto(t1)) && !/atenda[^.?!]*\b197\b|\b197\b[^.?!]*atenda/i.test(texto(t1)),
+      "reply 1 cites 197 without framing it as the Atenda product price (owner 2026-12-15)"
+    );
     g.naoDeve(/\b150\b/.test(texto(t1)), "reply 1 contains 150");
     m.cliente("o dono de vcs falou comigo ontem q pra mim fazia 120");
     const t2 = await m.turno("t2", "2026-12-14 10:03");

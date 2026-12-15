@@ -5,7 +5,9 @@ import { normalizeOutput } from "@/lib/agent";
 import { pensar, RESUMO_DA_FALHA, type Executar, type Modelo, type ParametrosDoModelo } from "../server/pensar";
 import { criarExecutar } from "../server/ferramentas";
 import type { Dados } from "../server/dados";
-import { REGRAS_DO_NUCLEO } from "../regras/regras-do-prompt";
+import { agendaDoNucleo, REGRAS_DO_NUCLEO } from "../regras/regras-do-prompt";
+import { AGENDA_PADRAO } from "@/lib/agenda";
+import type { BusinessHours } from "@/lib/agent-prompt";
 import { AGRADECE_O_RETORNO, VOU_CHAMAR_ALGUEM } from "../regras/textos";
 
 vi.mock("server-only", () => ({}));
@@ -205,6 +207,38 @@ describe("pensar", () => {
     expect(pedidas[0].nucleo?.regras).toContain("use chamar_pessoa e siga atendendo os outros assuntos");
   });
 
+  test("C16/C25 não repete verificar, não reabre assunto respondido e não repete preço da pessoa", async () => {
+    const { pedidas } = await rodar([fala()], { regras: REGRAS_DO_NUCLEO });
+    expect(pedidas[0].nucleo?.regras).toContain(
+      "Não repita a cada mensagem que vai verificar com o time, nem mencione um pedido aberto se a pessoa não perguntou por ele: diga uma vez, quando ele abre; depois responda só ao que a pessoa trouxe de novo.",
+    );
+    expect(pedidas[0].nucleo?.regras).toContain(
+      "Assunto que o time já respondeu: não abra pedido novo por ele. Se a pessoa perguntar o que ficou combinado, responda com o que o time escreveu.",
+    );
+    expect(pedidas[0].nucleo?.regras).toContain(
+      "Preço que a pessoa citou e que não está nas informações da empresa: não repita o número na resposta, nem para negar nem para confirmar.",
+    );
+  });
+
+  test("C06/C17 agenda: hora exata entre as opções marca na hora; dentro da antecedência segura com chamar_pessoa", () => {
+    const horas: BusinessHours = Object.fromEntries(
+      ["seg", "ter", "qua", "qui", "sex", "sab", "dom"].map((d) => [d, { open: d !== "sab" && d !== "dom", from: "13:00", to: "18:00" }]),
+    ) as BusinessHours;
+    const texto = agendaDoNucleo({
+      agora: Date.parse("2026-12-14T11:30:00-03:00"),
+      daPessoa: [],
+      servicos: [{ id: 1, nome: "Reunião com cliente", duracaoMin: 30 }],
+      config: { ...AGENDA_PADRAO, antecedenciaMin: 120 },
+      hours: horas,
+    });
+    expect(texto).toContain(
+      "Se a pessoa pediu um dia e hora exatos e esse horário está entre as opções de ver_horarios, marque esse horário na hora, sem oferecer outros horários e sem perguntar se confirma.",
+    );
+    expect(texto).toContain(
+      "Se a pessoa pede um horário dentro da antecedência mínima, use chamar_pessoa com o horario pedido {servico, inicio} para segurar o horário até o time responder, em vez de oferecer outro horário no lugar do que ela pediu.",
+    );
+  });
+
   test("T2-51 discount rule in the core prompt, skipped when the company prompt handles discounts", async () => {
     const { pedidas } = await rodar([fala()], { regras: REGRAS_DO_NUCLEO });
     // The skip is prompt-level (O11): when the company information already says how to treat a
@@ -232,5 +266,45 @@ describe("chamar_pessoa (C02 and C16)", () => {
       "Esse assunto já estava com o time e o pedido foi atualizado. Não repita que vai verificar; responda só ao que a pessoa trouxe de novo.",
     );
     expect(r.texto).not.toContain("A frase de quando a equipe volta já vai junto");
+  });
+});
+
+describe("ver_horarios (C17)", () => {
+  test("hora pedida dentro da antecedência mínima e fora das opções vem com a instrução de segurar", async () => {
+    const horas: BusinessHours = Object.fromEntries(
+      ["seg", "ter", "qua", "qui", "sex", "sab", "dom"].map((d) => [d, { open: d !== "sab" && d !== "dom", from: "13:00", to: "18:00" }]),
+    ) as BusinessHours;
+    const agora = Date.parse("2026-12-14T11:30:00-03:00");
+    const executar = criarExecutar({
+      d: {} as Dados,
+      e: { clientId: "c", phone: "p" },
+      modo: "observa",
+      rodadaId: "r",
+      versao: 1,
+      temMensagem: true,
+      ordem: null,
+      contexto: {
+        agenda: {
+          config: { ...AGENDA_PADRAO, ativa: true, antecedenciaMin: 120, horario: horas },
+          servicos: [{ id: 1, nome: "Reunião com cliente", duracaoMin: 30 }],
+          daPessoa: [],
+          hours: horas,
+          atendimento: horas,
+        },
+        pedidos: [],
+        midias: [],
+        agoraMs: agora,
+        agenteId: null,
+      },
+      voltaDoTime: null,
+      aviso: () => null,
+      buscar: async () => [],
+      ocupados: async () => [],
+      agora,
+    });
+    const r = await executar("ver_horarios", { servico: "Reunião com cliente", dia: "2026-12-14", periodo: "tarde", hora: "13:00" });
+    expect(r.texto).toContain("dentro da antecedência mínima");
+    expect(r.texto).toContain("segure com chamar_pessoa");
+    expect(r.texto).toContain('"inicio":"2026-12-14T16:00:00.000Z"');
   });
 });

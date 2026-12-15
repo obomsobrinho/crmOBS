@@ -62,7 +62,7 @@ export const FERRAMENTAS = {
     true,
   ),
   chamar_pessoa: def(
-    "Pede ajuda de uma pessoa do time. `cliente_pediu` é true só quando o contato pediu uma pessoa com palavras. `horario` segura o horário pedido até o time responder.",
+    "Pede ajuda de uma pessoa do time. `cliente_pediu` é true só quando o contato pediu uma pessoa com palavras. Preencha `horario` {servico, inicio ISO com fuso} somente quando a pessoa pediu um horário específico dentro da antecedência mínima que você não pode marcar: ele fica reservado até o time responder. Nos outros casos, `horario` é null.",
     z.strictObject({ resumo: z.string(), cliente_pediu: z.boolean(), horario: horario.nullable() }),
     "escreve",
   ),

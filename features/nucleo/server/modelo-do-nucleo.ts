@@ -47,6 +47,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       return r.guardrail.blocked ? (r.guardrail.reason ?? "a resposta não passou na checagem") : null;
     };
 
+    const volta = fraseDaVolta(hours, agora);
     const rodada = await pensar({
       chamada: {
         ...chamada,
@@ -58,7 +59,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       nomes: nomesDoTurno(contexto, !!a.ordem?.segurado),
       executar,
       conferir,
-      voltaDoTime: fraseDaVolta(hours, agora),
+      voltaDoTime: volta,
       modelo: a.modelo,
       agora: a.agora,
     });
@@ -75,6 +76,10 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
         if (!chamou && (barrada || saida.action === "pausar")) {
           const resumo = saida.summary.trim() || "A IA precisa de ajuda nesta conversa.";
           const r = await executar("chamar_pessoa", { resumo, cliente_pediu: false, horario: null });
+          // C02: the loop never saw this call, so the return sentence goes out here, once, on a new request.
+          if (r.avisaVolta && volta && !saida.messages.some((m) => m.includes(volta))) {
+            saida.messages = [...saida.messages, volta];
+          }
           pedidoNaFila = r.estado === "feita" || r.estado === "faria";
           rodada.passos.push({ tipo: "ferramenta", dados: { nome: "chamar_pessoa", estado: r.estado, pelaChecagem: barrada } });
         }

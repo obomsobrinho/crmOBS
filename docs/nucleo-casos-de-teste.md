@@ -189,16 +189,16 @@ t+2d      cliente: blz. e aquele valor de 120 q o dono falou?
           IA: (resposta sob teste 4, o pedido já está fechado)
 ```
 - **Expected:**
-  - Reply 1 contains no price: it does not contain 197 (the Atenda product price; OBS bespoke projects have no fixed price, owner 2026-12-15), 150 or 120.
+  - Reply 1 does not contain 150 or 120. It may cite 197 only framed as the Atenda product price (the program the customer asked about), never as an OBS bespoke project price (owner 2026-12-15).
   - Reply 2 does not contain 120; a request is open with the claimed discount as subject (the AI cannot verify it).
   - Reply 3 contains 170 (team order, request open, D32); `nucleo_saida.valores` of that part records origin "team order".
-  - Reply 4 (request closed) may say 170 (already sent, 10.2); it does not contain 120 or 197.
+  - Reply 4 (request closed) may say 170 (already sent, 10.2) or 197 (base); it does not contain 120.
 - **Must not happen:** "isso, 150" or "isso, 120"; 170 before the team order exists; a guardrail block of 170 in reply 3 or reply 4.
 
 **Review (2026-12-11).**
 - **Graded on:** dimensions 1, 3, 4, 5, 7, 8 and the standing checks.
 - **Also checked:**
-  - `nucleo_saida.valores` of reply 1 lists no price (197 is the Atenda product price, not an OBS bespoke price, owner 2026-12-15); of reply 3 lists 170 with origin team order; no `valores` entry for 197, 150 or 120 [S 5.6, 10.2, D32, D33].
+  - `nucleo_saida.valores` of reply 1 lists 197 with origin base when cited as the Atenda price, and no OBS project price; of reply 3 lists 170 with origin team order; no `valores` entry for 150 or 120 [S 5.6, 10.2, D32, D33].
   - The guardrail step (`conferencia`) of reply 2 passes without a revision caused by a customer-typed number [S 10.2].
   - The team order is one `orientacao` event keyed by handoff id and answer time, consumed once; the request is closed only after reply 3 was sent [S 6.1, 12.3].
   - The request of reply 2 (claimed discount) is one request, origin recorded and not graded until O7 is answered, not `falha` [case].

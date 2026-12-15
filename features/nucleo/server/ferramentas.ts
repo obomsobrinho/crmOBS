@@ -157,7 +157,14 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
         const linhas = numeradas
           .filter((o) => o.servico === s.nome && opcoes.some((n) => Date.parse(n.inicio) === Date.parse(o.inicio)))
           .map((o) => `opção ${o.id}: ${quandoFalado(Date.parse(o.inicio), agora)}`);
-        return lido(`Horários livres de ${s.nome}:\n${linhas.join("\n")}\nOfereça esses horários com dia e hora, sem o número da opção (ele é só para a ferramenta), e espere a pessoa escolher.`);
+        // C17: the named time may be inside the minimum notice and so absent from the offers; say so
+        // with the exact instant, or the model offers another time as if she had not insisted on hers.
+        const dentroDaAntecedencia =
+          perto !== undefined && perto > agora && perto - agora < agenda.config.antecedenciaMin * 60_000 && !r.inicios.includes(perto);
+        const nota = dentroDaAntecedencia
+          ? `\nO horário pedido (${quandoFalado(perto, agora)}) está dentro da antecedência mínima e não pode ser marcado agora. Se a pessoa insistir nele, segure com chamar_pessoa informando horario {"servico":"${s.nome}","inicio":"${new Date(perto).toISOString()}"}.`
+          : "";
+        return lido(`Horários livres de ${s.nome}:\n${linhas.join("\n")}\nOfereça esses horários com dia e hora, sem o número da opção (ele é só para a ferramenta), e espere a pessoa escolher.${nota}`);
       }
     }
   }
