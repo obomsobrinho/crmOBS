@@ -32,7 +32,11 @@ export async function preparar(url = urlDeTeste()) {
     }
     for (const nome of migracoesDoNucleo()) {
       let sql = readFileSync(new URL(nome, PASTA), "utf8");
-      if (!temVetor) sql = sql.replace(/vector\(1536\)/g, "text");
+      if (!temVetor)
+        sql = sql
+          .replace(/extensions\.vector\(1536\)/g, "text")
+          .replace(/extensions\.vector\b/g, "text")
+          .replace(/vector\(1536\)/g, "text");
       await c.query(sql).catch((e) => {
         throw new Error(`${nome}: ${e.message}`);
       });
