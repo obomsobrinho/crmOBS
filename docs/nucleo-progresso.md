@@ -258,3 +258,56 @@ Gates 1 and 6 were not rechecked on 2026-12-15 (no production read in this round
 - Named time books at once (C06): the core rule "pedir é escolher" went in twice (agenda block, then REGRAS_DO_NUCLEO right after the persona, `afac9ad`) and the base tail got the same sentence in the two places that say who offers and when `agendar` is allowed (Tony 16,958 to 16,975 of the 17,000 limit, golden trace re-recorded and read: empty diff). Paid proof: 0/5 in every formulation, 18/18 attempts on the day offer neighbours and ask preference instead of calling marcar; the model never calls the tool, so no refusal is involved. The base tail change was reverted the same day (Tony identical again, 16,958): unproven in the core and it would move the current engine of every tenant on deploy. What remains is an owner decision, not more prompt: accept offer-then-choose and change the C06 expectation, or approve a deterministic booking rule in code (the spec puts the tool choice on the model today), or revisit with another model.
 - Never cite a price (supersedes the framed allowance above): prompt rule in REGRAS_DO_NUCLEO with the team-order exception (`afac9ad`), graders C03/C17/C24 refuse 197 outright. Paid proof on C24: 0/5, the model cites the persona price in every run when asked quanto custa. A deterministic guardrail block in the core was written, tested red, and reverted the same day: it collides with the computed-values rule of 10.2 (a sum of grounded persona prices passes today, `checagem.test.ts`), so blanket versus scoped enforcement is a spec decision for the owner. The other clean lever is tenant content: removing the price line from the OBS persona in /agente (owner edits, not code).
 - Nothing was pushed (owner: leave local). The crm-exec worktree was cleaned (its uncommitted copy was identical to `2daba6f`). Deploy state checked read-only on 2026-12-15: origin/main is still `d37b16b`, its CI run is green (the `ae7a0b8` merge failure of 2026-12-14 was fixed by `d37b16b`), production /login answers 200, and no new deploy was attempted. Paid spend on 2026-12-15 total: US$ 1.01 of the US$ 5 teto.
+
+## Phase 3 (branch `nucleo/fase-3`, from `nucleo/fase-2-fechamento` `f382e4e`, 2026-12-15)
+
+Plan: `docs/nucleo-plano-fase-3.md` (T3-00 to T3-27, TD1 to TD25). One commit per task that passes; T3-07 to T3-10 share one commit (`3fdd04e`) because they share the migration file, T3-20 was merged into T3-19 as the plan allows, and `a7367d2` is a tsc fix in the C08 harness test.
+Commits: `31bf30e` T3-00, `03fc079` T3-01, `edea966` T3-02, `1f905ca` T3-03, `a6e2753` T3-04, `c5d0ff1` T3-05, `16ae2db` T3-06, `3fdd04e` T3-07..T3-10, `3ccfff4` T3-11, `4aeb9d1` T3-12, `7ec61fc` T3-13, `63a5cb6` T3-14, `1a82a4b` T3-15, `e032861` T3-16, `39cf458` T3-17, `2d5bf06` T3-18, `bd2b784` T3-19 (+T3-20), `6a989a0` T3-21, `3247aea` T3-22, `f6ec079` T3-23, `ea6fea9` T3-24, `0a6b4fe` T3-25, `a0b45ff` T3-26, `ee330b5` isolation file, `a7367d2` tsc fix.
+Not done: T3-27 (paid cases) did not run: no cases or cap were named in the phase 3 chat. Paid spend in phase 3: US$ 0. Nothing was pushed, merged or applied in production; the two migrations (`20261215174352_nucleo_fase_3`, `20261215174353_nucleo_apagar_contato`) were applied only to the local test database `nucleo_teste` (port 5433).
+
+### Gates (plan section 9)
+1. T3-00 delivered (`31bf30e`): CI image `pgvector/pgvector:pg17`, preparo creates `vector` and `unaccent` when available, `TEM_VETOR` via `verificarVetor`, smoke test skips locally (this machine's Postgres 17 has no pgvector; CI runs it).
+2. Golden trace unchanged: `motor-antigo.test.ts` green, no `GRAVAR_TRACO` run; `e2e/falhas-do-turno.design.spec.ts` + `e2e/agente-do-turno.design.spec.ts` 71 passed in `sem-login`.
+3. `tsc --noEmit --incremental false` clean, eslint `--max-warnings 0` clean on every touched file, `npm run checar` 0 errors, `npm run build` ok.
+4. `npx vitest run features/nucleo lib`: 461 passed, 2 skipped (vector, local), 14 failed. All 14 failures are IDENTICAL on the base commit `f382e4e` (verified in a clean worktree at that commit: volta D6 x1, pancada x7, pico x1, worker x4, ferramentas D17 x1): they predate phase 3 (the 15/12 hora-escrita/prompt work on `nucleo/fase-2-fechamento` vs older worker/pancada expectations) and are listed under Waiting on owner. Every phase 3 test passes.
+5. Two-company isolation for every new table/function: `features/nucleo/testes/isolamento-fase3.sql.test.ts` (7 tests) plus the pairs inside `fase3.sql.test.ts`, `apagar-contato.sql.test.ts` and `painel.sql.test.ts`.
+6. `observa` on OBS: not run (needs the production migration and the owner's order).
+7. Business table (plan section 11): answered below as recommendations only; none is the owner's decision yet. Privacy draft is in `docs/adr/2026-12-15-delete-one-contact.md` only, not published.
+8. Production migration: only by the owner's explicit order. `real` was never turned on.
+
+### Decisions taken during implementation (phase 3)
+- The owner's local Postgres 17 has no pgvector and there is no Docker/WSL distro, so the vector column becomes `text` in the throwaway test database only (`scripts/sql-teste/preparar.mjs` maps the type when the extension is absent; the migration file keeps `extensions.vector(1536)`). Vector ranking tests skip locally and run in CI (TD18). Reason: the alternative was no local SQL verification at all.
+- `nucleo_contexto_da_memoria` branches in PL/pgSQL (vector branch planned only when an embedding is passed), so the same function works with a real vector in production/CI and a text embedding locally.
+- The history-window and memory-context read happens in `deps.ts` before the turn (so the window can follow the summary watermark); `modelo-do-nucleo.ts` reuses that pre-read and otherwise reads it itself. One read per turn either way.
+- The worker records the memory ids in a SECOND `contexto` step after the cerebro call (the cerebro is who reads them; the first step, recorded before the call, is unchanged).
+- Session route for `/perfil` Empresa now also carries `guardaSaude` from the same `clients` select (no extra round trip); `lib/database.types.ts` was hand-extended for the phase 3 tables and columns because the generator needs a Supabase local stack that this machine does not have (regenerate when the migration is applied, F17 pattern).
+- The delete-contact route removes media files after the rows and reports leftovers as `midiasPendentes`; no audit row is written for a tenant contact deletion (no table fits; none invented).
+- T3-06's adapter case landed with T3-11 (`3ccfff4`, tsc forced it) and its tests with T3-14; the TD12 offering landed with T3-13.
+- The embedding model price could NOT be verified on 15/12/2026 (the OpenAI pricing page gave no embedding figure), so no price was invented: consolidation cost records the chat model only, and the embedding price stays open below.
+
+### Open / not proven
+- Embedding price (`text-embedding-3-small`) with source and date: open (see above).
+- `lib/database.types.ts` regeneration from the database: hand-extended instead; regenerate when the migration is applied (T3-22/F17 pattern).
+- Vector ranking on a real pgvector locally: CI only until the owner's machine has the extension.
+- 14 pre-existing failures on `nucleo/fase-2-fechamento` (gate 4 above): volta D6 wording, pancada x7, pico x1, worker x4 (C01 batch text now carries the written-time prefix), ferramentas D17 x1. Phase 3 did not touch those behaviors; fixing them is a decision for the owner (update the tests to the 15/12 behavior, or revert parts of `afac9ad`).
+- C06 and C24 stay as recorded on 2026-12-15 (owner decisions pending there); the paid rerun of 2026-12-15 (US$ 1.01) stands.
+
+### Waiting on owner (plan section 11, one line each with the built recommendation)
+1. Quem vê a memória/resumo/pendências na tela do contato e quem apaga: toda a equipe que abre o contato vê; apagar memória é só do dono (built).
+2. A equipe pode escrever/corrigir memória à mão: não na primeira versão; só vê e apaga (built).
+3. Cliente pede para apagar/esquecer/perguntar o que guardam: a IA não responde nem lista; chama uma pessoa com `cliente_pediu` (built).
+4. Validade de uma pendência sem resolução: 14 dias (`VALIDADE_DA_PENDENCIA_DIAS` e o `interval '14 days'` do SQL).
+5. Citar o que o cliente disse em conversa antiga e repetir preço/promessa antiga: pode citar o que o cliente disse, com a data; preço/desconto/regra antigos nunca por conta própria (built, TD14).
+6. Memórias de saúde já guardadas ao desligar a chave: apagadas na hora, após confirmação (built).
+7. Apagar uma memória: o texto some de vez e fica só o registro vazio (built, TD16).
+8. Gasto de resumo/memória no limite mensal: por enquanto não conta; fica só no registro `nucleo_consolidacoes` (built).
+9. Contato antigo com muita conversa ao ligar a memória: só as últimas 60 mensagens na volta dele; o resto fica na busca (built, TD7).
+10. Chave geral para desligar toda a memória: não existe nesta fase (built).
+11. O que a IA guarda do que o time disse: só contexto de atendimento, nunca preço, desconto ou promessa (built).
+12. Quem aprova o texto de privacidade e quando: o dono aprova antes de qualquer `real`; o rascunho está no ADR de apagar contato e nada foi publicado (built).
+
+### Also waiting on the owner (phase 3)
+- Order to apply the two migrations in production (outside attendance hours) and then push/merge `nucleo/fase-3`; until then nothing in production changed.
+- The 14 pre-existing test failures listed in gate 4: decide update-the-tests vs revert.
+- T3-27 paid cases (C08 twice, C21 with the model, P1 to P3 once approved): name the cases and a cap.
+- Gates 1 and 6 from phase 2 are still open (observa on OBS comparing engines and cost).
