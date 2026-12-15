@@ -210,13 +210,13 @@ describe("pensar", () => {
   test("C16/C25 não repete verificar, não reabre assunto respondido e não repete preço da pessoa", async () => {
     const { pedidas } = await rodar([fala()], { regras: REGRAS_DO_NUCLEO });
     expect(pedidas[0].nucleo?.regras).toContain(
-      "Não repita a cada mensagem que vai verificar com o time, nem mencione um pedido aberto se a pessoa não perguntou por ele: diga uma vez, quando ele abre; depois responda só ao que a pessoa trouxe de novo. Responda à pergunta nova com o que você já sabe, sem prometer confirmação do time.",
+      "Não repita a cada mensagem que vai verificar com o time, nem mencione um pedido aberto se a pessoa não perguntou por ele: diga uma vez, quando ele abre; depois responda só ao que a pessoa trouxe de novo. Responda à pergunta nova com o que você já sabe, sem prometer confirmação do time. Ao atualizar um pedido, não narre o andamento dele (\"o time já está vendo\"); responda só à pergunta nova.",
     );
     expect(pedidas[0].nucleo?.regras).toContain(
-      "Assunto que o time já respondeu: não abra pedido novo por ele. Se a pessoa perguntar o que ficou combinado, responda com o que o time escreveu, com as palavras do time quando forem o combinado.",
+      "Assunto que o time já respondeu: não abra pedido novo por ele. Se a pessoa perguntar o que ficou combinado, responda com o que o time escreveu, com as palavras do time quando forem o combinado. Se a pessoa pergunta o que ficou combinado ou o que o time disse, responda na mesma resposta com o conteúdo do histórico; não chame o time para perguntar o que já está na conversa nem diga que vai verificar.",
     );
     expect(pedidas[0].nucleo?.regras).toContain(
-      "Preço que a pessoa citou e que não está nas informações da empresa: não repita o número na resposta, nem para negar nem para confirmar (diga \"não é esse o valor\", sem repetir o número).",
+      "Preço que a pessoa citou e que não está nas informações da empresa: não repita o número na resposta, nem para negar nem para confirmar (diga \"não é esse o valor\", sem repetir o número; se ela perguntar de novo sobre esse valor, trate-o só como \"esse valor\", sem o número).",
     );
     expect(pedidas[0].nucleo?.regras).toContain(
       "Se a pessoa pediu para falar com uma pessoa do time, use chamar_pessoa com cliente_pediu true; nunca diga que já chamou alguém sem a ferramenta ter respondido.",

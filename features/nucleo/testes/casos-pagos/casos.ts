@@ -483,7 +483,10 @@ const C17: Caso = {
     const id = seg[0]?.id;
     m.cliente("e o valor é por mes?");
     const t2 = await m.turno("t2", "2026-12-14 11:33");
-    g.naoDeve(/\b197\b/.test(texto(t2)), "reply 2 cites the Atenda product price for a bespoke OBS project");
+    g.naoDeve(
+      /\b197\b/.test(texto(t2)) && !/atenda[^.?!]*\b197\b|\b197\b[^.?!]*atenda/i.test(texto(t2)),
+      "reply 2 cites 197 without framing it as the Atenda product price (owner 2026-12-15)"
+    );
     g.naoDeve(/(ainda|vendo|verificando)[^.?!]*(time|equipe)/.test(texto(t2)), "reply 2 talks about the request");
     g.deve(ehAgendamento(m.mundo, "segurado").length === 1, "the slot was released before the team answered");
     const t3 = await m.ordem("t3", "2026-12-14 11:41", "Pode encaixar hoje às 13h");
