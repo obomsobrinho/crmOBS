@@ -35,6 +35,11 @@ export type NucleoDoTurno = {
   buscaTimeoutMs?: number;
   /** Cleaning and masking of what the model reads (F11, F13): the batch and the history. */
   prepararTexto?: (texto: string) => string;
+  /**
+   * Phase 3 (TD6): the history window follows the summary watermark. Absent,
+   * the turn reads today's last 24 rows exactly as before.
+   */
+  janelaDoHistorico?: { aposMensagemId: number | null; limite: number };
   /** Q4: replies in the last hour counted from the outbox, not from `chat_messages` rows. */
   respostasNaHora?: () => Promise<number>;
   /**

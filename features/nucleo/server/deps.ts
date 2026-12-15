@@ -17,7 +17,7 @@ import { SOLUCAO_DA_PORTA } from "@/lib/solucoes";
 import { createServiceClient } from "@/lib/supabase/service";
 import { paraOModelo } from "../regras/entrada";
 import { criarDados, ErroDeDados, type Rpc } from "./dados";
-import { criarModeloDoNucleo, type Colhido } from "./modelo-do-nucleo";
+import { criarModeloDoNucleo, lerContextoDaMemoria, type Colhido } from "./modelo-do-nucleo";
 import type { LeituraDaMidia, Portas } from "./portas";
 import { soGrava } from "./so-grava";
 
@@ -72,6 +72,17 @@ export function portasDeProducao(): Portas {
       const escopo = { clientId: p.clientId, phone: p.phone };
       const chave = chaveDaOpenAI();
       const leitura = gravador?.svc ?? svc;
+      const embedTexto = async (texto: string) => {
+        try {
+          const [vetor] = await embedTexts(chave, [texto], undefined, 3_000);
+          return toVector(vetor);
+        } catch {
+          return null;
+        }
+      };
+      // Phase 3 (TD10, TD6): read once per turn, before the turn, so the history
+      // window can follow the summary watermark.
+      const ctxMemoria = await lerContextoDaMemoria(d, escopo, p.mensagem || null, embedTexto);
       const modeloDoNucleo = criarModeloDoNucleo({
         d,
         e: escopo,
@@ -107,6 +118,9 @@ export function portasDeProducao(): Portas {
         modelo: runAgent,
         agora: () => Date.now(),
         colher: (c) => (colhido = c),
+        contextoMemoria: ctxMemoria,
+        embedTexto,
+        buscaAntiga: { antesDe: ctxMemoria?.janela_inicio_id ?? null, numeroDeAvisos: p.avisos },
       });
       const r = await processTurn({
         clientId: p.clientId,
@@ -119,6 +133,13 @@ export function portasDeProducao(): Portas {
           buscaTimeoutMs: BUSCA_TIMEOUT_MS,
           prepararTexto: paraOModelo,
           modelo: modeloDoNucleo,
+          ...(ctxMemoria
+            ? {
+                janelaDoHistorico: ctxMemoria.resumo
+                  ? { aposMensagemId: ctxMemoria.resumo.ate_mensagem_id, limite: 60 }
+                  : { aposMensagemId: null, limite: 24 },
+              }
+            : {}),
           ...(gravador ? { svc: gravador.svc, semAvisos: true } : { respostasNaHora: () => d.respostasNaHora(p) }),
         },
       });
@@ -157,6 +178,7 @@ export function portasDeProducao(): Portas {
         },
         faria: gravador?.escritas ?? [],
         ferramentas: colhido,
+        memoriaLida: colhido?.memoriaLida,
         parouDePuxar: r.output.parou_de_puxar === true,
       };
     },

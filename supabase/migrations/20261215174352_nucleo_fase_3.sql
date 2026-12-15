@@ -126,6 +126,7 @@ declare
   v_resumo jsonb;
   v_total int;
   v_mems jsonb;
+  v_janela_inicio bigint;
 begin
   select to_jsonb(r) into v_resumo
     from (select x.id, x.texto, x.ate_mensagem_id, x.criado_em
@@ -133,6 +134,14 @@ begin
            where x.client_id = p_client_id and x.phone = p_phone
            order by x.id desc limit 1) r;
   v_total := public.nucleo_memorias_contar(p_client_id, p_phone);
+  select case
+    when v_resumo is not null then (v_resumo->>'ate_mensagem_id')::bigint + 1
+    else coalesce((select m.id from public.chat_messages m
+                    where m.client_id = p_client_id and m.phone = p_phone
+                    order by m.id desc offset 23 limit 1),
+                  (select min(m.id) from public.chat_messages m
+                    where m.client_id = p_client_id and m.phone = p_phone))
+  end into v_janela_inicio;
   if v_total > 8 and p_embedding is not null then
     select coalesce(jsonb_agg(to_jsonb(m) order by m.distancia, m.id desc), '[]'::jsonb) into v_mems
       from (select s.id, s.texto, s.categoria, s.quem_disse, s.mensagem_id, s.dita_em, s.vale_ate, s.criado_em, s.distancia
@@ -164,6 +173,10 @@ begin
   end if;
   return jsonb_build_object(
     'resumo', v_resumo,
+    'janela_inicio_id', v_janela_inicio,
+    'tem_antigas', exists (select 1 from public.chat_messages m
+                            where m.client_id = p_client_id and m.phone = p_phone
+                              and m.id < coalesce(v_janela_inicio, 0)),
     'guarda_saude', coalesce((select c.guarda_dado_de_saude from public.clients c where c.id = p_client_id), false),
     'pendencias', coalesce((
       select jsonb_agg(to_jsonb(p) order by p.id)

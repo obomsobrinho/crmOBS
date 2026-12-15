@@ -395,4 +395,18 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: da entrada ao envio", () => {
     await rodada();
     expect(f.enviadas.map((e) => e.texto)).toEqual(["resposta: alguém?"]);
   });
+
+  it("T3-13 contexto step lists the summary, memory and pending ids the turn read", async () => {
+    f.cerebro(() => ({
+      mensagens: ["combinado"],
+      memoriaLida: { resumoId: 9, memoriaIds: [3, 5], pendenciaIds: [4] },
+    }));
+    await chegou("prefiro à tarde");
+    await rodada();
+    const passos = await pool.query<{ resumo: { resumoId?: number; memoriaIds?: number[] } }>(
+      "select resumo from public.nucleo_passos where client_id = $1 and tipo = 'contexto'",
+      [clientId],
+    );
+    expect(passos.rows.some((p) => p.resumo.resumoId === 9 && p.resumo.memoriaIds?.join() === "3,5")).toBe(true);
+  });
 });

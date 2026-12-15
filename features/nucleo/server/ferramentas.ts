@@ -43,6 +43,8 @@ export type AmbienteDasFerramentas = {
   buscar: (pergunta: string, agenteId: string | null) => Promise<string[]>;
   /** T3-14: the old-search window of this turn; absent, the tool is not offered. */
   buscaAntiga?: { antesDe: number | null; numeroDeAvisos: string | null };
+  /** Phase 3: embed the customer message (3 s budget in production); null on any failure. */
+  embedTexto?: (texto: string) => Promise<string | null>;
   ocupados: (dia: string) => Promise<Intervalo[] | null>;
   agora: number;
 };

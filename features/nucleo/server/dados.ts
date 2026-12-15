@@ -98,6 +98,8 @@ export type MemoriaDoContextoBanco = {
 };
 export type ContextoDaMemoria = {
   resumo: { id: number; texto: string; ate_mensagem_id: number; criado_em: string } | null;
+  janela_inicio_id: number | null;
+  tem_antigas: boolean;
   guarda_saude: boolean;
   pendencias: { id: number; quer: string; ja_fez: string; falta: string; vale_ate: string | null; resolvida_em: string | null; handoff_id: number | null }[];
   memorias: MemoriaDoContextoBanco[];

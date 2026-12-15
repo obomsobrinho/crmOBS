@@ -39,6 +39,8 @@ export type RespostaDoCerebro = {
   parouDePuxar?: boolean;
   /** The tool loop of this turn; absent when the model was not called. */
   ferramentas?: Colhido;
+  /** Phase 3: summary, memory and pending ids this turn read (panel proof, C08). */
+  memoriaLida?: Colhido["memoriaLida"];
 };
 
 export type LeituraDaMidia = { estado: "lida"; texto: string } | { estado: "ilegivel" } | { estado: "nao_obtida" };

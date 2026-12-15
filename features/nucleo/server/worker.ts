@@ -211,6 +211,15 @@ async function umaRodada(
     nome: rodada.nome,
     avisos: empresa.avisos,
   });
+  // Phase 3 (C08, 15.3): what the turn read from summary, pending and memory.
+  // The cerebro reads them, so this lands in a second contexto step after the call.
+  if (resp.memoriaLida) {
+    await d.passo(exec, "contexto", {
+      resumoId: resp.memoriaLida.resumoId,
+      memoriaIds: resp.memoriaLida.memoriaIds,
+      pendenciaIds: resp.memoriaLida.pendenciaIds,
+    }).catch(() => undefined);
+  }
   const custo = custoEstimadoUsd(
     { entrada: resp.tokens.entrada ?? 0, cache: resp.tokens.cache ?? 0, saida: resp.tokens.saida ?? 0 },
     resp.modelo,
