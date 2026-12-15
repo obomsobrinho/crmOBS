@@ -246,10 +246,9 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     // D11: only a slot that is really free is held.
     const segurar = !!s && !Number.isNaN(inicio) && inicio > agora;
     const saida = { action: "pausar" as const, summary: args.resumo };
-    const texto = `Pedido de ajuda aberto para o time: ${args.resumo}.${segurar ? " O horário pedido fica reservado até a resposta." : ""} Diga à pessoa que vai verificar, sem prometer resultado.${
-      a.voltaDoTime ? ` Agora está fora do expediente: diga que a equipe volta ${a.voltaDoTime}.` : ""
-    }`;
-    if (a.modo === "observa") return simulada(texto, { saida });
+    const texto = `Pedido de ajuda aberto para o time: ${args.resumo}.${segurar ? " O horário pedido fica reservado até a resposta." : ""} Diga à pessoa que vai verificar, sem prometer resultado.${mesmo ? " Esse assunto já estava com o time e o pedido foi atualizado. Não repita que vai verificar; responda só ao que a pessoa trouxe de novo." : a.voltaDoTime ? " A frase de quando a equipe volta já vai junto da sua resposta: não escreva o dia nem a hora da volta." : ""}`;
+    const extra = { saida, ...(mesmo ? {} : { avisaVolta: true }) };
+    if (a.modo === "observa") return simulada(texto, extra);
     const w = await d.chamarPessoa(e, a.rodadaId, chave("pessoa", mesmo?.id ?? args.resumo), {
       resumo: args.resumo,
       origem: porFalha ? "falha" : args.cliente_pediu ? "cliente" : "ia",
@@ -260,7 +259,7 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
       aviso: mesmo ? null : a.aviso(args.resumo, false),
     });
     const semReserva = segurar && !w.resultado?.segurado;
-    return feita(w, semReserva ? `${texto} O horário pedido NÃO ficou reservado.` : texto, { saida });
+    return feita(w, semReserva ? `${texto} O horário pedido NÃO ficou reservado.` : texto, extra);
   }
 
   async function responderSegurado(args: { decisao: "pode" | "nao_pode" }) {

@@ -27,6 +27,8 @@ export type ResultadoDaFerramenta = {
   fontes?: string[];
   /** A fixed reply that ends the turn (D19). */
   resposta?: string;
+  /** The fixed team return sentence goes out by code after the model reply (C02). */
+  avisaVolta?: boolean;
   /** Fields of the final reply decided by the tool. */
   saida?: Partial<Pick<AgentOutput, "action" | "summary" | "preferencia_horario" | "midia" | "motivo">>;
 };
@@ -88,6 +90,7 @@ export async function pensar(p: {
   const fontes: string[] = [];
   const feitas: NomeDaFerramenta[] = [];
   const vistas = new Map<string, string>();
+  let avisaVolta = false;
   let ajustes: ResultadoDaFerramenta["saida"] = {};
   let uso = null as TurnUsage | null;
   let custo = 0;
@@ -131,6 +134,7 @@ export async function pensar(p: {
     }
     passos.push({ tipo: "ferramenta", dados: { nome, estado: r.estado, ms: agora() - t0, ...(porFalha ? { porFalha } : {}) } });
     if (r.fontes) fontes.push(...r.fontes);
+    if (r.avisaVolta) avisaVolta = true;
     if (escreve(nome) && (r.estado === "feita" || r.estado === "faria")) feitas.push(nome);
     if (r.saida) ajustes = { ...ajustes, ...r.saida };
     return r;
@@ -192,7 +196,14 @@ export async function pensar(p: {
     // D28: whoever said they are not interested gets one short fixed line.
     if (saida.parou_de_puxar) saida = { ...saida, messages: [AGRADECE_O_RETORNO], action: "none", summary: "", midia: "" };
     const motivo = conferida ? null : p.conferir(saida, fontes, feitas);
-    if (motivo === null) return fim(saida);
+    if (motivo === null) {
+      // C02: the team return sentence goes out by code, once, as the last part.
+      const volta = p.voltaDoTime;
+      if (avisaVolta && volta && !saida.messages.some((m) => m.includes(volta))) {
+        saida = { ...saida, messages: [...saida.messages, volta] };
+      }
+      return fim(saida);
+    }
     conferida = true;
     passos.push({ tipo: "conferencia", dados: { recusada: true, motivo } });
     extras.push({ role: "system", content: `Sua resposta anterior não pode ser enviada (${motivo}). Responda de novo sem isso.` });

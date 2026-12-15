@@ -3,6 +3,8 @@ import { describe, expect, test, vi } from "vitest";
 import type { AgentRun } from "@/lib/agent";
 import { normalizeOutput } from "@/lib/agent";
 import { pensar, RESUMO_DA_FALHA, type Executar, type Modelo, type ParametrosDoModelo } from "../server/pensar";
+import { criarExecutar } from "../server/ferramentas";
+import type { Dados } from "../server/dados";
 import { REGRAS_DO_NUCLEO } from "../regras/regras-do-prompt";
 import { AGRADECE_O_RETORNO, VOU_CHAMAR_ALGUEM } from "../regras/textos";
 
@@ -19,6 +21,8 @@ const pede = (nome: string, args: object, id = "c1"): AgentRun => ({
   chamadas: [{ id, nome, argumentos: JSON.stringify(args) }],
 });
 const HORARIOS = { servico: "Corte", dia: null, periodo: null, hora: null };
+const VOLTA = "A equipe volta amanhã, quarta, às 8h.";
+const PEDIDO = { resumo: "quer falar com uma pessoa", cliente_pediu: true, horario: null };
 const chamada: ParametrosDoModelo = { persona: "P", history: [], message: "oi", apiKey: "k" };
 
 async function rodar(
@@ -45,6 +49,29 @@ async function rodar(
     ...extra,
   });
   return { r, pedidas, executadas };
+}
+
+async function chamarObserva(
+  pedidos: { id: number; summary: string | null; motivo: string | null }[],
+  voltaDoTime: string | null
+) {
+  // Observa writes nothing, so the database is never touched.
+  const executar = criarExecutar({
+    d: {} as Dados,
+    e: { clientId: "c", phone: "p" },
+    modo: "observa",
+    rodadaId: "r",
+    versao: 1,
+    temMensagem: true,
+    ordem: null,
+    contexto: { agenda: null, pedidos, midias: [], agoraMs: 0, agenteId: null },
+    voltaDoTime,
+    aviso: () => null,
+    buscar: async () => [],
+    ocupados: async () => [],
+    agora: 0,
+  });
+  return executar("chamar_pessoa", { resumo: "Quero desconto no pacote e tambem uma data", cliente_pediu: true, horario: null });
 }
 
 describe("pensar", () => {
@@ -130,6 +157,31 @@ describe("pensar", () => {
     expect(r.output).toMatchObject({ messages: ["Horário agendado: sexta, dia 18, às 10h"], action: "agendar" });
   });
 
+  test("C02: avisaVolta appends the return sentence as the last part", async () => {
+    const executar: Executar = async () => ({ estado: "feita", texto: "ok", avisaVolta: true, saida: { action: "pausar" } });
+    const { r } = await rodar([pede("chamar_pessoa", PEDIDO), fala()], { executar, voltaDoTime: VOLTA });
+    expect(r.output.messages).toEqual(["Temos sim", VOLTA]);
+  });
+
+  test("C02: a reply that already contains the return sentence is unchanged", async () => {
+    const executar: Executar = async () => ({ estado: "feita", texto: "ok", avisaVolta: true, saida: { action: "pausar" } });
+    const comVolta = fala({ messages: [`Vou verificar. ${VOLTA}`] });
+    const { r } = await rodar([pede("chamar_pessoa", PEDIDO), comVolta], { executar, voltaDoTime: VOLTA });
+    expect(r.output.messages).toEqual([`Vou verificar. ${VOLTA}`]);
+  });
+
+  test("C02: without voltaDoTime nothing is added", async () => {
+    const executar: Executar = async () => ({ estado: "feita", texto: "ok", avisaVolta: true, saida: { action: "pausar" } });
+    const { r } = await rodar([pede("chamar_pessoa", PEDIDO), fala()], { executar, voltaDoTime: null });
+    expect(r.output.messages).toEqual(["Temos sim"]);
+  });
+
+  test("C16: a tool result without avisaVolta adds nothing", async () => {
+    const executar: Executar = async () => ({ estado: "feita", texto: "ok", saida: { action: "pausar" } });
+    const { r } = await rodar([pede("chamar_pessoa", PEDIDO), fala()], { executar, voltaDoTime: VOLTA });
+    expect(r.output.messages).toEqual(["Temos sim"]);
+  });
+
   test("D28 no interest gets the fixed line", async () => {
     const { r } = await rodar([fala({ parou_de_puxar: true, action: "pausar" })]);
     expect(r.output).toMatchObject({ messages: [AGRADECE_O_RETORNO], action: "none", parou_de_puxar: true });
@@ -160,5 +212,25 @@ describe("pensar", () => {
     expect(pedidas[0].nucleo?.regras).toContain(
       "Desconto: nunca invente um desconto nem prometa que vai ter. Se as informações da empresa não dizem como tratar pedido de desconto, use chamar_pessoa.",
     );
+  });
+});
+
+describe("chamar_pessoa (C02 and C16)", () => {
+  test("new request outside business hours carries avisaVolta and the fixed sentence note", async () => {
+    const r = await chamarObserva([], "amanhã, quarta, às 8h");
+    expect(r.estado).toBe("faria");
+    expect(r.avisaVolta).toBe(true);
+    expect(r.texto).toContain("A frase de quando a equipe volta já vai junto da sua resposta: não escreva o dia nem a hora da volta.");
+    expect(r.texto).not.toContain("diga que a equipe volta");
+  });
+
+  test("update of an open request does not carry avisaVolta and says not to repeat", async () => {
+    const r = await chamarObserva([{ id: 1, summary: "Quero desconto no pacote", motivo: null }], "amanhã, quarta, às 8h");
+    expect(r.estado).toBe("faria");
+    expect(r.avisaVolta).toBeFalsy();
+    expect(r.texto).toContain(
+      "Esse assunto já estava com o time e o pedido foi atualizado. Não repita que vai verificar; responda só ao que a pessoa trouxe de novo.",
+    );
+    expect(r.texto).not.toContain("A frase de quando a equipe volta já vai junto");
   });
 });
