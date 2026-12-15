@@ -1,4 +1,4 @@
-# ADR index (docs/adr/, 157 files)
+# ADR index (docs/adr/, 162 files)
 
 | File | Area | Status | Title |
 |---|---|---|---|
@@ -187,3 +187,8 @@
 | 2026-12-06-help-request-notice-retry-pending-and-update.md | agent-ai | Accepted | The team notice retries 3 times with the reason stored (no phone), `handoffs.avisado_em` keeps an undelivered notice pending until the contact's next turn, an update notifies at most every 30 minutes, and the central shows contacts total and active in 30 days |
 | 2026-12-12-agent-core-queue-and-outbox-in-postgres.md | agent-ai, data | Accepted | The core keeps events, a lease per conversation and an outbox in Postgres, one function closes a round, every access is a `nucleo_*` function with the company in it; not in production yet |
 | 2026-12-12-agent-core-sends-from-the-app.md | agent-ai, n8n | Accepted | In `real` n8n only hands the message over; the app sends part by part with a check before each, three outcomes, unknown never repeated |
+| 2026-12-15-summary-pending-and-memory-kept-apart.md | agent-ai, data | Accepted | Summary, pending and memory are three tables read through one function, fenced as data, never guardrail sources for price or rule |
+| 2026-12-15-consolidation-watermark-not-a-queue.md | agent-ai, data | Accepted | The consolidation job is a watermark with backoff and one trace row per job, lowest priority in the worker |
+| 2026-12-15-old-conversation-search-full-text-on-the-fly.md | agent-ai, data | Accepted | Old search is Postgres full text over one phone through the existing index, offered only with older messages or a summary |
+| 2026-12-15-health-switch-and-the-scope-of-o3.md | agent-ai, privacy | Accepted | guarda_dado_de_saude default off, owner switch erases saude memories when turned off, O3 covers the core path (old engine limit written down) |
+| 2026-12-15-delete-one-contact.md | data, privacy | Accepted | apagar_contato in its own migration with an abort guard on unlisted tables, owner only with typed confirmation, privacy draft for the owner |
