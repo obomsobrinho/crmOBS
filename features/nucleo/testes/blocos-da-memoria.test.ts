@@ -5,6 +5,7 @@ import { runAgent, normalizeOutput, type AgentRun } from "@/lib/agent";
 import type { BusinessHours } from "@/lib/agent-prompt";
 import type { ContextoDoModelo } from "@/lib/turno-do-nucleo";
 import { criarModeloDoNucleo } from "../server/modelo-do-nucleo";
+import { linhaDaSaude } from "../regras/regras-do-prompt";
 import type { ContextoDaMemoria, Dados } from "../server/dados";
 import type { Modelo } from "../server/pensar";
 
@@ -86,6 +87,13 @@ describe("T3-13 blocks in the prompt", () => {
     expect(corpos[0].messages[0].content).toBe(semBlocos);
     expect(semBlocos).not.toContain("RESUMO DA CONVERSA");
     expect(semBlocos).not.toContain("O QUE O CLIENTE DISSE ANTES");
+  });
+});
+
+describe("T3-16 O3 line exists only with the switch off", () => {
+  it("off carries the acceptable wording; on carries nothing", () => {
+    expect(linhaDaSaude(false)).toContain("dúvida de saúde sobre o procedimento");
+    expect(linhaDaSaude(true)).toBe("");
   });
 });
 

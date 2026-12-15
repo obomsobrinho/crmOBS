@@ -7,7 +7,7 @@ import { blocoDasMemorias, blocoDasPendencias, blocoDoResumo } from "../regras/c
 import { conjuntoDeFontes, valoresDaResposta, type ValorAceito } from "../regras/fontes";
 import type { ContextoDaMemoria, Dados, Escopo } from "./dados";
 import type { NomeDaFerramenta } from "../regras/ferramentas";
-import { agendaDoNucleo, REGRAS_DO_NUCLEO } from "../regras/regras-do-prompt";
+import { agendaDoNucleo, linhaDaSaude, REGRAS_DO_NUCLEO } from "../regras/regras-do-prompt";
 import { fraseDaVolta, quandoOTimeVolta } from "../regras/volta-do-time";
 import { criarExecutar, type AmbienteDasFerramentas } from "./ferramentas";
 import { pensar, type Modelo, type Pensado } from "./pensar";
@@ -111,7 +111,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
         pendencias: blocoPendencias,
         memorias: blocoMemorias,
       },
-      regras: REGRAS_DO_NUCLEO,
+      regras: ctxMemoria?.guarda_saude ? REGRAS_DO_NUCLEO : [REGRAS_DO_NUCLEO, linhaDaSaude(false)].join("\n"),
       nomes: nomesDoTurno(contexto, !!a.ordem?.segurado, temAntigas),
       executar,
       conferir,

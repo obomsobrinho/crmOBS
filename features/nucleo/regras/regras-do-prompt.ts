@@ -44,6 +44,17 @@ export const REGRAS_DO_NUCLEO = [
   "Se a pessoa pedir para ser esquecida, apagar os dados dela ou perguntar o que vocês guardam dela, use chamar_pessoa com cliente_pediu true: quem decide e responde é uma pessoa do time.",
 ].join("\n");
 
+/**
+ * T3-16 (D1, O3): with the health switch OFF, no health detail in any text this
+ * turn produces. Acceptable wording: "cliente tem uma dúvida de saúde sobre o
+ * procedimento". Present only when the switch is off; absent when it is on
+ * (anamnesis with no further restriction).
+ */
+export function linhaDaSaude(guardaSaude: boolean): string {
+  if (guardaSaude) return "";
+  return "Com a chave de dados de saúde desligada: nunca escreva um detalhe de saúde (alergia, gravidez, doença, remédio) no resumo, no pedido de ajuda, no aviso, no resumo da conversa nem nas pendências. A forma aceitável é dizer só que o cliente tem uma dúvida de saúde sobre o procedimento. O serviço que o cliente quer não é dado de saúde.";
+}
+
 export function agendaDoNucleo(a: {
   agora: number;
   daPessoa: AgendamentoDaPessoa[];

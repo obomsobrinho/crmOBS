@@ -154,7 +154,9 @@ export function dadosFicticios(e: EstadoFicticio, papel: "dono" | "atendente"): 
       ? { nome: "Ana Dona", email: "ana.dona@oticavision.com", papel: "dono", cadastradaEm: "2026-09-18T13:00:00.000Z", whatsappDosAvisos: "+55 11 98765-4321" }
       : { nome: "Bruno Atendente", email: "bruno@oticavision.com", papel: "atendente", cadastradaEm: "2026-10-02T14:30:00.000Z", whatsappDosAvisos: null },
     empresa: {
+      id: "empresa-ficticia",
       nome: "Ótica Vision",
+      guardaSaude: false,
       criadaEm: "2026-09-18T13:00:00.000Z",
       temWhatsapp: true,
       avisos: "+55 11 98765-4321",

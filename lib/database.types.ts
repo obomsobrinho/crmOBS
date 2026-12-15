@@ -635,6 +635,7 @@ export type Database = {
           fbclid: string | null
           gclid: string | null
           grace_until: string | null
+          guarda_dado_de_saude: boolean
           ia_limite_tokens: number | null
           id: string
           imported_at: string | null
@@ -678,6 +679,7 @@ export type Database = {
           fbclid?: string | null
           gclid?: string | null
           grace_until?: string | null
+          guarda_dado_de_saude?: boolean
           ia_limite_tokens?: number | null
           id?: string
           imported_at?: string | null
@@ -720,6 +722,7 @@ export type Database = {
           fbclid?: string | null
           gclid?: string | null
           grace_until?: string | null
+          guarda_dado_de_saude?: boolean
           ia_limite_tokens?: number | null
           id?: string
           imported_at?: string | null

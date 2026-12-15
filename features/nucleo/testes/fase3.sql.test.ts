@@ -231,6 +231,22 @@ describe.skipIf(!URL_DE_TESTE)("nucleo fase 3: SQL", () => {
     expect(r3.estado).toBe("desistiu");
   });
 
+  it("T3-16 turning the health switch off erases only saude memories of that company", async () => {
+    const saudeA = await memoria({ clientId: a, texto: "alérgica a látex", categoria: "saude" });
+    await memoria({ clientId: a, texto: "prefere à tarde" });
+    await memoria({ clientId: b, texto: "alérgica a látex", categoria: "saude" });
+    const n = await rpc("nucleo_apagar_memorias_de_saude", { p_client_id: a });
+    expect(n).toBe(1);
+    const deA = await um<{ texto: string; apagada: boolean }>(
+      pool,
+      "select texto, apagada_em is not null apagada from public.nucleo_memorias where id = $1",
+      [saudeA],
+    );
+    expect(deA).toEqual({ texto: "", apagada: true });
+    expect((await contexto(a)).memorias.map((m) => m.texto)).toEqual(["prefere à tarde"]);
+    expect((await contexto(b)).memorias.map((m) => m.texto)).toEqual(["alérgica a látex"]);
+  });
+
   it("T3-10 busca: accent insensitive, AND then OR, older only, other company never, at most 5", async () => {
     const antiga = await mensagem(a, "prefiro atendimento à tarde, sem exceção", 86400);
     await mensagem(a, "outro assunto qualquer", 86000);
