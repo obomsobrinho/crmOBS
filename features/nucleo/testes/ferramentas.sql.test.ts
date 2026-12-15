@@ -341,6 +341,30 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: ferramentas contra o banco", () => {
     expect(visto?.nucleo?.regras).toContain("siga atendendo os outros assuntos");
   });
 
+  it("T3-14 buscar_conversa_antiga: injected scope, nothing-found text, fontes empty (never a guardrail source)", async () => {
+    const antiga = await um<{ id: string }>(
+      pool,
+      "insert into public.chat_messages (client_id, phone, user_message) values ($1,$2,'o preço era 50 na época') returning id",
+      [c, FONE],
+    );
+    const recente = await um<{ id: string }>(
+      pool,
+      "insert into public.chat_messages (client_id, phone, user_message) values ($1,$2,'mensagem recente') returning id",
+      [c, FONE],
+    );
+    const executar = ambiente(
+      { buscaAntiga: { antesDe: Number(recente.id), numeroDeAvisos: null } },
+    );
+    const achou = await executar("buscar_conversa_antiga", { texto: "preço época" });
+    expect(achou.estado).toBe("lido");
+    expect(achou.texto).toContain("o preço era 50");
+    expect(achou.fontes).toEqual([]);
+    expect(Number(antiga.id)).toBeLessThan(Number(recente.id));
+    const nada = await executar("buscar_conversa_antiga", { texto: "assunto inexistente" });
+    expect(nada.texto).toContain("nunca invente");
+    // The same call twice in a round runs once is pensar's dedupe (T2-11), proved there.
+  });
+
   it("observa writes nothing", async () => {
     const obs = ambiente({ modo: "observa" });
     expect((await obs("marcar", { opcao: null, servico: "Corte", inicio: iso })).estado).toBe("faria");
