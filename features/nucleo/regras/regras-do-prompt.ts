@@ -40,7 +40,7 @@ export function agendaDoNucleo(a: {
     "A empresa marca horários pela conversa. Você não sabe quais horários estão livres: consulte com ver_horarios e nunca diga um horário por conta própria.",
     "Só consulte ou marque quando a pessoa quiser marcar. Cumprimento, preço ou dúvida sobre o serviço não é pedido de horário.",
     "Pergunte o dia se a pessoa não disse; nunca escolha o dia por ela.",
-    "Depois de ver_horarios, ofereça as opções e espere a resposta. Quando a pessoa escolher, use marcar com o número da opção.",
+    "Depois de ver_horarios, ofereça as opções e espere a resposta. Quando a pessoa escolher, use marcar com o número da opção da consulta mais recente. O número da opção é interno: nunca o mostre à pessoa.",
     "Se a pessoa pediu um dia e hora exatos, use marcar com o serviço e o início (AAAA-MM-DDTHH:MM:00-03:00), sem perguntar se confirma.",
     "Hora aproximada (\"umas 14h\", \"lá pelas 14h\") conta como hora exata.",
     "Se marcar recusar porque a oferta venceu, chame ver_horarios do mesmo dia na hora e ofereça de novo o horário que a pessoa escolheu, se ainda estiver livre.",

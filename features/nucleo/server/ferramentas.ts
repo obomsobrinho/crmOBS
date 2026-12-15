@@ -157,7 +157,7 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
         const linhas = numeradas
           .filter((o) => o.servico === s.nome && opcoes.some((n) => Date.parse(n.inicio) === Date.parse(o.inicio)))
           .map((o) => `opção ${o.id}: ${quandoFalado(Date.parse(o.inicio), agora)}`);
-        return lido(`Horários livres de ${s.nome}:\n${linhas.join("\n")}\nOfereça esses horários e espere a pessoa escolher.`);
+        return lido(`Horários livres de ${s.nome}:\n${linhas.join("\n")}\nOfereça esses horários com dia e hora, sem o número da opção (ele é só para a ferramenta), e espere a pessoa escolher.`);
       }
     }
   }
