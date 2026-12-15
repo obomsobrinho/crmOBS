@@ -361,6 +361,25 @@ export type OpcoesDaRodada = {
   esperar?: { clientId: string; phone: string };
 };
 
+/**
+ * Phase 3 (T3-12, TD3): due consolidations run last, at most 3 per call, only in
+ * observa/real. The due rule itself is SQL (nucleo_consolidacoes_devidas); this
+ * loop mirrors nucleo_tem_trabalho's consolidation arm, which wakes the cron.
+ */
+export async function rodarConsolidacoes(p: Portas, d: Dados, limite = 3): Promise<number> {
+  const devidas = await d.consolidacoesDevidas(limite);
+  let feitas = 0;
+  for (const devida of devidas) {
+    const empresa = await d.empresa({ clientId: devida.client_id });
+    if (!empresa || (empresa.modo !== "observa" && empresa.modo !== "real")) continue;
+    await p.consolidar({ clientId: devida.client_id, phone: devida.phone, modo: empresa.modo }).catch((erro) =>
+      console.error("nucleo: consolidação:", erro instanceof Error ? erro.message : erro),
+    );
+    feitas++;
+  }
+  return feitas;
+}
+
 /** Claims and runs conversations, several at once, until there is nothing left or no time. */
 export async function rodarConversas(p: Portas, o: OpcoesDaRodada = {}): Promise<number> {
   const d = criarDados(p.rpc);
@@ -389,7 +408,16 @@ export async function rodarConversas(p: Portas, o: OpcoesDaRodada = {}): Promise
         continue;
       }
     }
-    if (vivas.size === 0) return feitas;
+    if (vivas.size === 0) {
+      // TD3: consolidations are the lowest priority: no conversation due above,
+      // at least 30 s of the call left, at most 3.
+      if (!o.esperar && orcamento - (p.agora() - inicio) >= 30_000) {
+        await rodarConsolidacoes(p, d).catch((erro) =>
+          console.error("nucleo: consolidações:", erro instanceof Error ? erro.message : erro),
+        );
+      }
+      return feitas;
+    }
     await Promise.race(vivas);
   }
 }

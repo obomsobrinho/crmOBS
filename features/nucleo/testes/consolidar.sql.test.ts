@@ -3,6 +3,7 @@ import type pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { criarEmpresa, novoPool, URL_DE_TESTE } from "./banco";
 import { falsos, type Falsos } from "./falsos";
+import { rodarConversas } from "../server/worker";
 import { um } from "./fila";
 
 const FONE = "5511900000044@s.whatsapp.net";
@@ -127,6 +128,55 @@ describe.skipIf(!URL_DE_TESTE)("T3-11 consolidation job", () => {
       await pool.query<{ texto: string }>("select texto from public.nucleo_memorias where client_id = $1", [a])
     ).rows.map((r) => r.texto);
     expect(textos.join(" ")).not.toContain("4111 1111");
+  });
+
+  it("T3-12 worker: a closed round makes the job due only after 60s of quiet; two ticks run it once", async () => {
+    const base = f.consolidacoes.length;
+    await mensagem("quero remarcar a visita para amanhã por favor", 30);
+    f.modeloMemoria(async () => ({
+      cru: {
+        memorias: [
+          { texto: "quer remarcar amanhã", categoria: "necessidade", quem_disse: "cliente", vale_ate: null, substitui: null },
+        ],
+        pendencias: [],
+        resolver_pendencias: [],
+        resumo: null,
+      },
+    }));
+    await rodarConversas(f.portas, { orcamentoMs: 120_000 });
+    expect(f.consolidacoes.length - base).toBe(0); // still inside the 60 s quiet window
+    await pool.query("update public.chat_messages set created_at = now() - interval '61 seconds' where client_id = $1", [a]);
+    await rodarConversas(f.portas, { orcamentoMs: 120_000 });
+    expect(f.consolidacoes.length - base).toBe(1);
+    await rodarConversas(f.portas, { orcamentoMs: 120_000 });
+    expect(f.consolidacoes.length - base).toBe(1); // watermark advanced: not again
+    const linha = await um<{ modo: string }>(
+      pool,
+      "select modo from public.nucleo_memorias where client_id = $1",
+      [a],
+    );
+    expect(linha.modo).toBe("observa");
+  });
+
+  it("T3-12 worker: not while a part is pendente; desligado writes nothing", async () => {
+    const base = f.consolidacoes.length;
+    await mensagem("quero remarcar a visita para amanhã por favor", 120);
+    const exec = await um<{ id: string }>(
+      pool,
+      "insert into public.nucleo_execucoes (client_id, phone, rodada_id, motor_versao, modo) values ($1,$2,gen_random_uuid(),'t','observa') returning id",
+      [a, FONE],
+    );
+    await pool.query(
+      "insert into public.nucleo_saida (client_id, phone, execucao_id, rodada_id, parte, tipo, conteudo, estado) values ($1,$2,$3,gen_random_uuid(),1,'texto','oi','pendente')",
+      [a, FONE, exec.id],
+    );
+    await rodarConversas(f.portas, { orcamentoMs: 120_000 });
+    expect(f.consolidacoes.length - base).toBe(0);
+    await pool.query("delete from public.nucleo_saida where client_id = $1", [a]);
+    await pool.query("update public.clients set nucleo_modo = 'desligado' where id = $1", [a]);
+    await rodarConversas(f.portas, { orcamentoMs: 120_000 });
+    expect(f.consolidacoes.length - base).toBe(0);
+    expect(await contar("nucleo_memorias")).toBe(0);
   });
 
   it("the call receives masked text", async () => {
