@@ -25,6 +25,10 @@ from `docs/plano-core-agente-v6.md`, section 2.
 | D32 a team value counts as a source while the request is open | D32 ordem do time vale como fonte | `features/nucleo/regras/fontes.test.ts` |
 | D33 a value the customer typed is never a source | D33 valor do cliente nao e fonte | `features/nucleo/regras/fontes.test.ts` |
 | D35 confirm which appointment before cancelling | D35 cancelar confirma qual, then cancels and asks for the new day | `features/nucleo/testes/ferramentas.sql.test.ts` |
+| D1 health data only with the company switch on | D1 saude descartada com a chave desligada; D1 saude vale com a chave ligada | `features/nucleo/regras/memoria.test.ts` |
+| D7 everything is kept while the account exists | D7 nada some sozinho: o teto nao apaga nenhuma memoria existente | `features/nucleo/testes/consolidar.sql.test.ts` |
+| D27 deleting one contact and its memory is owner only | D27 so o dono apaga o contato (route guard) | `e2e/memoria-apagar.design.spec.ts` |
+| O3 switch off means no health detail in any text | off carries the acceptable wording; on carries nothing | `features/nucleo/testes/blocos-da-memoria.test.ts` |
 
 Related tests that are not the row above but prove the same decision from the other side: the D35
 reschedule confirmation (`D35 remarcar confirma antes` in `ferramentas.sql.test.ts`), the D10 clear

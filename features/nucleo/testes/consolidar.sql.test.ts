@@ -179,6 +179,31 @@ describe.skipIf(!URL_DE_TESTE)("T3-11 consolidation job", () => {
     expect(await contar("nucleo_memorias")).toBe(0);
   });
 
+  it("D7 nada some sozinho: o teto nao apaga nenhuma memoria existente", async () => {
+    for (let i = 1; i <= 50; i++) {
+      await pool.query(
+        "insert into public.nucleo_memorias (client_id, phone, texto, categoria, quem_disse) values ($1,$2,$3,'preferencia','cliente')",
+        [a, FONE, `memória ${i}`],
+      );
+    }
+    await mensagem("prefiro sempre à tarde, uma preferência nova");
+    f.modeloMemoria(async () => ({
+      cru: {
+        memorias: [
+          { texto: "prefere sempre à tarde", categoria: "preferencia", quem_disse: "cliente", vale_ate: null, substitui: null },
+        ],
+        pendencias: [],
+        resolver_pendencias: [],
+        resumo: null,
+      },
+    }));
+    const r = await f.portas.consolidar({ clientId: a, phone: FONE, modo: "observa" });
+    expect(r.estado).toBe("teto");
+    expect(await contar("nucleo_memorias")).toBe(50);
+    const textos = (await pool.query<{ texto: string }>("select texto from public.nucleo_memorias where client_id = $1 order by id limit 3", [a])).rows.map((x) => x.texto);
+    expect(textos).toEqual(["memória 1", "memória 2", "memória 3"]);
+  });
+
   it("the call receives masked text", async () => {
     await mensagem("minha senha é abc123, quero remarcar amanhã");
     let entrada = "";
