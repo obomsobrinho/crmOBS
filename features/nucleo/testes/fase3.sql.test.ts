@@ -231,6 +231,29 @@ describe.skipIf(!URL_DE_TESTE)("nucleo fase 3: SQL", () => {
     expect(r3.estado).toBe("desistiu");
   });
 
+  it("T3-17 apagar_memoria blanks text and embedding; another company's memory is untouched", async () => {
+    const daA = await memoria({ clientId: a, texto: "memória da A" });
+    await memoria({ clientId: b, texto: "memória da B" });
+    const r = await rpc("nucleo_apagar_memoria", { p_client_id: a, p_phone: FONE, p_id: daA });
+    expect(r).toMatchObject({ apagou: true });
+    const linha = await um<{ texto: string; apagada: boolean }>(
+      pool,
+      "select texto, apagada_em is not null apagada from public.nucleo_memorias where id = $1",
+      [daA],
+    );
+    expect(linha.texto).toBe("");
+    expect(linha.apagada).toBe(true);
+    const cross = await rpc("nucleo_apagar_memoria", { p_client_id: b, p_phone: FONE, p_id: daA });
+    expect(cross).toMatchObject({ apagou: false });
+    expect((await contexto(b)).memorias.map((m) => m.texto)).toEqual(["memória da B"]);
+    // Apagar todas (T3-17 button) blanks every memory of that phone in that company only.
+    await memoria({ clientId: a, texto: "outra da A" });
+    const n = await rpc("nucleo_apagar_memorias", { p_client_id: a, p_phone: FONE });
+    expect(Number(n)).toBe(1);
+    expect((await contexto(a)).memorias).toEqual([]);
+    expect((await contexto(b)).memorias.map((m) => m.texto)).toEqual(["memória da B"]);
+  });
+
   it("T3-16 turning the health switch off erases only saude memories of that company", async () => {
     const saudeA = await memoria({ clientId: a, texto: "alérgica a látex", categoria: "saude" });
     await memoria({ clientId: a, texto: "prefere à tarde" });

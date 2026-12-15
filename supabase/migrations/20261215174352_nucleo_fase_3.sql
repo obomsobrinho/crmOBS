@@ -495,6 +495,19 @@ begin
   return jsonb_build_object('apagou', found);
 end $$;
 
+create function public.nucleo_apagar_memorias(p_client_id uuid, p_phone text)
+returns int language plpgsql set search_path to '' as $$
+declare v_n int;
+begin
+  with apagadas as (
+    update public.nucleo_memorias m
+       set apagada_em = now(), texto = '', embedding = null
+     where m.client_id = p_client_id and m.phone = p_phone and m.apagada_em is null
+    returning m.id
+  ) select count(*)::int into v_n from apagadas;
+  return v_n;
+end $$;
+
 create function public.nucleo_apagar_memorias_de_saude(p_client_id uuid)
 returns int language plpgsql set search_path to '' as $$
 declare v_n int;
@@ -584,6 +597,7 @@ revoke all on function public.nucleo_consolidar_falhou(uuid, text, text, bigint,
 revoke all on function public.nucleo_consolidar_pulou(uuid, text, text, bigint, bigint) from public, anon, authenticated;
 revoke all on function public.nucleo_consolidar_gravar(uuid, text, text, bigint, bigint, jsonb, jsonb, bigint[], text, bigint, int, int, int, numeric, int, boolean) from public, anon, authenticated;
 revoke all on function public.nucleo_apagar_memoria(uuid, text, bigint) from public, anon, authenticated;
+revoke all on function public.nucleo_apagar_memorias(uuid, text) from public, anon, authenticated;
 revoke all on function public.nucleo_apagar_memorias_de_saude(uuid) from public, anon, authenticated;
 revoke all on function public.nucleo_buscar_conversa_antiga(uuid, text, text, bigint, int) from public, anon, authenticated;
 grant execute on function public.nucleo_memorias_contar(uuid, text),
@@ -594,6 +608,7 @@ grant execute on function public.nucleo_memorias_contar(uuid, text),
   public.nucleo_consolidar_pulou(uuid, text, text, bigint, bigint),
   public.nucleo_consolidar_gravar(uuid, text, text, bigint, bigint, jsonb, jsonb, bigint[], text, bigint, int, int, int, numeric, int, boolean),
   public.nucleo_apagar_memoria(uuid, text, bigint),
+  public.nucleo_apagar_memorias(uuid, text),
   public.nucleo_apagar_memorias_de_saude(uuid),
   public.nucleo_buscar_conversa_antiga(uuid, text, text, bigint, int)
   to service_role;

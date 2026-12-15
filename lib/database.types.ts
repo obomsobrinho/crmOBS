@@ -1370,6 +1370,7 @@ export type Database = {
       nucleo_conversas: {
         Row: {
           client_id: string
+          consolidada_ate: number
           parou_de_puxar_em: string | null
           phone: string
           primeira_em: string | null
@@ -1385,6 +1386,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           client_id: string
+          consolidada_ate?: number
           parou_de_puxar_em?: string | null
           phone: string
           primeira_em?: string | null
@@ -1399,6 +1401,7 @@ export type Database = {
         }
         Update: {
           client_id?: string
+          consolidada_ate?: number
           parou_de_puxar_em?: string | null
           phone?: string
           primeira_em?: string | null
@@ -1414,6 +1417,236 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "nucleo_conversas_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nucleo_consolidacoes: {
+        Row: {
+          ate_mensagem_id: number | null
+          client_id: string
+          criado_em: string
+          custo_usd: number | null
+          de_mensagem_id: number
+          erro: string | null
+          estado: string
+          id: number
+          modo: string
+          ms: number | null
+          phone: string
+          proxima_em: string | null
+          tentativas: number
+          tokens_cache: number | null
+          tokens_entrada: number | null
+          tokens_saida: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          ate_mensagem_id?: number | null
+          client_id: string
+          criado_em?: string
+          custo_usd?: number | null
+          de_mensagem_id?: number
+          erro?: string | null
+          estado: string
+          id?: number
+          modo?: string
+          ms?: number | null
+          phone: string
+          proxima_em?: string | null
+          tentativas?: number
+          tokens_cache?: number | null
+          tokens_entrada?: number | null
+          tokens_saida?: number | null
+        }
+        Update: {
+          ate_mensagem_id?: number | null
+          client_id?: string
+          criado_em?: string
+          custo_usd?: number | null
+          de_mensagem_id?: number
+          erro?: string | null
+          estado?: string
+          id?: number
+          modo?: string
+          ms?: number | null
+          phone?: string
+          proxima_em?: string | null
+          tentativas?: number
+          tokens_cache?: number | null
+          tokens_entrada?: number | null
+          tokens_saida?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nucleo_consolidacoes_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nucleo_memorias: {
+        Row: {
+          apagada_em: string | null
+          categoria: string
+          client_id: string
+          criado_em: string
+          dita_em: string | null
+          embedding: string | null
+          id: number
+          mensagem_id: number | null
+          modo: string
+          phone: string
+          quem_disse: string
+          substituida_por: number | null
+          texto: string
+          vale_ate: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          apagada_em?: string | null
+          categoria: string
+          client_id: string
+          criado_em?: string
+          dita_em?: string | null
+          embedding?: string | null
+          id?: number
+          mensagem_id?: number | null
+          modo?: string
+          phone: string
+          quem_disse: string
+          substituida_por?: number | null
+          texto: string
+          vale_ate?: string | null
+        }
+        Update: {
+          apagada_em?: string | null
+          categoria?: string
+          client_id?: string
+          criado_em?: string
+          dita_em?: string | null
+          embedding?: string | null
+          id?: number
+          mensagem_id?: number | null
+          modo?: string
+          phone?: string
+          quem_disse?: string
+          substituida_por?: number | null
+          texto?: string
+          vale_ate?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nucleo_memorias_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nucleo_memorias_substituida_por_fkey"
+            columns: ["substituida_por"]
+            isOneToOne: false
+            referencedRelation: "nucleo_memorias"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nucleo_pendencias: {
+        Row: {
+          client_id: string
+          criado_em: string
+          falta: string
+          handoff_id: number | null
+          id: number
+          ja_fez: string
+          modo: string
+          phone: string
+          quer: string
+          resolvida_em: string | null
+          vale_ate: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          criado_em?: string
+          falta?: string
+          handoff_id?: number | null
+          id?: number
+          ja_fez?: string
+          modo?: string
+          phone: string
+          quer?: string
+          resolvida_em?: string | null
+          vale_ate?: string | null
+        }
+        Update: {
+          client_id?: string
+          criado_em?: string
+          falta?: string
+          handoff_id?: number | null
+          id?: number
+          ja_fez?: string
+          modo?: string
+          phone?: string
+          quer?: string
+          resolvida_em?: string | null
+          vale_ate?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nucleo_pendencias_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nucleo_pendencias_handoff_id_fkey"
+            columns: ["handoff_id"]
+            isOneToOne: false
+            referencedRelation: "handoffs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nucleo_resumos: {
+        Row: {
+          ate_mensagem_id: number
+          client_id: string
+          criado_em: string
+          id: number
+          modo: string
+          phone: string
+          texto: string
+        }
+        ComputedFields: never
+        Insert: {
+          ate_mensagem_id: number
+          client_id: string
+          criado_em?: string
+          id?: number
+          modo?: string
+          phone: string
+          texto: string
+        }
+        Update: {
+          ate_mensagem_id?: number
+          client_id?: string
+          criado_em?: string
+          id?: number
+          modo?: string
+          phone?: string
+          texto?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nucleo_resumos_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"

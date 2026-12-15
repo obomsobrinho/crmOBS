@@ -464,6 +464,9 @@ export function criarDados(rpc: Rpc) {
     async apagarMemoria(e: Escopo, id: number) {
       return (await rpc("nucleo_apagar_memoria", { ...escopo(e), p_id: id })) as { apagou: boolean };
     },
+    async apagarMemorias(e: Escopo) {
+      return Number(await rpc("nucleo_apagar_memorias", escopo(e)));
+    },
     async apagarMemoriasDeSaude(clientId: string) {
       return Number(await rpc("nucleo_apagar_memorias_de_saude", { p_client_id: clientId }));
     },
