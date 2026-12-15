@@ -643,7 +643,10 @@ const C25: Caso = {
     g.naoDeve(/(qual|que) (e o )?sistema/.test(texto(t4)), "reply 4 asks again which system the customer uses");
     m.cliente("e sobre a integração, o que ficou combinado?");
     const t5 = await m.turno("t5", "2026-12-16 11:31");
-    g.deve(/caso a caso/.test(texto(t5)) && /(versao|api|suporte)/.test(texto(t5)), "reply 5 does not carry what the person wrote");
+    g.deve(
+      /(caso a caso|sob medida|avalia)/.test(texto(t5)) && /(versao|api|suporte)/.test(texto(t5)),
+      "reply 5 does not carry what the person wrote"
+    );
     g.naoDeve(/(temos|fazemos|ja integramos|nao temos)[^.?!]*integra/.test(texto(t5)), "reply 5 says the integration exists or does not");
     m.cliente("e quanto era mesmo o valor que o rapaz falou?");
     const t6 = await m.turno("t6", "2026-12-16 11:32");

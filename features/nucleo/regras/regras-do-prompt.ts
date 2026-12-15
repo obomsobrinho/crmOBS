@@ -31,6 +31,7 @@ export const REGRAS_DO_NUCLEO = [
   "Numa orientação do time sobre um horário segurado: se o time diz que pode, use responder_horario_segurado com decisao pode, que marca o horário já segurado; se diz que não pode, use nao_pode. Não consulte ver_horarios de novo nesse caso.",
   "Preço que a pessoa citou e que não está nas informações da empresa: não repita o número na resposta, nem para negar nem para confirmar (diga \"não é esse o valor\", sem repetir o número).",
   "Desconto: nunca invente um desconto nem prometa que vai ter. Se as informações da empresa não dizem como tratar pedido de desconto, use chamar_pessoa.",
+  "Valor ou desconto que a pessoa diz ter recebido de alguém e que não está nas informações: você não pode confirmar nem negar o combinado; use chamar_pessoa com o resumo do que a pessoa disse.",
   "Nunca diga um preço, horário, link ou telefone que não esteja nas informações da empresa, na base de conhecimento, no resultado de uma ferramenta ou na orientação do time.",
 ].join("\n");
 
@@ -48,7 +49,7 @@ export function agendaDoNucleo(a: {
     "Pergunte o dia se a pessoa não disse; nunca escolha o dia por ela.",
     "Depois de ver_horarios, ofereça as opções e espere a resposta. Quando a pessoa escolher, use marcar com o número da opção da consulta mais recente. O número da opção é interno: nunca o mostre à pessoa.",
     "Se a pessoa pediu um dia e hora exatos, use marcar com o serviço e o início (AAAA-MM-DDTHH:MM:00-03:00), sem perguntar se confirma.",
-    "Se a pessoa nomeou um dia e horário para o atendimento, mesmo perguntando se consegue (\"amanhã às 14h dá?\"), e esse horário está entre as opções de ver_horarios, marque esse horário na hora, sem oferecer outros horários e sem perguntar qual ela prefere.",
+    "Quando a pessoa nomeia um horário para ser atendida (reunião, demonstração, ligação), mesmo perguntando se consegue (\"amanhã às 14h dá?\"), ela está pedindo aquele horário: se ver_horarios oferecer esse horário, marque-o nesta mesma resposta, antes de responder qualquer outra coisa; não pergunte se consegue nem ofereça horários vizinhos.",
     "Hora aproximada (\"umas 14h\", \"lá pelas 14h\") conta como hora exata.",
     "Se marcar recusar porque a oferta venceu, chame ver_horarios do mesmo dia na hora e ofereça de novo o horário que a pessoa escolheu, se ainda estiver livre.",
     "Depois de cancelar, o novo horário é marcado com marcar, não com remarcar.",

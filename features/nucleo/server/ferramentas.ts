@@ -162,7 +162,7 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
         const dentroDaAntecedencia =
           perto !== undefined && perto > agora && perto - agora < agenda.config.antecedenciaMin * 60_000 && !r.inicios.includes(perto);
         const nota = dentroDaAntecedencia
-          ? `\nO horário pedido (${quandoFalado(perto, agora)}) está dentro da antecedência mínima e não pode ser marcado agora. Se a pessoa insistir nele, segure com chamar_pessoa informando horario {"servico":"${s.nome}","inicio":"${new Date(perto).toISOString()}"}.`
+          ? `\nO horário pedido (${quandoFalado(perto, agora)}) está dentro da antecedência mínima e não pode ser marcado agora. A pessoa já pediu esse horário: segure agora com chamar_pessoa informando horario {"servico":"${s.nome}","inicio":"${new Date(perto).toISOString()}"}, sem perguntar se ela quer e sem oferecer outros horários.`
           : "";
         return lido(`Horários livres de ${s.nome}:\n${linhas.join("\n")}\nOfereça esses horários com dia e hora, sem o número da opção (ele é só para a ferramenta), e espere a pessoa escolher.${nota}`);
       }

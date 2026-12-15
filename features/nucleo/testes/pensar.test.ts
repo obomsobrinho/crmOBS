@@ -227,6 +227,9 @@ describe("pensar", () => {
     expect(pedidas[0].nucleo?.regras).toContain(
       "Numa orientação do time sobre um horário segurado: se o time diz que pode, use responder_horario_segurado com decisao pode, que marca o horário já segurado; se diz que não pode, use nao_pode. Não consulte ver_horarios de novo nesse caso.",
     );
+    expect(pedidas[0].nucleo?.regras).toContain(
+      "Valor ou desconto que a pessoa diz ter recebido de alguém e que não está nas informações: você não pode confirmar nem negar o combinado; use chamar_pessoa com o resumo do que a pessoa disse.",
+    );
   });
 
   test("C06/C17 agenda: hora exata entre as opções marca na hora; dentro da antecedência segura com chamar_pessoa", () => {
@@ -241,7 +244,7 @@ describe("pensar", () => {
       hours: horas,
     });
     expect(texto).toContain(
-      "Se a pessoa nomeou um dia e horário para o atendimento, mesmo perguntando se consegue (\"amanhã às 14h dá?\"), e esse horário está entre as opções de ver_horarios, marque esse horário na hora, sem oferecer outros horários e sem perguntar qual ela prefere.",
+      "Quando a pessoa nomeia um horário para ser atendida (reunião, demonstração, ligação), mesmo perguntando se consegue (\"amanhã às 14h dá?\"), ela está pedindo aquele horário: se ver_horarios oferecer esse horário, marque-o nesta mesma resposta, antes de responder qualquer outra coisa; não pergunte se consegue nem ofereça horários vizinhos.",
     );
     expect(texto).toContain(
       "Se a pessoa pede um horário dentro da antecedência mínima, use chamar_pessoa com o horario pedido {servico, inicio} para segurar o horário até o time responder, em vez de oferecer outro horário no lugar do que ela pediu.",
@@ -313,7 +316,8 @@ describe("ver_horarios (C17)", () => {
     });
     const r = await executar("ver_horarios", { servico: "Reunião com cliente", dia: "2026-12-14", periodo: "tarde", hora: "13:00" });
     expect(r.texto).toContain("dentro da antecedência mínima");
-    expect(r.texto).toContain("segure com chamar_pessoa");
+    expect(r.texto).toContain("segure agora com chamar_pessoa");
+    expect(r.texto).toContain("sem perguntar se ela quer");
     expect(r.texto).toContain('"inicio":"2026-12-14T16:00:00.000Z"');
   });
 });
