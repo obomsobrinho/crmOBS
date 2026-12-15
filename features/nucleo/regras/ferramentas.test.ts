@@ -17,11 +17,19 @@ describe("tool registry (T2-04)", () => {
     expect(texto).not.toMatch(/client_id|clientId|phone|telefone|empresa|conversa/i);
     for (const f of ferramentasDaChamada(nomes)) expect(f.function.parameters).toMatchObject({ additionalProperties: false });
   });
+  it("T3-06 buscar_conversa_antiga has only texto and refuses an extra scope field", () => {
+    expect(lerArgumentos("buscar_conversa_antiga", JSON.stringify({ texto: "tarde", phone: "5511" }))).toMatchObject({
+      ok: false,
+      erro: "argumentos_invalidos",
+    });
+    expect(FERRAMENTAS.buscar_conversa_antiga.efeito).toBe("le");
+  });
   it("an argument cannot override the injected scope", () => {
     const r = lerArgumentos("cancelar", JSON.stringify({ agendamento: "A1", client_id: "x" }));
     expect(r).toMatchObject({ ok: false, erro: "argumentos_invalidos" });
   });
   it.each([
+    ["buscar_conversa_antiga", { texto: "prefiro à tarde" }],
     ["buscar_conhecimento", { pergunta: "preço?" }],
     ["ver_horarios", { servico: "Corte", dia: null, periodo: "tarde", hora: null }],
     ["ver_horarios", { servico: "Corte", dia: "2026-12-18", periodo: "manha", hora: "09:30" }],

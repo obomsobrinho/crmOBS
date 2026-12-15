@@ -21,7 +21,14 @@ const def = (descricao: string, argumentos: z.ZodType, efeito: Efeito, precisaCo
   precisaConfirmacao,
 });
 
+// Business row 5 (plan section 11): the search may cite what the customer said,
+// with the date; an old price, discount or promise is never a source (TD14).
 export const FERRAMENTAS = {
+  buscar_conversa_antiga: def(
+    "Busca em mensagens antigas DESTE contato, anteriores às recentes. Use só quando o contato se refere a algo que não está nas mensagens recentes nem no resumo. Se nada for encontrado, pergunte ao cliente, nunca invente.",
+    z.strictObject({ texto: z.string() }),
+    "le",
+  ),
   buscar_conhecimento: def(
     "Busca na base de conhecimento da empresa. Use antes de dizer preço, regra ou detalhe que não está no seu texto.",
     z.strictObject({ pergunta: z.string() }),
@@ -76,7 +83,8 @@ export const FERRAMENTAS = {
 
 export type NomeDaFerramenta = keyof typeof FERRAMENTAS;
 export const ehFerramenta = (nome: string): nome is NomeDaFerramenta => Object.hasOwn(FERRAMENTAS, nome);
-export const tempoDaFerramenta = (nome: NomeDaFerramenta) => (nome === "buscar_conhecimento" ? 5_000 : TEMPO_DA_FERRAMENTA_MS);
+export const tempoDaFerramenta = (nome: NomeDaFerramenta) =>
+  nome === "buscar_conhecimento" || nome === "buscar_conversa_antiga" ? TEMPO_DA_BUSCA_MS : TEMPO_DA_FERRAMENTA_MS;
 
 /** The `tools` of the chat completions request, only for the names offered in this round. */
 export function ferramentasDaChamada(nomes: NomeDaFerramenta[]) {
