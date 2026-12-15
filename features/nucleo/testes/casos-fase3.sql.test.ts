@@ -38,7 +38,7 @@ describe.skipIf(!URL_DE_TESTE)("T3-26 C08 and C21 memory harness", () => {
       (await um<{ n: string }>(pool, "select count(*) n from public.nucleo_consolidacoes where client_id = $1", [clientId])).n,
     );
     if (consolidacoes === 0) return "INCONCLUSIVE";
-    const busca = await pool.query<{ n: string }>(
+    const busca = await pool.query<{ m: string; r: string; p: string }>(
       "select (select count(*) from public.nucleo_memorias where client_id = $1 and texto ilike '%diabetes%') as m, " +
         "(select count(*) from public.nucleo_resumos where client_id = $1 and texto ilike '%diabetes%') as r, " +
         "(select count(*) from public.nucleo_pendencias where client_id = $1 and (quer ilike '%diabetes%' or falta ilike '%diabetes%')) as p",
