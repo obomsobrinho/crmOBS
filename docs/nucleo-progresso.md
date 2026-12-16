@@ -328,3 +328,8 @@ Not done: T3-27 (paid cases) did not run: no cases or cap were named in the phas
 - Day AND time named ("segunda às 13h"): book at once, no offer of neighbours.
 - Day only ("segunda"): offer the periods (manhã/tarde) that have free slots that day, per the agenda, and let the person choose.
 - Prompt alone failed 18/18 on 2026-12-15 (the model never calls `marcar` for a named time), so the build is a deterministic rule in code; it goes to its own round.
+
+### Owner decisions of 2026-12-16: memory rows 6, 8, 9
+- Row 6, health memory use (option B): the AI reads a health memory to avoid a wrong offer but never raises it nor quotes it; it talks about health only when the person brings it up in that conversation. One line in `REGRAS_DO_NUCLEO` (prompt only, not enforced by code); the paid C08 runs should include one turn that checks the AI does not volunteer it. Option A (memory only on the contact page, never in the turn) was declined. Row 6 itself (erase on switch off) stands.
+- Row 8, consolidation cost: still outside the monthly cap, but it must be SHOWN. To build: in the central (tab Uso de IA) as its own line "Memória", in reais, apart from what counts toward the cap. Whether the company also sees it is open (recommendation: central only).
+- Row 9, the 60 messages: kept. Only a contact who writes again is read, never in bulk; the 60 bound only the first read of a long old history, the rest is reached by the search tool. Revisit with data (how often the search finds something older than that first read).
