@@ -402,6 +402,8 @@ export function consultarPeriodo(a: {
   ocupados: Intervalo[];
   config: AgendaConfig;
   duracaoMin: number;
+  /** Instante (ms) nomeado pela pessoa: as ofertas são as mais perto dele. Ausente, as primeiras do período. */
+  perto?: number;
 }): ResultadoDaConsulta {
   const feriado = feriadoQueFecha(a.dia, a.config);
   if (feriado) return { tipo: "fechado", feriado: feriado.nome };
@@ -411,8 +413,17 @@ export function consultarPeriodo(a: {
   const todos = iniciosDoDia({ ...a, aPartirDe: a.agora }).filter((t) => periodoDe(t) === a.periodo);
   const cedo = a.agora + a.config.antecedenciaMin * MIN;
   const fora = todos.filter((t) => t >= cedo);
-  if (fora.length > 0) return { tipo: "ofertas", inicios: fora.slice(0, OFERTAS_DE_UMA_VEZ) };
-  if (todos.length > 0) return { tipo: "antecedencia", inicios: todos.slice(0, OFERTAS_DE_UMA_VEZ) };
+  const perto = a.perto !== undefined && Number.isFinite(a.perto) ? a.perto : undefined;
+  const escolhidos = (inicios: number[]) =>
+    perto === undefined
+      ? inicios.slice(0, OFERTAS_DE_UMA_VEZ)
+      : inicios
+          .slice()
+          .sort((x, y) => Math.abs(x - perto) - Math.abs(y - perto) || x - y)
+          .slice(0, OFERTAS_DE_UMA_VEZ)
+          .sort((x, y) => x - y);
+  if (fora.length > 0) return { tipo: "ofertas", inicios: escolhidos(fora) };
+  if (todos.length > 0) return { tipo: "antecedencia", inicios: escolhidos(todos) };
   return { tipo: "vazio" };
 }
 

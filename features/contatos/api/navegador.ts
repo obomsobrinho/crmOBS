@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 import { fonteClientesDoBanco, type FonteClientes } from "./fonte";
+import { fonteMemoriaDoBanco } from "./memoria";
 import { lerFichaDoContato } from "./ficha";
 
 let guardada: { clientId: string; fonte: FonteClientes } | null = null;
@@ -8,6 +9,11 @@ let guardada: { clientId: string; fonte: FonteClientes } | null = null;
 export function fonteDeContatosDoNavegador(clientId: string): FonteClientes {
   if (guardada?.clientId !== clientId) guardada = { clientId, fonte: fonteClientesDoBanco(createClient(), clientId) };
   return guardada.fonte;
+}
+
+/** A fonte da memória da IA no navegador (RLS), sem estado: nada muda entre chamadas. */
+export function fonteMemoriaDoNavegador() {
+  return fonteMemoriaDoBanco(createClient());
 }
 
 /** A ficha de um contato, lida do navegador. */

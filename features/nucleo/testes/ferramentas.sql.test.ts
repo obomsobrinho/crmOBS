@@ -228,7 +228,7 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: ferramentas contra o banco", () => {
     const ex = ambiente({ voltaDoTime: "amanhã, segunda, às 9h" });
     const r = await ex("chamar_pessoa", { resumo: "Precisa de desconto", cliente_pediu: false, horario: null });
     expect(r.estado).toBe("feita");
-    expect(r.texto).toContain("a equipe volta amanhã, segunda, às 9h");
+    expect(r.texto).toContain("A frase de quando a equipe volta já vai junto da sua resposta");
     const acao = await um<{ aviso: string; novo: boolean }>(
       pool, "select resultado->>'aviso' as aviso, (resultado->>'novo')::boolean as novo from public.nucleo_acoes where client_id = $1", [c],
     );
@@ -339,6 +339,30 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: ferramentas contra o banco", () => {
     expect(visto?.pedidosAbertos).toEqual(["Desconto no pacote"]);
     expect(visto?.pedidosResolvidos).toBeTruthy();
     expect(visto?.nucleo?.regras).toContain("siga atendendo os outros assuntos");
+  });
+
+  it("T3-14 buscar_conversa_antiga: injected scope, nothing-found text, fontes empty (never a guardrail source)", async () => {
+    const antiga = await um<{ id: string }>(
+      pool,
+      "insert into public.chat_messages (client_id, phone, user_message) values ($1,$2,'o preço era 50 na época') returning id",
+      [c, FONE],
+    );
+    const recente = await um<{ id: string }>(
+      pool,
+      "insert into public.chat_messages (client_id, phone, user_message) values ($1,$2,'mensagem recente') returning id",
+      [c, FONE],
+    );
+    const executar = ambiente(
+      { buscaAntiga: { antesDe: Number(recente.id), numeroDeAvisos: null } },
+    );
+    const achou = await executar("buscar_conversa_antiga", { texto: "preço época" });
+    expect(achou.estado).toBe("lido");
+    expect(achou.texto).toContain("o preço era 50");
+    expect(achou.fontes).toEqual([]);
+    expect(Number(antiga.id)).toBeLessThan(Number(recente.id));
+    const nada = await executar("buscar_conversa_antiga", { texto: "assunto inexistente" });
+    expect(nada.texto).toContain("nunca invente");
+    // The same call twice in a round runs once is pensar's dedupe (T2-11), proved there.
   });
 
   it("observa writes nothing", async () => {

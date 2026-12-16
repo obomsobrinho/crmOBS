@@ -88,6 +88,24 @@ create table public.handoffs (
 revoke all on public.handoffs from anon, authenticated;
 grant select on public.handoffs to authenticated;
 
+-- Stubs added for the phase 3 delete-one-contact tests (T3-18): the real shapes
+-- the apagar_contato guard and delete list touch.
+create table public.conversation_qualifications (
+  id bigint generated always as identity primary key,
+  client_id uuid not null references public.clients(id) on delete cascade,
+  phone text not null,
+  action text not null default 'none',
+  summary text,
+  preferencia_horario text,
+  created_at timestamptz not null default now()
+);
+create table public.agent_turns (
+  id bigint generated always as identity primary key,
+  client_id uuid not null references public.clients(id) on delete cascade,
+  phone text not null,
+  created_at timestamptz not null default now()
+);
+
 create table public.conversations (
   id bigint generated always as identity primary key,
   client_id uuid not null references public.clients(id) on delete cascade,
@@ -110,6 +128,23 @@ create table public.conversations (
 -- Agenda (20261028193508), as the phase 2 migrations find it.
 create schema if not exists extensions;
 create extension if not exists btree_gist with schema extensions;
+-- Phase 3 (TD18 of docs/nucleo-plano-fase-3.md): pgvector and unaccent when the server
+-- has them (CI runs pgvector/pgvector:pg17). A local Postgres without pgvector still
+-- prepares: the vector tests skip (TEM_VETOR in features/nucleo/testes/banco.ts) and
+-- preparar.mjs maps the vector column type to text for the throwaway database only.
+do $$
+begin
+  begin
+    create extension if not exists vector with schema extensions;
+  exception when others then
+    raise notice 'pgvector unavailable on this server: %', sqlerrm;
+  end;
+  begin
+    create extension if not exists unaccent with schema extensions;
+  exception when others then
+    raise notice 'unaccent unavailable on this server: %', sqlerrm;
+  end;
+end $$;
 alter table public.clients add column agenda_config jsonb, add column agent_config jsonb;
 create table public.agenda_servicos (
   id bigint generated always as identity primary key,

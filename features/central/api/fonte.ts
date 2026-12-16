@@ -14,7 +14,13 @@ import { diaIsoSP } from "@/lib/fuso";
 import { picosDeHistorico } from "@/lib/picos";
 import type { Cobranca, FinanceiroDoCliente, PedidoDeAcao } from "@/lib/admin-conta";
 import type { EmpresaItem } from "@/lib/admin-empresas";
-import { consultaDasExecucoesDaCentral, paginaDeExecucoes, type Execucao } from "@/lib/admin-execucoes";
+import {
+  consultaDasExecucoesDaCentral,
+  paginaDeConsolidacoes,
+  paginaDeExecucoes,
+  type Consolidacao,
+  type Execucao,
+} from "@/lib/admin-execucoes";
 import { chamarApi } from "@/lib/query/api";
 import { ErroDaApi } from "@/lib/query/erro";
 import { PAGINA_PEDIDOS_DA_CENTRAL, consultaDoCursor, ordenarPedidos, type PedidoDaCentral } from "@/lib/admin-pedidos";
@@ -57,6 +63,8 @@ export interface FonteDoCliente {
    * conversa a filtrar. Lança `ErroDaApi` com a frase da rota.
    */
   execucoes(conversa: string | null, depois: Execucao | null): Promise<Execucao[]>;
+  /** Phase 3 (T3-25): as consolidações desta conversa, 10 por vez. */
+  consolidacoes(conversa: string | null, depois: Consolidacao | null): Promise<Consolidacao[]>;
   /** As cobranças da assinatura no Asaas; `null` = sem assinatura. */
   cobrancas(): Promise<Cobranca[] | null>;
   /** Uma ação do Financeiro ou das Ações (`PUT .../conta`). */
@@ -123,6 +131,16 @@ export function fonteDoClienteDaApi(id: string): FonteDoCliente {
       );
       return corpo.execucoes;
     },
+    async consolidacoes(conversa, depois) {
+      const q = new URLSearchParams();
+      if (conversa) q.set("conversa", conversa);
+      if (depois) {
+        q.set("em", depois.criadoEm);
+        q.set("id", String(depois.id));
+      }
+      const corpo = await chamarApi<{ consolidacoes: Consolidacao[] }>(`${base}/consolidacoes?${q.toString()}`);
+      return corpo.consolidacoes;
+    },
     async cobrancas() {
       const corpo = await lerJson<{ cobrancas?: Cobranca[] | null }>(`${base}/cobrancas`, "cobranças");
       return corpo.cobrancas ?? null;
@@ -165,6 +183,8 @@ export interface PreviewDoCliente {
   pedidos: PedidoDaCentral[];
   /** TODAS as execuções falsas do núcleo; `null` = o banco ainda não tem o registro. */
   execucoes: Execucao[] | null;
+  /** As consolidações falsas da fase 3 (preview); ausente, nenhuma. */
+  consolidacoes?: Consolidacao[];
 }
 
 /** Preview: responde da memória; as ações validam e não gravam. */
@@ -178,6 +198,12 @@ export function fonteDoClienteDaMemoria(p: PreviewDoCliente): FonteDoCliente {
     async execucoes(conversa, depois) {
       if (!p.execucoes) throw new ErroDaApi(503, FRASE_SEM_EXECUCOES, "nao_disponivel");
       return paginaDeExecucoes(p.execucoes, conversa, depois);
+    },
+    async consolidacoes(conversa, depois) {
+      if (!p.execucoes) throw new ErroDaApi(503, FRASE_SEM_EXECUCOES, "nao_disponivel");
+      const phone = conversa ? p.execucoes.find((x) => x.id === conversa)?.phone : null;
+      if (conversa && phone === undefined) return [];
+      return paginaDeConsolidacoes(p.consolidacoes ?? [], phone ?? null, depois);
     },
     async pedidos(depois) {
       const todos = ordenarPedidos(p.pedidos);

@@ -67,11 +67,18 @@ export async function receberEntrada(rpc: Rpc, c: CorpoDaEntrada): Promise<Resul
   }
 
   const abre = abreTurno(c.type);
+  // The time the message was written (spec 8.1): WhatsApp `messageTimestamp` in seconds, as a number
+  // or numeric string. An invalid timestamp stores nothing.
+  const escritaSegundos = Number(c.timestamp);
+  const escritaData =
+    Number.isFinite(escritaSegundos) && escritaSegundos > 0 ? new Date(escritaSegundos * 1000) : null;
+  const escritaEm = escritaData && Number.isFinite(escritaData.getTime()) ? escritaData.toISOString() : null;
   const r = await d.receber(e, {
     modo: empresa.modo,
     chave,
     dados: {
       legenda: texto,
+      ...(escritaEm ? { escrita_em: escritaEm } : {}),
       ...(c.quoted?.text ? { citacao: c.quoted.text } : {}),
       ...(c.filename ? { arquivo: c.filename } : {}),
       ...(c.mime ? { mime: c.mime } : {}),

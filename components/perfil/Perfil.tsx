@@ -18,6 +18,7 @@ import ChangePassword from "@/components/ChangePassword";
 import LogoutButton from "@/components/LogoutButton";
 import ThemeToggle from "@/components/ThemeToggle";
 import AbaPlano from "./AbaPlano";
+import Saude from "./Saude";
 import { CartaoDeDado, SecaoTitulo } from "./pecas";
 import type { DadosDoPerfil } from "./tipos";
 
@@ -182,6 +183,13 @@ export default function Perfil({
                         </Button>
                       )}
                     </CartaoDeDado>
+                    {dono && (
+                      <CartaoDeDado
+                        rotulo="Dados de saúde na memória"
+                        slot="perfil-saude"
+                        valor={<Saude empresaId={dados.empresa.id} inicial={dados.empresa.guardaSaude} />}
+                      />
+                    )}
                   </div>
                 </section>
                 <section>

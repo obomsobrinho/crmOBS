@@ -36,6 +36,11 @@ export const TABELAS_DO_CLIENTE = [
   "nucleo_acoes",
   "nucleo_execucoes",
   "nucleo_eventos",
+  // Fase 3 (15/12/2026): memória, pendências, resumos e o registro do job, antes da conversa do núcleo.
+  "nucleo_memorias",
+  "nucleo_pendencias",
+  "nucleo_resumos",
+  "nucleo_consolidacoes",
   "nucleo_conversas",
   "nucleo_propostas",
   "nucleo_lista_enviada",
@@ -153,5 +158,5 @@ export function nomeDoArquivo(nome: string): string {
  * uma coluna nova não some da exportação LGPD em silêncio).
  */
 export const COLUNAS_DO_CLIENTE =
-  "id, name, created_at, prompt_mode, persona, agent_config, agent_config_updated_at, agenda_config, agent_enabled, agent_published_at, nucleo_modo, nucleo_real_desde, onboarding_tested_at, regras_salvas, evolution_instance, notify_group_jid, imported_at, ia_limite_tokens, subscription_status, trial_ends_at, grace_until, billing_plan, billing_provider, billing_customer_id, billing_subscription_id, billing_seats, billing_updated_at, vitalicio_desde, bloqueado_em, desativada_em, avisos_falhando_desde, utm_source, utm_medium, utm_campaign, utm_content, utm_term, gclid, fbclid, origem_referrer, origem_em";
+  "id, name, created_at, prompt_mode, persona, agent_config, agent_config_updated_at, agenda_config, agent_enabled, agent_published_at, nucleo_modo, nucleo_real_desde, onboarding_tested_at, regras_salvas, evolution_instance, notify_group_jid, imported_at, ia_limite_tokens, subscription_status, trial_ends_at, grace_until, billing_plan, billing_provider, billing_customer_id, billing_subscription_id, billing_seats, billing_updated_at, vitalicio_desde, bloqueado_em, desativada_em, avisos_falhando_desde, guarda_dado_de_saude, utm_source, utm_medium, utm_campaign, utm_content, utm_term, gclid, fbclid, origem_referrer, origem_em";
 

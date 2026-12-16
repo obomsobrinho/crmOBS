@@ -100,6 +100,8 @@ function checkOutput(
   if (ctx.nucleo) {
     const claim = firstUnrecordedClaim(text, ctx.nucleo);
     if (claim) return `afirmou uma ação que não foi feita ("${claim}")`;
+    // "Perfeito, sexta às 15h" with action agendar and no booking: the person reads it as booked (C10).
+    if (output.action === "agendar" && !unrecordedBookingOk(ctx.nucleo)) return "marcou como agendado sem marcar na agenda";
   }
 
   const price = firstUngroundedPrice(text, sources, !!ctx.nucleo);
@@ -139,6 +141,11 @@ function isComputed(value: number, text: string, srcNums: Set<string>, cited: { 
   if (grounded.some((a, i) => grounded.some((b, j) => i < j && a + b === value))) return true;
   const times = [...text.matchAll(/\b(\d{1,2})\s*(?:x\b|vezes\b|parcelas\b)/gi)].map((m) => Number(m[1])).filter((n) => n > 1);
   return times.some((n) => [...srcNums].map(Number).some((s) => s * n === value || Math.floor(s / n) === value));
+}
+
+/** Action `agendar` is true only with a booking write done this turn (agent core). */
+function unrecordedBookingOk(acoes: AcoesDoTurno): boolean {
+  return ["marcar", "remarcar", "responder_horario_segurado"].some((n) => acoes.feitas.includes(n));
 }
 
 /** "marquei", "ficou cancelado": only true with a write that answered done (agent core). */

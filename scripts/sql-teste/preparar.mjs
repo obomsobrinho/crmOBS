@@ -19,8 +19,25 @@ export async function preparar(url = urlDeTeste()) {
   await c.connect();
   try {
     await c.query(readFileSync(new URL("./preparo.sql", import.meta.url), "utf8"));
+    // TD18: without pgvector on this server (some local installs), the phase 3
+    // embedding column would not be created and every SQL test would fail in setup.
+    // Map the type to text for the throwaway database only; the migration file keeps
+    // vector(1536) (production and CI have the extension). Vector tests skip locally.
+    const { rows } = await c.query(
+      "select exists(select 1 from pg_extension where extname = 'vector') as tem_vetor",
+    );
+    const temVetor = rows[0]?.tem_vetor ?? false;
+    if (!temVetor) {
+      console.log("pgvector not available here: phase 3 embedding columns become text in the test database only.");
+    }
     for (const nome of migracoesDoNucleo()) {
-      await c.query(readFileSync(new URL(nome, PASTA), "utf8")).catch((e) => {
+      let sql = readFileSync(new URL(nome, PASTA), "utf8");
+      if (!temVetor)
+        sql = sql
+          .replace(/extensions\.vector\(1536\)/g, "text")
+          .replace(/extensions\.vector\b/g, "text")
+          .replace(/vector\(1536\)/g, "text");
+      await c.query(sql).catch((e) => {
         throw new Error(`${nome}: ${e.message}`);
       });
     }

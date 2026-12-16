@@ -1,7 +1,8 @@
 // Fake ports for the core tests: the real SQL of the local database, a fake brain and a fake
 // Evolution. Never imported by app code.
 import pg from "pg";
-import type { Rpc } from "../server/dados";
+import { criarDados, type Rpc } from "../server/dados";
+import { executarConsolidacao } from "../server/consolidar";
 import type { FiltroDaBusca, LeituraDaMidia, PedidoAoCerebro, Portas, RespostaDoCerebro } from "../server/portas";
 import type { MensagemDaInstancia, ResultadoDaParte } from "../../../lib/evolution-respostas";
 
@@ -53,6 +54,9 @@ export type Falsos = {
   enviadas: Enviada[];
   avisos: string[];
   fechados: { handoffId: number; instrucao: string }[];
+  consolidacoes: { clientId: string; phone: string; modo: string }[];
+  /** Change what the fake consolidation model answers (T3-11). */
+  modeloMemoria: (f: (p: { instrucao: string; entrada: string }) => Promise<{ cru: unknown }>) => void;
   /** Change what the fakes answer. */
   cerebro: (f: (p: PedidoAoCerebro) => Promise<Partial<RespostaDoCerebro>> | Partial<RespostaDoCerebro>) => void;
   midia: (l: LeituraDaMidia) => void;
@@ -68,6 +72,10 @@ export function falsos(pool: pg.Pool): Falsos {
   let proximoId = 0;
   let envio: (e: Enviada) => RespostaDoEnvio = () => ({ resultado: "aceita", whatsappId: `W${++proximoId}-${Math.random()}` });
   let naInstancia: MensagemDaInstancia[] = [];
+  let modeloMemoria: (p: { instrucao: string; entrada: string }) => Promise<{ cru: unknown }> = async () => ({
+    cru: { memorias: [], pendencias: [], resolver_pendencias: [], resumo: null },
+  });
+  const consolidacoes: { clientId: string; phone: string; modo: string }[] = [];
   const pedidos: PedidoAoCerebro[] = [];
   const enviadas: Enviada[] = [];
   const avisos: string[] = [];
@@ -112,6 +120,28 @@ export function falsos(pool: pg.Pool): Falsos {
       );
       return { paginas: 1, mensagens };
     },
+    async consolidar(e) {
+      consolidacoes.push({ clientId: e.clientId, phone: e.phone, modo: e.modo });
+      const d = criarDados(rpcDoPg(pool));
+      return executarConsolidacao(
+        {
+          ler: (s) => d.consolidarLer(s),
+          gravar: (a) => d.consolidarGravar(a),
+          falhou: (a) => d.consolidarFalhou(a),
+          pulou: (s, modo, de, ate) => d.consolidarPulou(s, modo, de, ate),
+          modelo: async (p) => ({
+            cru: (await modeloMemoria(p)).cru,
+            tokens: { entrada: 100, cache: null, saida: 20 },
+            modelo: "fake-memoria",
+          }),
+          embeder: async (textos) => textos.map(() => null),
+          custoUsd: () => 0.001,
+          agora: () => Date.now(),
+        },
+        { clientId: e.clientId, phone: e.phone },
+        e.modo,
+      );
+    },
     agora: () => Date.now(),
     dormir: (ms) => new Promise((ok) => setTimeout(ok, Math.min(ms, 5))),
     motor: "nucleo-1-teste",
@@ -123,6 +153,8 @@ export function falsos(pool: pg.Pool): Falsos {
     enviadas,
     avisos,
     fechados,
+    consolidacoes,
+    modeloMemoria: (f) => void (modeloMemoria = f),
     cerebro: (f) => void (responder = f),
     midia: (l) => void (leitura = l),
     envio: (f) => void (envio = f),

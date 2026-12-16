@@ -19,4 +19,8 @@ export const chavesDeContatos = {
   contagens: () => ["contatos", "contagens"] as const,
   fichas: () => [...chavesDeContatos.contatos, "ficha"] as const,
   ficha: (id: number) => [...chavesDeContatos.fichas(), id] as const,
+  memoria: (phone: string) => [...chavesDeContatos.fichas(), "memoria", phone] as const,
+  memoriaResumo: (phone: string) => [...chavesDeContatos.memoria(phone), "resumo"] as const,
+  memoriaPendencias: (phone: string) => [...chavesDeContatos.memoria(phone), "pendencias"] as const,
+  memorias: (phone: string) => [...chavesDeContatos.memoria(phone), "memorias"] as const,
 };

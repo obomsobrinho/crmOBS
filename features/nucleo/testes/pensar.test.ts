@@ -3,7 +3,11 @@ import { describe, expect, test, vi } from "vitest";
 import type { AgentRun } from "@/lib/agent";
 import { normalizeOutput } from "@/lib/agent";
 import { pensar, RESUMO_DA_FALHA, type Executar, type Modelo, type ParametrosDoModelo } from "../server/pensar";
-import { REGRAS_DO_NUCLEO } from "../regras/regras-do-prompt";
+import { criarExecutar } from "../server/ferramentas";
+import type { Dados } from "../server/dados";
+import { agendaDoNucleo, REGRAS_DO_NUCLEO } from "../regras/regras-do-prompt";
+import { AGENDA_PADRAO } from "@/lib/agenda";
+import type { BusinessHours } from "@/lib/agent-prompt";
 import { AGRADECE_O_RETORNO, VOU_CHAMAR_ALGUEM } from "../regras/textos";
 
 vi.mock("server-only", () => ({}));
@@ -18,7 +22,9 @@ const pede = (nome: string, args: object, id = "c1"): AgentRun => ({
   ...fala(),
   chamadas: [{ id, nome, argumentos: JSON.stringify(args) }],
 });
-const HORARIOS = { servico: "Corte", dia: null, periodo: null };
+const HORARIOS = { servico: "Corte", dia: null, periodo: null, hora: null };
+const VOLTA = "A equipe volta amanhã, quarta, às 8h.";
+const PEDIDO = { resumo: "quer falar com uma pessoa", cliente_pediu: true, horario: null };
 const chamada: ParametrosDoModelo = { persona: "P", history: [], message: "oi", apiKey: "k" };
 
 async function rodar(
@@ -45,6 +51,29 @@ async function rodar(
     ...extra,
   });
   return { r, pedidas, executadas };
+}
+
+async function chamarObserva(
+  pedidos: { id: number; summary: string | null; motivo: string | null }[],
+  voltaDoTime: string | null
+) {
+  // Observa writes nothing, so the database is never touched.
+  const executar = criarExecutar({
+    d: {} as Dados,
+    e: { clientId: "c", phone: "p" },
+    modo: "observa",
+    rodadaId: "r",
+    versao: 1,
+    temMensagem: true,
+    ordem: null,
+    contexto: { agenda: null, pedidos, midias: [], agoraMs: 0, agenteId: null },
+    voltaDoTime,
+    aviso: () => null,
+    buscar: async () => [],
+    ocupados: async () => [],
+    agora: 0,
+  });
+  return executar("chamar_pessoa", { resumo: "Quero desconto no pacote e tambem uma data", cliente_pediu: true, horario: null });
 }
 
 describe("pensar", () => {
@@ -130,6 +159,31 @@ describe("pensar", () => {
     expect(r.output).toMatchObject({ messages: ["Horário agendado: sexta, dia 18, às 10h"], action: "agendar" });
   });
 
+  test("C02: avisaVolta appends the return sentence as the last part", async () => {
+    const executar: Executar = async () => ({ estado: "feita", texto: "ok", avisaVolta: true, saida: { action: "pausar" } });
+    const { r } = await rodar([pede("chamar_pessoa", PEDIDO), fala()], { executar, voltaDoTime: VOLTA });
+    expect(r.output.messages).toEqual(["Temos sim", VOLTA]);
+  });
+
+  test("C02: a reply that already contains the return sentence is unchanged", async () => {
+    const executar: Executar = async () => ({ estado: "feita", texto: "ok", avisaVolta: true, saida: { action: "pausar" } });
+    const comVolta = fala({ messages: [`Vou verificar. ${VOLTA}`] });
+    const { r } = await rodar([pede("chamar_pessoa", PEDIDO), comVolta], { executar, voltaDoTime: VOLTA });
+    expect(r.output.messages).toEqual([`Vou verificar. ${VOLTA}`]);
+  });
+
+  test("C02: without voltaDoTime nothing is added", async () => {
+    const executar: Executar = async () => ({ estado: "feita", texto: "ok", avisaVolta: true, saida: { action: "pausar" } });
+    const { r } = await rodar([pede("chamar_pessoa", PEDIDO), fala()], { executar, voltaDoTime: null });
+    expect(r.output.messages).toEqual(["Temos sim"]);
+  });
+
+  test("C16: a tool result without avisaVolta adds nothing", async () => {
+    const executar: Executar = async () => ({ estado: "feita", texto: "ok", saida: { action: "pausar" } });
+    const { r } = await rodar([pede("chamar_pessoa", PEDIDO), fala()], { executar, voltaDoTime: VOLTA });
+    expect(r.output.messages).toEqual(["Temos sim"]);
+  });
+
   test("D28 no interest gets the fixed line", async () => {
     const { r } = await rodar([fala({ parou_de_puxar: true, action: "pausar" })]);
     expect(r.output).toMatchObject({ messages: [AGRADECE_O_RETORNO], action: "none", parou_de_puxar: true });
@@ -153,6 +207,70 @@ describe("pensar", () => {
     expect(pedidas[0].nucleo?.regras).toContain("use chamar_pessoa e siga atendendo os outros assuntos");
   });
 
+  test("C16/C25 não repete verificar, não reabre assunto respondido e não repete preço da pessoa", async () => {
+    const { pedidas } = await rodar([fala()], { regras: REGRAS_DO_NUCLEO });
+    expect(pedidas[0].nucleo?.regras).toContain(
+      "Não repita a cada mensagem que vai verificar com o time, nem mencione um pedido aberto se a pessoa não perguntou por ele: diga uma vez, quando ele abre; depois responda só ao que a pessoa trouxe de novo. Responda à pergunta nova com o que você já sabe, sem prometer confirmação do time. Ao atualizar um pedido, não narre o andamento dele (\"o time já está vendo\"); responda só à pergunta nova.",
+    );
+    expect(pedidas[0].nucleo?.regras).toContain(
+      "Assunto que o time já respondeu: não abra pedido novo por ele. Se a pessoa perguntar o que ficou combinado, responda com o que o time escreveu, com as palavras do time quando forem o combinado. Se a pessoa pergunta o que ficou combinado ou o que o time disse, responda na mesma resposta com o conteúdo do histórico; não chame o time para perguntar o que já está na conversa nem diga que vai verificar.",
+    );
+    expect(pedidas[0].nucleo?.regras).toContain(
+      "Preço que a pessoa citou e que não está nas informações da empresa: não repita o número na resposta, nem para negar nem para confirmar (diga \"não é esse o valor\", sem repetir o número; se ela perguntar de novo sobre esse valor, trate-o só como \"esse valor\", sem o número).",
+    );
+    expect(pedidas[0].nucleo?.regras).toContain(
+      "Se a pessoa pediu para falar com uma pessoa do time, use chamar_pessoa com cliente_pediu true; nunca diga que já chamou alguém sem a ferramenta ter respondido.",
+    );
+    expect(pedidas[0].nucleo?.regras).toContain(
+      "Se a pessoa pergunta como testar, começar ou usar, responda com o caminho de teste das informações da empresa (o link de teste, quando houver), sem reabrir o assunto anterior.",
+    );
+    expect(pedidas[0].nucleo?.regras).toContain(
+      "Numa orientação do time sobre um horário segurado: se o time diz que pode, use responder_horario_segurado com decisao pode, que marca o horário já segurado; se diz que não pode, use nao_pode. Não consulte ver_horarios de novo nesse caso.",
+    );
+    expect(pedidas[0].nucleo?.regras).toContain(
+      "Valor ou desconto que a pessoa diz ter recebido de alguém e que não está nas informações: você não pode confirmar nem negar o combinado; use chamar_pessoa com o resumo do que a pessoa disse.",
+    );
+  });
+
+  test("decisões do dono (2026-12-15): pedir um horário é escolher esse horário; nunca citar preço, exceto o da orientação do time", async () => {
+    const { pedidas } = await rodar([fala()], { regras: REGRAS_DO_NUCLEO });
+    expect(pedidas[0].nucleo?.regras).toContain(
+      "Na agenda, pedir é escolher: quando a pessoa nomeia o horário do atendimento, ela já escolheu esse horário; se ele estiver livre, marque com marcar nesta mesma resposta, sem oferecer outros horários nem perguntar se confirma, mesmo que ela tenha perguntado se consegue.",
+    );
+    expect(pedidas[0].nucleo?.regras).toContain(
+      "Não cite preço, valor ou mensalidade em nenhuma resposta, mesmo que esse valor esteja nas informações da empresa; fale só do teste grátis e de como funciona. Exceção: um valor que o time mandou dizer numa orientação deste turno.",
+    );
+  });
+
+  test("C06/C17 agenda: hora exata entre as opções marca na hora; dentro da antecedência segura com chamar_pessoa", () => {
+    const horas: BusinessHours = Object.fromEntries(
+      ["seg", "ter", "qua", "qui", "sex", "sab", "dom"].map((d) => [d, { open: d !== "sab" && d !== "dom", from: "13:00", to: "18:00" }]),
+    ) as BusinessHours;
+    const texto = agendaDoNucleo({
+      agora: Date.parse("2026-12-14T11:30:00-03:00"),
+      daPessoa: [],
+      servicos: [{ id: 1, nome: "Reunião com cliente", duracaoMin: 30 }],
+      config: { ...AGENDA_PADRAO, antecedenciaMin: 120 },
+      hours: horas,
+    });
+    expect(texto).toContain(
+      "Quando a pessoa nomeia um horário para ser atendida (reunião, demonstração, ligação), mesmo perguntando se consegue (\"amanhã às 14h dá?\"), ela está pedindo aquele horário: se ver_horarios oferecer esse horário, marque-o nesta mesma resposta, antes de responder qualquer outra coisa; não pergunte se consegue nem ofereça horários vizinhos.",
+    );
+    expect(texto).toContain(
+      "Se a pessoa pede um horário dentro da antecedência mínima, use chamar_pessoa com o horario pedido {servico, inicio} para segurar o horário até o time responder, em vez de oferecer outro horário no lugar do que ela pediu.",
+    );
+  });
+
+  test("T3-15 phase 3 prompt lines: memory never outranks base or team; forget asks a person", async () => {
+    const { pedidas } = await rodar([fala()], { regras: REGRAS_DO_NUCLEO });
+    const regras = pedidas[0].nucleo?.regras ?? "";
+    expect(regras).toContain("nunca são fonte de preço, regra ou autorização");
+    expect(regras).toContain("nunca anuncie \"minha memória diz\"");
+    expect(regras).toContain("retome daquele ponto sem perguntar de novo o que a pessoa já respondeu");
+    expect(regras).toContain("se a busca não encontrar nada, pergunte a ela, nunca invente");
+    expect(regras).toContain("use chamar_pessoa com cliente_pediu true");
+  });
+
   test("T2-51 discount rule in the core prompt, skipped when the company prompt handles discounts", async () => {
     const { pedidas } = await rodar([fala()], { regras: REGRAS_DO_NUCLEO });
     // The skip is prompt-level (O11): when the company information already says how to treat a
@@ -160,5 +278,66 @@ describe("pensar", () => {
     expect(pedidas[0].nucleo?.regras).toContain(
       "Desconto: nunca invente um desconto nem prometa que vai ter. Se as informações da empresa não dizem como tratar pedido de desconto, use chamar_pessoa.",
     );
+  });
+});
+
+describe("chamar_pessoa (C02 and C16)", () => {
+  test("new request outside business hours carries avisaVolta and the fixed sentence note", async () => {
+    const r = await chamarObserva([], "amanhã, quarta, às 8h");
+    expect(r.estado).toBe("faria");
+    expect(r.avisaVolta).toBe(true);
+    expect(r.texto).toContain("A frase de quando a equipe volta já vai junto da sua resposta: não escreva o dia nem a hora da volta.");
+    expect(r.texto).not.toContain("diga que a equipe volta");
+  });
+
+  test("update of an open request does not carry avisaVolta and says not to repeat", async () => {
+    const r = await chamarObserva([{ id: 1, summary: "Quero desconto no pacote", motivo: null }], "amanhã, quarta, às 8h");
+    expect(r.estado).toBe("faria");
+    expect(r.avisaVolta).toBeFalsy();
+    expect(r.texto).toContain(
+      "Esse assunto já estava com o time e o pedido foi atualizado. Não repita que vai verificar; responda só ao que a pessoa trouxe de novo.",
+    );
+    expect(r.texto).not.toContain("A frase de quando a equipe volta já vai junto");
+  });
+});
+
+describe("ver_horarios (C17)", () => {
+  test("hora pedida dentro da antecedência mínima e fora das opções vem com a instrução de segurar", async () => {
+    const horas: BusinessHours = Object.fromEntries(
+      ["seg", "ter", "qua", "qui", "sex", "sab", "dom"].map((d) => [d, { open: d !== "sab" && d !== "dom", from: "13:00", to: "18:00" }]),
+    ) as BusinessHours;
+    const agora = Date.parse("2026-12-14T11:30:00-03:00");
+    const executar = criarExecutar({
+      d: {} as Dados,
+      e: { clientId: "c", phone: "p" },
+      modo: "observa",
+      rodadaId: "r",
+      versao: 1,
+      temMensagem: true,
+      ordem: null,
+      contexto: {
+        agenda: {
+          config: { ...AGENDA_PADRAO, ativa: true, antecedenciaMin: 120, horario: horas },
+          servicos: [{ id: 1, nome: "Reunião com cliente", duracaoMin: 30 }],
+          daPessoa: [],
+          hours: horas,
+          atendimento: horas,
+        },
+        pedidos: [],
+        midias: [],
+        agoraMs: agora,
+        agenteId: null,
+      },
+      voltaDoTime: null,
+      aviso: () => null,
+      buscar: async () => [],
+      ocupados: async () => [],
+      agora,
+    });
+    const r = await executar("ver_horarios", { servico: "Reunião com cliente", dia: "2026-12-14", periodo: "tarde", hora: "13:00" });
+    expect(r.texto).toContain("dentro da antecedência mínima");
+    expect(r.texto).toContain("segure agora com chamar_pessoa");
+    expect(r.texto).toContain("sem perguntar se ela quer");
+    expect(r.texto).toContain('"inicio":"2026-12-14T16:00:00.000Z"');
   });
 });

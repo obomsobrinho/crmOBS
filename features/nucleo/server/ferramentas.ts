@@ -18,7 +18,8 @@ import { mesmoAssunto } from "@/lib/fila-de-pedidos";
 import { diaIsoSP } from "@/lib/fuso";
 import type { ContextoDoModelo } from "@/lib/turno-do-nucleo";
 import { confirmaDireto, confirmaOpcao, expiraOpcaoEm, type RecusaDaOpcao } from "../regras/confirmacao";
-import type { Argumentos, NomeDaFerramenta } from "../regras/ferramentas";
+import { limparConsulta, montarTrechos, textoDoResultadoDaBusca } from "../regras/busca-antiga";
+import { pertoDaHora, type Argumentos, type NomeDaFerramenta } from "../regras/ferramentas";
 import { textoDoHorarioAgendado } from "../regras/textos";
 import type { Dados, Escopo, Escrita } from "./dados";
 import type { Executar, ResultadoDaFerramenta } from "./pensar";
@@ -40,6 +41,10 @@ export type AmbienteDasFerramentas = {
   /** Notice text for a request; null = nobody to tell. `{id}` stands for the request's number. */
   aviso: (resumo: string, atualizacao: boolean) => string | null;
   buscar: (pergunta: string, agenteId: string | null) => Promise<string[]>;
+  /** T3-14: the old-search window of this turn; absent, the tool is not offered. */
+  buscaAntiga?: { antesDe: number | null; numeroDeAvisos: string | null };
+  /** Phase 3: embed the customer message (3 s budget in production); null on any failure. */
+  embedTexto?: (texto: string) => Promise<string | null>;
   ocupados: (dia: string) => Promise<Intervalo[] | null>;
   agora: number;
 };
@@ -117,7 +122,7 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     preferencia_horario: preferenciaDoHorario(s.nome, inicio, agora),
   });
 
-  async function verHorarios(args: { servico: string; dia: string | null; periodo: string | null }) {
+  async function verHorarios(args: { servico: string; dia: string | null; periodo: string | null; hora: string | null }) {
     if (!agenda) return semAgenda();
     const s = servico(args.servico);
     if (!s) return lido(`Pergunte qual serviço: ${agenda.servicos.map((x, i) => `[${codigoDoServico(i)}] ${x.nome}`).join(", ")}.`);
@@ -131,7 +136,8 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     }
     const ocupados = await a.ocupados(dia);
     if (!ocupados) throw new Error("horários ocupados não lidos");
-    const r = consultarPeriodo({ agora, dia, periodo, hours: agenda.hours, ocupados, config: agenda.config, duracaoMin: s.duracaoMin });
+    const perto = pertoDaHora(dia, args.hora);
+    const r = consultarPeriodo({ agora, dia, periodo, hours: agenda.hours, ocupados, config: agenda.config, duracaoMin: s.duracaoMin, perto });
     switch (r.tipo) {
       case "fechado":
         return lido(r.feriado ? `A agenda não atende nesse dia (feriado: ${r.feriado}).` : "A agenda não atende nesse dia.");
@@ -156,7 +162,14 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
         const linhas = numeradas
           .filter((o) => o.servico === s.nome && opcoes.some((n) => Date.parse(n.inicio) === Date.parse(o.inicio)))
           .map((o) => `opção ${o.id}: ${quandoFalado(Date.parse(o.inicio), agora)}`);
-        return lido(`Horários livres de ${s.nome}:\n${linhas.join("\n")}\nOfereça esses horários e espere a pessoa escolher.`);
+        // C17: the named time may be inside the minimum notice and so absent from the offers; say so
+        // with the exact instant, or the model offers another time as if she had not insisted on hers.
+        const dentroDaAntecedencia =
+          perto !== undefined && perto > agora && perto - agora < agenda.config.antecedenciaMin * 60_000 && !r.inicios.includes(perto);
+        const nota = dentroDaAntecedencia
+          ? `\nO horário pedido (${quandoFalado(perto, agora)}) está dentro da antecedência mínima e não pode ser marcado agora. A pessoa já pediu esse horário: segure agora com chamar_pessoa informando horario {"servico":"${s.nome}","inicio":"${new Date(perto).toISOString()}"}, sem perguntar se ela quer e sem oferecer outros horários.`
+          : "";
+        return lido(`Horários livres de ${s.nome}:\n${linhas.join("\n")}\nOfereça esses horários com dia e hora, sem o número da opção (ele é só para a ferramenta), e espere a pessoa escolher.${nota}`);
       }
     }
   }
@@ -245,10 +258,9 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     // D11: only a slot that is really free is held.
     const segurar = !!s && !Number.isNaN(inicio) && inicio > agora;
     const saida = { action: "pausar" as const, summary: args.resumo };
-    const texto = `Pedido de ajuda aberto para o time: ${args.resumo}.${segurar ? " O horário pedido fica reservado até a resposta." : ""} Diga à pessoa que vai verificar, sem prometer resultado.${
-      a.voltaDoTime ? ` Agora está fora do expediente: diga que a equipe volta ${a.voltaDoTime}.` : ""
-    }`;
-    if (a.modo === "observa") return simulada(texto, { saida });
+    const texto = `Pedido de ajuda aberto para o time: ${args.resumo}.${segurar ? " O horário pedido fica reservado até a resposta." : ""} Diga à pessoa que vai verificar, sem prometer resultado.${mesmo ? " Esse assunto já estava com o time e o pedido foi atualizado. Não repita que vai verificar; responda só ao que a pessoa trouxe de novo." : a.voltaDoTime ? " A frase de quando a equipe volta já vai junto da sua resposta: não escreva o dia nem a hora da volta." : ""}`;
+    const extra = { saida, ...(mesmo ? {} : { avisaVolta: true }) };
+    if (a.modo === "observa") return simulada(texto, extra);
     const w = await d.chamarPessoa(e, a.rodadaId, chave("pessoa", mesmo?.id ?? args.resumo), {
       resumo: args.resumo,
       origem: porFalha ? "falha" : args.cliente_pediu ? "cliente" : "ia",
@@ -259,7 +271,7 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
       aviso: mesmo ? null : a.aviso(args.resumo, false),
     });
     const semReserva = segurar && !w.resultado?.segurado;
-    return feita(w, semReserva ? `${texto} O horário pedido NÃO ficou reservado.` : texto, { saida });
+    return feita(w, semReserva ? `${texto} O horário pedido NÃO ficou reservado.` : texto, extra);
   }
 
   async function responderSegurado(args: { decisao: "pode" | "nao_pode" }) {
@@ -284,6 +296,16 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     // The arguments were checked against the registry schema (`lerArgumentos`).
     const x = args as never;
     switch (nome) {
+      case "buscar_conversa_antiga": {
+        // T3-14 (TD11, TD12, TD14): injected scope only; the result is never a
+        // guardrail source (fontes empty).
+        const consulta = limparConsulta((args as { texto: string }).texto);
+        if (!consulta) return recusada("A busca precisa de pelo menos 3 caracteres.");
+        if (!a.buscaAntiga) return recusada("Não há conversa antiga para buscar neste contato.");
+        const linhas = await d.buscarConversaAntiga(e, consulta, a.buscaAntiga.antesDe ?? null);
+        const trechos = montarTrechos(linhas, a.buscaAntiga.numeroDeAvisos);
+        return { estado: "lido", texto: textoDoResultadoDaBusca(trechos), fontes: [] } as ResultadoDaFerramenta;
+      }
       case "buscar_conhecimento": {
         const trechos = await a.buscar((args as { pergunta: string }).pergunta, contexto.agenteId);
         return trechos.length ? lido(trechos.join("\n---\n"), trechos) : lido("Nada na base de conhecimento sobre isso.", []);

@@ -15,7 +15,10 @@ export interface DadosDoPerfil {
     whatsappDosAvisos: string | null;
   };
   empresa: {
+    id: string;
     nome: string;
+    /** Phase 3, D1: guarda_dado_de_saude (default false). */
+    guardaSaude: boolean;
     criadaEm: string | null;
     /** Instância do WhatsApp (`clients.evolution_instance`): conectado ou não. */
     temWhatsapp: boolean;

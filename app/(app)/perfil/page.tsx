@@ -115,7 +115,9 @@ export default async function PerfilPage({
       whatsappDosAvisos: dono && client.avisos && !ehGrupo(client.avisos) ? textoDosAvisos(client.avisos) : null,
     },
     empresa: {
+      id: client.id,
       nome: client.name,
+      guardaSaude: client.guardaSaude,
       criadaEm: client.criadaEm,
       temWhatsapp: !!client.evolution_instance,
       avisos: textoDosAvisos(client.avisos),

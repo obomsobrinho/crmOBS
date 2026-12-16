@@ -373,6 +373,14 @@ export async function runAgent(params: {
   extras?: MensagemExtra[];
   /** Agent core only: its own rules, right after the persona (static), and the `parou_de_puxar` field. */
   nucleo?: { regras: string };
+  /**
+   * Agent core phase 3 (TD13): the fenced data blocks, already built by
+   * `blocosDaMemoria`. They go after AGORA and the calendar, before the open
+   * requests; with none of them the request is byte-identical to today's.
+   */
+  resumo?: string | null;
+  pendencias?: string | null;
+  memorias?: string | null;
 }): Promise<AgentRun> {
   const { persona, history, message, apiKey } = params;
   const model = params.model || AGENT_MODEL;
@@ -386,6 +394,11 @@ export async function runAgent(params: {
   // O calendário vem colado no AGORA: o modelo errava a conta de dia da semana,
   // expediente e "já passou" (bateria de 05/10/2026), então ela chega pronta.
   parts.push(calendarioBlock(params.now ?? new Date(), params.hours ?? null, !!params.agenda));
+  // Phase 3 data blocks (TD13): after AGORA and the calendar, before the agenda
+  // and the requests. Absent, nothing is added.
+  if (params.resumo) parts.push(params.resumo);
+  if (params.pendencias) parts.push(params.pendencias);
+  if (params.memorias) parts.push(params.memorias);
   // Os horários livres da agenda própria logo depois: mudam a cada minuto e a
   // cada marcação, então também ficam fora do prefixo do cache.
   if (params.agenda) parts.push(params.agenda);

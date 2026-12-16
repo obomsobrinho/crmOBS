@@ -694,13 +694,27 @@ export async function processTurn(
       jaPediu,
       respostas,
     ] = await Promise.all([
-      svc
-        .from("chat_messages")
-        .select("user_message, bot_message, created_at, media_url, message_type")
-        .eq("client_id", clientId)
-        .eq("phone", phone)
-        .order("created_at", { ascending: false })
-        .limit(HISTORY_ROWS),
+      // Phase 3 (TD6): with a summary the core history is every message newer
+      // than the summary watermark, capped; absent the hook, today's 24 rows.
+      (() => {
+        const janela = nucleo?.janelaDoHistorico;
+        if (!janela) {
+          return svc
+            .from("chat_messages")
+            .select("user_message, bot_message, created_at, media_url, message_type")
+            .eq("client_id", clientId)
+            .eq("phone", phone)
+            .order("created_at", { ascending: false })
+            .limit(HISTORY_ROWS);
+        }
+        let consulta = svc
+          .from("chat_messages")
+          .select("id, user_message, bot_message, created_at, media_url, message_type")
+          .eq("client_id", clientId)
+          .eq("phone", phone);
+        if (janela.aposMensagemId != null) consulta = consulta.gt("id", janela.aposMensagemId);
+        return consulta.order("created_at", { ascending: false }).limit(janela.limite);
+      })(),
       svc
         .from("conversations")
         .select("pending_instruction, handoff_at")
@@ -744,7 +758,9 @@ export async function processTurn(
     if (origemErro) anotar("origem", origemErro);
     // O envio da campanha não é linha de chat_messages (o cron manda direto pela
     // Evolution): entra no histórico no lugar dele, para a IA ver o que a empresa disse.
-    const linhas = origem ? comEnvioDaCampanha(rows ?? [], origem, HISTORY_ROWS) : (rows ?? []);
+    const linhas = origem
+      ? comEnvioDaCampanha(rows ?? [], origem, nucleo?.janelaDoHistorico?.limite ?? HISTORY_ROWS)
+      : (rows ?? []);
     // As mensagens do lote que está sendo respondido já estão gravadas e vêm no
     // `message`: sem o corte a IA leria cada uma duas vezes (`semLoteAtual`).
     // A mídia que a IA já mandou entra no histórico como uma linha da empresa

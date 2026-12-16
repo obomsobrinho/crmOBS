@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { PAGINA_EMPRESAS, type EmpresaItem, type FonteEmpresas, type ParamsEmpresas } from "@/lib/admin-empresas";
 import type { EstadoDoWhatsApp } from "@/lib/admin-alertas";
-import { PAGINA_EXECUCOES, type Execucao } from "@/lib/admin-execucoes";
+import { PAGINA_EXECUCOES, type Consolidacao, type Execucao } from "@/lib/admin-execucoes";
 import { chavesDaCentral } from "../api/chaves";
 
 // AS PORTAS DA CENTRAL DO DONO PARA OS DADOS (docs/plano-dados-e-estado.md, passo 5).
@@ -91,6 +91,24 @@ export function useExecucoesDaCentral(
     getNextPageParam: (ultima) => (ultima.length === PAGINA_EXECUCOES ? ultima[ultima.length - 1] : undefined),
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: true,
+    retry: false,
+  });
+  return { ...q, itens: q.data ? q.data.pages.flat() : [] };
+}
+
+/** Phase 3 (T3-25): as consolidações da conversa filtrada, 10 por vez. */
+export function useConsolidacoesDaCentral(
+  id: string,
+  conversa: string | null,
+  ler: (conversa: string | null, depois: Consolidacao | null) => Promise<Consolidacao[]>,
+) {
+  const q = useInfiniteQuery({
+    queryKey: chavesDaCentral.consolidacoes(id, conversa),
+    queryFn: ({ pageParam }) => ler(conversa, pageParam),
+    initialPageParam: null as Consolidacao | null,
+    getNextPageParam: (ultima) => (ultima.length === PAGINA_EXECUCOES ? ultima[ultima.length - 1] : undefined),
+    placeholderData: keepPreviousData,
+    enabled: conversa !== null,
     retry: false,
   });
   return { ...q, itens: q.data ? q.data.pages.flat() : [] };

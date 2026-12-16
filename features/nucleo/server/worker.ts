@@ -9,6 +9,7 @@ import { telefoneImpossivel, textoDoAviso } from "@/lib/avisos";
 import { custoEstimadoUsd } from "@/lib/custo-ia";
 import { paraOModelo, textoDeMidiaNaoAberta } from "../regras/entrada";
 import { aposFalha, cabeNaChamada, ORCAMENTO_DA_CHAMADA_MS, TETO_DA_ETAPA_MS, type ClasseDeFalha } from "../regras/falhas";
+import { marcaDaHoraEscrita } from "../regras/hora-escrita";
 import { juntarLote } from "../regras/lote";
 import { pessoaAtende } from "../regras/pode-falar";
 import {
@@ -33,7 +34,7 @@ export function classeDaFalha(e: unknown): ClasseDeFalha {
   return "nossa";
 }
 
-const SEM_FALA = /^\s*\[?\(?(silence|silêncio|silencio)\)?\]?[\s.]*$/i;
+export const SEM_FALA = /^\s*\[?\(?(silence|silêncio|silencio)\)?\]?[\s.]*$/i;
 
 export async function processarConversa(p: Portas, pega: Pega, inicioMs: number, orcamentoMs: number): Promise<void> {
   const d = criarDados(p.rpc);
@@ -93,6 +94,7 @@ async function umaRodada(
 
   // Media to text (7.3). `observa` uses the text n8n already stored (18).
   const textos: string[] = [];
+  const escritas: (string | null)[] = [];
   let semMidiaSemTexto = 0;
   let audioSemFala = 0;
 
@@ -154,8 +156,13 @@ async function umaRodada(
       await d.gravarLeitura(e, ev.id, texto, false);
     }
     if (naoObtida && !String(ev.dados.legenda ?? "").trim()) semMidiaSemTexto++;
+    const escritaBruta = ev.dados.escrita_em;
+    const escritaMs = typeof escritaBruta === "string" ? Date.parse(escritaBruta) : Number.NaN;
+    const escritaValida = Number.isFinite(escritaMs) ? escritaMs : null;
+    escritas.push(escritaValida === null ? null : new Date(escritaValida).toISOString());
+    const marca = marcaDaHoraEscrita(escritaValida, p.agora());
     const citacao = ev.dados.citacao as string | undefined;
-    textos.push(citacao ? `[citando: "${citacao}"] ${texto}` : texto);
+    textos.push(`${marca}${citacao ? `[citando: "${citacao}"] ${texto}` : texto}`);
   }
 
   // O4, O5: nothing but media that could not be obtained or heard gets a fixed reply, with no model.
@@ -182,7 +189,12 @@ async function umaRodada(
   if (!(await comecar("cerebro"))) return;
 
   const historicoAte = modo === "observa" ? Math.max(0, ...mensagens.map((x) => x.chat_message_id ?? 0)) || null : null;
-  await d.passo(exec, "contexto", { eventos: ids, mensagens: mensagens.map((x) => x.chat_message_id), historicoAte });
+  await d.passo(exec, "contexto", {
+    eventos: ids,
+    mensagens: mensagens.map((x) => x.chat_message_id),
+    escritas,
+    historicoAte,
+  });
   const t0 = p.agora();
   const segurado = pedido !== null ? await d.horarioSegurado(e, pedido) : null;
   const resp = await p.cerebro({
@@ -199,6 +211,15 @@ async function umaRodada(
     nome: rodada.nome,
     avisos: empresa.avisos,
   });
+  // Phase 3 (C08, 15.3): what the turn read from summary, pending and memory.
+  // The cerebro reads them, so this lands in a second contexto step after the call.
+  if (resp.memoriaLida) {
+    await d.passo(exec, "contexto", {
+      resumoId: resp.memoriaLida.resumoId,
+      memoriaIds: resp.memoriaLida.memoriaIds,
+      pendenciaIds: resp.memoriaLida.pendenciaIds,
+    }).catch(() => undefined);
+  }
   const custo = custoEstimadoUsd(
     { entrada: resp.tokens.entrada ?? 0, cache: resp.tokens.cache ?? 0, saida: resp.tokens.saida ?? 0 },
     resp.modelo,
@@ -349,6 +370,25 @@ export type OpcoesDaRodada = {
   esperar?: { clientId: string; phone: string };
 };
 
+/**
+ * Phase 3 (T3-12, TD3): due consolidations run last, at most 3 per call, only in
+ * observa/real. The due rule itself is SQL (nucleo_consolidacoes_devidas); this
+ * loop mirrors nucleo_tem_trabalho's consolidation arm, which wakes the cron.
+ */
+export async function rodarConsolidacoes(p: Portas, d: Dados, limite = 3): Promise<number> {
+  const devidas = await d.consolidacoesDevidas(limite);
+  let feitas = 0;
+  for (const devida of devidas) {
+    const empresa = await d.empresa({ clientId: devida.client_id });
+    if (!empresa || (empresa.modo !== "observa" && empresa.modo !== "real")) continue;
+    await p.consolidar({ clientId: devida.client_id, phone: devida.phone, modo: empresa.modo }).catch((erro) =>
+      console.error("nucleo: consolidação:", erro instanceof Error ? erro.message : erro),
+    );
+    feitas++;
+  }
+  return feitas;
+}
+
 /** Claims and runs conversations, several at once, until there is nothing left or no time. */
 export async function rodarConversas(p: Portas, o: OpcoesDaRodada = {}): Promise<number> {
   const d = criarDados(p.rpc);
@@ -377,7 +417,16 @@ export async function rodarConversas(p: Portas, o: OpcoesDaRodada = {}): Promise
         continue;
       }
     }
-    if (vivas.size === 0) return feitas;
+    if (vivas.size === 0) {
+      // TD3: consolidations are the lowest priority: no conversation due above,
+      // at least 30 s of the call left, at most 3.
+      if (!o.esperar && orcamento - (p.agora() - inicio) >= 30_000) {
+        await rodarConsolidacoes(p, d).catch((erro) =>
+          console.error("nucleo: consolidações:", erro instanceof Error ? erro.message : erro),
+        );
+      }
+      return feitas;
+    }
     await Promise.race(vivas);
   }
 }

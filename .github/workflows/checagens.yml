@@ -33,7 +33,7 @@ jobs:
     # Same major version as production (17.6, read on 2026-12-11).
     services:
       postgres:
-        image: postgres:17
+        image: pgvector/pgvector:pg17
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: nucleo_teste

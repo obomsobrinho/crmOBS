@@ -1,5 +1,9 @@
 // The production ports: service client, today's brain (`processTurn`), Evolution and OpenAI.
-import { runAgent } from "@/lib/agent";
+import { AGENT_MODEL, runAgent } from "@/lib/agent";
+import { custoEstimadoUsd } from "@/lib/custo-ia";
+import { z } from "zod";
+import { executarConsolidacao } from "./consolidar";
+import { saidaDaConsolidacaoSchema } from "../regras/memoria";
 import { ocupadosDoDia } from "@/lib/agenda-servidor";
 import { textoDoAviso, telefoneImpossivel } from "@/lib/avisos";
 import { embedTexts, toVector } from "@/lib/rag";
@@ -13,7 +17,7 @@ import { SOLUCAO_DA_PORTA } from "@/lib/solucoes";
 import { createServiceClient } from "@/lib/supabase/service";
 import { paraOModelo } from "../regras/entrada";
 import { criarDados, ErroDeDados, type Rpc } from "./dados";
-import { criarModeloDoNucleo, type Colhido } from "./modelo-do-nucleo";
+import { criarModeloDoNucleo, lerContextoDaMemoria, type Colhido } from "./modelo-do-nucleo";
 import type { LeituraDaMidia, Portas } from "./portas";
 import { soGrava } from "./so-grava";
 
@@ -68,6 +72,17 @@ export function portasDeProducao(): Portas {
       const escopo = { clientId: p.clientId, phone: p.phone };
       const chave = chaveDaOpenAI();
       const leitura = gravador?.svc ?? svc;
+      const embedTexto = async (texto: string) => {
+        try {
+          const [vetor] = await embedTexts(chave, [texto], undefined, 3_000);
+          return toVector(vetor);
+        } catch {
+          return null;
+        }
+      };
+      // Phase 3 (TD10, TD6): read once per turn, before the turn, so the history
+      // window can follow the summary watermark.
+      const ctxMemoria = await lerContextoDaMemoria(d, escopo, p.mensagem || null, embedTexto);
       const modeloDoNucleo = criarModeloDoNucleo({
         d,
         e: escopo,
@@ -103,6 +118,9 @@ export function portasDeProducao(): Portas {
         modelo: runAgent,
         agora: () => Date.now(),
         colher: (c) => (colhido = c),
+        contextoMemoria: ctxMemoria,
+        embedTexto,
+        buscaAntiga: { antesDe: ctxMemoria?.janela_inicio_id ?? null, numeroDeAvisos: p.avisos },
       });
       const r = await processTurn({
         clientId: p.clientId,
@@ -115,6 +133,13 @@ export function portasDeProducao(): Portas {
           buscaTimeoutMs: BUSCA_TIMEOUT_MS,
           prepararTexto: paraOModelo,
           modelo: modeloDoNucleo,
+          ...(ctxMemoria
+            ? {
+                janelaDoHistorico: ctxMemoria.resumo
+                  ? { aposMensagemId: ctxMemoria.resumo.ate_mensagem_id, limite: 60 }
+                  : { aposMensagemId: null, limite: 24 },
+              }
+            : {}),
           ...(gravador ? { svc: gravador.svc, semAvisos: true } : { respostasNaHora: () => d.respostasNaHora(p) }),
         },
       });
@@ -153,6 +178,7 @@ export function portasDeProducao(): Portas {
         },
         faria: gravador?.escritas ?? [],
         ferramentas: colhido,
+        memoriaLida: colhido?.memoriaLida,
         parouDePuxar: r.output.parou_de_puxar === true,
       };
     },
@@ -203,6 +229,71 @@ export function portasDeProducao(): Portas {
 
     enviar: enviarParte,
     buscar: buscarMensagens,
+    async consolidar(e) {
+      const chave = chaveDaOpenAI();
+      const esquema: Record<string, unknown> = { ...z.toJSONSchema(saidaDaConsolidacaoSchema) };
+      delete esquema.$schema;
+      return executarConsolidacao(
+        {
+          ler: (s) => d.consolidarLer(s),
+          gravar: (a) => d.consolidarGravar(a),
+          falhou: (a) => d.consolidarFalhou(a),
+          pulou: (s, modo, de, ate) => d.consolidarPulou(s, modo, de, ate),
+          async modelo({ instrucao, entrada }) {
+            const res = await fetch("https://api.openai.com/v1/chat/completions", {
+              method: "POST",
+              signal: AbortSignal.timeout(25_000),
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${chave}` },
+              body: JSON.stringify({
+                model: AGENT_MODEL,
+                messages: [
+                  { role: "system", content: instrucao },
+                  { role: "user", content: entrada },
+                ],
+                response_format: {
+                  type: "json_schema",
+                  json_schema: { name: "consolidacao", strict: true, schema: esquema },
+                },
+                max_completion_tokens: 800,
+              }),
+            });
+            if (!res.ok) throw new Error(`modelo de memória respondeu com erro (${res.status})`);
+            const data = (await res.json()) as {
+              choices?: { message?: { content?: string } }[];
+              usage?: {
+                prompt_tokens?: number;
+                completion_tokens?: number;
+                prompt_tokens_details?: { cached_tokens?: number };
+              };
+            };
+            const conteudo = data.choices?.[0]?.message?.content;
+            if (!conteudo) throw new Error("modelo de memória sem resposta");
+            return {
+              cru: JSON.parse(conteudo) as unknown,
+              modelo: AGENT_MODEL,
+              tokens: {
+                entrada: data.usage?.prompt_tokens ?? null,
+                cache: data.usage?.prompt_tokens_details?.cached_tokens ?? null,
+                saida: data.usage?.completion_tokens ?? null,
+              },
+            };
+          },
+          async embeder(textos) {
+            try {
+              const vetores = await embedTexts(chave, textos, undefined, 10_000);
+              return vetores.map((v) => toVector(v));
+            } catch {
+              return textos.map(() => null);
+            }
+          },
+          custoUsd: (modelo, tokens) =>
+            custoEstimadoUsd({ entrada: tokens.entrada ?? 0, cache: tokens.cache ?? 0, saida: tokens.saida ?? 0 }, modelo),
+          agora: () => Date.now(),
+        },
+        { clientId: e.clientId, phone: e.phone },
+        e.modo,
+      );
+    },
     agora: () => Date.now(),
     dormir: (ms) => new Promise((ok) => setTimeout(ok, ms)),
     motor: `nucleo-1-${(envDoServidor("VERCEL_GIT_COMMIT_SHA") ?? "local").slice(0, 7)}`,
