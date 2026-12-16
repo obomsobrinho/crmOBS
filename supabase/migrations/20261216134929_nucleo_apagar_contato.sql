@@ -1,6 +1,5 @@
 -- Agent core phase 3 (docs/nucleo-plano-fase-3.md, T3-18): delete ONE contact and its memory (D27).
--- NOT applied in production: only with the owner's explicit order, outside attendance hours, after
--- 20261215174352 nucleo fase 3.
+-- Applied in production on 2026-12-16 at the owner's order, after 20261216134916 nucleo fase 3.
 -- Rollback: drop function public.apagar_contato(uuid, text, text[], text[]).
 
 create function public.apagar_contato(

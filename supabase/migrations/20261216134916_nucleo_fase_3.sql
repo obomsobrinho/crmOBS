@@ -1,5 +1,5 @@
--- Agent core phase 3 (docs/nucleo-plano-fase-3.md). NOT applied in production: only with the owner's
--- explicit order, outside attendance hours, after 20261214135153 nucleo trava vencida.
+-- Agent core phase 3 (docs/nucleo-plano-fase-3.md). Applied in production on 2026-12-16 at the owner's
+-- order, after 20261214135153 nucleo trava vencida.
 -- Rollback: drop the functions and tables this file creates, drop the two new columns, and recreate
 -- nucleo_tem_trabalho as in 20261214135124 nucleo fase 2.
 
@@ -271,18 +271,19 @@ create function public.nucleo_consolidacoes_devidas(p_limite int default 3)
 returns table (client_id uuid, phone text, consolidada_ate bigint, novas int)
 language plpgsql stable set search_path to '' set plan_cache_mode = force_custom_plan as $$
 begin
+  -- Per conversation (lateral), never a group by over every company's messages: nucleo_tem_trabalho
+  -- calls this from the 10 s cron.
   return query
-  with ultimas as (
-    select m.client_id, m.phone, max(m.id) as max_id, max(coalesce(m.created_at, now())) as ultima_em
-      from public.chat_messages m
-     group by m.client_id, m.phone
-  )
   select c.client_id, c.phone, c.consolidada_ate,
          (select count(*)::int from public.chat_messages m
            where m.client_id = c.client_id and m.phone = c.phone and m.id > c.consolidada_ate) as novas
     from public.nucleo_conversas c
     join public.clients cl on cl.id = c.client_id
-    join ultimas u on u.client_id = c.client_id and u.phone = c.phone
+    cross join lateral (
+      select max(m.id) as max_id, max(coalesce(m.created_at, now())) as ultima_em
+        from public.chat_messages m
+       where m.client_id = c.client_id and m.phone = c.phone
+    ) u
    where cl.nucleo_modo in ('observa', 'real')
      and u.max_id > c.consolidada_ate
      and u.ultima_em < now() - interval '60 seconds'

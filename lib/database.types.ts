@@ -1367,6 +1367,72 @@ export type Database = {
           },
         ]
       }
+      nucleo_consolidacoes: {
+        Row: {
+          ate_mensagem_id: number | null
+          client_id: string
+          criado_em: string
+          custo_usd: number | null
+          de_mensagem_id: number
+          erro: string | null
+          estado: string
+          id: number
+          modo: string
+          ms: number | null
+          phone: string
+          proxima_em: string | null
+          tentativas: number
+          tokens_cache: number | null
+          tokens_entrada: number | null
+          tokens_saida: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          ate_mensagem_id?: number | null
+          client_id: string
+          criado_em?: string
+          custo_usd?: number | null
+          de_mensagem_id?: number
+          erro?: string | null
+          estado: string
+          id?: never
+          modo?: string
+          ms?: number | null
+          phone: string
+          proxima_em?: string | null
+          tentativas?: number
+          tokens_cache?: number | null
+          tokens_entrada?: number | null
+          tokens_saida?: number | null
+        }
+        Update: {
+          ate_mensagem_id?: number | null
+          client_id?: string
+          criado_em?: string
+          custo_usd?: number | null
+          de_mensagem_id?: number
+          erro?: string | null
+          estado?: string
+          id?: never
+          modo?: string
+          ms?: number | null
+          phone?: string
+          proxima_em?: string | null
+          tentativas?: number
+          tokens_cache?: number | null
+          tokens_entrada?: number | null
+          tokens_saida?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nucleo_consolidacoes_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       nucleo_conversas: {
         Row: {
           client_id: string
@@ -1417,236 +1483,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "nucleo_conversas_client_id_fkey"
-            columns: ["client_id"]
-            isOneToOne: false
-            referencedRelation: "clients"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      nucleo_consolidacoes: {
-        Row: {
-          ate_mensagem_id: number | null
-          client_id: string
-          criado_em: string
-          custo_usd: number | null
-          de_mensagem_id: number
-          erro: string | null
-          estado: string
-          id: number
-          modo: string
-          ms: number | null
-          phone: string
-          proxima_em: string | null
-          tentativas: number
-          tokens_cache: number | null
-          tokens_entrada: number | null
-          tokens_saida: number | null
-        }
-        ComputedFields: never
-        Insert: {
-          ate_mensagem_id?: number | null
-          client_id: string
-          criado_em?: string
-          custo_usd?: number | null
-          de_mensagem_id?: number
-          erro?: string | null
-          estado: string
-          id?: number
-          modo?: string
-          ms?: number | null
-          phone: string
-          proxima_em?: string | null
-          tentativas?: number
-          tokens_cache?: number | null
-          tokens_entrada?: number | null
-          tokens_saida?: number | null
-        }
-        Update: {
-          ate_mensagem_id?: number | null
-          client_id?: string
-          criado_em?: string
-          custo_usd?: number | null
-          de_mensagem_id?: number
-          erro?: string | null
-          estado?: string
-          id?: number
-          modo?: string
-          ms?: number | null
-          phone?: string
-          proxima_em?: string | null
-          tentativas?: number
-          tokens_cache?: number | null
-          tokens_entrada?: number | null
-          tokens_saida?: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "nucleo_consolidacoes_client_id_fkey"
-            columns: ["client_id"]
-            isOneToOne: false
-            referencedRelation: "clients"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      nucleo_memorias: {
-        Row: {
-          apagada_em: string | null
-          categoria: string
-          client_id: string
-          criado_em: string
-          dita_em: string | null
-          embedding: string | null
-          id: number
-          mensagem_id: number | null
-          modo: string
-          phone: string
-          quem_disse: string
-          substituida_por: number | null
-          texto: string
-          vale_ate: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          apagada_em?: string | null
-          categoria: string
-          client_id: string
-          criado_em?: string
-          dita_em?: string | null
-          embedding?: string | null
-          id?: number
-          mensagem_id?: number | null
-          modo?: string
-          phone: string
-          quem_disse: string
-          substituida_por?: number | null
-          texto: string
-          vale_ate?: string | null
-        }
-        Update: {
-          apagada_em?: string | null
-          categoria?: string
-          client_id?: string
-          criado_em?: string
-          dita_em?: string | null
-          embedding?: string | null
-          id?: number
-          mensagem_id?: number | null
-          modo?: string
-          phone?: string
-          quem_disse?: string
-          substituida_por?: number | null
-          texto?: string
-          vale_ate?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "nucleo_memorias_client_id_fkey"
-            columns: ["client_id"]
-            isOneToOne: false
-            referencedRelation: "clients"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "nucleo_memorias_substituida_por_fkey"
-            columns: ["substituida_por"]
-            isOneToOne: false
-            referencedRelation: "nucleo_memorias"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      nucleo_pendencias: {
-        Row: {
-          client_id: string
-          criado_em: string
-          falta: string
-          handoff_id: number | null
-          id: number
-          ja_fez: string
-          modo: string
-          phone: string
-          quer: string
-          resolvida_em: string | null
-          vale_ate: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          client_id: string
-          criado_em?: string
-          falta?: string
-          handoff_id?: number | null
-          id?: number
-          ja_fez?: string
-          modo?: string
-          phone: string
-          quer?: string
-          resolvida_em?: string | null
-          vale_ate?: string | null
-        }
-        Update: {
-          client_id?: string
-          criado_em?: string
-          falta?: string
-          handoff_id?: number | null
-          id?: number
-          ja_fez?: string
-          modo?: string
-          phone?: string
-          quer?: string
-          resolvida_em?: string | null
-          vale_ate?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "nucleo_pendencias_client_id_fkey"
-            columns: ["client_id"]
-            isOneToOne: false
-            referencedRelation: "clients"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "nucleo_pendencias_handoff_id_fkey"
-            columns: ["handoff_id"]
-            isOneToOne: false
-            referencedRelation: "handoffs"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      nucleo_resumos: {
-        Row: {
-          ate_mensagem_id: number
-          client_id: string
-          criado_em: string
-          id: number
-          modo: string
-          phone: string
-          texto: string
-        }
-        ComputedFields: never
-        Insert: {
-          ate_mensagem_id: number
-          client_id: string
-          criado_em?: string
-          id?: number
-          modo?: string
-          phone: string
-          texto: string
-        }
-        Update: {
-          ate_mensagem_id?: number
-          client_id?: string
-          criado_em?: string
-          id?: number
-          modo?: string
-          phone?: string
-          texto?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "nucleo_resumos_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
@@ -1816,6 +1652,73 @@ export type Database = {
           },
         ]
       }
+      nucleo_memorias: {
+        Row: {
+          apagada_em: string | null
+          categoria: string
+          client_id: string
+          criado_em: string
+          dita_em: string | null
+          embedding: string | null
+          id: number
+          mensagem_id: number | null
+          modo: string
+          phone: string
+          quem_disse: string
+          substituida_por: number | null
+          texto: string
+          vale_ate: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          apagada_em?: string | null
+          categoria: string
+          client_id: string
+          criado_em?: string
+          dita_em?: string | null
+          embedding?: string | null
+          id?: never
+          mensagem_id?: number | null
+          modo?: string
+          phone: string
+          quem_disse: string
+          substituida_por?: number | null
+          texto: string
+          vale_ate?: string | null
+        }
+        Update: {
+          apagada_em?: string | null
+          categoria?: string
+          client_id?: string
+          criado_em?: string
+          dita_em?: string | null
+          embedding?: string | null
+          id?: never
+          mensagem_id?: number | null
+          modo?: string
+          phone?: string
+          quem_disse?: string
+          substituida_por?: number | null
+          texto?: string
+          vale_ate?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nucleo_memorias_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nucleo_memorias_substituida_por_fkey"
+            columns: ["substituida_por"]
+            isOneToOne: false
+            referencedRelation: "nucleo_memorias"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       nucleo_passos: {
         Row: {
           client_id: string
@@ -1865,6 +1768,64 @@ export type Database = {
           },
         ]
       }
+      nucleo_pendencias: {
+        Row: {
+          client_id: string
+          criado_em: string
+          falta: string
+          handoff_id: number | null
+          id: number
+          ja_fez: string
+          modo: string
+          phone: string
+          quer: string
+          resolvida_em: string | null
+          vale_ate: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          criado_em?: string
+          falta?: string
+          handoff_id?: number | null
+          id?: never
+          ja_fez?: string
+          modo?: string
+          phone: string
+          quer?: string
+          resolvida_em?: string | null
+          vale_ate?: string | null
+        }
+        Update: {
+          client_id?: string
+          criado_em?: string
+          falta?: string
+          handoff_id?: number | null
+          id?: never
+          ja_fez?: string
+          modo?: string
+          phone?: string
+          quer?: string
+          resolvida_em?: string | null
+          vale_ate?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nucleo_pendencias_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nucleo_pendencias_handoff_id_fkey"
+            columns: ["handoff_id"]
+            isOneToOne: false
+            referencedRelation: "handoffs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       nucleo_propostas: {
         Row: {
           client_id: string
@@ -1900,6 +1861,45 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "nucleo_propostas_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nucleo_resumos: {
+        Row: {
+          ate_mensagem_id: number
+          client_id: string
+          criado_em: string
+          id: number
+          modo: string
+          phone: string
+          texto: string
+        }
+        ComputedFields: never
+        Insert: {
+          ate_mensagem_id: number
+          client_id: string
+          criado_em?: string
+          id?: never
+          modo?: string
+          phone: string
+          texto: string
+        }
+        Update: {
+          ate_mensagem_id?: number
+          client_id?: string
+          criado_em?: string
+          id?: never
+          modo?: string
+          phone?: string
+          texto?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nucleo_resumos_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
@@ -2772,6 +2772,15 @@ export type Database = {
         Args: { p_ativa: boolean; p_client: string }
         Returns: undefined
       }
+      apagar_contato: {
+        Args: {
+          p_client_id: string
+          p_lista: string[]
+          p_mantidas?: string[]
+          p_phone: string
+        }
+        Returns: Json
+      }
       chat_resumo_conversa: {
         Args: { p_phone: string }
         Returns: {
@@ -2955,21 +2964,21 @@ export type Database = {
           p_antes_em?: string
           p_antes_id?: number
           p_client_id: string
-          p_phone?: string
+          p_phone: string
         }
         Returns: {
           criado_em: string
-          custo_usd: number | null
-          erro: string | null
+          custo_usd: number
+          erro: string
           estado: string
           id: number
           modo: string
-          ms: number | null
+          ms: number
           phone: string
           tentativas: number
-          tokens_cache: number | null
-          tokens_entrada: number | null
-          tokens_saida: number | null
+          tokens_cache: number
+          tokens_entrada: number
+          tokens_saida: number
         }[]
       }
       nucleo_admin_execucoes: {
@@ -3010,6 +3019,35 @@ export type Database = {
           p_tipo: string
         }
         Returns: Json
+      }
+      nucleo_apagar_memoria: {
+        Args: { p_client_id: string; p_id: number; p_phone: string }
+        Returns: Json
+      }
+      nucleo_apagar_memorias: {
+        Args: { p_client_id: string; p_phone: string }
+        Returns: number
+      }
+      nucleo_apagar_memorias_de_saude: {
+        Args: { p_client_id: string }
+        Returns: number
+      }
+      nucleo_buscar_conversa_antiga: {
+        Args: {
+          p_antes_de: number
+          p_client_id: string
+          p_limite?: number
+          p_phone: string
+          p_texto: string
+        }
+        Returns: {
+          bot_message: string
+          created_at: string
+          id: number
+          message_type: string
+          phone: string
+          user_message: string
+        }[]
       }
       nucleo_cancelar: {
         Args: {
@@ -3056,6 +3094,71 @@ export type Database = {
           p_handoff_id: number
           p_rodada_id: string
         }
+        Returns: Json
+      }
+      nucleo_consolidacoes_devidas: {
+        Args: { p_limite?: number }
+        Returns: {
+          client_id: string
+          consolidada_ate: number
+          novas: number
+          phone: string
+        }[]
+      }
+      nucleo_consolidar_falhou: {
+        Args: {
+          p_ate?: number
+          p_client_id: string
+          p_custo_usd?: number
+          p_de?: number
+          p_erro?: string
+          p_modo: string
+          p_ms?: number
+          p_phone: string
+          p_tentativas?: number
+          p_tokens_cache?: number
+          p_tokens_entrada?: number
+          p_tokens_saida?: number
+        }
+        Returns: Json
+      }
+      nucleo_consolidar_gravar: {
+        Args: {
+          p_ate: number
+          p_client_id: string
+          p_custo_usd?: number
+          p_de: number
+          p_memorias?: Json
+          p_modo: string
+          p_ms?: number
+          p_pendencias?: Json
+          p_phone: string
+          p_resolver?: number[]
+          p_resumo_ate?: number
+          p_resumo_texto?: string
+          p_teto?: boolean
+          p_tokens_cache?: number
+          p_tokens_entrada?: number
+          p_tokens_saida?: number
+        }
+        Returns: Json
+      }
+      nucleo_consolidar_ler: {
+        Args: { p_client_id: string; p_phone: string }
+        Returns: Json
+      }
+      nucleo_consolidar_pulou: {
+        Args: {
+          p_ate: number
+          p_client_id: string
+          p_de: number
+          p_modo: string
+          p_phone: string
+        }
+        Returns: Json
+      }
+      nucleo_contexto_da_memoria: {
+        Args: { p_client_id: string; p_embedding?: string; p_phone: string }
         Returns: Json
       }
       nucleo_empresa: {
@@ -3198,6 +3301,10 @@ export type Database = {
           desistiu: boolean
           estado: string
         }[]
+      }
+      nucleo_memorias_contar: {
+        Args: { p_client_id: string; p_phone: string }
+        Returns: number
       }
       nucleo_mensagem_do_time: {
         Args: {

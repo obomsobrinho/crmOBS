@@ -478,7 +478,7 @@ export async function consolidacoesDoCliente(
   }
   const { data, error } = await svc.rpc("nucleo_admin_consolidacoes", {
     p_client_id: id,
-    p_phone: phone ?? undefined,
+    p_phone: phone ?? null,
     p_antes_em: recorte.depois?.em,
     p_antes_id: recorte.depois?.id,
   });
