@@ -44,7 +44,7 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: pancadas da fase 1", () => {
       message_id: `K${++n}-${clientId}`,
       from: FONE,
       from_me: false,
-      timestamp: n,
+      timestamp: Math.floor(Date.now() / 1000),
       type: "text",
       text: texto,
     });

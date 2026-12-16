@@ -46,7 +46,7 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: da entrada ao envio", () => {
       message_id: `M${++n}-${clientId}`,
       from: FONE,
       from_me: false,
-      timestamp: n,
+      timestamp: Math.floor(Date.now() / 1000),
       type: "text",
       text: texto,
       push_name: "Ana",

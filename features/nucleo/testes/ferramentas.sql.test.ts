@@ -228,7 +228,7 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: ferramentas contra o banco", () => {
     const ex = ambiente({ voltaDoTime: "amanhã, segunda, às 9h" });
     const r = await ex("chamar_pessoa", { resumo: "Precisa de desconto", cliente_pediu: false, horario: null });
     expect(r.estado).toBe("feita");
-    expect(r.texto).toContain("a equipe volta amanhã, segunda, às 9h");
+    expect(r.texto).toContain("A frase de quando a equipe volta já vai junto da sua resposta");
     const acao = await um<{ aviso: string; novo: boolean }>(
       pool, "select resultado->>'aviso' as aviso, (resultado->>'novo')::boolean as novo from public.nucleo_acoes where client_id = $1", [c],
     );

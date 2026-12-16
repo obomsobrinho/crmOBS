@@ -77,7 +77,7 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: bump de pico", () => {
         message_id: `P${++n}`,
         from,
         from_me: false,
-        timestamp: n,
+        timestamp: Math.floor(Date.now() / 1000),
         type: "text",
         text: texto,
         push_name: "x",

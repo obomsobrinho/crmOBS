@@ -1,4 +1,4 @@
-// D6: a person called outside business hours, the model is told when the team is back.
+// D6: a person called outside business hours; the team's return reaches the customer by code.
 import { describe, expect, test, vi } from "vitest";
 import type { Dados } from "../server/dados";
 import { criarExecutar } from "../server/ferramentas";
@@ -26,8 +26,12 @@ const chamar = async (voltaDoTime: string | null) => {
 };
 
 describe("D6", () => {
-  test("outside business hours the tool says when the team is back; inside, nothing", async () => {
-    expect(await chamar("amanhã, terça, às 9h")).toContain("diga que a equipe volta amanhã, terça, às 9h.");
-    expect(await chamar(null)).not.toContain("expediente");
+  // Since 2daba6f the return sentence goes out by code (FRASE_DA_VOLTA): the tool only tells the
+  // model not to write the day or the hour itself.
+  test("outside business hours the tool says the return sentence goes by code; inside, nothing", async () => {
+    const fora = await chamar("amanhã, terça, às 9h");
+    expect(fora).toContain("A frase de quando a equipe volta já vai junto da sua resposta");
+    expect(fora).not.toContain("terça");
+    expect(await chamar(null)).not.toContain("equipe volta");
   });
 });
