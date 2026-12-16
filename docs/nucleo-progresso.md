@@ -322,6 +322,8 @@ Not done: T3-27 (paid cases) did not run: no cases or cap were named in the phas
 - Gates 1 and 6 reading (read-only, before the deploy): OBS had 12 core executions in observa between the 2026-12-14 deploy and 2026-12-15 16:52, average US$ 0.0058 (reference 0.0051); Giovanna Karolynna had no customer message since 2026-12-12, so zero executions. The reply comparison of gate 1 is still not done.
 - OBS default persona (owner, C24: "você mesmo pode tirar"): removed "Preço só se perguntarem." and "Perguntou preço do Atenda: o valor vai na primeira frase (a partir de R$ 197 por mês, 7 dias grátis)." by one SQL update of `clients.persona` plus an `agent_publications` row (`published_by` null: not saved by a person). A price question now has no grounded value, so the current engine and the core call a person (`motivo = preco`). The extra agent "Natasha Chales" (active, chalets campaign) carries a full price table on purpose and was NOT touched: the owner decides.
 
+- First consolidations in production (observa, OBS), read at 14:00: 11 `feita` and 1 `pulou`, US$ 0.0123 in total (chat model only; the embedding price is still open), 6 memories (all with embedding, categories `necessidade` and `outro`), 8 pending items, no summary yet (under 30 messages), no failure. `nucleo_tem_trabalho` back to false, so the 10 s cron is quiet again.
+
 ### Owner decision of 2026-12-16: C06 (named time)
 - Day AND time named ("segunda às 13h"): book at once, no offer of neighbours.
 - Day only ("segunda"): offer the periods (manhã/tarde) that have free slots that day, per the agenda, and let the person choose.

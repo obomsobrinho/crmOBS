@@ -135,8 +135,9 @@ describe.skipIf(!URL_DE_TESTE)("nucleo fase 3: SQL", () => {
       ]);
     }
     const c = await contexto(a, perto);
-    expect(c.memorias[0].texto).toBe("m0");
-    expect(c.memorias.map((m) => m.texto)).not.toContain("m8");
+    // m8 is the newest but the farthest: distance wins over recency, so it is the one left out.
+    // m0 to m7 tie at distance 0 and the tie goes to the newest first.
+    expect(c.memorias.map((m) => m.texto)).toEqual(["m7", "m6", "m5", "m4", "m3", "m2", "m1", "m0"]);
   });
 
   it("T3-09 gravar: the same job twice writes once; a foreign substitui changes nothing of the other company", async () => {
