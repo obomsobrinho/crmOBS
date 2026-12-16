@@ -7,18 +7,19 @@ import { um } from "./fila";
 
 const FONE = "5511900000033@s.whatsapp.net";
 type Json = Record<string, unknown>;
+// Read at collection time: a value set in beforeAll is too late for it.skipIf (the T3-08 ranking
+// test was always skipped, even in CI, until 2026-12-16).
+const TEM_VETOR = await verificarVetor();
 
 describe.skipIf(!URL_DE_TESTE)("nucleo fase 3: SQL", () => {
   let pool: pg.Pool;
   let rpc: ReturnType<typeof rpcDoPg>;
   let a: string;
   let b: string;
-  let temVetor = false;
 
   beforeAll(async () => {
     pool = novoPool();
     rpc = rpcDoPg(pool);
-    temVetor = await verificarVetor(pool);
   });
   afterAll(() => pool.end());
 
@@ -123,7 +124,7 @@ describe.skipIf(!URL_DE_TESTE)("nucleo fase 3: SQL", () => {
     expect(c.memorias.map((m) => m.texto)).not.toContain("memória 1");
   });
 
-  it.skipIf(!temVetor)("T3-08 contexto: above 8 the order follows cosine distance", async () => {
+  it.skipIf(!TEM_VETOR)("T3-08 contexto: above 8 the order follows cosine distance", async () => {
     const perto = `[${Array.from({ length: 1536 }, (_, i) => (i === 0 ? 1 : 0)).join(",")}]`;
     const longe = `[${Array.from({ length: 1536 }, (_, i) => (i === 1 ? 1 : 0)).join(",")}]`;
     for (let i = 0; i < 9; i++) {

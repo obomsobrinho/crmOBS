@@ -307,7 +307,22 @@ Not done: T3-27 (paid cases) did not run: no cases or cap were named in the phas
 12. Quem aprova o texto de privacidade e quando: o dono aprova antes de qualquer `real`; o rascunho está no ADR de apagar contato e nada foi publicado (built).
 
 ### Also waiting on the owner (phase 3)
-- Order to apply the two migrations in production (outside attendance hours) and then push/merge `nucleo/fase-3`; until then nothing in production changed.
-- The 14 pre-existing test failures listed in gate 4: decide update-the-tests vs revert.
 - T3-27 paid cases (C08 twice, C21 with the model, P1 to P3 once approved): name the cases and a cap.
 - Gates 1 and 6 from phase 2 are still open (observa on OBS comparing engines and cost).
+
+### Release of 2026-12-16 (owner's order, times in UTC)
+- Correction to the 2026-12-15 note above: the commits of that day were never on `main`; they lived only on the local branch `nucleo/fase-2-fechamento`, which `nucleo/fase-3` builds on. Both branches are now pushed.
+- The 14 pre-existing failures were stale tests, not behavior (`ee20f33`): the entry helpers sent `timestamp: n` (seconds since 1970), so every message carried the C06 written-time mark; D6 and D17 still expected the return sentence inside the tool text, which goes out by code since `2daba6f`. Technical decision: tests follow the 15/12 behavior, nothing reverted. `vitest run features/nucleo lib`: 0 failures after the fix on the five files touched.
+- Changed before applying: `nucleo_consolidacoes_devidas` grouped every company's `chat_messages` on each call, and `nucleo_tem_trabalho` calls it from the 10 s cron. It now reads each conversation's last message through a lateral (index `chat_messages_client_phone_created_idx`). Phase 3 SQL tests green on the edited file.
+- Preflight read-only: no name conflict, `vector` 0.8.0 and `unaccent` installed, every table with `client_id` and a phone column is in `lib/apagar-contato.ts` (TD24 guard passes in production).
+- Applied 13:49 `20261216134916_nucleo_fase_3` and `20261216134929_nucleo_apagar_contato` (files renamed from 20261215174352/174353). Checked: 72 `nucleo_*` functions, `apagar_contato`, RLS on, no `anon` grant. Applied during attendance hours at the owner's order ("mete marcha"). `nucleo_tem_trabalho` turned true at once (OBS observa conversations due for their first consolidation), so the cron called `/api/nucleo/rodar` every 10 s with the old code until the deploy.
+- `lib/database.types.ts` regenerated from production (`68c87e0`; one call site widened: `p_phone` of `nucleo_admin_consolidacoes` is `string | null`).
+- Merge `0a7ba9f` (`nucleo/fase-3`, which includes `nucleo/fase-2-fechamento`) pushed to `main`.
+- CI of the merge failed only on the pgvector smoke test (unqualified `vector` type), which had never run in CI because phase 3 was never pushed. Looking at it found a real bug: with `search_path ''` the `<=>` operator is not found (proved on production with `set local search_path to ''`), so `nucleo_contexto_da_memoria` failed with 42883 for a contact with more than 8 memories and an embedding. Fixed by `20261216135702_nucleo_operador_do_vetor` (applied 13:57, `operator(extensions.<=>)`, same signature and grants). The T3-08 ranking test was always skipped (`it.skipIf` read a flag set later in `beforeAll`); it now reads the flag at collection time and runs in CI.
+- Gates 1 and 6 reading (read-only, before the deploy): OBS had 12 core executions in observa between the 2026-12-14 deploy and 2026-12-15 16:52, average US$ 0.0058 (reference 0.0051); Giovanna Karolynna had no customer message since 2026-12-12, so zero executions. The reply comparison of gate 1 is still not done.
+- OBS default persona (owner, C24: "você mesmo pode tirar"): removed "Preço só se perguntarem." and "Perguntou preço do Atenda: o valor vai na primeira frase (a partir de R$ 197 por mês, 7 dias grátis)." by one SQL update of `clients.persona` plus an `agent_publications` row (`published_by` null: not saved by a person). A price question now has no grounded value, so the current engine and the core call a person (`motivo = preco`). The extra agent "Natasha Chales" (active, chalets campaign) carries a full price table on purpose and was NOT touched: the owner decides.
+
+### Owner decision of 2026-12-16: C06 (named time)
+- Day AND time named ("segunda às 13h"): book at once, no offer of neighbours.
+- Day only ("segunda"): offer the periods (manhã/tarde) that have free slots that day, per the agenda, and let the person choose.
+- Prompt alone failed 18/18 on 2026-12-15 (the model never calls `marcar` for a named time), so the build is a deterministic rule in code; it goes to its own round.
