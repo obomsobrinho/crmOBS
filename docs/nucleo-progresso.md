@@ -292,7 +292,7 @@ Not done: T3-27 (paid cases) did not run: no cases or cap were named in the phas
 - 14 pre-existing failures on `nucleo/fase-2-fechamento` (gate 4 above): volta D6 wording, pancada x7, pico x1, worker x4 (C01 batch text now carries the written-time prefix), ferramentas D17 x1. Phase 3 did not touch those behaviors; fixing them is a decision for the owner (update the tests to the 15/12 behavior, or revert parts of `afac9ad`).
 - C06 and C24 stay as recorded on 2026-12-15 (owner decisions pending there); the paid rerun of 2026-12-15 (US$ 1.01) stands.
 
-### Waiting on owner (plan section 11, one line each with the built recommendation)
+### Plan section 11: CONFIRMED by the owner on 2026-12-16 (rows 6, 8 and 9 with the adjustments under "Owner decisions of 2026-12-16: memory rows 6, 8, 9"; every other row as built)
 1. Quem vê a memória/resumo/pendências na tela do contato e quem apaga: toda a equipe que abre o contato vê; apagar memória é só do dono (built).
 2. A equipe pode escrever/corrigir memória à mão: não na primeira versão; só vê e apaga (built).
 3. Cliente pede para apagar/esquecer/perguntar o que guardam: a IA não responde nem lista; chama uma pessoa com `cliente_pediu` (built).
@@ -329,7 +329,7 @@ Not done: T3-27 (paid cases) did not run: no cases or cap were named in the phas
 - Day only ("segunda"): offer the periods (manhã/tarde) that have free slots that day, per the agenda, and let the person choose.
 - Prompt alone failed 18/18 on 2026-12-15 (the model never calls `marcar` for a named time), so the build is a deterministic rule in code; it goes to its own round.
 
-### Owner decisions of 2026-12-16: memory rows 6, 8, 9
+### Owner decisions of 2026-12-16: memory rows 6, 8, 9 (rows 1 to 5, 7, 10 to 12 confirmed as built)
 - Row 6, health memory use (option B): the AI reads a health memory to avoid a wrong offer but never raises it nor quotes it; it talks about health only when the person brings it up in that conversation. One line in `REGRAS_DO_NUCLEO` (prompt only, not enforced by code); the paid C08 runs should include one turn that checks the AI does not volunteer it. Option A (memory only on the contact page, never in the turn) was declined. Row 6 itself (erase on switch off) stands.
 - Row 8, consolidation cost: still outside the monthly cap, but it must be SHOWN. To build: in the central (tab Uso de IA) as its own line "Memória", in reais, apart from what counts toward the cap. Whether the company also sees it is open (recommendation: central only).
 - Row 9, the 60 messages: kept. Only a contact who writes again is read, never in bulk; the 60 bound only the first read of a long old history, the rest is reached by the search tool. Revisit with data (how often the search finds something older than that first read).
