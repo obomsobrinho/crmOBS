@@ -358,3 +358,11 @@ Not done: T3-27 (paid cases) did not run: no cases or cap were named in the phas
 - Spec revised (section 26 of `docs/plano-core-agente-v6.md`): new 17.6 (evaluation bench in promptfoo calling the core, three graders, a fixed test company built by the guided builder, judge model of another family calibrated on the owner's labels, regression and capability sets, retrieval metrics, summary probes, a gate on every agent change) and new phase 3B before `real` on any company.
 - What this moves: the paid memory cases (C08 twice, C21, P1 to P3) and the comparison with the current engine (gate 1) run inside the bench, not as loose runs. The C06 rule in code does not wait for the bench.
 - Owner to-dos it creates: label about 50 real OBS replies (right or wrong, with the right reply), write about 30 OBS knowledge questions with expected answers and documents, set the cap per run.
+
+## Phase 3B: evaluation bench (orchestrator, from 2026-12-17)
+Plan: `docs/nucleo-plano-fase-3b.md` (B1 to B10 final). Prompt: `docs/nucleo-prompt-fase-3b.md`.
+
+### Block A (orchestrator)
+- T3B-01: `promptfoo` 0.128.0 pinned exact (devDependency). `evaluate()` with the `echo` provider ran under a jiti launcher with the same aliases as the paid-cases launcher on Node 22.14 (about 4 s, no network besides none; telemetry, sharing and cache off by env). `/features/nucleo/testes/bancada/dados-reais/` in `.gitignore` (B7).
+- T3B-02: `rodarUm`, `Rodada` and the new `AmbienteDaRodada` moved to `features/nucleo/testes/casos-pagos/rodar-um.ts`; `principal.ts` re-exports `Rodada`. Proof: `node scripts/casos-pagos-do-nucleo.mjs --seco --sem-banco` gives the same console output and the same JSON runs before and after.
+- Technical decision: the worktree `crm-exec` still holds a finished task (`exec/c02-volta`, clean, its commit already in `main`); the skill forbids reusing it, so block B runs in `crm-exec-3b`, one task at a time. Removing the old one is the owner's call.

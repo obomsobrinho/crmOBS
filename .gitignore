@@ -54,3 +54,6 @@ next-env.d.ts
 
 # Worktrees isolados dos subagentes
 .claude/worktrees/
+
+# Phase 3B bench: real data (owner labels, OBS rounds, baselines) never in git (docs/nucleo-plano-fase-3b.md B7)
+/features/nucleo/testes/bancada/dados-reais/

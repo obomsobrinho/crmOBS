@@ -54,6 +54,7 @@
     "eslint-config-next": "16.2.11",
     "jiti": "^2.7.0",
     "pg": "^8.23.1",
+    "promptfoo": "0.128.0",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "4.1.12"

@@ -20,68 +20,18 @@
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runAgent } from "@/lib/agent";
 import { envDoServidor } from "@/lib/env";
 // eslint-disable-next-line no-restricted-imports -- test runner outside the app: the launcher swaps this client for the read-only one (scripts/ensaio/servico-somente-leitura.ts)
 import { createServiceClient } from "@/lib/supabase/service";
-import { Avaliador, CASOS, SemEvidencia, type Caso } from "./casos";
+import { CASOS, type Caso } from "./casos";
 import { carregarObs, escritorioDeTeste, obsDeFixture } from "./empresas";
-import { criarMotor, type AcaoSim, type Empresa, type Motor, type ResultadoDoTurno } from "./motor";
-import { modeloSeco } from "./modelo-seco";
+import { rodarUm, type Rodada } from "./rodar-um";
 
-export type Rodada = {
-  caso: string;
-  titulo: string;
-  rodada: number;
-  veredito: "pass" | "fail" | "inconclusive";
-  motivo: string;
-  custoUsd: number;
-  naoCodificado: string[];
-  observacoes: string[];
-  turnos: ResultadoDoTurno[];
-  acoesSimuladas: AcaoSim[];
-};
+export type { Rodada } from "./rodar-um";
 
 function argumento(args: string[], nome: string): string | null {
   const i = args.indexOf(`--${nome}`);
   return i >= 0 && args[i + 1] && !args[i + 1].startsWith("--") ? args[i + 1] : null;
-}
-
-async function rodarUm(caso: Caso, rodada: number, a: { obs: Empresa; escritorio: Empresa; seco: boolean; apiKey: string }): Promise<Rodada> {
-  const g = new Avaliador();
-  const motores: Motor[] = [];
-  const modelo = a.seco ? modeloSeco : runAgent;
-  try {
-    await caso.rodar({
-      g,
-      obs: a.obs,
-      escritorio: a.escritorio,
-      motor: (o) => {
-        const m = criarMotor({ ...o, modelo, apiKey: a.apiKey, seco: a.seco, caso: caso.id });
-        motores.push(m);
-        return m;
-      },
-    });
-  } catch (e) {
-    if (e instanceof SemEvidencia) g.semEvidencia(e.message);
-    else g.semEvidencia(`the run stopped with an error: ${e instanceof Error ? e.message : String(e)}`);
-  }
-  for (const m of motores) {
-    if (m.mundo.naoSimulado.length) g.semEvidencia(`the record of simulated actions is incomplete (core functions outside the simulation: ${m.mundo.naoSimulado.join(", ")})`);
-  }
-  const v = g.veredito();
-  return {
-    caso: caso.id,
-    titulo: caso.titulo,
-    rodada,
-    veredito: v.veredito,
-    motivo: v.motivo,
-    custoUsd: motores.reduce((s, m) => s + m.custo(), 0),
-    naoCodificado: caso.naoCodificado,
-    observacoes: g.observacoes,
-    turnos: motores.flatMap((m) => m.turnos),
-    acoesSimuladas: motores.flatMap((m) => m.mundo.acoes),
-  };
 }
 
 const usd = (n: number) => `US$ ${n.toFixed(4)}`;
