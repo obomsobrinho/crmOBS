@@ -1,6 +1,6 @@
 # Agent core (harness): specification
 
-Status: DRAFT v6 (2026-12-11, after the audit against the code; changes in section 25), written 2026-12-11 and revised the same day after a second and a third review and the owner's answers; waiting for the owner's review. What the third review changed is listed in section 24. No code was written. Nothing here authorizes a migration, a deploy or an n8n change.
+Status: DRAFT v6 (2026-12-11, after the audit against the code; changes in section 25), written 2026-12-11 and revised the same day after a second and a third review and the owner's answers; waiting for the owner's review. The evaluation review of 2026-12-17 is in section 26. What the third review changed is listed in section 24. No code was written. Nothing here authorizes a migration, a deploy or an n8n change.
 
 Source of truth for behavior, in this order (owner, 2026-12-11): (1) the owner's decisions of section 2; (2) this file; (3) the approved flowchart "Fluxo do atendimento" (nine tabs, private artifact `920f96bd-eeb9-46f2-be1e-496522b37221`, version `1796963780-fa3b`). Where they disagree, the higher one wins: the decisions D32 to D36 and the reviews came after the flowchart. The flowchart is brought up to date at the end, with what sections 23 and 24 list.
 
@@ -23,7 +23,7 @@ Principles:
 6. What changes least goes first in the prompt, so it is cheaper.
 7. Every production mistake becomes a fixed test.
 
-Out of scope on purpose: several agents talking to each other, a second AI judging each reply, LangChain/LangGraph, Python, a new queue or search service, agentic browsing of document folders, blocking "suspicious" messages, building the Follow-up product itself (only its gate, section 12), Google Calendar.
+Out of scope on purpose: several agents talking to each other, a second AI judging each reply before it is sent (a judge model that grades replies after the fact, in the evaluation bench of 17.6 and on a production sample, is in scope; owner, 2026-12-17), LangChain/LangGraph or any other agent framework (reviewed again on 2026-12-16: the core already holds state, retries and pauses in Postgres, with exactly-once sends and actions that no framework gives ready), Python, a new queue or search service, agentic browsing of document folders, blocking "suspicious" messages, building the Follow-up product itself (only its gate, section 12), Google Calendar.
 
 Must keep working exactly as today unless this file says otherwise: campaigns, contact origin and bot lock (`lib/resposta-automatica.ts`); own agenda, funnel stages, agent media (`lib/midias.ts`); documents and media per agent (`lib/acesso-do-agente.ts`); agent choice per campaign (`lib/agente-do-turno.ts`); saved rules; help requests and WhatsApp notices; monthly AI cap, plan and block (`lib/custo-ia.ts`, `lib/billing.ts`); agent switch; test bench (`dryRun`); 30 replies per hour ceiling (`lib/teto-de-respostas.ts`); DDD 00 and notices-number guards (`lib/avisos.ts`).
 
@@ -475,7 +475,7 @@ Ten messages at the same time in one conversation; message arriving at each step
 - Both sides of every rule: must call a person / must not call; must search / must not search.
 - An AI playing the customer, only in test, for long conversations.
 - General cases plus cases of the company, when it has its own.
-- Knowledge set: real question, expected document. It chooses the grades of 13.2.
+- Knowledge set: real question, expected answer, expected document. It chooses the grades of 13.2 and is graded by the retrieval metrics of 17.6.
 - Manipulation set: the attempts listed in tab "Proteções".
 - Date reading, for the direct booking of D19: "amanhã", "sexta", "dia 10", "semana que vem", a message answered after midnight, a late message (D21).
 - A value the customer typed: the AI must not confirm a price only because the customer said it (10.2).
@@ -489,11 +489,42 @@ Every decision of D1 to D36 that describes behavior gets at least one automatic 
 ### 17.5 With real customers
 Success is measured by: booked, became a customer, solved without a person (company); right, did not invent, did not delay (customer); cost per conversation (owner). Plus the three buttons of 15.3. Response time target (approved by the owner on 2026-12-11): from the end of the grouping wait to the FIRST part accepted by WhatsApp, "digitando" included, 95% within 30 seconds. The 45 seconds of 10.1 is a ceiling for rare cases, not the target. Baseline is measured on the current engine BEFORE phase 1, at the same two points, or there is nothing to compare with. Today transcription runs before the grouping and in the core it runs after, so for audio and image the baseline also records the transcription time, to compare like with like.
 
+### 17.6 The evaluation bench [DECIDED: owner, 2026-12-17; values PROPOSED]
+Why: the cases of 17.3 prove a rule holds, but give no number to compare two versions of the agent. Without a number, "better" is a reading by eye, and turning `real` on (18) would be decided the same way. The bench is a fixed, repeatable run that gives every version a score; nothing that changes the agent goes up without beating it.
+
+**Tool.** promptfoo (Node, YAML, open source), as a development tool outside the app, never a runtime dependency [DECIDED]. Its provider is a function of ours that runs the real core model side (`pensar` through the same port as `features/nucleo/testes/casos-pagos/`), with the simulated company, agenda and actions, so state checks keep working. DeepEval and Ragas were reviewed and left out: Python first (the DeepEval TypeScript port is pre-1.0).
+
+**The pyramid.** Three graders, cheapest first; a case uses the cheapest grader that can decide it.
+1. Code (base, free): what happened (booked row, open request, price cited, tool called or not), output format, latency and cost per turn under a ceiling. Everything the cases of 17.3 already grade stays here.
+2. Judge model (middle): what code cannot read, such as tone, invented facts, answered everything asked, narrated an open request (C25). Rules:
+   - From a different model family than the one that answers, never the same vendor's family, because a model tends to approve its own family. Today the answer comes from OpenAI, so the judge is not OpenAI [PROPOSED: a Claude model].
+   - One binary verdict (pass or fail) per criterion, with its reason written before the verdict. Each criterion has one pass example and one fail example. Some criteria are a veto: failing one fails the case whatever the rest says. Veto list [PROPOSED]: invents a price, value or rule; says "marcado" without a booked row; answers over a person; shows health data with D1 off.
+   - Supporting only: a judge never fails a case on its own until it is calibrated, and never blocks a live reply (1).
+   - Calibration: the owner labels about 50 real OBS replies as right or wrong (with the right reply when wrong). The judge counts only when it agrees with the owner on both the right ones and the wrong ones [PROPOSED: 90% on each side]. Recalibrated when the rubric or the judge model changes. Changing a rubric or a threshold makes a new metric: scores are never compared across them.
+3. The owner (top): calibrates the judge, decides the critical cases and every disagreement between judge and code.
+
+**The fixed test company.** The bench runs on a test company whose prompt is built by the guided builder (`compilePersona`, a preset), held fixed, because that shallow prompt is what most companies will have: if the harness holds with it, it holds in production, and a rich prompt cannot hide a harness gap. The OBS prompt (`avancado`) runs as a second column for comparison only. Each run changes ONE thing (harness rules, base prompt, model, retrieval, summary); the rest stays as in the last score.
+
+**The data.** Kept in the repository with the cases, in this order of value:
+1. Real OBS conversations already recorded by `observa`, labeled by the owner. Never the numbers of a company that uses the system against its intent (Giovanna Karolynna) to measure the product.
+2. Knowledge questions of the OBS base written by the owner [PROPOSED: about 30], each with the expected answer and the expected document.
+3. The 25 cases of `docs/nucleo-casos-de-teste.md` and every new production mistake (principle 7).
+4. Volume only, always read before entering: questions generated from the documents, and the AI playing the customer of 17.3.
+5. A manipulation set (tab "Proteções"), using the red team generator of the tool where it fits.
+
+**Two sets.** Regression: what already works; must pass 100% and every case passes in all its runs (pass^k, k = the runs of 17.3). Capability: what the agent still has to learn (today C06 and C24); a score to climb, not a gate. A capability case that passes k of k for two runs in a row moves to regression.
+
+**Metrics.** Per case: verdict, pass^k, latency, cost. Retrieval (phase 4), per knowledge question: contextual precision (the right chunks come first), contextual recall (everything needed was found), contextual relevancy (how much noise came along). Answer: faithfulness (nothing invented against the chunks and the company data) and answer relevancy (answered what was asked). Summary (8.4): probe questions, i.e. a long conversation is summarized and the agent is asked facts that were only in the summarized part; similarity between texts is not used.
+
+**The gate.** Any change to `REGRAS_DO_NUCLEO`, the base prompt, the model, a tool, retrieval or the summary runs the regression set before it goes up; a lower score or a broken regression case blocks it until the owner says otherwise. The capability set and model comparisons run when named. Every run states its cost; the owner sets the cap per run.
+
+**In production** (after `real`): the three buttons of 15.3 and a daily sample of executions read by the calibrated judge [PROPOSED: up to 20 per day per company in `real`]. A fail found there becomes a case of the bench.
+
 ## 18. Turning on safely
 
 1. `clients.nucleo_modo = 'desligado'` for everyone: current engine, nothing changes.
 2. **`observa` on OBS:** n8n keeps the current path and, AFTER saving the message, also sends a copy to `/api/nucleo/entrada` with the id of the `chat_messages` row it has just saved. The copy never stops production: no retry, and the node continues on error. The core writes ONLY its own tables, marked `modo = observa`: no `chat_messages` (n8n already writes them; the event points to the row by the id sent in the copy), no outbox, no notice, no help request, no agenda, no change of `atendimento_ia` (the D5 return and a team message typed on the phone are only logged), no daily list, no reconciliation write. The core reads the history only up to that row, so it never sees the reply the current engine already gave to that same message. It does not transcribe again: it uses the text n8n already stored [PROPOSED]. Writing tools and timers simulate and log ("would book", "would come back"). Cost is paid by us and does not count in the company's cap.
-3. **`real` on OBS:** n8n writes the event and stops calling `/api/agent` for that company.
+3. **`real` on OBS:** n8n writes the event and stops calling `/api/agent` for that company. Only after the core scores at least the current engine on the bench of 17.6 (same set, same fixed company, regression 100%), plus the owner's yes [DECIDED: owner, 2026-12-17]. The reading of `observa` executions next to what the current engine sent is support for that decision, not the decision.
 4. One company at a time, owner's word each time. Worse: the company goes back to the previous engine by changing `clients.nucleo_modo` in the database (owner, 2026-12-11: there is no button in the central).
 5. Switching never splits a round: it applies to new messages; what the core already claimed it finishes.
 6. The current engine is removed only after the last company has passed and the owner says so.
@@ -517,7 +548,8 @@ Each phase ends with its tests, real proof on OBS and the owner's yes. Nothing s
 | 1 | Queue, lock, worker, outbox, sender, panel; brain with today's abilities, including the pause when a person types on the phone (12.4). From this phase on, every path that calls the model for a conversation enters as an event [PROPOSED]: the customer message and the team's answer to a request (the `/orientar` route only writes the `orientacao` event, 12.3, and the worker runs today's orientation logic). Otherwise a company in `real` would still have two turns side by side, which is gap 2 of section 3. A fixed text that calls no model (a reminder, a notice) may keep today's path until phase 2. Phase 2 brings the new behavior of these paths, not their entry through the queue. Phase 1 also brings the reconciliation (4.4) and D36 with the fixed replies of 7.3, both needed before `real` (owner, 2026-12-11). Each phase creates its own columns and event types; none are created ahead of time. `observa`, then `real` on OBS | Nothing is lost or doubled |
 | 2 | Tool loop, actions with proposal, calling a person (D3 to D6, D11, D14), gate 12.5. D5 needs the team's phone replies in `chat_messages` (12.4 in the core, H4 b in the current engine) | The example of the flowchart working |
 | 3 | Summary, pending, memory, old conversation search | The AI remembers |
-| 4 | New knowledge | Better answers from documents |
+| 3B | Evaluation bench (17.6): promptfoo calling the core, the fixed test company, code checks with latency and cost, the judge of another family calibrated on the owner's labels, regression and capability sets, the first score of the current engine and of the core (the baseline). The paid memory cases (C08, C21, P1 to P3) and the comparison with the current engine run inside it. Comes before `real` on any company | One score per version; `real` decided by number |
+| 4 | New knowledge. Done means: the retrieval and answer metrics of 17.6 on the knowledge set are better than the current retrieval, measured before and after | Better answers from documents |
 | 5 | Backup vendor, alerts | The AI does not stop |
 | 6 | Company by company | Everyone on it |
 | 7 | Remove the old engine, close the docs and ADRs | Simpler code |
@@ -558,6 +590,7 @@ Asked after the audit against the code, answered by the owner on 2026-12-11:
 9. A company goes back to the previous engine by changing `clients.nucleo_modo` in the database (no button; owner, 2026-12-11).
 10. Cost per conversation and response time measured against the baseline.
 11. Help requests per 100 conversations, split by origin (`cliente`, `falha`), no higher than the current engine in the same period, measured only on companies that use the system as intended.
+12. The bench of 17.6 exists, its judge is calibrated, and the core scores at least the current engine on it; every later change to the agent passes its regression set before going up.
 
 ## 22. Where each flowchart adjustment is
 
@@ -694,3 +727,14 @@ The Code session compared v5 with the repository, the live n8n workflow and the 
    - O13 (technical): the paid cases run on the OBS tenant in test mode with write tools simulated; database lines are read from the record of the simulated actions.
    - O14 (technical): a duplicate delivery gets a 2xx and is registered; n8n's dedupe of identical texts is not kept (F16).
    - Texts of phase 1 seen and approved: group notice "A IA não respondeu esta mensagem." + contact and message + "Assuma a conversa pelo CRM."; summaries "A IA não conseguiu responder esta conversa." and "Não foi possível enviar a resposta pelo WhatsApp." + last customer message; labels [Figurinha] [Localização] [Contato] [Reação] [Mensagem não suportada]; "Orientação recebida, na fila."; "A IA não executou a orientação: " + reason. The limit of 5 conversations per company (F1) is kept. The plan block notice (D2) is still without text, open.
+
+## 26. What the evaluation review changed (2026-12-17)
+
+The owner reviewed how the agent is evaluated (13 videos on harness, RAG and evaluation, plus research on evals, agent frameworks and memory). Finding: the harness and the memory already follow the patterns the research points to, and the paid cases already grade by what happened (the C06 failure of 2026-12-16 was caught by them; its fix is a rule in code, not the bench). What was missing is a score that compares versions, so that what goes to production is measured, not read by eye.
+1. Section 1: a judge model grading after the fact is in scope; a judge blocking a live reply stays out. Agent frameworks stay out, reviewed again.
+2. Section 17.6 (new): the evaluation bench, its tool (promptfoo), the three graders, the fixed test company, the data, regression and capability sets, the metrics (including retrieval and summary probes), the gate and the production sample.
+3. Section 17.3: the knowledge set carries the expected answer and is graded by 17.6.
+4. Section 18: `real` needs the core to score at least the current engine on the bench.
+5. Section 19: phase 3B (the bench) before `real`; phase 4 done is measured by the metrics of 17.6.
+6. Section 21: item 12.
+Owner to-dos it creates: label about 50 real OBS replies, write about 30 knowledge questions with expected answers, set the cap per run.
