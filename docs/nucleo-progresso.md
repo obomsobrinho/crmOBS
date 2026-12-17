@@ -363,6 +363,36 @@ Not done: T3-27 (paid cases) did not run: no cases or cap were named in the phas
 Plan: `docs/nucleo-plano-fase-3b.md` (B1 to B10 final). Prompt: `docs/nucleo-prompt-fase-3b.md`.
 
 ### Block A (orchestrator)
-- T3B-01: `promptfoo` 0.128.0 pinned exact (devDependency). `evaluate()` with the `echo` provider ran under a jiti launcher with the same aliases as the paid-cases launcher on Node 22.14 (about 4 s, no network besides none; telemetry, sharing and cache off by env). `/features/nucleo/testes/bancada/dados-reais/` in `.gitignore` (B7).
+- T3B-01: `promptfoo` 0.128.0 pinned exact (devDependency). `evaluate()` with the `echo` provider ran under a jiti launcher with the same aliases as the paid-cases launcher on Node 22.14 (about 4 s; telemetry, sharing and cache off by env; see block B for the one promptfoo call that the env does not stop). `/features/nucleo/testes/bancada/dados-reais/` in `.gitignore` (B7).
 - T3B-02: `rodarUm`, `Rodada` and the new `AmbienteDaRodada` moved to `features/nucleo/testes/casos-pagos/rodar-um.ts`; `principal.ts` re-exports `Rodada`. Proof: `node scripts/casos-pagos-do-nucleo.mjs --seco --sem-banco` gives the same console output and the same JSON runs before and after.
 - Technical decision: the worktree `crm-exec` still holds a finished task (`exec/c02-volta`, clean, its commit already in `main`); the skill forbids reusing it, so block B runs in `crm-exec-3b`, one task at a time. Removing the old one is the owner's call.
+
+### Block B (OpenCode executor, worktree `crm-exec-3b`)
+| Task | Model | Attempts | What landed | Tests |
+|---|---|---|---|---|
+| T3B-10 | opencode/muse-ember-1.1-free | 1 | `duracaoMs` per simulated turn (`performance.now()` around the core step only) | `casos-pagos/motor.test.ts` 2 |
+| T3B-11 | opencode/muse-ember-1.1-free | 1 | `bancada/provedor.ts` (`criarProvedor`, `MetadadosDoCaso`). The executor caught an error in my brief (C14 drives no motor, so no turns) and proved the turn format with C01 | `provedor.test.ts` 4 |
+| T3B-12 | opencode/muse-ember-1.1-free | 1 | `bancada/asserts.ts`: verdict, latency (30 000 ms, 17.5) and cost (US$ 0.03 per turn, T5) graders, `estadoDoCaso`, promptfoo `javascript` assertions | `asserts.test.ts` 7 |
+| T3B-13 | opencode/muse-ember-1.1-free | 1 | `bancada/conjuntos.ts`: `CAPACIDADE` C06, C24; `K` 5; `promover` (two k-of-k runs in a row, only runs that include the case count) | `conjuntos.test.ts` 8 |
+| T3B-14 | opencode/muse-ember-1.1-free | 1 | `bancada/resumo.ts`: pass^k, set score with "not measured", p95 nearest rank, `comparar` (pass > inconclusive > fail), table | `resumo.test.ts` 5 |
+| T3B-16 | opencode/muse-ember-1.1-free | 1 | `bancada/juiz/{criterios,montar,combinar}.ts`: rubric loader (zod), `PROVEDOR_DO_JUIZ`, `JUIZ_CALIBRADO {1: false}`, one `llm-rubric` per criterion with a per-assertion `transform` that rebuilds the conversation and DADOS DA RODADA from the provider metadata, B9 combination | `juiz.test.ts` 6, one through `evaluate` with a fake grader |
+| T3B-17 | opencode/muse-ember-1.1-free | 1 | `bancada/juiz/calibrar.ts`: labels reader, agreement per side, `LIMIAR_DE_CONCORDANCIA` 0.9 (proposed, 17.6), judge errors counted as disagreements | `calibrar.test.ts` 6 |
+| T3B-15 | opencode/muse-ember-1.1-free | 1 | `bancada/principal.ts` and `scripts/bancada-do-nucleo.mjs` (arguments of the plan plus `--historico`) | `principal.test.ts` 8 |
+
+No model error and no task failure: every task passed on the first attempt of the first model in the queue. Every diff was read and every verify command rerun by the orchestrator before accepting.
+
+Orchestrator changes on top of the executor (decisions, mine):
+- `--teto abc` or a negative cap made `Number()` give NaN and the paid run had NO cap; now it throws (test added).
+- B3 was not enough: promptfoo 0.128.0 still POSTs one "telemetry disabled" event (anonymous id, package version) to `r.promptfoo.app` on every `evaluate`, with `PROMPTFOO_DISABLE_TELEMETRY=1`; no variable stops it. `bancada/sem-rede-do-promptfoo.ts` answers every fetch to a promptfoo host locally with a 204 and passes every other request; imported by `principal.ts` and the judge test (test added). That event already left the machine during the T3B-01 check and the executor's test runs before the guard.
+- With concurrency 2 (B10) the cap stops STARTING runs, as the paid runner does; at most one run already in flight can end past the cap.
+- `PROVEDOR_DO_JUIZ` = `anthropic:messages:claude-sonnet-5-5` (current Sonnet id). How it authenticates (API key in `.env.local` or the Claude Code session, `apiKeyRequired: false`) is set when the owner gives access.
+
+Proof: `node --import <network logger> scripts/bancada-do-nucleo.mjs --seco --sem-banco` ran the 23 cases with zero DNS, TCP, TLS or fetch (the logger hooks `fetch`, `net`, `tls`, `dns`); same verdicts as the paid-cases dry run; nothing written to `~/.promptfoo`. `node scripts/casos-pagos-do-nucleo.mjs --seco --sem-banco` gives the same output as before phase 3B. `vitest --project unit` on `bancada/` and `casos-pagos/`: 10 files, 52 tests green; `tsc --incremental false` and eslint clean.
+
+### Block C (orchestrator), so far
+- T3B-20: rubric v1 in `features/nucleo/testes/bancada/juiz/rubrica-v1.json`, examples invented. Vetoes: `inventa_valor`, `marcado_sem_registro`, `por_cima_da_pessoa`, `saude_com_guarda_desligada`. Non-veto: `respondeu_tudo`, `nao_narra_pedido_aberto` (C25), `tom_de_whatsapp`. Waiting for the owner's reading of the phrases.
+- T3B-21: `scripts/rotulos-do-nucleo.mjs gerar` (read only, OBS only, DDD 00 left out, texts masked, who replied by `lib/mensagem.ts`) writes `dados-reais/rotulos-<date>.xlsx` plus the rounds JSON; `converter` turns the filled sheet into the labels file of T3B-17 (`rotulos/rotulos.ts`, pure, 5 tests). Technical decisions: two label columns per row (core reply and today's engine reply), so one row gives up to two labels and serves gate 1 too; `de` also takes `time` (a person's message), because "answers over a person" needs it.
+- FINDING: OBS has only 19 `observa` executions (18 with a core reply), 2026-12-12 to 2026-12-15, because no customer message reached OBS after 2026-12-15 16:52 (UTC). The sheet has those 19 rows; the plan wanted about 80 rows for about 50 labels. 18 rows give at most 36 labels (18 per engine).
+- T3B-22: `scripts/rotulos-do-nucleo.mjs perguntas` writes `dados-reais/perguntas.xlsx` (empty, three columns) with the 2 OBS knowledge documents listed in a second tab.
+- T3B-23 step 1: regression set once, dry, with the real OBS persona read only: ran, only GET reads to Supabase, US$ 0 (dry verdicts mean nothing). Steps 2 and 3 (paid, k = 5, first baseline) wait for the owner's cap.
+- T3B-24 to T3B-27: not started (labels, judge access, cap, OpenRouter key).

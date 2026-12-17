@@ -98,6 +98,8 @@ export type ResultadoDoTurno = {
   modelo: string;
   /** Persona plus knowledge plus tool results: where a value of the reply may come from. */
   fontes: string;
+  /** Wall time of the core step of this turn, in ms. */
+  duracaoMs: number;
 };
 
 export type OpcoesDoMotor = {
@@ -353,7 +355,9 @@ export function criarMotor(o: OpcoesDoMotor) {
       agora: () => agora,
       colher: (c) => (colhido = c),
     });
+    const comeco = performance.now();
     const run = await doNucleo(chamada, contexto);
+    const duracaoMs = Math.round(performance.now() - comeco);
     const guarded = applyGuardrail(run.output, {
       persona,
       knowledge: [...conhecimento, ...run.fontes],
@@ -392,6 +396,7 @@ export function criarMotor(o: OpcoesDoMotor) {
       custoUsd: custoDoTurno,
       modelo: run.model,
       fontes: [persona, ...conhecimento, ...run.fontes].join("\n"),
+      duracaoMs,
     };
     // The next turn reads this one as history, like `chat_messages`.
     for (const t of pendentes) historia.push({ role: "user", content: t.texto });
