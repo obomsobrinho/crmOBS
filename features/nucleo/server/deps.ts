@@ -91,6 +91,7 @@ export function portasDeProducao(): Portas {
         versao: p.versao,
         temMensagem: p.temMensagem,
         ordem: p.ordem,
+        mensagens: p.mensagens,
         aceitos: await d.valoresAceitos(escopo),
         aviso: (resumo, atualizacao) =>
           p.avisos && !telefoneImpossivel(p.phone)

@@ -342,6 +342,9 @@ export function criarMotor(o: OpcoesDoMotor) {
       versao: mundo.versao,
       temMensagem: !retomada,
       ordem: alvoDaOrdem ? { handoffId: alvoDaOrdem.id, segurado: alvoDaOrdem.segurado?.inicio ?? null } : null,
+      // Phase 3 memory functions are outside the simulation (the paid cases of phase 2 run without memory).
+      contextoMemoria: null,
+      mensagens: retomada ? undefined : pendentes.map((x) => ({ texto: x.texto, em: x.escritaMs })),
       aviso: (resumo) => `[aviso simulado] Pedido de ajuda: ${resumo}`,
       buscar: async (pergunta) => empresa.buscar(pergunta).catch(() => []),
       ocupados: async () => ocupados(),

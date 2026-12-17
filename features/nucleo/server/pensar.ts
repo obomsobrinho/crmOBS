@@ -80,6 +80,12 @@ export async function pensar(p: {
   conferir: (saida: AgentOutput, fontes: string[], feitas: string[]) => string | null;
   /** D6 sentence for outside business hours, or null. */
   voltaDoTime?: string | null;
+  /**
+   * C06: what the code decided before the model (`reserva-por-codigo.ts`). `chamada` runs first as if the
+   * model had called it; `sistema` is the instruction that goes with it (with a `chamada`, only when it was
+   * done). The D19 sentence the tool answers is added to the reply by code if the model did not write it.
+   */
+  preparo?: { sistema?: string; chamada?: { nome: NomeDaFerramenta; args: Argumentos } } | null;
   modelo: Modelo;
   agora?: () => number;
 }): Promise<Pensado> {
@@ -147,6 +153,19 @@ export async function pensar(p: {
     return fim(resposta([VOU_CHAMAR_ALGUEM, ...(p.voltaDoTime ? [p.voltaDoTime] : [])]), limite);
   }
 
+  // C06: a named day and time was booked by code before the model; it reads the result like any tool answer.
+  let fraseDaReserva: string | null = null;
+  if (p.preparo?.chamada) {
+    const { nome, args } = p.preparo.chamada;
+    const id = "codigo-1";
+    const r = await rodar(nome, args);
+    vistas.set(chaveDaChamada(nome, args), r.texto);
+    extras.push({ role: "assistant", content: null, tool_calls: [{ id, type: "function", function: { name: nome, arguments: JSON.stringify(args) } }] });
+    extras.push({ role: "tool", tool_call_id: id, content: r.texto });
+    if (r.estado === "feita" || r.estado === "faria") fraseDaReserva = r.resposta ?? null;
+  }
+  if (p.preparo?.sistema && (!p.preparo.chamada || fraseDaReserva)) extras.push({ role: "system", content: p.preparo.sistema });
+
   for (;;) {
     const gasto = agora() - inicio;
     if (chamadas >= LIMITE_DE_CHAMADAS) return noLimite("chamadas");
@@ -154,8 +173,7 @@ export async function pensar(p: {
     if (custo >= LIMITE_DE_CUSTO_USD) return noLimite("custo");
 
     const r = await p.modelo({
-      ...p.chamada,
-      // The model's own timeout applies per call, never past what is left of the message's budget.
+      ...p.chamada,      // The model's own timeout applies per call, never past what is left of the message's budget.
       timeoutMs: Math.min(p.chamada.timeoutMs ?? LIMITE_DE_TEMPO_MS, LIMITE_DE_TEMPO_MS - gasto),
       nucleo: { regras: p.regras },
       ferramentas: { definicoes },
@@ -198,6 +216,10 @@ export async function pensar(p: {
     const motivo = conferida ? null : p.conferir(saida, fontes, feitas);
     if (motivo === null) {
       // C02: the team return sentence goes out by code, once, as the last part.
+      // C06: the D19 sentence of a booking made by code always goes out, once, in the reply.
+      if (fraseDaReserva && !saida.messages.some((m) => m.includes(fraseDaReserva!))) {
+        saida = { ...saida, messages: [...saida.messages, fraseDaReserva] };
+      }
       const volta = p.voltaDoTime;
       if (avisaVolta && volta && !saida.messages.some((m) => m.includes(volta))) {
         saida = { ...saida, messages: [...saida.messages, volta] };

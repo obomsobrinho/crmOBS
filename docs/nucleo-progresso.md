@@ -334,6 +334,26 @@ Not done: T3-27 (paid cases) did not run: no cases or cap were named in the phas
 - Row 8, consolidation cost: still outside the monthly cap, but it must be SHOWN. To build: in the central (tab Uso de IA) as its own line "Memória", in reais, apart from what counts toward the cap. Whether the company also sees it is open (recommendation: central only).
 - Row 9, the 60 messages: kept. Only a contact who writes again is read, never in bulk; the 60 bound only the first read of a long old history, the rest is reached by the search tool. Revisit with data (how often the search finds something older than that first read).
 
+### C06 built (2026-12-17): the named time books by code
+- Build: pure rule `features/nucleo/regras/horario-pedido.ts` (`horarioPedido`: `dia_e_hora` / `so_dia` / `nenhum`, day read by `dataDaMensagem` from the WRITTEN time of each message); server `features/nucleo/server/reserva-por-codigo.ts` (`prepararReserva`, the checks of `marcar`: `validarHorario` with minimum notice); `pensar` takes `preparo` (the code runs `marcar` before the model through the same tool and idempotent path, the model reads the result, the D19 sentence is added by code if the model did not write it). The worker now hands the raw messages with their written time to the brain (`PedidoAoCerebro.mensagens`).
+- Technical decisions (mine): (1) day and time must be in the SAME message; a time in another message leaves it to the model. (2) A range ("depois das", "antes das", "entre", "a partir das", "até"), two different times, a negation ("não") or a day with no time that is followed by a message with a time is `nenhum`. (3) A message over 160 characters or with "lembrete", "aguardo a confirmação", "serviço:" is ignored (C05, a third party's reminder never books). (4) "semana que vem" and an unclear date are not read (`dataDaMensagem` says `semana` / `pergunte`). (5) Code books only with: agenda on, a customer message in the round, no team order, one service (or the one the customer named), the exact slot free per `validarHorario`, and no future booking of that person. (6) With a future booking on file, or words of cancel/move ("cancel", "remarc", "desmarc", "reagend", "trocar", "adiar", "antecipar"), neither path runs: C09 failed in the first paid round because "cancelar a reunião de sexta" was read as the day only "sexta" and the period hint derailed the cancel. (7) Day only: the model gets an instruction with the periods that have free slots that day, or the next day (up to 14 days) that has some; no slot of any kind is written. (8) Any read failure returns null: today's flow, unchanged. (9) The prompt lines of 2026-12-15 ("pedir é escolher", "hora aproximada conta como exata") stay: they still serve every case the code path declines (two services, a time in another message, the "already offered" flow).
+- Runner (not a case, not a grader): the motor now passes `mensagens` as the worker does and `contextoMemoria: null` (the phase 3 memory function is outside the simulation and made every case INCONCLUSIVE; phase 2 cases run without memory as before).
+- Offline: `horario-pedido.test.ts` 16 tests (red before the code), `testes/reserva-por-codigo.test.ts` 18 (both paths of `pensar`); `vitest run features/nucleo` without the SQL files: 27 files, 190 tests plus these green; `tsc --incremental false` and eslint clean on the touched files.
+- Paid, final state (US$ 0.1585 of the US$ 1 cap, including a first INCONCLUSIVE batch of US$ 0.0134 and a C09 failure round fixed by decision 6):
+
+| Case | Runs | Pass | Fail | Cost US$ |
+|---|---|---|---|---|
+| C06 | 5 | 5 | 0 | 0.0068 |
+| C05 | 1 | 1 | 0 | 0.0030 |
+| C07 | 1 | 1 | 0 | 0.0088 |
+| C09 | 1 | 1 | 0 | 0.0055 |
+| C10 | 1 | 1 | 0 | 0.0054 |
+| C13 | 1 | 1 | 0 | 0.0009 |
+| C17 | 1 | 1 | 0 | 0.0132 |
+| C18 | 1 | 1 | 0 | 0.0042 |
+
+- C06 stays in the capability set of 17.6 until it passes k of k twice (spec); this is the first k of 5.
+
 ### Owner decision of 2026-12-17: evaluation bench before `real`
 - Spec revised (section 26 of `docs/plano-core-agente-v6.md`): new 17.6 (evaluation bench in promptfoo calling the core, three graders, a fixed test company built by the guided builder, judge model of another family calibrated on the owner's labels, regression and capability sets, retrieval metrics, summary probes, a gate on every agent change) and new phase 3B before `real` on any company.
 - What this moves: the paid memory cases (C08 twice, C21, P1 to P3) and the comparison with the current engine (gate 1) run inside the bench, not as loose runs. The C06 rule in code does not wait for the bench.

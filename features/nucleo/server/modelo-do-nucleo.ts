@@ -9,8 +9,10 @@ import type { ContextoDaMemoria, Dados, Escopo } from "./dados";
 import type { NomeDaFerramenta } from "../regras/ferramentas";
 import { agendaDoNucleo, linhaDaSaude, REGRAS_DO_NUCLEO } from "../regras/regras-do-prompt";
 import { fraseDaVolta, quandoOTimeVolta } from "../regras/volta-do-time";
+import type { MensagemEscrita } from "../regras/horario-pedido";
 import { criarExecutar, type AmbienteDasFerramentas } from "./ferramentas";
 import { pensar, type Modelo, type Pensado } from "./pensar";
+import { prepararReserva } from "./reserva-por-codigo";
 
 export type Colhido = Pick<Pensado, "passos" | "chamadasAoModelo" | "limite" | "feitas"> & {
   valores: ValorAceito[];
@@ -29,6 +31,8 @@ type Ambiente = Omit<AmbienteDasFerramentas, "contexto" | "agora" | "voltaDoTime
    * window before processTurn reads). Absent, the model reads it here, once.
    */
   contextoMemoria?: ContextoDaMemoria | null;
+  /** C06: the customer messages of the round as written (text and written time), for the named-time rule. */
+  mensagens?: MensagemEscrita[];
 };
 
 /**
@@ -101,7 +105,17 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
     };
 
     const volta = fraseDaVolta(hours, agora);
+    // C06: a named day and time is booked by code; a day alone gets the periods that are free.
+    const preparo = await prepararReserva({
+      mensagens: a.mensagens,
+      agora,
+      contexto,
+      temMensagem: a.temMensagem,
+      ordem: a.ordem,
+      ocupados: a.ocupados,
+    });
     const rodada = await pensar({
+      preparo,
       chamada: {
         ...chamada,
         agenda: contexto.agenda

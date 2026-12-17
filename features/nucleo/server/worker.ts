@@ -94,6 +94,7 @@ async function umaRodada(
 
   // Media to text (7.3). `observa` uses the text n8n already stored (18).
   const textos: string[] = [];
+  const brutas: { texto: string; em: number | null }[] = [];
   const escritas: (string | null)[] = [];
   let semMidiaSemTexto = 0;
   let audioSemFala = 0;
@@ -160,6 +161,7 @@ async function umaRodada(
     const escritaMs = typeof escritaBruta === "string" ? Date.parse(escritaBruta) : Number.NaN;
     const escritaValida = Number.isFinite(escritaMs) ? escritaMs : null;
     escritas.push(escritaValida === null ? null : new Date(escritaValida).toISOString());
+    brutas.push({ texto, em: escritaValida });
     const marca = marcaDaHoraEscrita(escritaValida, p.agora());
     const citacao = ev.dados.citacao as string | undefined;
     textos.push(`${marca}${citacao ? `[citando: "${citacao}"] ${texto}` : texto}`);
@@ -202,6 +204,7 @@ async function umaRodada(
     modo,
     // With a new message of the customer the expired slot is a note beside it; alone, it is a team-style turn.
     mensagem: avisoDoVencido && lote ? `${lote}\n[Aviso do sistema: ${avisoDoVencido}]` : lote,
+    mensagens: brutas,
     retomada: instrucao ?? (lote ? null : avisoDoVencido),
     historicoAte,
     rodadaId: pega.rodada_id,

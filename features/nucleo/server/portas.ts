@@ -7,6 +7,8 @@ import type { Colhido } from "./modelo-do-nucleo";
 export type PedidoAoCerebro = Escopo & {
   modo: "observa" | "real";
   mensagem: string;
+  /** C06: the customer messages as written (no marks), each with the time it was written; null = unknown. */
+  mensagens?: { texto: string; em: number | null }[];
   /** The team's order: today's orientation turn. */
   retomada: string | null;
   /** `observa`: read the history only up to this `chat_messages` row. */
