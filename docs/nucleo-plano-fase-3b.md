@@ -116,6 +116,14 @@ Each task is one brief (skill section 2), verified with `npx vitest run --projec
   - List which of the 23 cases are company-agnostic and run them on it as a second column.
   - New cases written for it enter only after the owner reads them (17.3).
 
+- **T3B-27. Model columns through OpenRouter (owner, 2026-12-17).** The owner wants to compare answering models: a cheaper one may serve as well. Bench only; production keeps `AGENT_MODEL` until the owner decides.
+  - OpenRouter is OpenAI-compatible, so the bench's model port takes a base URL, a model id and `OPENROUTER_API_KEY` from `.env.local`. The model call itself is not rewritten.
+  - The cost of each column is read from what OpenRouter reports, never from an invented price table.
+  - A model whose tool calling or strict JSON output fails the dry wiring is listed as "not supported", not graded.
+  - The judge stays of a different family from EVERY answering column in the run. If a Claude model answers, the judge must change for that run.
+  - Before the first paid column, the owner turns on, in the OpenRouter privacy settings, the option that blocks providers that train on or keep prompts: real OBS rounds pass through it.
+  - Done when the regression set runs with one extra column and the summary shows score, cost and latency per column.
+
 ## 6. Order
 
 A (01, 02) → B (10 to 17; 10, 13, 14, 16 and 17 do not depend on each other) → C. In block C:
@@ -123,12 +131,14 @@ A (01, 02) → B (10 to 17; 10, 13, 14, 16 and 17 do not depend on each other) �
 - 23 needs 11 to 15;
 - 24 needs 16, 17, 20, the labels and judge access;
 - 25 needs 24;
-- 26 after 23.
+- 26 after 23;
+- 27 after 23, and it needs the OpenRouter key.
 
 ## 7. Waiting on owner
 
 - Judge access: an Anthropic API key in `.env.local`, or promptfoo's Claude Code session mode (uses his subscription).
 - The cap per paid run.
+- OpenRouter key in `.env.local` and its privacy setting (T3B-27).
 - Label about 50 replies (T3B-21) and write about 30 questions (T3B-22).
 - Read the rubric criteria (T3B-20) in his review of phrases.
 
