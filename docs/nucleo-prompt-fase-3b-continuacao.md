@@ -24,7 +24,7 @@ You continue phase 3B of the agent core: the evaluation bench. Chat with the own
    - Report: score per set, the cases that failed with their reasons, cost, p95 latency. A failing case is a finding for the owner, never a reason to edit a case or a grader.
 2. **T3B-24, calibration. Condition: the owner filled the label sheet AND gave judge access.**
    - Labels: `node scripts/rotulos-do-nucleo.mjs converter --planilha features/nucleo/testes/bancada/dados-reais/rotulos-<date>.xlsx`.
-   - Judge access: an Anthropic key in `.env.local` placed by the owner, or the Claude Code session (`apiKeyRequired: false` in the provider config). Never ask for the key in chat.
+   - Judge access (owner, 2026-12-17): the judge runs through OpenRouter with the `OPENROUTER_API_KEY` already in `.env.local`, never an Anthropic key. Point `PROVEDOR_DO_JUIZ` at a Sonnet model on OpenRouter (keep another family than the core's gpt-5.4-mini) and check the model id in OpenRouter's list, never guess it. Never ask for the key in chat.
    - Write the real judge function for `calibrar` (it calls `PROVEDOR_DO_JUIZ` with `textoDoCriterio` and `textoParaOJuiz`), run the calibration on rubric v1 and record both agreement numbers in the progress file.
    - Both sides at 90% or more: flip `JUIZ_CALIBRADO` for v1. Otherwise adjust the rubric as version 2 (new file, never edit v1) and repeat.
    - Known limit: OBS has only 18 rows with a core reply, so 36 labels at most. Tell the owner if that is too few to read 90%.
