@@ -1,0 +1,45 @@
+# Prompt: phase 3B, continuation after blocks A and B (orchestrator)
+
+Paste below the line into a new chat (a smaller Claude model is enough), in `C:\Users\franck\Desktop\Desk\projetos\crm`, branch `main`.
+
+---
+
+You continue phase 3B of the agent core: the evaluation bench. Chat with the owner in Portuguese (BR); code and docs in English; never an em dash or en dash.
+
+## Read first
+1. `docs/nucleo-plano-fase-3b.md`: the plan. Decisions B1 to B10 are final.
+2. `docs/nucleo-progresso.md`, section "Phase 3B: evaluation bench": what is done, the decisions taken, the open findings.
+3. The bench: `features/nucleo/testes/bancada/` (header of `principal.ts`) and `scripts/bancada-do-nucleo.mjs`.
+
+## Where it stands (commit `2e611b0`)
+- Blocks A and B are done. Block C is done up to T3B-20, T3B-21, T3B-22 and T3B-23 step 1 (regression set once, dry).
+- The full dry run passes with no network call: `node scripts/bancada-do-nucleo.mjs --seco --sem-banco --saida <scratchpad>/x.json`.
+- The paid run is graded by CODE only (the `Avaliador` of the paid cases, plus latency and cost ceilings). The judge is built but off: no access yet and not calibrated (`JUIZ_CALIBRADO {1: false}`).
+
+## What is left, in order. Stop at each point whose condition is missing and tell the owner.
+1. **T3B-23 steps 2 and 3. Condition: the owner's cap in US$, written in chat for this run.**
+   - Run `node scripts/bancada-do-nucleo.mjs --conjunto regressao --vezes 5 --teto <cap> --saida <scratchpad>/regressao-k5.json --historico features/nucleo/testes/bancada/dados-reais/historico-dos-conjuntos.json`, in the background, and read the per-run lines as they come.
+   - Then copy the output file to `features/nucleo/testes/bancada/dados-reais/base-nucleo-<date>.json`: the first baseline (gitignored, B7).
+   - Run it yourself: it needs `OPENAI_API_KEY` and money, so it never goes to the OpenCode executor.
+   - Report: score per set, the cases that failed with their reasons, cost, p95 latency. A failing case is a finding for the owner, never a reason to edit a case or a grader.
+2. **T3B-24, calibration. Condition: the owner filled the label sheet AND gave judge access.**
+   - Labels: `node scripts/rotulos-do-nucleo.mjs converter --planilha features/nucleo/testes/bancada/dados-reais/rotulos-<date>.xlsx`.
+   - Judge access: an Anthropic key in `.env.local` placed by the owner, or the Claude Code session (`apiKeyRequired: false` in the provider config). Never ask for the key in chat.
+   - Write the real judge function for `calibrar` (it calls `PROVEDOR_DO_JUIZ` with `textoDoCriterio` and `textoParaOJuiz`), run the calibration on rubric v1 and record both agreement numbers in the progress file.
+   - Both sides at 90% or more: flip `JUIZ_CALIBRADO` for v1. Otherwise adjust the rubric as version 2 (new file, never edit v1) and repeat.
+   - Known limit: OBS has only 18 rows with a core reply, so 36 labels at most. Tell the owner if that is too few to read 90%.
+3. **T3B-25, gate 1 (core against today's engine).** Condition: T3B-24 passed. Judge verdicts on both replies of the labeled rows, plus the owner's labels. One number per engine.
+4. **T3B-26, the fixed guided company.** Condition: T3B-23 done. As the plan says. New cases enter only after the owner reads them.
+5. **T3B-27, OpenRouter columns.** Condition: T3B-23 done, `OPENROUTER_API_KEY` in `.env.local` and the owner confirmed the privacy setting. As the plan says.
+6. Code tasks (new modules, tests) go to the OpenCode executor through the `orquestrar-opencode` skill, one brief per task, offline only. The worktree `crm-exec` belongs to an old task: use `crm-exec-3b`.
+
+## Money and data
+- No paid call before the owner writes the cap for that run. The runner stops starting runs at the cap; report the real cost.
+- Real data only in `features/nucleo/testes/bancada/dados-reais/` (gitignored). Never in a brief, never in git, never in chat beyond what the owner needs to decide.
+- OBS only; never Giovanna Karolynna's tenant or numbers. Production is read-only SELECT.
+
+## Forbidden
+Section 8 of the plan. Secrets never in chat, files or briefs.
+
+## Close
+At each step's end: update `docs/nucleo-progresso.md` (decisions, cost, tests, which model did each code task and how many attempts), make one commit (no AI footer), and give the owner at most 10 lines in Portuguese: what is done, what waits on him, what comes next.
