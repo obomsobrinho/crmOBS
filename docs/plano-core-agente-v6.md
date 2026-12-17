@@ -505,7 +505,7 @@ Why: the cases of 17.3 prove a rule holds, but give no number to compare two ver
 
 **The fixed test company.** The bench runs on a test company whose prompt is built by the guided builder (`compilePersona`, a preset), held fixed, because that shallow prompt is what most companies will have: if the harness holds with it, it holds in production, and a rich prompt cannot hide a harness gap. The OBS prompt (`avancado`) runs as a second column for comparison only. Each run changes ONE thing (harness rules, base prompt, model, retrieval, summary); the rest stays as in the last score.
 
-**The data.** Kept in the repository with the cases, in this order of value:
+**The data.** Kept with the cases: invented fixtures in git, real conversations, labels and questions in a gitignored folder (they never reach a worktree built from git; decision B7 of `docs/nucleo-plano-fase-3b.md`). In this order of value:
 1. Real OBS conversations already recorded by `observa`, labeled by the owner. Never the numbers of a company that uses the system against its intent (Giovanna Karolynna) to measure the product.
 2. Knowledge questions of the OBS base written by the owner [PROPOSED: about 30], each with the expected answer and the expected document.
 3. The 25 cases of `docs/nucleo-casos-de-teste.md` and every new production mistake (principle 7).
