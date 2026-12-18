@@ -27,9 +27,13 @@ export type RodadaReal = {
 
 export type Motor = "nucleo" | "atual";
 
+/** Which tab of the sheet a label came from (campaign tab: the AI acts as seller). */
+export type Aba = "atendimento" | "campanha";
+
 /** One line of the labels file (T3B-17). `motor` says which engine wrote `resposta`. */
 export type Rotulo = {
   id: string;
+  aba: Aba;
   motor: Motor;
   conversa: Linha[];
   resposta: string;
@@ -113,6 +117,7 @@ export function rotulosDaPlanilha(linhas: LinhaDaPlanilha[], rodadas: RodadaReal
       const certa = l[chaveCerta].trim();
       rotulos.push({
         id: `${r.id}:${motor}`,
+        aba: "atendimento",
         motor,
         conversa,
         resposta: resposta.join("\n"),
@@ -120,6 +125,134 @@ export function rotulosDaPlanilha(linhas: LinhaDaPlanilha[], rodadas: RodadaReal
         ...(certa ? { respostaCerta: certa } : {}),
       });
     }
+  });
+  return erros.length ? { ok: false, erros } : { ok: true, rotulos };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Campaign tab (owner, 2026-12-17): conversations the owner's prospecting started, answered by today's engine
+// with the AI as SELLER. One row per AI reply to something the lead wrote. Never mixed with the attendant tab.
+
+/** One AI reply of a campaign conversation, as the owner reads it. */
+export type RodadaDeCampanha = {
+  /** `c:<campaign 8>:<lead 8>:<chat_messages id>`: no phone, no name. */
+  id: string;
+  inicio: string;
+  /** The conversation before the reply, opener included as context (never a row to label). */
+  antes: Linha[];
+  /** What the lead wrote since the last reply. */
+  cliente: string[];
+  resposta: string;
+};
+
+/** A `chat_messages` row, only what the grouping needs. */
+export type MensagemDaConversa = {
+  id: number;
+  user_message: string | null;
+  bot_message: string | null;
+  message_type: string | null;
+  created_at: string;
+};
+
+const TIPOS_DO_TIME = new Set(["manual", "imported"]);
+const TIPOS_FORA = new Set(["lembrete"]);
+
+/**
+ * Turns the messages a lead exchanged after the campaign send into the rows of the campaign tab.
+ * Reply = `respostaDaIa` (lib/mensagem.ts): non empty `bot_message`, not manual, imported or reminder.
+ * A reply with nothing new from the lead before it (a retomada) is context, not a row. A blank but not null
+ * `bot_message` is counted in `vazias` (stored empty) and never becomes a row.
+ */
+export function rodadasDeCampanha(
+  prefixo: string,
+  abertura: string | null,
+  mensagens: MensagemDaConversa[],
+): { rodadas: RodadaDeCampanha[]; vazias: number } {
+  const rodadas: RodadaDeCampanha[] = [];
+  const historico: Linha[] = abertura?.trim() ? [{ de: "ia", texto: abertura.trim() }] : [];
+  let pendentes: string[] = [];
+  let vazias = 0;
+  for (const m of mensagens) {
+    const cliente = m.user_message?.trim() ?? "";
+    if (cliente) pendentes.push(cliente);
+    if (m.bot_message === null || TIPOS_FORA.has(m.message_type ?? "")) continue;
+    const texto = m.bot_message.trim();
+    if (!texto) {
+      vazias++;
+      continue;
+    }
+    if (TIPOS_DO_TIME.has(m.message_type ?? "")) {
+      for (const p of pendentes) historico.push({ de: "cliente", texto: p });
+      pendentes = [];
+      historico.push({ de: "time", texto });
+      continue;
+    }
+    if (pendentes.length) {
+      rodadas.push({ id: `${prefixo}:${m.id}`, inicio: m.created_at, antes: [...historico], cliente: pendentes, resposta: texto });
+    }
+    for (const p of pendentes) historico.push({ de: "cliente", texto: p });
+    pendentes = [];
+    historico.push({ de: "ia", texto });
+  }
+  return { rodadas, vazias };
+}
+
+/** Columns of the campaign tab. The owner fills only the last two. */
+export const COLUNAS_DA_CAMPANHA = [
+  { chave: "id", titulo: "id", largura: 22 },
+  { chave: "quando", titulo: "quando", largura: 16 },
+  { chave: "antes", titulo: "conversa antes (a primeira linha da IA é a abertura da campanha)", largura: 50 },
+  { chave: "cliente", titulo: "o que o lead escreveu", largura: 40 },
+  { chave: "resposta", titulo: "resposta da IA (vendedora)", largura: 50 },
+  { chave: "rotulo", titulo: "certo ou errado", largura: 14 },
+  { chave: "certa", titulo: "a resposta certa", largura: 40 },
+] as const;
+
+export type LinhaDaAbaDeCampanha = Record<(typeof COLUNAS_DA_CAMPANHA)[number]["chave"], string>;
+
+export function linhaDaAbaDeCampanha(r: RodadaDeCampanha, quando: string): LinhaDaAbaDeCampanha {
+  return {
+    id: r.id,
+    quando,
+    antes: r.antes.map((l) => `${ROTULO_DO_AUTOR[l.de]}: ${l.texto}`).join("\n"),
+    cliente: r.cliente.join("\n"),
+    resposta: r.resposta,
+    rotulo: "",
+    certa: "",
+  };
+}
+
+/** Same rules as `rotulosDaPlanilha` (empty = skipped, anything else than certo/errado = error), one label per row. */
+export function rotulosDaAbaDeCampanha(
+  linhas: LinhaDaAbaDeCampanha[],
+  rodadas: RodadaDeCampanha[],
+): { ok: true; rotulos: Rotulo[] } | { ok: false; erros: string[] } {
+  const porId = new Map(rodadas.map((r) => [r.id, r]));
+  const erros: string[] = [];
+  const rotulos: Rotulo[] = [];
+  linhas.forEach((l, i) => {
+    const n = i + 2;
+    const r = porId.get(l.id.trim());
+    if (!r) {
+      erros.push(`aba campanha, linha ${n}: id ${l.id} não está nas rodadas da campanha`);
+      return;
+    }
+    const rotulo = lerRotulo(l.rotulo);
+    if (rotulo === null) {
+      erros.push(`aba campanha, linha ${n}: "${l.rotulo}" não é certo nem errado`);
+      return;
+    }
+    if (rotulo === "") return;
+    const certa = l.certa.trim();
+    rotulos.push({
+      id: r.id,
+      aba: "campanha",
+      motor: "atual",
+      conversa: [...r.antes, ...r.cliente.map((texto) => ({ de: "cliente" as const, texto }))],
+      resposta: r.resposta,
+      rotulo,
+      ...(certa ? { respostaCerta: certa } : {}),
+    });
   });
   return erros.length ? { ok: false, erros } : { ok: true, rotulos };
 }

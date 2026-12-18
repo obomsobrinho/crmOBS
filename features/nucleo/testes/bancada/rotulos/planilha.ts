@@ -5,9 +5,10 @@
 // company), DDD 00 test conversations left out. Texts pass through `mascarar` (cards, passwords).
 //
 //   node scripts/rotulos-do-nucleo.mjs gerar [--limite 80]
+//   node scripts/rotulos-do-nucleo.mjs campanha --planilha <file.xlsx>   (adds the campaign tab to an existing sheet)
 //   node scripts/rotulos-do-nucleo.mjs converter --planilha <file.xlsx>
 //   node scripts/rotulos-do-nucleo.mjs perguntas   (T3B-22: empty question sheet plus the list of OBS documents)
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { telefoneImpossivel } from "@/lib/avisos";
@@ -16,7 +17,21 @@ import { ehImportada, respostaDaIa, respostaHumana } from "@/lib/mensagem";
 // eslint-disable-next-line no-restricted-imports -- bench script outside the app: the launcher swaps this client for the read-only one (scripts/ensaio/servico-somente-leitura.ts)
 import { createServiceClient } from "@/lib/supabase/service";
 import { mascarar } from "../../../regras/mascarar";
-import { COLUNAS, linhaDaPlanilha, rotulosDaPlanilha, type Linha, type LinhaDaPlanilha, type RodadaReal } from "./rotulos";
+import {
+  COLUNAS,
+  COLUNAS_DA_CAMPANHA,
+  linhaDaAbaDeCampanha,
+  linhaDaPlanilha,
+  rodadasDeCampanha,
+  rotulosDaAbaDeCampanha,
+  rotulosDaPlanilha,
+  type Linha,
+  type LinhaDaAbaDeCampanha,
+  type LinhaDaPlanilha,
+  type MensagemDaConversa,
+  type RodadaDeCampanha,
+  type RodadaReal,
+} from "./rotulos";
 
 export const PASTA = fileURLToPath(new URL("../dados-reais/", import.meta.url));
 const HISTORICO_ANTES = 8;
@@ -87,7 +102,86 @@ async function rodadaDe(svc: Svc, clientId: string, e: { id: string; phone: stri
   };
 }
 
+const ABA_DA_CAMPANHA = "campanha";
+
+type LeadEnviado = { campanha_id: string; lead_id: string; enviado_em: string; texto: string | null; prospeccao_leads: { telefone: string | null } | { telefone: string | null }[] | null };
+
+/**
+ * The answered campaign conversations of OBS (read only): a lead counts when it wrote at least once on or after
+ * the send. Link by the last 8 digits of the phone (spellings of the ninth digit differ). The send itself is not a
+ * `chat_messages` row (the cron sends through Evolution), so its stored text comes in as context, never as a row.
+ */
+export async function lerCampanha(svc: Svc, clientId: string): Promise<{ rodadas: RodadaDeCampanha[]; leads: number; vazias: number }> {
+  const { data, error } = await svc
+    .from("prospeccao_campanha_leads")
+    .select("campanha_id, lead_id, enviado_em, texto, prospeccao_leads(telefone), prospeccao_campanhas!inner(client_id)")
+    .eq("prospeccao_campanhas.client_id", clientId)
+    .not("enviado_em", "is", null)
+    .order("enviado_em");
+  falhou("prospeccao_campanha_leads", error);
+  const porLead = new Map<string, LeadEnviado>();
+  // eslint-disable-next-line no-restricted-syntax -- embedded select (prospeccao_leads, prospeccao_campanhas!inner) is checked by the LeadEnviado shape below, not by the generated types
+  for (const l of (data ?? []) as unknown as LeadEnviado[]) if (!porLead.has(l.lead_id)) porLead.set(l.lead_id, l);
+
+  const rodadas: RodadaDeCampanha[] = [];
+  let leads = 0;
+  let vazias = 0;
+  for (const l of porLead.values()) {
+    const lead = Array.isArray(l.prospeccao_leads) ? l.prospeccao_leads[0] : l.prospeccao_leads;
+    const digitos = (lead?.telefone ?? "").replace(/\D/g, "");
+    if (digitos.length < 8 || telefoneImpossivel(digitos)) continue;
+    const { data: msgs, error: em } = await svc
+      .from("chat_messages")
+      .select("id, phone, user_message, bot_message, message_type, created_at")
+      .eq("client_id", clientId)
+      // the stored phone may carry a suffix (@s.whatsapp.net): match the 8 digits anywhere, then confirm below
+      .like("phone", `%${digitos.slice(-8)}%`)
+      .gte("created_at", l.enviado_em)
+      .order("id");
+    falhou("chat_messages da campanha", em);
+    const lidas = ((msgs ?? []) as (MensagemDaConversa & { phone: string })[]).filter((m) => m.phone.replace(/\D/g, "").endsWith(digitos.slice(-8)));
+    if (!lidas.some((m) => m.user_message?.trim())) continue;
+    leads++;
+    const r = rodadasDeCampanha(`c:${l.campanha_id.slice(0, 8)}:${l.lead_id.slice(0, 8)}`, l.texto ? mascarar(l.texto) : null, lidas.map((m) => ({ ...m, user_message: m.user_message ? mascarar(m.user_message) : null, bot_message: m.bot_message ? mascarar(m.bot_message) : null })));
+    rodadas.push(...r.rodadas);
+    vazias += r.vazias;
+  }
+  return { rodadas, leads, vazias };
+}
+
+function abaDeCampanha(wb: import("exceljs").Workbook, rodadas: RodadaDeCampanha[]): void {
+  const aba = wb.addWorksheet(ABA_DA_CAMPANHA);
+  aba.columns = COLUNAS_DA_CAMPANHA.map((c) => ({ header: c.titulo, key: c.chave, width: c.largura }));
+  for (const r of rodadas) aba.addRow(linhaDaAbaDeCampanha(r, diaMesHoraSP(Date.parse(r.inicio))));
+  aba.getRow(1).font = { bold: true };
+  aba.views = [{ state: "frozen", ySplit: 1 }];
+  aba.eachRow((linha) => (linha.alignment = { wrapText: true, vertical: "top" }));
+  for (let i = 2; i <= rodadas.length + 1; i++) aba.getCell(`F${i}`).dataValidation = { type: "list", allowBlank: true, formulae: ['"certo,errado"'] };
+}
+
+/**
+ * Adds the campaign tab to a sheet that already exists (the owner may be labeling it: a copy is saved first, the
+ * other tab is never touched) and writes `<name>.campanha.json` next to it.
+ */
+export async function acrescentarCampanha(planilha: string): Promise<void> {
+  const ExcelJS = (await import("exceljs")).default;
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.readFile(planilha);
+  if (wb.getWorksheet(ABA_DA_CAMPANHA)) throw new Error(`a planilha já tem a aba "${ABA_DA_CAMPANHA}"; nada foi alterado`);
+  const svc = createServiceClient();
+  const { rodadas, leads, vazias } = await lerCampanha(svc, await idDaObs(svc));
+  copyFileSync(planilha, planilha.replace(/\.xlsx$/i, `.antes-da-campanha.xlsx`));
+  abaDeCampanha(wb, rodadas);
+  await wb.xlsx.writeFile(planilha);
+  writeFileSync(planilha.replace(/\.xlsx$/i, ".campanha.json"), JSON.stringify(rodadas, null, 2), "utf8");
+  console.log(`Campanha da OBS: ${leads} leads que escreveram, ${rodadas.length} respostas da IA na aba "${ABA_DA_CAMPANHA}", ${vazias} respostas gravadas vazias (não viram linha). Cópia da planilha anterior ao lado.`);
+}
+
 export async function gerar(limite: number): Promise<void> {
+  const nomeDeHoje = `rotulos-${new Date().toISOString().slice(0, 10)}`;
+  if (existsSync(join(PASTA, `${nomeDeHoje}.xlsx`))) {
+    throw new Error(`${nomeDeHoje}.xlsx já existe e pode estar sendo rotulada: nada foi gerado. Para só acrescentar a aba da campanha: campanha --planilha <arquivo.xlsx>`);
+  }
   const svc = createServiceClient();
   const clientId = await idDaObs(svc);
   const { data: execucoes, error } = await svc
@@ -124,9 +218,13 @@ export async function gerar(limite: number): Promise<void> {
     aba.getCell(`I${i}`).dataValidation = lista;
   }
 
+  const campanha = await lerCampanha(svc, clientId);
+  abaDeCampanha(wb, campanha.rodadas);
   mkdirSync(PASTA, { recursive: true });
-  const nome = `rotulos-${new Date().toISOString().slice(0, 10)}`;
+  const nome = nomeDeHoje;
   await wb.xlsx.writeFile(join(PASTA, `${nome}.xlsx`));
+  writeFileSync(join(PASTA, `${nome}.campanha.json`), JSON.stringify(campanha.rodadas, null, 2), "utf8");
+  console.log(`Campanha: ${campanha.leads} leads, ${campanha.rodadas.length} respostas da IA na aba "${ABA_DA_CAMPANHA}".`);
   writeFileSync(join(PASTA, `${nome}.rodadas.json`), JSON.stringify(rodadas, null, 2), "utf8");
   const comNucleo = rodadas.filter((r) => r.nucleo.length).length;
   console.log(`OBS: ${execucoes?.length ?? 0} execuções observa lidas (limite ${limite}), ${rodadas.length} na planilha (${comNucleo} com resposta do núcleo).`);
@@ -139,7 +237,7 @@ export async function converter(planilha: string): Promise<void> {
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(planilha);
-  const aba = wb.worksheets[0];
+  const aba = wb.getWorksheet("rotulos") ?? wb.worksheets[0];
   if (!aba) throw new Error("planilha sem aba");
   const linhas: LinhaDaPlanilha[] = [];
   aba.eachRow((linha, n) => {
@@ -148,10 +246,27 @@ export async function converter(planilha: string): Promise<void> {
   });
   const r = rotulosDaPlanilha(linhas, rodadas);
   if (!r.ok) throw new Error(`a planilha tem ${r.erros.length} problema(s), nada foi convertido:\n${r.erros.join("\n")}`);
+  const todos = [...r.rotulos];
+  const abaCampanha = wb.getWorksheet(ABA_DA_CAMPANHA);
+  if (abaCampanha) {
+    const rodadasDaCampanha = JSON.parse(readFileSync(planilha.replace(/\.xlsx$/i, ".campanha.json"), "utf8")) as RodadaDeCampanha[];
+    const linhasDaCampanha: LinhaDaAbaDeCampanha[] = [];
+    abaCampanha.eachRow((linha, n) => {
+      if (n === 1) return;
+      linhasDaCampanha.push(Object.fromEntries(COLUNAS_DA_CAMPANHA.map((c, i) => [c.chave, linha.getCell(i + 1).text ?? ""])) as LinhaDaAbaDeCampanha);
+    });
+    const rc = rotulosDaAbaDeCampanha(linhasDaCampanha, rodadasDaCampanha);
+    if (!rc.ok) throw new Error(`a aba da campanha tem ${rc.erros.length} problema(s), nada foi convertido:\n${rc.erros.join("\n")}`);
+    todos.push(...rc.rotulos);
+  }
   const saida = join(PASTA, `${basename(planilha, ".xlsx")}.jsonl`);
-  writeFileSync(saida, r.rotulos.map((x) => JSON.stringify(x)).join("\n") + "\n", "utf8");
-  const certos = r.rotulos.filter((x) => x.rotulo === "certo").length;
-  console.log(`${r.rotulos.length} rótulos (${certos} certos, ${r.rotulos.length - certos} errados): ${saida}`);
+  writeFileSync(saida, todos.map((x) => JSON.stringify(x)).join("\n") + "\n", "utf8");
+  for (const aba of ["atendimento", "campanha"] as const) {
+    const da = todos.filter((x) => x.aba === aba);
+    const certos = da.filter((x) => x.rotulo === "certo").length;
+    console.log(`aba ${aba}: ${da.length} rótulos (${certos} certos, ${da.length - certos} errados)`);
+  }
+  console.log(saida);
 }
 
 /** T3B-22: an empty sheet for the owner's knowledge questions, with the OBS documents listed in a second tab. */
@@ -191,10 +306,15 @@ export async function principal(args: string[]): Promise<void> {
   };
   if (args[0] === "gerar") return gerar(Math.max(1, Number(valor("limite") ?? 80) || 80));
   if (args[0] === "perguntas") return perguntas();
+  if (args[0] === "campanha") {
+    const p = valor("planilha");
+    if (!p) throw new Error("use: campanha --planilha <arquivo.xlsx>");
+    return acrescentarCampanha(p);
+  }
   if (args[0] === "converter") {
     const p = valor("planilha");
     if (!p) throw new Error("use: converter --planilha <arquivo.xlsx>");
     return converter(p);
   }
-  throw new Error("use: gerar [--limite 80] | converter --planilha <arquivo.xlsx> | perguntas");
+  throw new Error("use: gerar [--limite 80] | campanha --planilha <arquivo.xlsx> | converter --planilha <arquivo.xlsx> | perguntas");
 }

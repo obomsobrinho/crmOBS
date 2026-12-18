@@ -1,6 +1,6 @@
 // T3B-21: the owner's sheet becomes the labels file. Invented rows only.
 import { describe, expect, test } from "vitest";
-import { linhaDaPlanilha, rotulosDaPlanilha, type RodadaReal } from "./rotulos";
+import { linhaDaAbaDeCampanha, linhaDaPlanilha, rodadasDeCampanha, rotulosDaAbaDeCampanha, rotulosDaPlanilha, type RodadaReal } from "./rotulos";
 
 const RODADA: RodadaReal = {
   id: "exec-1",
@@ -40,6 +40,7 @@ describe("rotulosDaPlanilha", () => {
     expect(r.rotulos).toEqual([
       {
         id: "exec-1:nucleo",
+        aba: "atendimento",
         motor: "nucleo",
         conversa: [...RODADA.antes, { de: "cliente", texto: "quanto custa?" }, { de: "cliente", texto: "e tem teste?" }],
         resposta: "Tem teste grátis de 7 dias.",
@@ -68,5 +69,50 @@ describe("rotulosDaPlanilha", () => {
     expect(r.erros[0]).toContain("linha 2");
     expect(r.erros[1]).toContain("não existe");
     expect(r.erros[2]).toContain("exec-9");
+  });
+});
+
+describe("campaign tab", () => {
+  const msg = (id: number, user: string | null, bot: string | null, tipo: string | null = null) => ({
+    id,
+    user_message: user,
+    bot_message: bot,
+    message_type: tipo,
+    created_at: `2026-12-10T12:0${id}:00.000Z`,
+  });
+
+  test("one row per AI reply to something the lead wrote, opener as context only", () => {
+    const { rodadas, vazias } = rodadasDeCampanha("c:aa:bb", "Oi! Somos a Casa Exemplo.", [
+      msg(1, "quem é?", null),
+      msg(2, "e quanto custa?", "Somos uma empresa de teste. O preço eu confirmo."),
+      msg(3, "não tenho interesse", "Tudo bem, obrigado!"),
+    ]);
+    expect(vazias).toBe(0);
+    expect(rodadas.map((r) => r.id)).toEqual(["c:aa:bb:2", "c:aa:bb:3"]);
+    expect(rodadas[0].cliente).toEqual(["quem é?", "e quanto custa?"]);
+    expect(rodadas[0].antes).toEqual([{ de: "ia", texto: "Oi! Somos a Casa Exemplo." }]);
+    expect(rodadas[1].antes.map((l) => l.de)).toEqual(["ia", "cliente", "cliente", "ia"]);
+  });
+
+  test("a stored blank reply is counted, a person's reply and a reminder never become rows", () => {
+    const { rodadas, vazias } = rodadasDeCampanha("c:aa:bb", null, [
+      msg(1, "oi", "   "),
+      msg(2, "alguém aí?", "Olá, sou da equipe.", "manual"),
+      msg(3, "ok", "Lembrete do horário.", "lembrete"),
+      msg(4, "obrigado", "De nada!"),
+    ]);
+    expect(vazias).toBe(1);
+    expect(rodadas).toHaveLength(1);
+    expect(rodadas[0].antes.map((l) => l.de)).toEqual(["cliente", "cliente", "time"]);
+    expect(rodadas[0].cliente).toEqual(["ok", "obrigado"]);
+  });
+
+  test("labels keep the tab; a bad label stops the conversion", () => {
+    const [r] = rodadasDeCampanha("c:aa:bb", "Oi!", [msg(1, "quem é?", "Somos a Casa Exemplo.")]).rodadas;
+    const l = linhaDaAbaDeCampanha(r, "10/12 09:00");
+    const ok = rotulosDaAbaDeCampanha([{ ...l, rotulo: "Errado", certa: "Somos a Casa Exemplo, de teste." }], [r]);
+    expect(ok.ok && ok.rotulos[0]).toMatchObject({ aba: "campanha", motor: "atual", rotulo: "errado", respostaCerta: "Somos a Casa Exemplo, de teste." });
+    expect(rotulosDaAbaDeCampanha([{ ...l, rotulo: "talvez" }], [r]).ok).toBe(false);
+    expect(rotulosDaAbaDeCampanha([{ ...l, rotulo: "" }], [r])).toEqual({ ok: true, rotulos: [] });
   });
 });

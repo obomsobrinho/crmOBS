@@ -11,6 +11,7 @@ export const LIMIAR_DE_CONCORDANCIA = 0.9;
 
 export type LinhaRotulada = {
   id: string;
+  aba?: "atendimento" | "campanha";
   motor?: "nucleo" | "atual";
   conversa: { de: "cliente" | "ia" | "time"; texto: string }[];
   resposta: string;
@@ -23,6 +24,7 @@ export type Julgar = (e: EntradaDoJuiz, r: Rubrica) => Promise<VereditoDoJuiz[]>
 
 const esquemaDaLinha = z.object({
   id: z.string().min(1),
+  aba: z.enum(["atendimento", "campanha"]).optional(),
   motor: z.enum(["nucleo", "atual"]).optional(),
   conversa: z.array(
     z.object({
@@ -70,6 +72,8 @@ export type ResultadoDaCalibracao = {
   total: number;
   certo: { linhas: number; concordou: number; taxa: number | null };
   errado: { linhas: number; concordou: number; taxa: number | null };
+  /** Agreement per sheet tab (attendant and campaign seller are read separately); only tabs that have rows. */
+  porAba: Record<string, { certo: { linhas: number; concordou: number }; errado: { linhas: number; concordou: number } }>;
   passou: boolean;
   motivo: string;
   discordancias: {
@@ -96,11 +100,14 @@ export async function calibrar(
   let erradoLinhas = 0;
   let erradoConcordou = 0;
   const discordancias: ResultadoDaCalibracao["discordancias"] = [];
+  const porAba: ResultadoDaCalibracao["porAba"] = {};
 
   for (const linha of linhas) {
     const ehCerto = linha.rotulo === "certo";
     if (ehCerto) certoLinhas++;
     else erradoLinhas++;
+    const daAba = (porAba[linha.aba ?? "atendimento"] ??= { certo: { linhas: 0, concordou: 0 }, errado: { linhas: 0, concordou: 0 } })[linha.rotulo];
+    daAba.linhas++;
 
     let vereditos: VereditoDoJuiz[];
     try {
@@ -120,6 +127,7 @@ export async function calibrar(
     if (juiz === linha.rotulo) {
       if (ehCerto) certoConcordou++;
       else erradoConcordou++;
+      daAba.concordou++;
     } else {
       discordancias.push({ id: linha.id, dono: linha.rotulo, juiz, detalhe: falhas.join(", ") });
     }
@@ -144,5 +152,5 @@ export async function calibrar(
     errado.taxa === null ? "no 'errado' rows" : `${percentual(errado.taxa)} on 'errado' rows`;
   const motivo = `Calibration ${passou ? "passed" : "did not pass"}: agreement ${textoCerto} and ${textoErrado}, threshold ${percentual(limiar)}.`;
 
-  return { versao: r.versao, total: linhas.length, certo, errado, passou, motivo, discordancias };
+  return { versao: r.versao, total: linhas.length, certo, errado, porAba, passou, motivo, discordancias };
 }
