@@ -44,6 +44,11 @@ You continue phase 3B of the agent core: the evaluation bench. Chat with the own
 6. Code tasks (new modules, tests) go to the OpenCode executor through the `orquestrar-opencode` skill, one brief per task, offline only. The old `crm-exec` worktree was removed on 2026-12-17: use `crm-exec-3b`.
 7. **Knowledge questions (`perguntas.xlsx`), sized by us (owner, 2026-12-17: "more is better, I trust you").** About 30 rows over the 2 OBS documents: every section of each document gets at least one question, a third phrased the way a customer types on WhatsApp (short, no accents, typos), and about 5 whose answer is NOT in the documents (the right result is "not found", which catches retrieval that invents a match). The owner approves before they count.
 
+## Who does what, and the owner is away
+- You (this chat, Sonnet) orchestrate: you read real data, run every paid call and the judge, review every diff and commit.
+- The OpenCode executor on free models (skill `orquestrar-opencode`, worktree `crm-exec-3b`) writes code only: new modules, the campaign tab script, the in-memory knowledge search of the guided company, tests. Briefs carry invented data only and the tests run offline. promptfoo does not change this: it only runs the bench.
+- The owner pasted this and left. Do the steps with no money and no owner input, in the order of "Where it stands", without asking. Stop and write your report when the next step needs a US$ cap, his labels or his reading of new cases. Never wait in a loop.
+
 ## Money and data
 - No paid call before the owner writes the cap for that run. The runner stops starting runs at the cap; report the real cost.
 - Real data only in `features/nucleo/testes/bancada/dados-reais/` (gitignored). Never in a brief, never in git, never in chat beyond what the owner needs to decide.
