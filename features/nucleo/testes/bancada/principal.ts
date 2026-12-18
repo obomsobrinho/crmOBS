@@ -10,6 +10,7 @@
 //     node scripts/bancada-do-nucleo.mjs --teto 5 --base <scratchpad>/bancada.json --historico <scratchpad>/historico.json --saida <scratchpad>/bancada2.json
 //
 // Arguments: --conjunto regressao|capacidade|todos (default todos) --casos C01,C06 (overrides --conjunto)
+//            --empresa obs|guiada (default obs; guiada = the fixed guided company of T3B-26, the cases of CASOS_DA_GUIADA)
 //            --vezes N (runs per case, default 1) --teto <usd> (paid run: required; dry: default none)
 //            --seco --sem-banco --saida <file.json> (required) --base <resumo.json> --historico <file.json>
 //
@@ -25,6 +26,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import type { ProviderFunction } from "promptfoo";
 import { CASOS } from "../casos-pagos/casos";
 import { carregarObs, escritorioDeTeste, obsDeFixture } from "../casos-pagos/empresas";
+import { CASOS_DA_GUIADA, embutirDaOpenAI, empresaGuiada } from "../casos-pagos/empresa-guiada";
 import { assercoesDeCodigo, estadoDoCaso, type EstadoDoCaso } from "./asserts";
 import { casosDoConjunto, promover, registrar, type Conjunto, type Historico } from "./conjuntos";
 import { criarProvedor, type MetadadosDoCaso } from "./provedor";
@@ -57,6 +59,12 @@ export async function principal(args: string[]): Promise<void> {
   const teto = tetoArg === null ? Infinity : Number(tetoArg);
   if (Number.isNaN(teto) || teto < 0) throw new Error(`--teto inválido: ${tetoArg}. Use um valor em US$ maior ou igual a zero.`);
 
+  const empresaArg = argumento(args, "empresa") ?? "obs";
+  if (empresaArg !== "obs" && empresaArg !== "guiada") throw new Error(`--empresa inválida: ${empresaArg}. Use obs ou guiada.`);
+  const guiada = empresaArg === "guiada";
+  if (guiada && argumento(args, "historico")) {
+    throw new Error("--historico não vale com --empresa guiada: as promoções de conjunto são da OBS.");
+  }
   const todosIds = CASOS.map((c) => c.id);
   const pedidos = argumento(args, "casos")?.split(",").map((s) => s.trim().toUpperCase()).filter(Boolean);
   let ids: string[];
@@ -71,7 +79,8 @@ export async function principal(args: string[]): Promise<void> {
     let conjunto: Conjunto | "todos";
     if (conjuntoArg === "regressao" || conjuntoArg === "capacidade" || conjuntoArg === "todos") conjunto = conjuntoArg;
     else throw new Error(`--conjunto inválido: ${conjuntoArg}. Use regressao, capacidade ou todos.`);
-    ids = casosDoConjunto(todosIds, conjunto);
+    // The guided company runs only the cases that need no fact of OBS (CASOS_DA_GUIADA), unless --casos names others.
+    ids = guiada ? todosIds.filter((id) => (CASOS_DA_GUIADA as readonly string[]).includes(id)) : casosDoConjunto(todosIds, conjunto);
   }
 
   const baseArquivo = argumento(args, "base");
@@ -87,7 +96,11 @@ export async function principal(args: string[]): Promise<void> {
 
   const apiKey = envDoServidor("OPENAI_API_KEY") ?? "";
   if (!seco && !apiKey) throw new Error("Defina OPENAI_API_KEY no .env.local (rodada paga).");
-  const obs = semBanco ? obsDeFixture() : await carregarObs(createServiceClient(), apiKey, !seco);
+  const obs = guiada
+    ? empresaGuiada(seco ? null : embutirDaOpenAI(apiKey))
+    : semBanco
+      ? obsDeFixture()
+      : await carregarObs(createServiceClient(), apiKey, !seco);
   const escritorio = escritorioDeTeste();
   console.log(
     `Empresa: ${obs.nome} [${obs.origem}] | modo: ${seco ? "SECO (modelo falso, sem custo)" : "PAGO (modelo real)"} | teto ${Number.isFinite(teto) ? `US$ ${teto}` : "sem teto"}`,
