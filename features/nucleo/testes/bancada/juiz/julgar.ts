@@ -8,6 +8,10 @@ import { textoParaOJuiz, type EntradaDoJuiz } from "./montar";
 
 export const URL_DO_OPENROUTER = "https://openrouter.ai/api/v1/chat/completions";
 
+// OpenRouter reserves credit for the whole allowed answer: without this ceiling, parallel calls
+// reserve the model maximum each and come back as 402 with credit still in the account.
+const MAX_TOKENS_DA_RESPOSTA = 8_000;
+
 export type OpcoesDoJuiz = {
   modelo: string;
   chave: string;
@@ -151,6 +155,7 @@ export function criarJuiz(opcoes: OpcoesDoJuiz): { julgar: Julgar; custo: () => 
     const prompt = montarPromptDoJuiz(entrada, rubrica);
     const corpo = {
       model: modelo,
+      max_tokens: MAX_TOKENS_DA_RESPOSTA,
       messages: [
         { role: "system", content: prompt.sistema },
         { role: "user", content: prompt.usuario },

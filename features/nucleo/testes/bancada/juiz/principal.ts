@@ -319,6 +319,8 @@ export async function principal(args: string[], dependencias: DependenciasDaPrin
       porAba: resultado.porAba,
       porOrigem: resultado.porOrigem,
       kappa: resultado.kappa,
+      // The paid reasons, row by row: a disagreement is read here without paying again.
+      vereditosPorLinha: linhasMascaradas.map((linha, indice) => ({ id: linha.id, rotulo: linha.rotulo, ...cache[indice] })),
     });
   }
 
