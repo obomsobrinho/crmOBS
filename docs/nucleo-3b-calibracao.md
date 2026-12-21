@@ -1,6 +1,6 @@
 # Agent core, phase 3B: judge calibration and what is left (2026-12-21)
 
-Status: first paid sample run (Claude only, cap US$ 5 given by the owner). The judge does not pass with rubric v2, and the cause is mostly the rubric. Waiting for the owner's yes on rubric v3.
+Status: Claude measured with rubrics v2 and v3 (US$ 3.89 of the owner's US$ 5 cap). Rubric v3 passes on the right replies and not on the wrong ones, so the judge stays uncalibrated (weight 0, advice only).
 
 ## Ready
 - Labels: 98 (34 right, 64 wrong; 79 without repeated replies), with the origin of each one. The owner confirmed that the 12 read by Claude count.
@@ -20,10 +20,20 @@ The run stopped at the sample on purpose. The 8 disagreements, by cause:
 - "Com quem eu falo?" answered without the name (1): no criterion.
 - Promised video not sent (1): the judge reads only text and is not told whether media went along. This one belongs to a code check, not to the judge.
 
-Rubric v3 is written from the owner's rules and must be measured on `rotulos-resto-55.jsonl` (the 55 labels this sample did not use), or the score would only show that the rubric learned the sample.
+## Rubric v3 on the 55 unused labels (2026-12-21)
+Three rules of the owner added (`resposta_automatica`, `oferta_apos_agradecimento`, `nao_diz_quem_e`), measured only on labels the first sample did not use. Agreement: 10 of 11 on right (91%), 33 of 44 on wrong (75%). Cost US$ 2.59, in two parts (34 labels, then the 21 refused by a 402).
+
+The 12 disagreements:
+- Reply to SAIR (4): the owner wants silence. The code already stops before the model, so a judge never sees this case. Without these 4 the wrong side is 33 of 40 (83%), still under 90%.
+- A person arrived after the automatic reply and the agent still treated them as a robot (3): no criterion covers it.
+- Link sent again after "Ok" (1), pushed on when the clinic said it already answers fast (1), generic question after "sim" (1), promised to handle 24 specialties (1).
+- R$ 197 in a label read by Claude as right (1): the judge failed it because the price is not in the agent's sources (they say the values are on the page). Waiting for the owner to say which side is right.
+
+A rubric v4 has no unused label left: it needs new labels to be measured honestly.
 
 ## Technical decisions
 - The judge call declares `max_tokens` 8,000: OpenRouter reserves credit for the whole allowed answer, and four parallel calls without a limit came back as 402 with credit in the account.
+- A 402 with reason `in_flight_budget_exhausted` only means recent calls were not settled yet: the judge waits the time OpenRouter asks and tries again. Any other 402 fails at once.
 - The paid output keeps the judge's reason for every criterion, row by row.
 - One judge call per label, not one per criterion: 16 times fewer calls. The bench asserts (`assercoesDoJuiz`) still ask one criterion at a time and must follow the calibrated judge before the judge enters the bench.
 - The judge never sees the owner's right answer, only the conversation, the reply and the company sources.
@@ -37,7 +47,7 @@ Dry run (writes the masked rows, sends nothing):
 Paid run: the same without `--seco` and with `--teto <usd>`.
 
 ## Left before the core goes `real` on OBS
-1. Rubric v3 with the owner's yes, then the calibration on the 55 unused labels (T3B-24).
+1. Judge (T3B-24): optional for the gate while it is advice only; to calibrate it, rubric v4 plus new labels.
 2. The regression set at 100% (2026-12-17: 9 of 21 cases passed every run).
 3. Gate 1, core against the current engine (T3B-25).
 4. The owner's yes for `real` (spec section 18).

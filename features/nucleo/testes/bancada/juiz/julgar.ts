@@ -12,6 +12,10 @@ export const URL_DO_OPENROUTER = "https://openrouter.ai/api/v1/chat/completions"
 // reserve the model maximum each and come back as 402 with credit still in the account.
 const MAX_TOKENS_DA_RESPOSTA = 8_000;
 
+/** Waits allowed per row while OpenRouter settles recent calls (402 `in_flight_budget_exhausted`). */
+const ESPERAS_POR_SALDO = 4;
+const ESPERA_PADRAO_POR_SALDO_MS = 120_000;
+
 export type OpcoesDoJuiz = {
   modelo: string;
   chave: string;
@@ -73,6 +77,16 @@ function esquemaDaResposta(rubrica: Rubrica) {
       },
     },
   };
+}
+
+/** The wait asked by a 402 that only means "recent calls not settled yet"; null for a real lack of credit. */
+function esperaPorSaldoMs(corpo: unknown, cabecalho: string | null): number | null {
+  const metadados = (corpo as { error?: { metadata?: { reason?: unknown } } } | null)?.error?.metadata;
+  if (metadados?.reason !== "in_flight_budget_exhausted") return null;
+  const segundos = Number(cabecalho);
+  return cabecalho !== null && Number.isFinite(segundos) && segundos > 0
+    ? Math.min(segundos * 1000, ESPERA_PADRAO_POR_SALDO_MS)
+    : ESPERA_PADRAO_POR_SALDO_MS;
 }
 
 function custoDeUso(corpo: unknown): number | null {
@@ -167,6 +181,7 @@ export function criarJuiz(opcoes: OpcoesDoJuiz): { julgar: Julgar; custo: () => 
       provider: { require_parameters: true, data_collection: "deny", zdr: true },
     };
 
+    let esperasPorSaldo = 0;
     for (let tentativa = 0; tentativa <= 1; tentativa++) {
       const controlador = new AbortController();
       const temporizador = setTimeout(() => controlador.abort(), timeoutMs);
@@ -213,6 +228,14 @@ export function criarJuiz(opcoes: OpcoesDoJuiz): { julgar: Julgar; custo: () => 
           continue;
         }
         throw new Error(`O OpenRouter respondeu ${status} ao juiz ${modelo} após uma nova tentativa.`);
+      }
+      const esperaPorSaldo = status === 402 ? esperaPorSaldoMs(dado, resposta.headers.get("retry-after")) : null;
+      if (esperaPorSaldo !== null && esperasPorSaldo < ESPERAS_POR_SALDO) {
+        esperasPorSaldo++;
+        // Nothing was graded nor charged: this wait does not use up the single retry.
+        tentativa--;
+        await esperar(esperaPorSaldo);
+        continue;
       }
       if (status < 200 || status >= 300) {
         throw new Error(`O OpenRouter respondeu ${status} ao juiz ${modelo}.`);

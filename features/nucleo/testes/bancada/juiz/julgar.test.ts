@@ -225,3 +225,28 @@ describe("juiz real (T3B-24, fake fetch)", () => {
     expect(esperar400).not.toHaveBeenCalled();
   });
 });
+
+describe("402 while OpenRouter settles recent calls", () => {
+  const semBaixa = () =>
+    new Response(
+      JSON.stringify({ error: { code: 402, metadata: { reason: "in_flight_budget_exhausted" } } }),
+      { status: 402, headers: { "retry-after": "7" } },
+    );
+
+  test("waits the time OpenRouter asks and grades the row", async () => {
+    const esperar = vi.fn(async (ms: number) => void ms);
+    const { buscar, chamadas } = buscarFalso([semBaixa(), semBaixa(), respostaDoOpenRouter(criteriosQuePassam())]);
+    const juiz = criarJuiz({ modelo: "anthropic/claude-inventado", chave: "chave-falsa", buscar, esperar });
+    await expect(juiz.julgar(ENTRADA, RUBRICA)).resolves.toHaveLength(2);
+    expect(esperar.mock.calls).toEqual([[7000], [7000]]);
+    expect(chamadas()).toBe(3);
+  });
+
+  test("a real lack of credit fails at once", async () => {
+    const esperar = vi.fn(async (ms: number) => void ms);
+    const { buscar } = buscarFalso([new Response(JSON.stringify({ error: { code: 402 } }), { status: 402 })]);
+    const juiz = criarJuiz({ modelo: "anthropic/claude-inventado", chave: "chave-falsa", buscar, esperar });
+    await expect(juiz.julgar(ENTRADA, RUBRICA)).rejects.toThrow("402");
+    expect(esperar).not.toHaveBeenCalled();
+  });
+});

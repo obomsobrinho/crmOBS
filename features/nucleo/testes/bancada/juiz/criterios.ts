@@ -20,8 +20,8 @@ export type Rubrica = {
 /** The one judge model (B8): a different family from the answering model (OpenAI). */
 export const PROVEDOR_DO_JUIZ = "anthropic:messages:claude-sonnet-5-5";
 
-/** One flag per rubric version (B9): versions 1 and 2 are not calibrated yet. */
-export const JUIZ_CALIBRADO: Readonly<Record<number, boolean>> = { 1: false, 2: false };
+/** One flag per rubric version (B9): versions 1 to 3 are not calibrated yet. */
+export const JUIZ_CALIBRADO: Readonly<Record<number, boolean>> = { 1: false, 2: false, 3: false };
 
 export function juizCalibrado(versao: number): boolean {
   return JUIZ_CALIBRADO[versao] === true;
