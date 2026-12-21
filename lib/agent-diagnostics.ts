@@ -85,6 +85,8 @@ export interface TurnDiagnostics {
   // true = conversa de campanha em que a IA ia mandar a frase fixa de não entendi
   // (01/12/2026, `ehFraseDeNaoEntendi`): silêncio, robô que a trava não pegou.
   fraseFixaEmCampanha?: boolean;
+  // true = a pessoa respondeu SAIR a uma campanha (20/12/2026, `respondeuSair`): silêncio, sem modelo.
+  pediuSair?: boolean;
   // O teto de respostas por hora (01/12/2026, lib/teto-de-respostas.ts, desligado até o
   // dono escolher): as respostas da IA na última hora quando o turno parou nele.
   tetoDeRespostas?: number;

@@ -644,6 +644,15 @@ export function ehPedidoParaParar(texto: string): boolean {
   return FRASES_DE_PARADA.some((f) => t.includes(` ${f} `));
 }
 
+/**
+ * A pessoa respondeu SAIR (a palavra sozinha numa das mensagens do lote)? Aí a IA não
+ * responde nada (dono, 20/12/2026). As outras frases de parada, e SAIR no meio de uma
+ * frase, seguem com a IA, que confirma pelo prompt.
+ */
+export function respondeuSair(texto: string): boolean {
+  return texto.split("\n").some((l) => normalizar(l).replace(/[^a-z]+/g, " ").trim() === "sair");
+}
+
 // ── Agenda de envio ──────────────────────────────────────────────────────
 
 /** Decisão do dono (29/10/2026): no máximo 10 por dia por campanha. A tabela tem a mesma trava. */

@@ -23,6 +23,7 @@ type Resultado = {
   mensagens?: number;
   fraseFixaEmCampanha?: boolean;
   robo?: string | null;
+  midia?: string;
   avisos?: number;
   marcasDeAviso?: number;
   pedidoAtualizado?: boolean;
@@ -138,6 +139,24 @@ test.describe("B: a frase fixa de não entendi nunca sai em campanha", () => {
     expect(ehFraseDeNaoEntendi("NAO ENTENDI, pode me explicar?")).toBe(true);
     expect(ehFraseDeNaoEntendi("Desculpa, pode repetir?")).toBe(true);
     expect(ehFraseDeNaoEntendi("Entendi! Posso te mandar os planos?")).toBe(false);
+  });
+});
+
+test.describe("SAIR em silêncio e mídia pedida de novo (dono, 20/12/2026)", () => {
+  const r = (nome: string) => resultados.find((x) => x.nome === nome)!;
+  test("SAIR em resposta a campanha: nada sai, sem modelo e sem aviso", () => {
+    const x = r("SAIR em campanha: silêncio sem modelo");
+    expect(x.mensagens).toBe(0);
+    expect(x.chamadasAoModelo).toBe(0);
+    expect(x.silenced).toBe("pediu_sair");
+    expect(x.robo).toBeNull();
+    expect(x.avisos).toBe(0);
+  });
+  test("fora de campanha SAIR segue com a IA", () => {
+    expect(r("SAIR fora de campanha: a IA responde").mensagens).toBe(1);
+  });
+  test("o vídeo já enviado vai de novo quando a pessoa pede", () => {
+    expect(r("vídeo já enviado e pedido de novo: vai de novo").midia).toBe("video_planos");
   });
 });
 

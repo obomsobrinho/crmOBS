@@ -9,6 +9,7 @@ import {
   marcaDeMidiaEnviada,
   midiaDaSaida,
   midiasDisponiveis,
+  pedeDeNovo,
 } from "../lib/midias";
 import { MIDIA_DA_IA, ehMidiaDaIa, respostaDaIa, respostaHumana } from "../lib/mensagem";
 import { TABELAS_DO_CLIENTE } from "../lib/admin-purga";
@@ -77,6 +78,21 @@ test.describe("lib/midias: uma vez por conversa e validação da saída", () => 
     // A outra continua disponível.
     expect(escolherMidia({ ...base, escolhida: "foto_painel", enviadas: ["como_funciona"] })?.chave).toBe("foto_painel");
     expect(midiasDisponiveis(catalogo, ["como_funciona"]).map((m) => m.chave)).toEqual(["foto_painel"]);
+  });
+
+  test("a pessoa pediu de novo (20/12/2026): a já enviada volta, só a do tipo pedido", () => {
+    const ja = { ...base, escolhida: "como_funciona", enviadas: ["como_funciona", "foto_painel"] };
+    expect(escolherMidia({ ...ja, mensagem: "cade o video de apresentacao?" })?.chave).toBe("como_funciona");
+    expect(escolherMidia({ ...ja, mensagem: "e quanto custa?" })).toBeNull();
+    expect(midiasDisponiveis(catalogo, ja.enviadas, "me manda o vídeo").map((m) => m.chave)).toEqual(["como_funciona"]);
+    for (const s of ["isso, cadê o vídeo?", "não chegou", "Não recebi", "manda de novo", "reenvia pra mim"]) expect(pedeDeNovo(s, "video"), s).toBe(true);
+    for (const s of ["como funciona?", "gostei", "sim", ""]) expect(pedeDeNovo(s, "video"), s).toBe(false);
+    // O guardrail e a retomada seguem mandando.
+    expect(escolherMidia({ ...ja, mensagem: "cade o video?", guardrailBarrou: true })).toBeNull();
+    expect(escolherMidia({ ...ja, mensagem: "cade o video?", retomada: true })).toBeNull();
+    // O prompt só ganha a exceção quando a já enviada está de volta na lista.
+    expect(blocoDeMidias(catalogo, ["como_funciona"])).toContain("neste turno: como_funciona já foi nesta conversa");
+    expect(blocoDeMidias(catalogo)).not.toContain("Exceção à regra");
   });
 
   test("guardrail barrando ou turno de retomada: nunca manda", () => {

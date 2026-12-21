@@ -9,13 +9,14 @@
 //   cadastrou. Ele nunca vê o arquivo, então nunca descreve o que não está escrito.
 // - O campo `midia` da saída só aceita as chaves cadastradas (enum do esquema,
 //   `chavesParaOModelo`); qualquer outra coisa vira "" (`escolherMidia`).
-// - No máximo UMA vez por conversa, por código (`escolherMidia` com as já
-//   enviadas), não só pelo prompt.
+// - UMA vez por conversa, por código (`escolherMidia` com as já enviadas), não só
+//   pelo prompt. Exceção (dono, 20/12/2026): a pessoa pediu de novo (`pedeDeNovo`).
 // - Quem envia é o n8n, depois das mensagens de texto; a linha gravada é
 //   `message_type = 'midia_ia'` (`MIDIA_DA_IA`, lib/mensagem.ts), sem
 //   `bot_message`, então NÃO conta como resposta da IA nas métricas.
 
 import type { QuemPodeUsar } from "./acesso-do-agente";
+import { normalizar } from "./clientes";
 
 /**
  * Os tipos de `agent_midias.tipo` (o mesmo check do banco). `document` (01/12/2026, entrega 4):
@@ -106,10 +107,35 @@ export function catalogoDasLinhas(
   return out;
 }
 
-/** As mídias que ainda podem ir nesta conversa (as já enviadas saem). */
-export function midiasDisponiveis(catalogo: MidiaDoCatalogo[], enviadas: Iterable<string>): MidiaDoCatalogo[] {
+/** Como a pessoa chama cada tipo de mídia (sem acento, em caixa baixa). */
+const NOME_DO_TIPO: Record<TipoDeMidia, RegExp> = {
+  video: /\bvideos?\b/,
+  image: /\b(fotos?|imagem|imagens)\b/,
+  document: /\b(pdf|documentos?|arquivos?)\b/,
+};
+const PEDIDO_DE_REENVIO =
+  /\b(de novo|novamente|outra vez|reenvi\w*|cade|nao (me )?(chegou|chega|recebi|veio|abriu|abre|carregou|mandou|enviou))\b/;
+
+/**
+ * A mensagem pode ser um pedido para receber de novo uma mídia já enviada ("cadê o vídeo?",
+ * "não chegou")? (dono, 20/12/2026: sem isto a IA dizia "te mandei de novo" e nada saía.)
+ * É só o portão de código: quem lê se a pessoa pediu mesmo é o modelo (`blocoDeMidias`).
+ */
+export function pedeDeNovo(mensagem: string, tipo: TipoDeMidia): boolean {
+  const t = normalizar(mensagem);
+  return NOME_DO_TIPO[tipo].test(t) || PEDIDO_DE_REENVIO.test(t);
+}
+
+/** As já enviadas nesta conversa, pelo caminho gravado (produção) ou pela chave (teste). */
+function jaFoi(m: MidiaDoCatalogo, enviadas: Iterable<string>): boolean {
   const ja = new Set(enviadas);
-  return catalogo.filter((m) => !ja.has(m.path) && !ja.has(m.chave));
+  return ja.has(m.path) || ja.has(m.chave);
+}
+
+/** As mídias que podem ir neste turno: as já enviadas só voltam quando a `mensagem` pede de novo. */
+export function midiasDisponiveis(catalogo: MidiaDoCatalogo[], enviadas: Iterable<string>, mensagem = ""): MidiaDoCatalogo[] {
+  const ja = [...enviadas];
+  return catalogo.filter((m) => !jaFoi(m, ja) || pedeDeNovo(mensagem, m.tipo));
 }
 
 /** O enum do campo `midia` no esquema do turno: as chaves disponíveis e "". */
@@ -145,14 +171,21 @@ const ROTULO = { video: "Vídeo", image: "Imagem", document: "Documento" } as co
  * quando uma mídia já foi enviada. Fica fora da persona: vale para qualquer
  * empresa que cadastrar mídia.
  */
-export function blocoDeMidias(disponiveis: MidiaDoCatalogo[]): string | null {
+export function blocoDeMidias(disponiveis: MidiaDoCatalogo[], enviadas: Iterable<string> = []): string | null {
   if (disponiveis.length === 0) return null;
+  const ja = [...enviadas];
+  const repetidas = disponiveis.filter((m) => jaFoi(m, ja)).map((m) => m.chave);
   return [
     "### MÍDIAS PARA ENVIAR",
     "A empresa cadastrou estas mídias. Você não vê o arquivo: o que cada uma mostra é só o que está escrito abaixo.",
     ...disponiveis.map((m) => `- ${m.chave} (${ROTULO[m.tipo].toLowerCase()}): ${m.descricao} Quando enviar: ${m.quandoEnviar}`),
     'Para enviar, ponha a chave no campo midia; ela vai logo depois das suas mensagens. Só quando a situação de "Quando enviar" aconteceu nesta mensagem; na dúvida, midia vazio. No máximo uma por resposta, e cada uma só uma vez na conversa (as já enviadas aparecem no histórico e saem desta lista).',
     'Quando enviar, diga numa frase curta o que a pessoa vai ver, com base na descrição (ex.: "Te mando um vídeo curto mostrando como funciona."). Nunca diga que mandou uma mídia sem preencher midia, e nunca prometa uma que não está nesta lista.',
+    ...(repetidas.length > 0
+      ? [
+          `Exceção à regra de uma vez só, neste turno: ${repetidas.join(", ")} já foi nesta conversa. Se nesta mensagem a pessoa está pedindo para receber de novo ou diz que não chegou, ponha a chave no campo midia e ela vai de novo, com uma frase curta. Se ela só comentou, midia vazio.`,
+        ]
+      : []),
   ].join("\n");
 }
 
@@ -165,12 +198,14 @@ export function escolherMidia(a: {
   escolhida: string;
   catalogo: MidiaDoCatalogo[];
   enviadas: Iterable<string>;
+  /** A mensagem deste turno: só ela libera o reenvio de uma já enviada. */
+  mensagem?: string;
   guardrailBarrou: boolean;
   retomada: boolean;
 }): MidiaDoCatalogo | null {
   const chave = a.escolhida.trim();
   if (!chave || a.guardrailBarrou || a.retomada) return null;
-  return midiasDisponiveis(a.catalogo, a.enviadas).find((m) => m.chave === chave) ?? null;
+  return midiasDisponiveis(a.catalogo, a.enviadas, a.mensagem).find((m) => m.chave === chave) ?? null;
 }
 
 /**

@@ -26,6 +26,7 @@ import {
   dentroDaJanela,
   diaDaSemanaSP,
   ehPedidoParaParar,
+  respondeuSair,
   faixaDaNota,
   faixaDaPontuacao,
   horaSP,
@@ -229,6 +230,11 @@ test.describe("Pedido para parar e quem pode entrar", () => {
     for (const s of ["Oi, tudo bem?", "Quero saber o preço", "vou separar os documentos", "sairemos amanhã", "comparar preços", "Faz sentido sim", "mande mais detalhes", ""]) {
       expect(ehPedidoParaParar(s), s).toBe(false);
     }
+  });
+
+  test("respondeuSair: só a palavra sozinha numa das mensagens do lote (dono, 20/12/2026)", () => {
+    for (const s of ["SAIR", "Sair", " sair. ", "Oi \n Sair"]) expect(respondeuSair(s), s).toBe(true);
+    for (const s of ["quando a secretária precisa sair", "não quero", "pare", "quero sair da lista", ""]) expect(respondeuSair(s), s).toBe(false);
   });
 
   test("sem linha de saída automática (27/11/2026), quem diz que não quer segue parando o envio", () => {

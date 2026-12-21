@@ -194,6 +194,20 @@ const CENARIOS: Cenario[] = [
     mensagem: "Oi, aqui é a Ana, dona da pousada. Pode falar.",
     regra: (c) => campanha(c) ?? (eh(c, "agent_turns", "select") ? { data: [{ id: 99 }] } : undefined),
   },
+  { nome: "SAIR em campanha: silêncio sem modelo", etapa: null, mensagem: "Sair", regra: campanha },
+  { nome: "SAIR fora de campanha: a IA responde", etapa: null, mensagem: "Sair" },
+  {
+    nome: "vídeo já enviado e pedido de novo: vai de novo",
+    etapa: null,
+    mensagem: "cade o video de apresentacao?",
+    saida: { messages: ["Te mando de novo."], midia: "video_planos" },
+    regra: (c) =>
+      eh(c, "agent_midias", "select")
+        ? { data: [{ chave: "video_planos", tipo: "video", path: `${CID}/biblioteca/planos.mp4`, mime: "video/mp4", nome_arquivo: "planos.mp4", descricao: "Vídeo dos planos", quando_enviar: "Quando perguntarem dos planos", legenda: null }] }
+        : eh(c, "chat_messages", "select") && c.colunas === "media_url"
+          ? { data: [{ media_url: `${CID}/biblioteca/planos.mp4` }] }
+          : undefined,
+  },
   { nome: "robô no meio da sequência: silêncio sem espera", etapa: null, mensagem: MENU_DE_ROBO, saida: { resposta_automatica: true }, regra: sequenciaSaindo(MENU_DE_ROBO) },
   { nome: "pessoa no meio da sequência: espera e atende", etapa: null, mensagem: PESSOA, regra: sequenciaSaindo(PESSOA, 2) },
 ];
@@ -268,6 +282,7 @@ export async function conferir(): Promise<Record<string, unknown>[]> {
       mensagens: r.output.messages.length,
       fraseFixaEmCampanha: r.diagnostics.fraseFixaEmCampanha ?? false,
       robo: linha?.robo ?? null,
+      ...(r.output.midia ? { midia: r.output.midia } : {}),
       avisos: envio.enviados,
       marcasDeAviso: consultas.filter((q) => eh(q, "handoffs", "update", "avisado_em")).length,
       pedidoAtualizado: r.diagnostics.pedidoAtualizado ?? false,

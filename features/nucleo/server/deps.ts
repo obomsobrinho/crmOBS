@@ -159,7 +159,9 @@ export function portasDeProducao(): Portas {
                   ? "limite de IA do mês"
                   : dg.tetoDeRespostas !== undefined
                     ? "teto de respostas por hora"
-                    : dg.respostaAutomatica || dg.robo === "silencio" || dg.fraseFixaEmCampanha
+                    : dg.pediuSair
+                      ? "a pessoa pediu SAIR"
+                      : dg.respostaAutomatica || dg.robo === "silencio" || dg.fraseFixaEmCampanha
                       ? "resposta automática do outro lado"
                       : "a IA não respondeu";
       return {

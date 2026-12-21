@@ -192,3 +192,4 @@
 | 2026-12-15-old-conversation-search-full-text-on-the-fly.md | agent-ai, data | Accepted | Old search is Postgres full text over one phone through the existing index, offered only with older messages or a summary |
 | 2026-12-15-health-switch-and-the-scope-of-o3.md | agent-ai, privacy | Accepted | guarda_dado_de_saude default off, owner switch erases saude memories when turned off, O3 covers the core path (old engine limit written down) |
 | 2026-12-15-delete-one-contact.md | data, privacy | Accepted | apagar_contato in its own migration with an abort guard on unlisted tables, owner only with typed confirmation, privacy draft for the owner |
+| 2026-12-20-sair-is-silence-and-media-resent-on-request.md | agent-ai, campaigns | Accepted | SAIR in a campaign conversation is silence by code (`respondeuSair`), and a media already sent goes again only when the person asks (`pedeDeNovo`) |

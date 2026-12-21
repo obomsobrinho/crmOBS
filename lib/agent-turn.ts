@@ -92,7 +92,7 @@ import type {
   RagMatchDiag,
   PersonaOrigem,
 } from "@/lib/agent-diagnostics";
-import { blocoDeOrigem, type OrigemDaCampanha } from "@/features/campanhas/regras";
+import { blocoDeOrigem, respondeuSair, type OrigemDaCampanha } from "@/features/campanhas/regras";
 import { origemDaCampanha } from "@/features/campanhas/server/origem";
 import {
   blocoDoRobo,
@@ -816,6 +816,25 @@ export async function processTurn(
     return t;
   }
 
+  // SAIR (20/12/2026, dono): quem responde SAIR a uma campanha não recebe mais nada, nem a
+  // confirmação. Tem que ser código: a saída do modelo exige pelo menos uma mensagem. O n8n
+  // já gravou a mensagem, e o cron da campanha tira o lead da lista (`ehPedidoParaParar`).
+  if (origem && !retomada && respondeuSair(message)) {
+    const t = silentTurn(t0, { pediuSair: true, agente: agenteDoTurno });
+    await logTurn(svc, {
+      reg,
+      clientId,
+      phone,
+      dryRun,
+      diagnostics: t.diagnostics,
+      messagesSent: 0,
+      silenced: "pediu_sair",
+      model: null,
+      usage: null,
+    });
+    return t;
+  }
+
   // TETO DE RESPOSTAS POR HORA (01/12/2026, agente sólido C, lib/teto-de-respostas.ts):
   // 30 por hora (null = desligado, nada é lido; a contagem veio no lote do histórico). No
   // teto: sem modelo, a conversa vai ao time pelo pedido de ajuda de sempre (um só, se já
@@ -924,8 +943,8 @@ export async function processTurn(
 
   // As mídias que ainda podem ir nesta conversa (`### MÍDIAS PARA ENVIAR`).
   const { catalogo, enviadas } = await midiasP;
-  const disponiveis = retomada ? [] : midiasDisponiveis(catalogo, enviadas);
-  const blocoMidias = blocoDeMidias(disponiveis);
+  const disponiveis = retomada ? [] : midiasDisponiveis(catalogo, enviadas, message);
+  const blocoMidias = blocoDeMidias(disponiveis, enviadas);
 
   // Modelo. Lança AgentError em falha (a rota mapeia para 502).
   const chamada: Parameters<typeof runAgent>[0] = {
@@ -1343,6 +1362,7 @@ export async function processTurn(
     escolhida: pedida,
     catalogo: disponiveis,
     enviadas,
+    mensagem: message,
     guardrailBarrou: guardrail.blocked,
     retomada: !!retomada,
   });
@@ -1680,6 +1700,7 @@ async function logTurn(
       | "resposta_automatica"
       | "frase_fixa_campanha"
       | "teto_por_hora"
+      | "pediu_sair"
       | null;
     /** Diante de robô em campanha (01/12/2026): o que o turno fez (`agent_turns.robo`). */
     robo?: "pediu_pessoa" | "silencio";
@@ -1817,6 +1838,7 @@ function silentTurn(
     contaDesativada?: boolean;
     respostaAutomatica?: TurnDiagnostics["respostaAutomatica"];
     fraseFixaEmCampanha?: boolean;
+    pediuSair?: boolean;
     tetoDeRespostas?: number;
     robo?: TurnDiagnostics["robo"];
     agente?: TurnDiagnostics["agente"];
