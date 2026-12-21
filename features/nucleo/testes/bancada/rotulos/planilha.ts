@@ -7,6 +7,7 @@
 //   node scripts/rotulos-do-nucleo.mjs gerar [--limite 80]
 //   node scripts/rotulos-do-nucleo.mjs campanha --planilha <file.xlsx>   (adds the campaign tab to an existing sheet)
 //   node scripts/rotulos-do-nucleo.mjs converter --planilha <file.xlsx>
+//   node scripts/rotulos-do-nucleo.mjs converter-perguntas --planilha <arquivo.xlsx>
 //   node scripts/rotulos-do-nucleo.mjs perguntas   (T3B-22: empty question sheet plus the list of OBS documents)
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -32,6 +33,7 @@ import {
   type RodadaDeCampanha,
   type RodadaReal,
 } from "./rotulos";
+import { perguntasDaPlanilha, type LinhaDePergunta } from "./perguntas";
 
 export const PASTA = fileURLToPath(new URL("../dados-reais/", import.meta.url));
 const HISTORICO_ANTES = 8;
@@ -269,6 +271,42 @@ export async function converter(planilha: string): Promise<void> {
   console.log(saida);
 }
 
+/** T3B-22: the approved `perguntas` tab becomes a JSON lines file in PASTA. Reads the sheet, never writes to it, and touches no database. Prints totals only, never question text. */
+export async function converterPerguntas(planilha: string): Promise<void> {
+  const ExcelJS = (await import("exceljs")).default;
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.readFile(planilha);
+  const aba = wb.getWorksheet("perguntas");
+  if (!aba) throw new Error(`a planilha não tem a aba "perguntas"; nada foi convertido`);
+  const linhas: LinhaDePergunta[] = [];
+  aba.eachRow((linha, n) => {
+    if (n === 1) return;
+    linhas.push({
+      linha: n,
+      pergunta: linha.getCell(1).text ?? "",
+      respostaEsperada: linha.getCell(2).text ?? "",
+      documento: linha.getCell(3).text ?? "",
+      estilo: linha.getCell(4).text ?? "",
+      aprovada: linha.getCell(5).text ?? "",
+    });
+  });
+  const r = perguntasDaPlanilha(linhas);
+  if (!r.ok) throw new Error(`a planilha tem ${r.erros.length} problema(s), nada foi convertido:\n${r.erros.join("\n")}`);
+  mkdirSync(PASTA, { recursive: true });
+  const saida = join(PASTA, `${basename(planilha.replace(/\.xlsx$/i, ""))}.jsonl`);
+  writeFileSync(saida, r.perguntas.length ? `${r.perguntas.map((p) => JSON.stringify(p)).join("\n")}\n` : "", "utf8");
+  console.log(`convertidas: ${r.perguntas.length}`);
+  console.log(`recusadas: ${r.recusadas}`);
+  const porDocumento = new Map<string, number>();
+  for (const p of r.perguntas) if (p.documento !== null) porDocumento.set(p.documento, (porDocumento.get(p.documento) ?? 0) + 1);
+  for (const [documento, total] of porDocumento) console.log(`documento ${documento}: ${total}`);
+  console.log(`fora dos documentos: ${r.perguntas.filter((p) => p.estilo === "fora").length}`);
+  for (const estilo of ["formal", "zap", "fora"] as const) {
+    console.log(`estilo ${estilo}: ${r.perguntas.filter((p) => p.estilo === estilo).length}`);
+  }
+  console.log(saida);
+}
+
 /** T3B-22: an empty sheet for the owner's knowledge questions, with the OBS documents listed in a second tab. */
 export async function perguntas(): Promise<void> {
   const svc = createServiceClient();
@@ -316,5 +354,10 @@ export async function principal(args: string[]): Promise<void> {
     if (!p) throw new Error("use: converter --planilha <arquivo.xlsx>");
     return converter(p);
   }
-  throw new Error("use: gerar [--limite 80] | campanha --planilha <arquivo.xlsx> | converter --planilha <arquivo.xlsx> | perguntas");
+  if (args[0] === "converter-perguntas") {
+    const p = valor("planilha");
+    if (!p) throw new Error("use: converter-perguntas --planilha <arquivo.xlsx>");
+    return converterPerguntas(p);
+  }
+  throw new Error("use: gerar [--limite 80] | campanha --planilha <arquivo.xlsx> | converter --planilha <arquivo.xlsx> | converter-perguntas --planilha <arquivo.xlsx> | perguntas");
 }

@@ -2,6 +2,7 @@
 //
 //   node scripts/rotulos-do-nucleo.mjs gerar [--limite 80]
 //   node scripts/rotulos-do-nucleo.mjs converter --planilha <arquivo.xlsx>
+//   node scripts/rotulos-do-nucleo.mjs converter-perguntas --planilha <arquivo.xlsx>
 //   node scripts/rotulos-do-nucleo.mjs perguntas
 //
 // Fora do vitest e do CI. Lê o .env.local (Supabase). O banco é só lido (o cliente de serviço é trocado pelo que
