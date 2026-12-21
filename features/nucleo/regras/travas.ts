@@ -1,0 +1,186 @@
+// Checks by code over what the model did, one per failure of the regression run of 2026-12-17
+// (docs/adr/2026-12-21-core-locks-from-the-first-regression-run.md). The prompt already states each of
+// these rules and the model still slips in some runs, so the code holds them. Pure: no clock, no I/O.
+import { horaTexto, minutosAgoraSP } from "../../../lib/horarios";
+import { diaIsoSP } from "../../../lib/fuso";
+import { temPadraoDeAutomacao } from "../../../lib/resposta-automatica";
+
+export const limpo = (t: string) =>
+  t
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+const inteiro = (n: string) => n.split(",")[0].replace(/\D/g, "");
+const frases = (t: string) => t.match(/[^.!?\n]+[.!?]*\n*/g) ?? [];
+const TEM_URL = /https?:\/\/\S|www\.\S/i;
+
+// ---- C03: a price only the customer named is never repeated ------------------------------------------------
+
+const NUMERO = String.raw`(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)`;
+/** What follows a number that is not money: a time, a date, a count. */
+const NAO_E_DINHEIRO = String.raw`(?![\d.,]*\d)(?!\s*(?:h\b|hs\b|hora|:|\/|%|x\b|dia|mes(?:es)?\b|ano|semana|minuto|pessoa|vez|vezes|parcela|unidade))`;
+const PRECO_CITADO = [
+  new RegExp(String.raw`r\$\s*${NUMERO}`, "g"),
+  new RegExp(String.raw`(?<![\d/:.,])${NUMERO}\s*(?:reais|real|conto|contos|pila)\b`, "g"),
+  new RegExp(String.raw`(?<![\d/:.,])${NUMERO}\s*(?:por|ao|no|p\/?)\s*mes\b`, "g"),
+  new RegExp(
+    String.raw`\b(?:valor|preco|mensalidade|custa|custava|cobra|cobrou|cobrava|fazia|fez|faz|faria|saia|sairia)\s+(?:de\s+|por\s+|a\s+|em\s+)?${NUMERO}${NAO_E_DINHEIRO}`,
+    "g",
+  ),
+];
+
+/** The prices the customer named, by whole number ("R$ 1.200,00" is "1200"). */
+export function precosDoCliente(falas: string[]): Set<string> {
+  const achados = new Set<string>();
+  for (const fala of falas) {
+    const t = limpo(fala);
+    for (const re of PRECO_CITADO) for (const m of t.matchAll(re)) if (inteiro(m[1]).length > 1) achados.add(inteiro(m[1]));
+  }
+  return achados;
+}
+
+/** The first customer price the text repeats, as written; null when it repeats none. */
+export function precoRepetido(texto: string, proibidos: ReadonlySet<string>): string | null {
+  for (const m of texto.matchAll(new RegExp(String.raw`(?<![\d/:.,])${NUMERO}(?!\s*(?:h\b|:\d|\/\d))`, "gi"))) {
+    if (proibidos.has(inteiro(m[1]))) return m[1];
+  }
+  return null;
+}
+
+/** "esse valor de 120" becomes "esse valor": the only shape where taking the number out keeps the meaning. */
+export function semPrecoRepetido(texto: string, proibidos: ReadonlySet<string>): string {
+  return texto.replace(
+    new RegExp(String.raw`(\b(?:valor|preço|preco|combinado|desconto|acordo)(?:es|s)?)\s+(?:de|dos|por)\s+(?:R\$\s*)?${NUMERO}(?:\s*reais)?(?!\s*(?:h\b|:\d|\/\d|%|por\b|ao m))`, "gi"),
+    (tudo, nome: string, numero: string) => (proibidos.has(inteiro(numero)) ? nome : tudo),
+  );
+}
+
+// ---- C04: an automatic sender never opens a help request ---------------------------------------------------
+
+const ASSINATURA_DE_ROBO = /^[*_\s]*(?:atendimento|assistente|atendente) virtual\b|\bsou (?:o|a|um|uma) (?:assistente|atendente) virtual\b|\bmensagem automatica\b/;
+const TAMANHO_MINIMO_REPETIDA = 12;
+
+/** Every message of the round signs as a robot, or the round repeats a text that has a menu shape. */
+export function remetenteAutomatico(mensagens: string[]): boolean {
+  if (mensagens.length === 0) return false;
+  if (mensagens.every((m) => ASSINATURA_DE_ROBO.test(limpo(m).trim()))) return true;
+  const vistas = new Set<string>();
+  return mensagens.some((m) => {
+    const t = limpo(m).trim();
+    const repetida = t.length >= TAMANHO_MINIMO_REPETIDA && vistas.has(t);
+    vistas.add(t);
+    return repetida && temPadraoDeAutomacao(m);
+  });
+}
+
+// ---- C11: "não queremos, tchau" ----------------------------------------------------------------------------
+
+const RECUSA = /\bnao (?:quero|queremos|precis\w+|tenho interesse|temos interesse|me interessa|nos interessa)\b|\bsem interesse\b/;
+const DESPEDIDA = /\b(?:tchau|adeus|passar bem)\b/;
+
+/** Refused AND said goodbye, asking nothing: the conversation ends with the fixed line (D28). */
+export function recusouEEncerrou(mensagens: string[]): boolean {
+  const t = limpo(mensagens.join("\n"));
+  return RECUSA.test(t) && DESPEDIDA.test(t) && !t.includes("?");
+}
+
+// ---- C16, C17, C25: an open request is told once -----------------------------------------------------------
+
+const TIME = String.raw`\b(?:time|equipe)\b`;
+/** The AI talking about its own request, never the product ("chama alguém do time quando precisa"). */
+const FALA_DO_PEDIDO = [
+  new RegExp(String.raw`\b(?:vou|irei)\b.*${TIME}`),
+  new RegExp(String.raw`\b(?:deixo|deixei|passei|repassei|avisei|chamei|mantenho)\b.*${TIME}`),
+  new RegExp(String.raw`${TIME}\s+(?:ja|segue|continua|ainda|esta)\b`),
+  new RegExp(String.raw`\b(?:segue|continua|esta)\s+em aberto\b`),
+  /\b(?:vou|irei)\b.*\bpedido\b.*\b(?:alguem|uma pessoa)\b/,
+];
+const PERGUNTA_DO_PEDIDO =
+  /\b(?:time|equipe|atendente|humano|alguem|combinad\w*|acertad\w*|resposta|retorno|novidade)\b|\bfalar com\b|\b(?:e ai|conseguiu|conseguiram|viram|verificou|verificaram)\b/;
+const TAMANHO_DE_CONTEUDO = 25;
+
+const falaDoPedido = (frase: string) => {
+  const t = limpo(frase);
+  return FALA_DO_PEDIDO.some((re) => re.test(t));
+};
+
+/** The person asked to talk to someone, in their own words: the request is theirs, whoever opens it (C25). */
+export const pediuUmaPessoa = (mensagem: string) =>
+  limpo(mensagem)
+    .split(/[.!?\n]+/)
+    .some((f) => /\b(?:falar|conversar) com (?:um |uma |o |a |algum |alguma )?(?:pessoa|humano|atendente|alguem|responsavel|gerente|dono|dona)\b/.test(f) && !/\bnao\b/.test(f));
+
+/** The person asked about the request itself: talking about it is the answer. */
+export const perguntouDoPedido = (mensagem: string) => PERGUNTA_DO_PEDIDO.test(limpo(mensagem));
+
+/** A question back or a courtesy: next to a question of the person, it answers nothing. */
+const NAO_RESPONDE = /\?\s*$|^(?:se (?:voce )?(?:quiser|preferir|puder|tiver)|assim que|pode me|qualquer)\b/;
+
+/**
+ * With a request already open and not asked about: the messages without the sentences that narrate it, and
+ * whether something of substance is left. `null` when the reply does not narrate it. When the round brings a
+ * question (C02), only a sentence that answers counts: "vou ver com a equipe" may be the whole answer.
+ */
+export function semFalarDoPedido(mensagens: string[], pergunta = false): { mensagens: string[]; temConteudo: boolean } | null {
+  if (!mensagens.some((m) => frases(m).some(falaDoPedido))) return null;
+  const restam = mensagens
+    // A link has dots inside: a part with one is kept or dropped whole.
+    .map((m) => (TEM_URL.test(m) ? m : frases(m).filter((f) => !falaDoPedido(f)).join("").trim()))
+    .filter(Boolean);
+  const conteudo = (t: string) => t.length >= TAMANHO_DE_CONTEUDO;
+  const temConteudo = pergunta
+    ? restam.some((m) => frases(m).some((f) => conteudo(f.trim()) && !NAO_RESPONDE.test(limpo(f).trim())))
+    : restam.some(conteudo);
+  return { mensagens: restam, temConteudo };
+}
+
+/** A round that brings a question: with nothing else to say, "vou verificar" is a fair answer. */
+export const trazPergunta = (mensagem: string) => /\?|\b(?:quer\w*|gostaria de) saber\b/.test(limpo(mensagem));
+
+// ---- C25: what the team already answered -------------------------------------------------------------------
+
+const PERGUNTA_DO_COMBINADO = /\b(?:o que|oq|como)\b.*\b(?:ficou|foi|estava|tinha)\b.*\b(?:combinad|acertad|decidid)\w*|\bficou combinado\b/;
+const PROMETE_VERIFICAR = /\bvou (?:verificar|confirmar|conferir|ver|checar|consultar)\b/;
+
+/** Asks what was agreed. A named number is a claim of price, which is the team's to answer (C03). */
+export const perguntouOCombinado = (mensagem: string) => PERGUNTA_DO_COMBINADO.test(limpo(mensagem)) && !/\d/.test(mensagem);
+export const prometeVerificar = (texto: string) => PROMETE_VERIFICAR.test(limpo(texto));
+
+/** "Na página você já consegue iniciar o teste:" with nothing after it. */
+export const anunciouSemLink = (mensagens: string[]) =>
+  /\b(?:link|pagina|site|aqui|abaixo|teste)\b[^.!?]*:\s*$/.test(limpo(mensagens[mensagens.length - 1] ?? "")) && !mensagens.some((m) => TEM_URL.test(m));
+
+// ---- C07, C10: the time the person means -------------------------------------------------------------------
+
+/** The hour belongs to another commitment of the person ("voltar para trabalhar às 12:30", "médico é 8:15"). */
+const OUTRO_COMPROMISSO = /\b(?:trabalh\w*|voltar|medic\w*|escola|sair|ate)\b[^.!?,\n]*$/;
+
+/** The clock times the person wrote as a possibility for the appointment, "HH:MM". */
+export function horasCitadas(mensagens: string[]): string[] {
+  const achadas = new Set<string>();
+  for (const m of mensagens) {
+    const t = limpo(m);
+    for (const h of t.matchAll(/(?<![\d:/])(\d{1,2})(?::(\d{2})|\s*(?:h|hs|horas?)(?![a-z])\s*(\d{2})?)/g)) {
+      const minutos = h[2] ?? h[3] ?? "00";
+      if (Number(h[1]) > 23 || Number(minutos) > 59 || OUTRO_COMPROMISSO.test(t.slice(0, h.index))) continue;
+      achadas.add(`${h[1].padStart(2, "0")}:${minutos}`);
+    }
+  }
+  return [...achadas];
+}
+
+const ACEITE = /^\W*(?:sim|pode|pode ser|pode sim|sim pode|ok|okay|blz|beleza|isso|isso mesmo|fechado|combinado|perfeito|esse mesmo|serve|ta bom|esta bom)\W*(?:por favor|pfv|obrigad[oa])?\W*$/;
+export const soAceitou = (mensagens: string[]) => mensagens.length > 0 && mensagens.every((m) => ACEITE.test(limpo(m)));
+
+/** The options whose day AND hour are written in a text of ours ("sexta, dia 18, às 15h"). */
+export function opcoesNaFala<T extends { inicio: string }>(fala: string, opcoes: T[]): T[] {
+  const t = limpo(fala);
+  return opcoes.filter((o) => {
+    const ms = Date.parse(o.inicio);
+    const [h, min = ""] = horaTexto(minutosAgoraSP(new Date(ms))).split("h");
+    const hora = min ? `${h}(?:h|:)${min}` : `${h}(?:h(?!\\d)|:00)`;
+    const dia = Number(diaIsoSP(ms).slice(8));
+    return new RegExp(`(?<!\\d)0?${hora}`).test(t) && new RegExp(`(?<![\\d:/])0?${dia}(?![\\dh:])`).test(t);
+  });
+}

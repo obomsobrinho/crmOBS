@@ -1,0 +1,48 @@
+# Core locks from the first regression run
+
+- Date: 2026-12-21
+- Status: Accepted (technical; the behaviors were already decided by the owner)
+- Area: agent-ai
+
+## Context
+The first full paid run of the agent core (2026-12-17, gpt-5.4-mini, 5 runs per case) passed 9 of the 21 regression
+cases. Four are not measurable by the runner (C19, C21, C22, C23) and eight failed in at least one run: C03, C04, C07,
+C10, C11, C16, C17, C25. The rules were already in the prompt; the model broke them in some of the runs. One more prompt
+line does not make a rule hold every time, code does.
+
+## Decision
+The pure rules live in `features/nucleo/regras/travas.ts` and run only in the core path. Today's engine is unchanged.
+
+- **C03, price only the customer named.** A number that no source of the company, tool, order or line of ours brought is
+  cut from the reply when the sentence still reads well; otherwise the model gets its one retry.
+- **C04, automatic sender.** Every message of the round signed by a robot: no help request, no promise of return.
+- **C07, C10, booking.** A free time the person wrote is always among the offers. "Pode" books only when our last line
+  offered exactly one choosable time; an hour alone books only when every choosable option read there is on one day.
+  An expired option uses the live offer of the same slot, and the refusal says which `ver_horarios` call to make.
+- **C11, refusal plus goodbye.** The fixed closing line goes out whatever the model wrote.
+- **C16, an open request is told once.** Sentences that narrate it leave the reply. When the round brings a new question,
+  "vou ver com a equipe" may be the whole answer and stays (C02). The return sentence is said once per waiting request.
+- **C17, team says yes to a held slot.** Booking that slot confirms the same row, with the fixed sentence.
+  Calling the team again about the slot they just answered is refused, and a reply about that hour with nothing recorded
+  gets the retry.
+- **C25, what was already answered.** Asking what was agreed opens no second request; a link announced and not written
+  gets the retry. A request opened by the closing has origin `cliente` when the person asked for someone.
+
+A help request opened by the code (model failure, reply held by the check) is never refused by these locks.
+No case and no grader was edited.
+
+## Consequences
+- Rules in Portuguese text can miss a wording. A miss leaves the reply as the model wrote it; a new wording enters with
+  its case in `travas.test.ts`.
+- Still one retry per turn: two different slips in the same reply may leave the second one.
+
+## Evidence
+- Offline replay of the 2026-12-17 answers through the new code, original graders, no model call: no case got worse, and
+  C03, C04, C10, C11, C16, C17 and C25 pass more runs than before. A replay cannot show what the model does after a retry.
+- Paid run through OpenRouter (`openai/gpt-5.4-mini`, 5 runs per case, US$ 0.75 with the reruns): C03, C04, C07, C10, C11
+  and C16 went to 5 of 5. C17 got 3 of 5 and C25 1 of 5. C09 got 1 of 5 and C12 3 of 5; both had 5 of 5 before.
+- **OpenRouter is not a faithful route for the production model.** The first request of C05, C12 and C16 is byte for byte
+  the one of the 2026-12-17 code, yet every turn counts 81 input tokens fewer there and the model almost stops calling
+  tools: C05 from 6 of 10 turns to 0, C16 from 12 of 20 to 1. Azure, no required parameters and explicit effort none gave
+  the same zero. So C09, C12, C17 and C25 are not settled by this run: the gate needs the direct OpenAI route.
+- The bench column drops `parallel_tool_calls` when the model does not declare it; with `require_parameters` it was a 404.

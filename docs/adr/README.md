@@ -193,3 +193,4 @@
 | 2026-12-15-health-switch-and-the-scope-of-o3.md | agent-ai, privacy | Accepted | guarda_dado_de_saude default off, owner switch erases saude memories when turned off, O3 covers the core path (old engine limit written down) |
 | 2026-12-15-delete-one-contact.md | data, privacy | Accepted | apagar_contato in its own migration with an abort guard on unlisted tables, owner only with typed confirmation, privacy draft for the owner |
 | 2026-12-20-sair-is-silence-and-media-resent-on-request.md | agent-ai, campaigns | Accepted | SAIR in a campaign conversation is silence by code (`respondeuSair`), and a media already sent goes again only when the person asks (`pedeDeNovo`) |
+| 2026-12-21-core-locks-from-the-first-regression-run.md | agent-ai | Accepted | The rules the core model broke in the 2026-12-17 run became code (`features/nucleo/regras/travas.ts`); OpenRouter is not a faithful route to prove the production model |

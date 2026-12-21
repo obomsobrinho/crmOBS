@@ -56,6 +56,18 @@ function horasDoTexto(texto: string): Horas {
 
 const diaVale = (dia: string) => !Number.isNaN(Date.parse(`${dia}T12:00:00Z`)) && new Date(`${dia}T12:00:00Z`).toISOString().slice(0, 10) === dia;
 
+/** A longer answer brings more than the hour ("saio do médico 9:30 e ..."). */
+const TAMANHO_DA_ESCOLHA = 40;
+
+/** One short message that is only a choice of hour ("pode ser 9:30 então"), in minutes of the day; else null. */
+export function horaSozinha(mensagens: MensagemEscrita[]): number | null {
+  if (mensagens.length !== 1) return null;
+  const t = limpo(mensagens[0].texto).trim();
+  const horas = horasDoTexto(t);
+  if (t.length > TAMANHO_DA_ESCOLHA || NEGACAO.test(t) || horas.tipo !== "uma") return null;
+  return /^(?:pode ser|entao|as|fica|prefiro|quero|marca|vou de|serve|\d)/.test(t) ? horas.minutos : null;
+}
+
 /** What the batch asks for, read from the newest message that names a day. `agora` is used only for a message with no written time. */
 export function horarioPedido(mensagens: MensagemEscrita[], agora: number): HorarioPedido {
   const lidas = mensagens.map((m) => {

@@ -12,9 +12,10 @@ import {
   type Intervalo,
   type ServicoDaAgenda,
 } from "@/lib/agenda";
-import { inicioDoDiaSP, somarDias } from "@/lib/fuso";
+import { diaIsoSP, inicioDoDiaSP, somarDias } from "@/lib/fuso";
 import type { ContextoDoModelo } from "@/lib/turno-do-nucleo";
-import { horarioPedido, type MensagemEscrita } from "../regras/horario-pedido";
+import { horarioPedido, horaSozinha, type MensagemEscrita } from "../regras/horario-pedido";
+import { horasCitadas, opcoesNaFala, soAceitou } from "../regras/travas";
 import type { Argumentos, NomeDaFerramenta } from "../regras/ferramentas";
 
 export type Preparo = { sistema: string; chamada?: { nome: NomeDaFerramenta; args: Argumentos } };
@@ -39,6 +40,10 @@ export async function prepararReserva(a: {
   temMensagem: boolean;
   ordem: unknown;
   ocupados: (dia: string) => Promise<Intervalo[] | null>;
+  /** The options still choosable, offered in earlier rounds (C07, C10); absent = none. */
+  oferta?: () => Promise<{ servico: string; inicio: string }[]>;
+  /** Our last line, which an acceptance ("pode") answers. */
+  ultimaFala?: string | null;
 }): Promise<Preparo | null> {
   const agenda = a.contexto.agenda;
   if (!agenda || !a.temMensagem || a.ordem || !a.mensagens?.length) return null;
@@ -46,10 +51,16 @@ export async function prepararReserva(a: {
   // by code (C09, C10). Words about an existing booking also keep the model's flow.
   if (agenda.daPessoa.length > 0 || SOBRE_AGENDAMENTO_EXISTENTE.test(limpo(a.mensagens.map((m) => m.texto).join(" ")))) return null;
   try {
-    const pedido = horarioPedido(a.mensagens, a.agora);
-    if (pedido.tipo === "nenhum") return null;
-    const s = servicoDoPedido(agenda.servicos, a.mensagens);
+    let pedido = horarioPedido(a.mensagens, a.agora);
+    let s = servicoDoPedido(agenda.servicos, a.mensagens);
+    if (pedido.tipo === "nenhum") {
+      const daOferta = await daUltimaOferta({ ...a, mensagens: a.mensagens });
+      if (!daOferta) return null;
+      pedido = { tipo: "dia_e_hora", dia: diaIsoSP(daOferta.inicio), inicio: daOferta.inicio };
+      s = agenda.servicos.find((x) => x.nome === daOferta.servico) ?? null;
+    }
     if (!s) return null;
+    const duracaoMin = s.duracaoMin;
     const falado = (dia: string) => diaFalado(inicioDoDiaSP(dia) + MEIO_DIA_MS, a.agora);
 
     if (pedido.tipo === "dia_e_hora") {
@@ -70,7 +81,7 @@ export async function prepararReserva(a: {
       if (!ocupados) throw new Error("horários ocupados não lidos");
       return periodosDoDia(dia, agenda.hours).filter(
         (periodo) =>
-          consultarPeriodo({ agora: a.agora, dia, periodo, hours: agenda.hours, ocupados, config: agenda.config, duracaoMin: s.duracaoMin }).tipo === "ofertas",
+          consultarPeriodo({ agora: a.agora, dia, periodo, hours: agenda.hours, ocupados, config: agenda.config, duracaoMin }).tipo === "ofertas",
       );
     };
     const nomes = (ps: string[]) => ps.map((p) => PERIODOS_DA_AGENDA.find((x) => x.chave === p)!.nome).join(" ou ");
@@ -93,6 +104,33 @@ export async function prepararReserva(a: {
   } catch {
     return null;
   }
+}
+
+/**
+ * What an answer to our last offer picks: "pode" when that line has ONE choosable time (C10), or an hour alone
+ * when every choosable option is on the same day (C07). Anything else is null.
+ */
+async function daUltimaOferta(a: {
+  mensagens: MensagemEscrita[];
+  oferta?: () => Promise<{ servico: string; inicio: string }[]>;
+  ultimaFala?: string | null;
+}): Promise<{ servico: string; inicio: number } | null> {
+  if (!a.oferta || !a.ultimaFala) return null;
+  const textos = a.mensagens.map((m) => m.texto);
+  const aceitou = soAceitou(textos);
+  const minutos = aceitou ? null : horaSozinha(a.mensagens);
+  if (!aceitou && minutos === null) return null;
+  const opcoes = await a.oferta();
+  // An offer of ours the person did not just read does not count.
+  const lidas = opcoesNaFala(a.ultimaFala, opcoes);
+  if (aceitou) {
+    const unicas = new Map(lidas.map((o) => [`${o.servico} ${Date.parse(o.inicio)}`, o]));
+    const [o] = unicas.values();
+    return unicas.size === 1 && horasCitadas([a.ultimaFala]).length === 1 ? { servico: o.servico, inicio: Date.parse(o.inicio) } : null;
+  }
+  const dias = new Set(lidas.map((o) => `${o.servico} ${diaIsoSP(Date.parse(o.inicio))}`));
+  if (dias.size !== 1) return null;
+  return { servico: lidas[0].servico, inicio: inicioDoDiaSP(diaIsoSP(Date.parse(lidas[0].inicio))) + minutos! * 60_000 };
 }
 
 /** The service of the request: the only one, or the one whose name the customer wrote. */

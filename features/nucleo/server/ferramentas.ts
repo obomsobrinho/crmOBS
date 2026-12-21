@@ -15,10 +15,11 @@ import {
   type ServicoDaAgenda,
 } from "@/lib/agenda";
 import { mesmoAssunto } from "@/lib/fila-de-pedidos";
-import { diaIsoSP } from "@/lib/fuso";
+import { diaIsoSP, inicioDoDiaSP } from "@/lib/fuso";
 import type { ContextoDoModelo } from "@/lib/turno-do-nucleo";
 import { confirmaDireto, confirmaOpcao, expiraOpcaoEm, type RecusaDaOpcao } from "../regras/confirmacao";
 import { limparConsulta, montarTrechos, textoDoResultadoDaBusca } from "../regras/busca-antiga";
+import { horasCitadas } from "../regras/travas";
 import { pertoDaHora, type Argumentos, type NomeDaFerramenta } from "../regras/ferramentas";
 import { textoDoHorarioAgendado } from "../regras/textos";
 import type { Dados, Escopo, Escrita } from "./dados";
@@ -47,6 +48,10 @@ export type AmbienteDasFerramentas = {
   embedTexto?: (texto: string) => Promise<string | null>;
   ocupados: (dia: string) => Promise<Intervalo[] | null>;
   agora: number;
+  /** The customer's texts of this round, for the times they wrote (C07). */
+  falas?: string[];
+  /** Why this round opens no help request (C04, C25); the model reads it. A call made by the code still opens one. */
+  semPedido?: string | null;
 };
 
 const lido = (texto: string, fontes?: string[]): ResultadoDaFerramenta => ({ estado: "lido", texto, fontes: fontes ?? [texto] });
@@ -69,6 +74,12 @@ const RECUSA_DO_HORARIO: Record<string, string> = {
   servico: "Serviço não encontrado.",
   proposta: "A oferta venceu. Consulte os horários de novo com ver_horarios.",
   sem_lembrete: "Não há lembrete aguardando confirmação para esse agendamento.",
+};
+
+/** "15:00", the format `ver_horarios` reads. */
+export const horaDoRelogio = (ms: number) => {
+  const m = Math.round((ms - inicioDoDiaSP(diaIsoSP(ms))) / 60_000);
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 };
 
 export function criarExecutar(a: AmbienteDasFerramentas): Executar {
@@ -98,8 +109,28 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
   /** The chosen option of the open offer, confirmed by a newer customer message. */
   async function escolher(opcaoId: number) {
     const proposta = await d.lerProposta(e);
-    const c = confirmaOpcao({ proposta, opcaoId, agora, versaoDoCliente: a.temMensagem ? a.versao : null });
-    if (!c.ok) return { ok: false as const, texto: RECUSA_DA_OPCAO[c.motivo] };
+    const confirmar = (id: number) => confirmaOpcao({ proposta, opcaoId: id, agora, versaoDoCliente: a.temMensagem ? a.versao : null });
+    let c = confirmar(opcaoId);
+    const pedida = proposta?.opcoes.find((o) => o.id === opcaoId);
+    // C10: the same slot offered again under a newer number is the one the person accepted.
+    if (!c.ok && c.motivo === "vencida" && pedida) {
+      const mesma = proposta!.opcoes.find((o) => o.id !== opcaoId && o.servico === pedida.servico && Date.parse(o.inicio) === Date.parse(pedida.inicio) && confirmar(o.id).ok);
+      if (mesma) c = confirmar(mesma.id);
+    }
+    if (!c.ok) {
+      const quando = pedida && Date.parse(pedida.inicio) > agora ? quandoFalado(Date.parse(pedida.inicio), agora) : null;
+      if (quando && c.motivo === "vencida") {
+        const inicio = Date.parse(pedida!.inicio);
+        return {
+          ok: false as const,
+          texto: `A oferta venceu, mas o horário (${quando}) pode continuar livre. Chame ver_horarios agora com dia "${diaIsoSP(inicio)}" e hora "${horaDoRelogio(inicio)}" e ofereça esse horário de novo. Não chame o time por isso.`,
+        };
+      }
+      if (quando && c.motivo === "sem_resposta_nova") {
+        return { ok: false as const, texto: `Nada foi marcado. Pergunte à pessoa se pode ser ${quando} e espere a resposta, com action none.` };
+      }
+      return { ok: false as const, texto: RECUSA_DA_OPCAO[c.motivo] };
+    }
     const s = agenda!.servicos.find((x) => x.nome === c.opcao.servico);
     if (!s) return { ok: false as const, texto: RECUSA_DO_HORARIO.servico };
     return { ok: true as const, servico: s, inicio: Date.parse(c.opcao.inicio), propostaId: proposta!.id };
@@ -150,7 +181,15 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
           `Só há horário dentro da antecedência mínima (${r.inicios.map((i) => quandoFalado(i, agora)).join(", ")}). Você não pode marcar: se a pessoa quiser um deles, use chamar_pessoa com o horario.`
         );
       case "ofertas": {
-        const opcoes = r.inicios.map((inicio) => ({
+        // C07: a time the person wrote and that is free is always among the offers, whatever hour the model asked for.
+        const citados = horasCitadas(a.falas ?? []).flatMap((hora) => {
+          const inicio = pertoDaHora(dia, hora);
+          if (inicio === undefined) return [];
+          const c = consultarPeriodo({ agora, dia, periodo: periodo!, hours: agenda.hours, ocupados, config: agenda.config, duracaoMin: s.duracaoMin, perto: inicio });
+          return c.tipo === "ofertas" && c.inicios.includes(inicio) ? [inicio] : [];
+        });
+        const inicios = [...new Set([...citados, ...r.inicios])].slice(0, Math.max(r.inicios.length, citados.length)).sort((x, y) => x - y);
+        const opcoes = inicios.map((inicio) => ({
           servico: s.nome,
           inicio: new Date(inicio).toISOString(),
           expiraEm: new Date(expiraOpcaoEm(agora, inicio, agenda.config.antecedenciaMin)).toISOString(),
@@ -165,7 +204,7 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
         // C17: the named time may be inside the minimum notice and so absent from the offers; say so
         // with the exact instant, or the model offers another time as if she had not insisted on hers.
         const dentroDaAntecedencia =
-          perto !== undefined && perto > agora && perto - agora < agenda.config.antecedenciaMin * 60_000 && !r.inicios.includes(perto);
+          perto !== undefined && perto > agora && perto - agora < agenda.config.antecedenciaMin * 60_000 && !inicios.includes(perto);
         const nota = dentroDaAntecedencia
           ? `\nO horário pedido (${quandoFalado(perto, agora)}) está dentro da antecedência mínima e não pode ser marcado agora. A pessoa já pediu esse horário: segure agora com chamar_pessoa informando horario {"servico":"${s.nome}","inicio":"${new Date(perto).toISOString()}"}, sem perguntar se ela quer e sem oferecer outros horários.`
           : "";
@@ -187,6 +226,11 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
       if (!s || Number.isNaN(inicio)) return recusada("Informe a opção escolhida, ou o serviço e o início exato.");
       const direto = confirmaDireto({ temMensagemDoCliente: a.temMensagem || !!a.ordem, validacao: "ok" });
       if (!direto.ok) return recusada(RECUSA_DO_HORARIO[direto.motivo]);
+      // C17: the team said yes to the held slot; booking it is confirming that same row.
+      if (a.ordem?.segurado != null && a.ordem.segurado === inicio) {
+        const r = await responderSegurado({ decisao: "pode" });
+        return r.estado === "feita" || r.estado === "faria" ? { ...r, saida: marcado(s, inicio), resposta: textoDoHorarioAgendado(inicio) } : r;
+      }
       escolha = { servico: s, inicio, propostaId: null };
     }
     const { servico: s, inicio, propostaId } = escolha;
@@ -251,6 +295,13 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     args: { resumo: string; cliente_pediu: boolean; horario: { servico: string; inicio: string } | null },
     porFalha: boolean
   ) {
+    if (a.semPedido && !porFalha) return recusada(a.semPedido);
+    // C17: the order is the team's answer about this very slot; asking them again leaves it held and unanswered.
+    if (!porFalha && args.horario && a.ordem?.segurado != null && Date.parse(args.horario.inicio) === a.ordem.segurado) {
+      return recusada(
+        "Esse horário já está segurado e a orientação de agora é a resposta do time: não chame o time de novo. Se ela aceita o horário, chame responder_horario_segurado com decisao pode; se recusa, com nao_pode. Se ela não fala do horário, só siga a orientação.",
+      );
+    }
     // One request per subject: the same subject updates the open one (12.2).
     const mesmo = contexto.pedidos.find((p) => mesmoAssunto(args.resumo, p.summary ?? ""));
     const s = args.horario ? servico(args.horario.servico) : null;
@@ -274,7 +325,7 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     return feita(w, semReserva ? `${texto} O horário pedido NÃO ficou reservado.` : texto, extra);
   }
 
-  async function responderSegurado(args: { decisao: "pode" | "nao_pode" }) {
+  async function responderSegurado(args: { decisao: "pode" | "nao_pode" }): Promise<ResultadoDaFerramenta> {
     if (!a.ordem) return recusada("Não há horário reservado aguardando resposta.");
     if (args.decisao === "nao_pode") {
       if (a.modo === "real") await d.liberarSegurado(e, a.ordem.handoffId);

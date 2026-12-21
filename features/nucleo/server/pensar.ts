@@ -78,6 +78,10 @@ export async function pensar(p: {
   executar: Executar;
   /** Reason the reply cannot go out, or null. Asked once: the model gets one chance to redo it. */
   conferir: (saida: AgentOutput, fontes: string[], feitas: string[]) => string | null;
+  /** C11: the person refused and said goodbye, read by code; the reply is the fixed line whatever the model wrote. */
+  recusou?: boolean;
+  /** What the code fixes in the reply before the check; `ultima` = the model already had its second chance. */
+  arrumar?: (saida: AgentOutput, feitas: string[], ultima: boolean) => AgentOutput;
   /** D6 sentence for outside business hours, or null. */
   voltaDoTime?: string | null;
   /**
@@ -210,9 +214,10 @@ export async function pensar(p: {
       continue;
     }
 
-    let saida: AgentOutput = { ...r.output, ...ajustes };
+    let saida: AgentOutput = { ...r.output, ...ajustes, ...(p.recusou ? { parou_de_puxar: true } : {}) };
     // D28: whoever said they are not interested gets one short fixed line.
     if (saida.parou_de_puxar) saida = { ...saida, messages: [AGRADECE_O_RETORNO], action: "none", summary: "", midia: "" };
+    else if (p.arrumar) saida = p.arrumar(saida, feitas, conferida);
     const motivo = conferida ? null : p.conferir(saida, fontes, feitas);
     if (motivo === null) {
       // C02: the team return sentence goes out by code, once, as the last part.

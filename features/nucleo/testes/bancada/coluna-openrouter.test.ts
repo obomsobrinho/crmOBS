@@ -139,6 +139,18 @@ describe("coluna OpenRouter (T3B-27)", () => {
     expect(coluna.custo()).toBeCloseTo(0.01);
   });
 
+  test("a model that does not declare parallel_tool_calls gets the body without it", async () => {
+    const servidor = criarServidor(() => respostaDoModelo(0.001));
+    const { criarColuna } = await carregar(servidor.buscar, "coluna primeiro");
+    const chamar: Modelo = async (p) => {
+      await globalThis.fetch(URL_OPENAI, { method: "POST", body: JSON.stringify({ model: p.model, parallel_tool_calls: false }) });
+      return { output: normalizeOutput({ messages: ["ok"] }), usage: null, model: "" };
+    };
+    await criarColuna({ modelo: "a/b", chave: "k", semParalelas: true, chamar }).modelo(parametros());
+    await criarColuna({ modelo: "a/b", chave: "k", chamar }).modelo(parametros());
+    expect(servidor.chamadas.map((c) => "parallel_tool_calls" in (c.corpo ?? {}))).toEqual([false, true]);
+  });
+
   test("two columns running at the same time keep separate costs", async () => {
     const servidor = criarServidor(async (chamada) => {
       await new Promise((resolve) => setTimeout(resolve, 15));

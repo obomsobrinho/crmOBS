@@ -111,10 +111,11 @@ export async function principal(args: string[]): Promise<void> {
   // Paid OpenRouter column: the key and the capability check come before the first case. A dry run with
   // --modelo records the id only and calls no network.
   let chaveOpenRouter = "";
+  let semParalelas = false;
   if (modeloArg && !seco) {
     chaveOpenRouter = envDoServidor("OPENROUTER_API_KEY") ?? "";
     if (!chaveOpenRouter) throw new Error("Defina OPENROUTER_API_KEY no .env.local (rodada paga com --modelo).");
-    conferirModelo(modeloArg, await lerListaDeModelos());
+    semParalelas = !conferirModelo(modeloArg, await lerListaDeModelos()).supported_parameters.includes("parallel_tool_calls");
   }
   const todosIds = CASOS.map((c) => c.id);
   const pedidos = argumento(args, "casos")?.split(",").map((s) => s.trim().toUpperCase()).filter(Boolean);
@@ -167,7 +168,7 @@ export async function principal(args: string[]): Promise<void> {
     escritorio,
     seco,
     apiKey,
-    ...(modeloArg && !seco ? { coluna: () => criarColuna({ modelo: modeloArg, chave: chaveOpenRouter }) } : {}),
+    ...(modeloArg && !seco ? { coluna: () => criarColuna({ modelo: modeloArg, chave: chaveOpenRouter, semParalelas }) } : {}),
   });
   const rodadas: RodadaDaBancada[] = [];
   let total = 0;

@@ -1,0 +1,202 @@
+// The locks of regras/travas.ts seen from the outside: the production core path (tools, loop, closing) over
+// the in-memory company of the paid cases, with a model that repeats the slips of 2026-12-17. Invented texts.
+import { describe, expect, test, vi } from "vitest";
+import { normalizeOutput } from "@/lib/agent";
+import { agendaDe, escritorioDeTeste, segASex } from "./casos-pagos/empresas";
+import { criarMotor, sp, type OpcoesDoMotor } from "./casos-pagos/motor";
+import type { Modelo } from "../server/pensar";
+
+vi.mock("server-only", () => ({}));
+
+type Passo = { nome: string; args: unknown } | { messages: string[]; action?: string; summary?: string };
+
+/** Answers in order; the last one repeats, so a refused reply comes back unchanged. */
+function roteiro(passos: Passo[]) {
+  const pedidos: Parameters<Modelo>[0][] = [];
+  let i = 0;
+  const modelo: Modelo = async (p) => {
+    pedidos.push(p);
+    const passo = passos[Math.min(i++, passos.length - 1)];
+    const base = { usage: { inputTokens: 10, outputTokens: 1, cachedInputTokens: 0 }, model: "gpt-5.4-mini" };
+    if ("nome" in passo) {
+      return { ...base, output: normalizeOutput({ messages: [] }), chamadas: [{ id: `c${i}`, nome: passo.nome, argumentos: JSON.stringify(passo.args) }] };
+    }
+    return { ...base, output: normalizeOutput({ action: "none", ...passo } as Parameters<typeof normalizeOutput>[0]) };
+  };
+  return { modelo, pedidos };
+}
+const chamar = (resumo: string, horario: unknown = null) => ({ nome: "chamar_pessoa", args: { resumo, cliente_pediu: false, horario } });
+const abrir = (passos: Passo[], mais: Partial<OpcoesDoMotor> = {}) => {
+  const r = roteiro(passos);
+  return { ...r, m: criarMotor({ empresa: escritorioDeTeste(), modelo: r.modelo, apiKey: "", seco: true, caso: "T", ...mais }) };
+};
+const AGENDA = () => agendaDe({ id: 1, nome: "Consulta", duracaoMin: 60 }, segASex("08:00", "18:00"));
+const ver = (hora: string | null) => ({ nome: "ver_horarios", args: { servico: "V1", dia: "2026-12-18", periodo: "manha", hora } });
+
+describe("locks in the turn", () => {
+  test("C03: the customer's price leaves the reply without a second model call", async () => {
+    const { m, pedidos } = abrir([chamar("desconto combinado"), { messages: ["Vou conferir esse valor de 90 com a equipe."], action: "pausar" }]);
+    m.cliente("a moça me falou que fazia 90 pra mim");
+    const t = await m.turno("t1", "2026-12-14 10:00");
+    expect(t.mensagens).toEqual(["Vou conferir esse valor com a equipe."]);
+    expect(pedidos).toHaveLength(2);
+  });
+
+  test("C03: a price the company itself said may be repeated", async () => {
+    const { m } = abrir([{ messages: ["Isso, o valor de 90 está certo."] }]);
+    m.ia("A consulta fica R$ 90.");
+    m.cliente("então o valor é 90 né");
+    expect((await m.turno("t1", "2026-12-14 10:00")).mensagens).toEqual(["Isso, o valor de 90 está certo."]);
+  });
+
+  test("C04: a robot opens no request, by the tool or by the closing", async () => {
+    const { m } = abrir([chamar("cobrança"), { messages: ["Recebido, obrigado."], action: "pausar", summary: "cobrança" }]);
+    m.cliente("*Atendimento Virtual*\n\nRecebemos seu cadastro e ele está em análise.");
+    const t = await m.turno("t1", "2026-12-15 18:39");
+    expect(m.mundo.pedidos).toHaveLength(0);
+    expect(t.action).toBe("none");
+    expect(t.mensagens).toEqual(["Recebido, obrigado."]);
+  });
+
+  test("C07: the free hour the person wrote is offered, and the hour alone then books it", async () => {
+    const { m, pedidos } = abrir(
+      [ver("08:15"), { messages: ["Tenho sexta, 18/12, às 8h, 8h30 ou 9h30. Qual fica melhor?"] }, { messages: ["Combinado!"] }],
+      { agenda: AGENDA(), ocupados: [{ inicio: sp("2026-12-18 10:30"), fim: sp("2026-12-18 18:00") }] },
+    );
+    m.cliente("Sexta de manhã vou aí. Médico dela é 8:15, pode ser antes ou depois às 9:30");
+    await m.turno("t1", "2026-12-14 14:42");
+    expect(String(pedidos[1].extras?.at(-1)?.content)).toContain("9h30");
+    expect(m.mundo.agendamentos).toHaveLength(0);
+    m.cliente("pode ser 9:30 então");
+    const t = await m.turno("t2", "2026-12-14 14:44");
+    expect(m.mundo.agendamentos.map((g) => [g.inicio, g.status])).toEqual([[sp("2026-12-18 09:30"), "confirmado"]]);
+    expect(t.mensagens.at(-1)).toBe("Horário agendado: sexta, dia 18, às 9h30");
+  });
+
+  test("C10: 'pode' books the one time of our last line, never one of several", async () => {
+    const uma = abrir([ver("09:00"), { messages: ["Tenho sexta, dia 18, às 9h. Pode ser?"] }, { messages: ["Fechado!"] }], { agenda: AGENDA() });
+    uma.m.cliente("tem horário?");
+    await uma.m.turno("t1", "2026-12-14 14:42");
+    uma.m.cliente("pode");
+    await uma.m.turno("t2", "2026-12-14 14:44");
+    expect(uma.m.mundo.agendamentos.map((g) => g.inicio)).toEqual([sp("2026-12-18 09:00")]);
+
+    const duas = abrir([ver("09:00"), { messages: ["Tenho sexta, dia 18, às 9h ou 9h30. Pode ser?"] }, { messages: ["Qual dos dois?"] }], { agenda: AGENDA() });
+    duas.m.cliente("tem horário?");
+    await duas.m.turno("t1", "2026-12-14 14:42");
+    duas.m.cliente("pode");
+    await duas.m.turno("t2", "2026-12-14 14:44");
+    expect(duas.m.mundo.agendamentos).toHaveLength(0);
+  });
+
+  test("C11: refused and said goodbye gets the fixed line", async () => {
+    const { m } = abrir([{ messages: ["Que pena! Conhece nosso outro serviço?"] }]);
+    m.cliente("não queremos não");
+    m.cliente("tchau");
+    const t = await m.turno("t1", "2026-12-17 15:41");
+    expect(t.parouDePuxar).toBe(true);
+    expect(t.mensagens).toHaveLength(1);
+    expect(t.mensagens[0]).not.toContain("?");
+  });
+
+  test("C16: an open request is told once, and so is when the team is back", async () => {
+    const { m } = abrir([
+      chamar("pagamento não repassado"),
+      { messages: ["Vou verificar com a equipe."], action: "pausar" },
+      { messages: ["Obrigada por avisar, isso ajuda bastante. Vou verificar com a equipe.", "A equipe volta amanhã, segunda, 14/12, às 8h."] },
+    ]);
+    m.cliente("o pagamento não caiu ainda");
+    const t1 = await m.turno("t1", "2026-12-13 18:57");
+    expect(t1.mensagens).toEqual(["Vou verificar com a equipe.", "A equipe volta amanhã, segunda, 14/12, às 8h."]);
+    m.cliente("costuma cair dia 6");
+    expect((await m.turno("t2", "2026-12-13 18:59")).mensagens).toEqual(["Obrigada por avisar, isso ajuda bastante."]);
+  });
+
+  test("C02: with a new question, 'vou ver com a equipe' may be the whole answer and stays", async () => {
+    const { m } = abrir([chamar("recurso da multa"), { messages: ["Vou verificar com a equipe."], action: "pausar" }, { messages: ["Entendi. Vou ver isso também com a equipe."] }]);
+    m.cliente("levei uma multa");
+    await m.turno("t1", "2026-12-14 10:00");
+    m.cliente("e o carro, como libera?");
+    expect((await m.turno("t2", "2026-12-14 10:02")).mensagens).toEqual(["Entendi. Vou ver isso também com a equipe."]);
+  });
+
+  test("C17: booking the held slot on the team's yes confirms that same row", async () => {
+    const { m } = abrir(
+      [
+        chamar("pediu consulta às 10h", { servico: "Consulta", inicio: "2026-12-14T10:00:00-03:00" }),
+        { messages: ["Vou verificar esse horário."], action: "pausar" },
+        { nome: "marcar", args: { opcao: null, servico: "V1", inicio: "2026-12-14T10:00:00-03:00" } },
+      ],
+      { agenda: AGENDA() },
+    );
+    m.cliente("consigo hoje no fim da manhã, umas dez?");
+    await m.turno("t1", "2026-12-14 09:00");
+    const id = m.mundo.agendamentos[0]?.id;
+    expect(m.mundo.agendamentos[0]?.status).toBe("segurado");
+    const t = await m.ordem("t2", "2026-12-14 09:05", "pode encaixar");
+    expect(m.mundo.agendamentos.map((g) => [g.id, g.status])).toEqual([[id, "confirmado"]]);
+    expect(t.mensagens).toEqual(["Horário agendado: segunda, dia 14, às 10h"]);
+  });
+
+  test("C17: calling the team again about the slot they just answered is refused, and the answer is recorded", async () => {
+    const pedir = chamar("pediu consulta às 10h", { servico: "Consulta", inicio: "2026-12-14T10:00:00-03:00" });
+    const { m } = abrir(
+      [
+        pedir,
+        { messages: ["Vou verificar esse horário."], action: "pausar" },
+        { ...pedir, args: { ...pedir.args, resumo: "quer às 10h, só pode nesse horário" } },
+        { nome: "responder_horario_segurado", args: { decisao: "pode" } },
+        { messages: ["Deu certo!"] },
+      ],
+      { agenda: AGENDA() },
+    );
+    m.cliente("consigo hoje no fim da manhã, umas dez?");
+    await m.turno("t1", "2026-12-14 09:00");
+    await m.ordem("t2", "2026-12-14 09:05", "pode encaixar");
+    expect(m.mundo.agendamentos.map((g) => g.status)).toEqual(["confirmado"]);
+    expect(m.mundo.pedidos).toHaveLength(1);
+  });
+
+  test("C17: a reply about the held slot with nothing recorded gets the retry, and then books", async () => {
+    const { m, pedidos } = abrir(
+      [
+        chamar("pediu consulta às 10h", { servico: "Consulta", inicio: "2026-12-14T10:00:00-03:00" }),
+        { messages: ["Vou verificar esse horário."], action: "pausar" },
+        { messages: ["Dá pra encaixar hoje às 10h, sim."] },
+        { nome: "responder_horario_segurado", args: { decisao: "pode" } },
+        { messages: ["Deu certo!"] },
+      ],
+      { agenda: AGENDA() },
+    );
+    m.cliente("consigo hoje no fim da manhã, umas dez?");
+    await m.turno("t1", "2026-12-14 09:00");
+    await m.ordem("t2", "2026-12-14 09:05", "pode encaixar");
+    expect(String(pedidos[3].extras?.at(-1)?.content)).toContain("responder_horario_segurado");
+    expect(m.mundo.agendamentos.map((g) => g.status)).toEqual(["confirmado"]);
+  });
+
+  test("C25: a request opened by the closing is the customer's when they asked for a person", async () => {
+    const { m } = abrir([{ messages: ["Vou chamar alguém do time."], action: "pausar", summary: "quer falar com uma pessoa" }]);
+    m.cliente("queria falar com uma pessoa");
+    await m.turno("t1", "2026-12-16 11:00");
+    expect(m.mundo.pedidos.map((p) => p.origem)).toEqual(["cliente"]);
+  });
+
+  test("C25: what the team already answered opens no second request", async () => {
+    const { m, pedidos } = abrir([
+      chamar("integração com o sistema"),
+      { messages: ["Vou ver com a equipe."], action: "pausar" },
+      chamar("o que ficou combinado da integração"),
+      { messages: ["A gente avalia caso a caso, e falta a versão da API com você."] },
+    ]);
+    m.cliente("vocês integram com meu sistema?");
+    await m.turno("t1", "2026-12-16 11:00");
+    m.pessoa("A gente avalia caso a caso. Você tem a versão da API?");
+    m.resolver("2026-12-16 11:05");
+    m.cliente("e sobre a integração, o que ficou combinado?");
+    const t = await m.turno("t2", "2026-12-16 11:30");
+    expect(m.mundo.pedidos).toHaveLength(1);
+    expect(String(pedidos[2].extras?.at(-1)?.content)).toContain("já respondeu esse assunto");
+    expect(t.mensagens).toEqual(["A gente avalia caso a caso, e falta a versão da API com você."]);
+  });
+});

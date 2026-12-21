@@ -21,6 +21,8 @@ export type ModeloDoOpenRouter = { id: string; supported_parameters: string[] };
 
 type EscopoDaColuna = {
   chave: string;
+  /** The model does not declare `parallel_tool_calls`: with `require_parameters` it would answer 404. */
+  semParalelas: boolean;
   adicionar: (custo: number) => void;
   faltouCusto: boolean;
 };
@@ -64,6 +66,8 @@ if (!globalComMarca[MARCA]) {
       throw new Error("Coluna OpenRouter: o corpo da chamada não é JSON.");
     }
 
+    if (escopo.semParalelas) delete corpo.parallel_tool_calls;
+
     const headers = new Headers(init?.headers ?? (entrada instanceof Request ? entrada.headers : undefined));
     headers.set("Authorization", `Bearer ${escopo.chave}`);
     if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
@@ -93,12 +97,13 @@ if (!globalComMarca[MARCA]) {
 
 export type ColunaOpenRouter = { modelo: Modelo; custo: () => number };
 
-export function criarColuna(opcoes: { modelo: string; chave: string; chamar?: Modelo }): ColunaOpenRouter {
-  const { modelo: modeloId, chave, chamar = runAgent } = opcoes;
+export function criarColuna(opcoes: { modelo: string; chave: string; semParalelas?: boolean; chamar?: Modelo }): ColunaOpenRouter {
+  const { modelo: modeloId, chave, semParalelas = false, chamar = runAgent } = opcoes;
   let total = 0;
   const modelo: Modelo = async (p) => {
     const escopo: EscopoDaColuna = {
       chave,
+      semParalelas,
       adicionar: (custo) => {
         total += custo;
       },

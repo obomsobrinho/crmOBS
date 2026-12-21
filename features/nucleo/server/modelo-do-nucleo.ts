@@ -1,7 +1,7 @@
 // What the core hands to `processTurn` in place of the single model call: the tool loop, the tools and the
 // writes that follow the final check.
 import type { AgentOutput } from "@/lib/agent";
-import { applyGuardrail } from "@/lib/guardrail";
+import { applyGuardrail, numberSet } from "@/lib/guardrail";
 import type { ContextoDoModelo, NucleoDoTurno } from "@/lib/turno-do-nucleo";
 import { blocoDasMemorias, blocoDasPendencias, blocoDoResumo } from "../regras/contexto-da-memoria";
 import { conjuntoDeFontes, valoresDaResposta, type ValorAceito } from "../regras/fontes";
@@ -10,9 +10,29 @@ import type { NomeDaFerramenta } from "../regras/ferramentas";
 import { agendaDoNucleo, linhaDaSaude, REGRAS_DO_NUCLEO } from "../regras/regras-do-prompt";
 import { fraseDaVolta, quandoOTimeVolta } from "../regras/volta-do-time";
 import type { MensagemEscrita } from "../regras/horario-pedido";
-import { criarExecutar, type AmbienteDasFerramentas } from "./ferramentas";
+import { criarExecutar, horaDoRelogio, type AmbienteDasFerramentas } from "./ferramentas";
 import { pensar, type Modelo, type Pensado } from "./pensar";
 import { prepararReserva } from "./reserva-por-codigo";
+import {
+  anunciouSemLink,
+  horasCitadas,
+  pediuUmaPessoa,
+  perguntouDoPedido,
+  perguntouOCombinado,
+  precoRepetido,
+  precosDoCliente,
+  prometeVerificar,
+  recusouEEncerrou,
+  remetenteAutomatico,
+  semFalarDoPedido,
+  semPrecoRepetido,
+  trazPergunta,
+} from "../regras/travas";
+
+const SEM_PEDIDO_PARA_ROBO =
+  "Quem escreve é um sistema automático de outra empresa: não abra pedido de ajuda nem diga que vai verificar. Responda em uma frase curta, com action none.";
+const JA_COMBINADO =
+  "O time já respondeu esse assunto nesta conversa: não chame o time nem diga que vai verificar. Releia as mensagens anteriores e diga à pessoa, com as palavras de lá, tudo o que a empresa respondeu sobre o assunto: como vai ser feito e o que ficou faltando, e de quem. Use action none.";
 
 export type Colhido = Pick<Pensado, "passos" | "chamadasAoModelo" | "limite" | "feitas"> & {
   valores: ValorAceito[];
@@ -57,6 +77,8 @@ export async function lerContextoDaMemoria(
   }
 }
 
+const ESCRITAS_DA_AGENDA = new Set<string>(["marcar", "remarcar", "responder_horario_segurado"]);
+
 const nomesDoTurno = (c: ContextoDoModelo, comOrdem: boolean, temAntigas = false): NomeDaFerramenta[] => [
   "buscar_conhecimento",
   // TD12: offered only when the contact has messages older than the window or a summary.
@@ -82,29 +104,89 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
     const blocoPendencias = ctxMemoria ? blocoDasPendencias(ctxMemoria.pendencias, agora) : null;
     const blocoMemorias = ctxMemoria ? blocoDasMemorias(ctxMemoria.memorias, agora) : null;
     const temAntigas = !!(ctxMemoria?.tem_antigas || ctxMemoria?.resumo);
-    const executar = criarExecutar({
+    // The locks (regras/travas.ts). A round with no customer message (team order, timer) has no text to read.
+    const falas = a.temMensagem ? (a.mensagens?.map((m) => m.texto) ?? (chamada.message ? [chamada.message] : [])) : [];
+    const lote = falas.join("\n");
+    const deRobo = remetenteAutomatico(falas);
+    const jaCombinado = !deRobo && perguntouOCombinado(lote) && contexto.pedidos.length === 0 && !!chamada.pedidosResolvidos?.length;
+    const semPedido = deRobo ? SEM_PEDIDO_PARA_ROBO : jaCombinado ? JA_COMBINADO : null;
+    const pedidoCalado = contexto.pedidos.length > 0 && falas.length > 0 && !perguntouDoPedido(lote);
+    const pergunta = trazPergunta(lote);
+    const historia = chamada.history ?? [];
+    // The return sentence is said once while the same request waits.
+    const fraseVolta = fraseDaVolta(hours, agora);
+    const voltaJaDita = !!fraseVolta && contexto.pedidos.length > 0 && historia.some((t) => t.role === "assistant" && t.content.includes(fraseVolta));
+    const citados = precosDoCliente([...historia.filter((t) => t.role === "user").map((t) => t.content), ...falas]);
+    const ambiente = {
       ...a,
+      falas,
       contexto,
       agora,
       voltaDoTime: quandoOTimeVolta(hours, agora),
       ...(temAntigas
         ? { buscaAntiga: { antesDe: ctxMemoria?.janela_inicio_id ?? null, numeroDeAvisos: a.buscaAntiga?.numeroDeAvisos ?? null } }
         : {}),
-    });
+    };
+    const executar = criarExecutar({ ...ambiente, semPedido });
     const conhecimento = chamada.knowledge ?? [];
     const digitados = a.aceitos.filter((v) => v.origem === "pessoa").map((v) => v.valor);
     const temAgendamento = !!contexto.agenda?.daPessoa.length;
+    /** The customer's prices nobody of the company ever said: not in the base, the tools, the order or our own lines. */
+    const precosSoDoCliente = (fontes: string[]) => {
+      const nossos = numberSet(
+        [chamada.persona, ...conhecimento, ...digitados, ...fontes, chamada.operatorInstruction ?? "", ...historia.filter((t) => t.role === "assistant").map((t) => t.content)].join("\n"),
+      );
+      return new Set([...citados].filter((n) => !nossos.has(n)));
+    };
+    const arrumar = (saida: AgentOutput, feitas: string[], ultima: boolean): AgentOutput => {
+      let messages = saida.messages;
+      const proibidos = precosSoDoCliente([]);
+      if (proibidos.size > 0) messages = messages.map((m) => semPrecoRepetido(m, proibidos));
+      // An open request is told once: what is left of the reply goes out without it.
+      if (pedidoCalado) {
+        const r = semFalarDoPedido(messages, pergunta);
+        if (r && (r.temConteudo || (ultima && r.mensagens.length > 0 && !pergunta))) messages = r.mensagens;
+      }
+      if (voltaJaDita && messages.length > 1) messages = messages.filter((m) => m.trim() !== fraseVolta);
+      let action = saida.action;
+      if (semPedido && action === "pausar" && !feitas.includes("chamar_pessoa")) action = "none";
+      // C10: asking whether the time suits is not booking it. C07: nor is talking about the appointment she already has.
+      if (action === "agendar" && !feitas.some((f) => ESCRITAS_DA_AGENDA.has(f)) && (temAgendamento || messages.some((m) => m.includes("?")))) action = "none";
+      return { ...saida, messages, action };
+    };
+    const segurado = a.ordem?.segurado ?? null;
+    const trava = (saida: AgentOutput, fontes: string[], feitas: string[]): string | null => {
+      const texto = saida.messages.join("\n");
+      // C17: telling the person about the held slot without recording the team's answer leaves it only held.
+      if (segurado !== null && !feitas.some((f) => ESCRITAS_DA_AGENDA.has(f)) && horasCitadas(saida.messages).includes(horaDoRelogio(segurado))) {
+        return "falou do horário segurado sem registrar a resposta do time; se a orientação aceita o horário, chame antes responder_horario_segurado com decisao pode; se recusa, com nao_pode";
+      }
+      if (precoRepetido(texto, precosSoDoCliente(fontes))) {
+        return "repetiu um valor que só a pessoa citou; fale dele como \"esse valor\", sem escrever o número";
+      }
+      if (jaCombinado && prometeVerificar(texto)) return `prometeu verificar o que já está respondido. ${JA_COMBINADO}`;
+      const pedido = pedidoCalado ? semFalarDoPedido(saida.messages, pergunta) : null;
+      if (pedido && !pedido.temConteudo && !pergunta) {
+        return "repetiu que vai verificar com o time, o que a pessoa já sabe; responda só ao que ela trouxe agora, sem citar o time nem a equipe: se ela acrescentou uma informação, agradeça e diga que anotou";
+      }
+      if (anunciouSemLink(saida.messages)) return "anunciou um link e não escreveu o endereço; escreva o link das informações da empresa";
+      return null;
+    };
     const conferir = (saida: AgentOutput, fontes: string[], feitas: string[]) => {
+      const motivo = trava(saida, fontes, feitas);
+      if (motivo) return motivo;
       const r = applyGuardrail(saida, {
         persona: chamada.persona,
         knowledge: [...conhecimento, ...digitados, ...fontes],
         instruction: chamada.operatorInstruction,
         nucleo: { feitas, temAgendamento },
       });
-      return r.guardrail.blocked ? (r.guardrail.reason ?? "a resposta não passou na checagem") : null;
+      if (!r.guardrail.blocked) return null;
+      const razao = r.guardrail.reason ?? "a resposta não passou na checagem";
+      return saida.action === "agendar" ? `${razao}; nada foi marcado: pergunte se pode ser esse horário, com action none` : razao;
     };
 
-    const volta = fraseDaVolta(hours, agora);
+    const volta = voltaJaDita ? null : fraseVolta;
     // C06: a named day and time is booked by code; a day alone gets the periods that are free.
     const preparo = await prepararReserva({
       mensagens: a.mensagens,
@@ -113,9 +195,18 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       temMensagem: a.temMensagem,
       ordem: a.ordem,
       ocupados: a.ocupados,
+      oferta: async () => {
+        const p = await a.d.lerProposta(a.e);
+        return p?.estado === "aberta" ? p.opcoes.filter((o) => !o.expiraEm || Date.parse(o.expiraEm) > agora) : [];
+      },
+      ultimaFala: historia.findLast((t) => t.role === "assistant")?.content ?? null,
     });
+    const recusou = recusouEEncerrou(falas);
     const rodada = await pensar({
-      preparo,
+      // Knowing it before the first call saves the refused reply and the second one.
+      preparo: preparo ?? (semPedido ? { sistema: semPedido } : null),
+      arrumar,
+      recusou,
       chamada: {
         ...chamada,
         agenda: contexto.agenda
@@ -145,7 +236,9 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
         // A refused reply or a `pausar` without the tool still opens the request (spec 12.2).
         if (!chamou && (barrada || saida.action === "pausar")) {
           const resumo = saida.summary.trim() || "A IA precisa de ajuda nesta conversa.";
-          const r = await executar("chamar_pessoa", { resumo, cliente_pediu: false, horario: null });
+          // A reply held by the check needs a person even when the subject was already answered.
+          const abrir = barrada && !deRobo ? criarExecutar(ambiente) : executar;
+          const r = await abrir("chamar_pessoa", { resumo, cliente_pediu: pediuUmaPessoa(lote), horario: null });
           // C02: the loop never saw this call, so the return sentence goes out here, once, on a new request.
           if (r.avisaVolta && volta && !saida.messages.some((m) => m.includes(volta))) {
             saida.messages = [...saida.messages, volta];

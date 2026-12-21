@@ -414,3 +414,8 @@ Proof: `node --import <network logger> scripts/bancada-do-nucleo.mjs --seco --se
 - `dados-reais/perguntas-propostas.xlsx`: 36 approved, 1 refused (repeated).
 - Behaviors decided while labelling: `docs/adr/2026-12-20-sair-is-silence-and-media-resent-on-request.md`. The default persona changed (publication 120), so the 2026-12-17 baseline was measured with the previous text.
 - Not published (owner, 2026-12-20: "nao vamos enviar videos agora"; past errors are not treated, they only must not happen again). The SAIR silence and the resend on request are committed locally (2026-12-21), tested, not deployed. BEFORE any campaign resumes or the core goes `real`: deploy them, then add "a menos que peçam" to the persona line "Vídeo já enviado não se anuncia de novo".
+
+### Locks after the first regression run, 2026-12-21
+- The eight failing cases have code locks; the paid run through OpenRouter put C03, C04, C07, C10, C11 and C16 at 5 of 5. Details and numbers: `docs/adr/2026-12-21-core-locks-from-the-first-regression-run.md`.
+- Open: C09, C12, C17, C25 need a run on the direct OpenAI route (OpenRouter makes the model skip tools). It waits for the owner's cap on that key (the 2026-12-17 full run cost US$ 0.65). Then gate 1 (T3B-25) and his yes for `real`.
+- The judge does not reach the 90 percent bar (rubric v3: 91 percent right, 75 percent wrong): advice only, weight 0.
