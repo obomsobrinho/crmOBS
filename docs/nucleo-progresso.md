@@ -420,3 +420,10 @@ Proof: `node --import <network logger> scripts/bancada-do-nucleo.mjs --seco --se
 - Direct OpenAI route, same day (US$ 1.48 of the US$ 2 cap): 15 of the 17 measurable cases at 5 of 5 in their last run; C03 4 of 4 finished runs (one 503); C25 3 passed, 1 failed, one 503. New locks: C03 (order), C09, C10, C13, C25.
 - Open: the owner reads the C25 reply 3 ("depois do diagnóstico com o time"). Then gate 1 (T3B-25) and his yes for `real`. Nothing pushed.
 - The judge does not reach the 90 percent bar (rubric v3: 91 percent right, 75 percent wrong): advice only, weight 0.
+
+### Gate 1 investigation (T3B-25), 2026-12-21, no paid call
+- 19 OBS atendimento rounds in `dados-reais/rotulos-2026-12-17.rodadas.json` (2026-12-12 to 2026-12-15). The extractor (`rotulos/planilha.ts`) reads today's reply from `chat_messages` (AI bot messages of the same phone, up to 3 minutes after the execution start, at most 5); not re-read live in this step.
+- Owner's labels: 17 on the CORE reply (10 certo, 7 errado), 0 on today's engine (the sheet column "motor atual: certo ou errado" is empty on every row). 2 rounds unlabeled (d268be28 core had no reply, 6e5f9d56 blank). The 81 campaign labels are on today's engine only and have no core reply, so they do not enter this comparison.
+- Of the 17 labeled rounds: 5 have identical core and current text, 11 differ, 1 has no current reply (56dcac78, labeled errado on the core).
+- The core replies were produced on 2026-12-12 to 15, before the persona change (publication 120) and the locks of 2026-12-21. Labels describe the old core, not the current one.
+- Proposal sent to the owner (nothing computed yet): label the 11 differing current replies (identical text inherits the core label), then replay the 17 rounds on the current core to compare like with like. Judge verdict shown beside, never counted alone.
