@@ -2,6 +2,7 @@
 // (features/nucleo/testes/bancada/). Same behavior as before the extraction (T3B-02): the case drives the motor,
 // the `Avaliador` grades the simulated world, and a run whose record cannot be read is INCONCLUSIVE.
 import { runAgent } from "@/lib/agent";
+import type { Modelo } from "../../server/pensar";
 import { Avaliador, SemEvidencia, type Caso } from "./casos";
 import { criarMotor, type AcaoSim, type Empresa, type Motor, type ResultadoDoTurno } from "./motor";
 import { modeloSeco } from "./modelo-seco";
@@ -19,7 +20,14 @@ export type Rodada = {
   acoesSimuladas: AcaoSim[];
 };
 
-export type AmbienteDaRodada = { obs: Empresa; escritorio: Empresa; seco: boolean; apiKey: string };
+export type AmbienteDaRodada = {
+  obs: Empresa;
+  escritorio: Empresa;
+  seco: boolean;
+  apiKey: string;
+  /** One column per motor (T3B-27): present and not seco, each motor gets its own answering model and cost. */
+  coluna?: () => { modelo: Modelo; custo: () => number };
+};
 
 export async function rodarUm(caso: Caso, rodada: number, a: AmbienteDaRodada): Promise<Rodada> {
   const g = new Avaliador();
@@ -31,7 +39,12 @@ export async function rodarUm(caso: Caso, rodada: number, a: AmbienteDaRodada): 
       obs: a.obs,
       escritorio: a.escritorio,
       motor: (o) => {
-        const m = criarMotor({ ...o, modelo, apiKey: a.apiKey, seco: a.seco, caso: caso.id });
+        const coluna = !a.seco && a.coluna ? a.coluna() : null;
+        const m = criarMotor(
+          coluna
+            ? { ...o, modelo: coluna.modelo, custoMedido: coluna.custo, apiKey: a.apiKey, seco: a.seco, caso: caso.id }
+            : { ...o, modelo, apiKey: a.apiKey, seco: a.seco, caso: caso.id },
+        );
         motores.push(m);
         return m;
       },

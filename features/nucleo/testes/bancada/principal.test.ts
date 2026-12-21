@@ -2,7 +2,7 @@
 // no network and no database. Every run goes through promptfoo `evaluate` with telemetry, sharing
 // and cache off.
 import { randomUUID } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -14,6 +14,7 @@ vi.mock("server-only", () => ({}));
 
 type ArquivoDaBancada = {
   modo: string;
+  modelo?: string;
   empresa: string;
   k: number;
   teto: number | null;
@@ -34,6 +35,59 @@ function arquivoUnico(rotulo: string): string {
 
 function lerArquivo(caminho: string): ArquivoDaBancada {
   return JSON.parse(readFileSync(caminho, "utf8")) as ArquivoDaBancada;
+}
+
+function casoDaColuna(caso: string, conjunto: "regressao" | "capacidade", estado: Resumo["casos"][number]["estado"]): Resumo["casos"][number] {
+  return {
+    caso,
+    conjunto,
+    rodadas: 1,
+    passou: estado === "pass" ? 1 : 0,
+    falhou: estado === "fail" ? 1 : 0,
+    inconclusivo: estado === "inconclusive" ? 1 : 0,
+    estado,
+    custoUsd: 0.01,
+    p95Ms: 100,
+    motivos: estado === "pass" ? [] : ["motivo de teste"],
+  };
+}
+
+function escreverColuna(
+  caminho: string,
+  o: { modelo: string; empresa: string; k: number; casos: Resumo["casos"]; totalUsd: number },
+): void {
+  const conjuntos: Resumo["conjuntos"] = (["regressao", "capacidade"] as const)
+    .map((conjunto) => {
+      const doConjunto = o.casos.filter((c) => c.conjunto === conjunto);
+      if (doConjunto.length === 0) return null;
+      return {
+        conjunto,
+        casos: doConjunto.length,
+        passaram: doConjunto.filter((c) => c.estado === "pass").length,
+        score: doConjunto.filter((c) => c.estado === "pass").length / doConjunto.length,
+        naoMedidos: doConjunto.filter((c) => c.estado === "inconclusive").map((c) => c.caso),
+      };
+    })
+    .filter((c): c is NonNullable<typeof c> => c !== null);
+  writeFileSync(
+    caminho,
+    JSON.stringify(
+      {
+        modo: "pago",
+        modelo: o.modelo,
+        empresa: o.empresa,
+        k: o.k,
+        teto: 5,
+        totalUsd: o.totalUsd,
+        parou: null,
+        resumo: { versao: 1, em: "2026-12-17T00:00:00.000Z", k: o.k, casos: o.casos, conjuntos, custoUsd: o.totalUsd },
+        rodadas: [],
+      },
+      null,
+      2,
+    ),
+    "utf8",
+  );
 }
 
 beforeEach(() => {
@@ -159,6 +213,91 @@ describe("bench runner (principal, T3B-15)", () => {
       expect(lido[0]?.casos.C14).toEqual({ rodadas: 1, passou: 1 });
     },
   );
+
+  test(
+    "dry run with --modelo records the id, makes no OpenRouter call, and without it records atual",
+    { timeout: 120_000 },
+    async () => {
+      const anterior = globalThis.fetch;
+      const urls: string[] = [];
+      globalThis.fetch = (async (entrada: RequestInfo | URL, init?: RequestInit) => {
+        urls.push(typeof entrada === "string" ? entrada : entrada instanceof URL ? entrada.href : entrada.url);
+        return anterior(entrada, init);
+      }) as typeof fetch;
+      const saida = arquivoUnico("modelo-seco");
+      try {
+        await principal(["--seco", "--sem-banco", "--casos", "C14", "--modelo", "vendor/modelo-teste", "--saida", saida]);
+      } finally {
+        globalThis.fetch = anterior;
+      }
+      expect(lerArquivo(saida).modelo).toBe("vendor/modelo-teste");
+      expect(urls.filter((u) => u.includes("openrouter.ai"))).toEqual([]);
+
+      const saidaAtual = arquivoUnico("modelo-atual");
+      await principal(["--seco", "--sem-banco", "--casos", "C14", "--saida", saidaAtual]);
+      expect(lerArquivo(saidaAtual).modelo).toBe("atual");
+    },
+  );
+
+  test("--modelo with --historico throws and writes nothing", async () => {
+    const saida = arquivoUnico("modelo-historico");
+    const historico = arquivoUnico("modelo-historico-arquivo");
+    await expect(
+      principal(["--seco", "--sem-banco", "--casos", "C14", "--modelo", "vendor/x", "--historico", historico, "--saida", saida]),
+    ).rejects.toThrow(/--modelo/);
+    await expect(
+      principal(["--seco", "--sem-banco", "--casos", "C14", "--modelo", "vendor/x", "--historico", historico, "--saida", saida]),
+    ).rejects.toThrow(/--historico/);
+    expect(existsSync(saida)).toBe(false);
+    expect(existsSync(historico)).toBe(false);
+  });
+
+  test("--colunas prints one table from saved files, with no --saida and no run", async () => {
+    const a = arquivoUnico("colunas-a");
+    const b = arquivoUnico("colunas-b");
+    escreverColuna(a, {
+      modelo: "vendor/a",
+      empresa: "OBS",
+      k: 1,
+      totalUsd: 0.01,
+      casos: [casoDaColuna("C01", "regressao", "pass"), casoDaColuna("C06", "capacidade", "inconclusive")],
+    });
+    escreverColuna(b, {
+      modelo: "vendor/b",
+      empresa: "OBS",
+      k: 1,
+      totalUsd: 0.02,
+      casos: [casoDaColuna("C01", "regressao", "fail"), casoDaColuna("C06", "capacidade", "pass")],
+    });
+
+    const saidas: string[] = [];
+    const espiar = vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => {
+      saidas.push(args.map(String).join(" "));
+    });
+    try {
+      await principal(["--colunas", `${a},${b}`]);
+    } finally {
+      espiar.mockRestore();
+    }
+
+    const texto = saidas.join("\n");
+    expect(texto).toContain("| vendor/a | OBS | 1 | 100% (1/1) | 0% (0/1) | C06 | US$ 0.0100 | 100 |");
+    expect(texto).toContain("| vendor/b | OBS | 1 | 0% (0/1) | 100% (1/1) | - | US$ 0.0200 | 100 |");
+    expect(texto).toContain("| C01 | pass | fail |");
+    expect(texto).toContain("| C06 | inconclusive | pass |");
+  });
+
+  test("--colunas refuses files with different k or empresa", async () => {
+    const a = arquivoUnico("colunas-k-a");
+    const b = arquivoUnico("colunas-k-b");
+    escreverColuna(a, { modelo: "vendor/a", empresa: "OBS", k: 1, totalUsd: 0.01, casos: [casoDaColuna("C01", "regressao", "pass")] });
+    escreverColuna(b, { modelo: "vendor/b", empresa: "OBS", k: 2, totalUsd: 0.01, casos: [casoDaColuna("C01", "regressao", "pass")] });
+    await expect(principal(["--colunas", `${a},${b}`])).rejects.toThrow(/k diferentes/);
+
+    const c = arquivoUnico("colunas-empresa-c");
+    escreverColuna(c, { modelo: "vendor/c", empresa: "Outra", k: 1, totalUsd: 0.01, casos: [casoDaColuna("C01", "regressao", "pass")] });
+    await expect(principal(["--colunas", `${a},${c}`])).rejects.toThrow(/empresas diferentes/);
+  });
 });
 
 describe("promptfoo hosts never reached (B3)", () => {

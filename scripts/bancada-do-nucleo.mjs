@@ -1,6 +1,6 @@
 // BANCADA DO NÚCLEO (T3B-15): ver o cabeçalho de features/nucleo/testes/bancada/principal.ts.
 //
-//   node scripts/bancada-do-nucleo.mjs [--conjunto regressao|capacidade|todos] [--casos C01,C06] [--vezes N] [--teto <usd>] [--seco] [--sem-banco] [--saida arquivo.json] [--base resumo.json] [--historico arquivo.json]
+//   node scripts/bancada-do-nucleo.mjs [--conjunto regressao|capacidade|todos] [--casos C01,C06] [--vezes N] [--teto <usd>] [--seco] [--sem-banco] [--saida arquivo.json] [--base resumo.json] [--historico arquivo.json] [--modelo vendor/modelo] [--colunas a.json,b.json]
 //
 // Fora do vitest e do CI (os testes de principal.ts rodam só --seco --sem-banco). Telemetria, sharing e cache
 // do promptfoo são desligados antes de carregar qualquer código deste repo (B3): nada sai da máquina além das

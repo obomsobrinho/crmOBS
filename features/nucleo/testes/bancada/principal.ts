@@ -8,10 +8,16 @@
 //     node scripts/bancada-do-nucleo.mjs --conjunto regressao --teto 5 --saida <scratchpad>/bancada.json
 //   Paid, compared with the previous output and recorded in the history:
 //     node scripts/bancada-do-nucleo.mjs --teto 5 --base <scratchpad>/bancada.json --historico <scratchpad>/historico.json --saida <scratchpad>/bancada2.json
+//   Paid with another answering model through OpenRouter (cost as OpenRouter reports it):
+//     node scripts/bancada-do-nucleo.mjs --modelo vendor/modelo --teto 5 --saida <scratchpad>/bancada-openrouter.json
+//   Compare saved columns (runs nothing, needs no --saida):
+//     node scripts/bancada-do-nucleo.mjs --colunas <scratchpad>/a.json,<scratchpad>/b.json
 //
 // Arguments: --conjunto regressao|capacidade|todos (default todos) --casos C01,C06 (overrides --conjunto)
 //            --empresa obs|guiada (default obs; guiada = the fixed guided company of T3B-26, the cases of CASOS_DA_GUIADA)
 //            --vezes N (runs per case, default 1) --teto <usd> (paid run: required; dry: default none)
+//            --modelo <openrouter id> (one answering model per run; paid requires OPENROUTER_API_KEY and
+//            refuses --historico; dry only records the id) --colunas a.json,b.json (prints and runs nothing)
 //            --seco --sem-banco --saida <file.json> (required) --base <resumo.json> --historico <file.json>
 //
 // What it does: one promptfoo test is one run of one case (`vars: { caso, rodada }`) through `criarProvedor`
@@ -28,9 +34,10 @@ import { CASOS } from "../casos-pagos/casos";
 import { carregarObs, escritorioDeTeste, obsDeFixture } from "../casos-pagos/empresas";
 import { CASOS_DA_GUIADA, embutirDaOpenAI, empresaGuiada } from "../casos-pagos/empresa-guiada";
 import { assercoesDeCodigo, estadoDoCaso, type EstadoDoCaso } from "./asserts";
+import { conferirModelo, criarColuna, lerListaDeModelos } from "./coluna-openrouter";
 import { casosDoConjunto, promover, registrar, type Conjunto, type Historico } from "./conjuntos";
 import { criarProvedor, type MetadadosDoCaso } from "./provedor";
-import { comparar, resumir, tabelaDoResumo, type Resumo } from "./resumo";
+import { comparar, resumir, tabelaDeColunas, tabelaDoResumo, type Resumo } from "./resumo";
 
 type RodadaDaBancada = MetadadosDoCaso & { custoUsd: number; estado: EstadoDoCaso };
 
@@ -45,6 +52,41 @@ export async function principal(args: string[]): Promise<void> {
   const seco = args.includes("--seco");
   const semBanco = args.includes("--sem-banco");
   const vezes = Math.max(1, Number(argumento(args, "vezes") ?? 1) || 1);
+
+  // Comparing saved columns runs nothing and needs no --saida (T3B-27).
+  const colunasArg = argumento(args, "colunas");
+  if (colunasArg !== null) {
+    const arquivos = colunasArg.split(",").map((s) => s.trim()).filter(Boolean);
+    if (arquivos.length === 0) throw new Error("--colunas: informe ao menos um arquivo de saída salvo.");
+    const colunas = arquivos.map((arquivoColuna) => {
+      let bruto: unknown;
+      try {
+        bruto = JSON.parse(readFileSync(arquivoColuna, "utf8")) as unknown;
+      } catch {
+        throw new Error(`--colunas: não consegui ler o arquivo ${arquivoColuna}.`);
+      }
+      const registro = bruto && typeof bruto === "object" ? (bruto as Record<string, unknown>) : {};
+      const resumo = (registro.resumo as Resumo | undefined) ?? (bruto as Resumo);
+      if (!resumo || !Array.isArray(resumo.casos) || !Array.isArray(resumo.conjuntos)) {
+        throw new Error(`--colunas: o arquivo ${arquivoColuna} não é uma saída da bancada.`);
+      }
+      return {
+        modelo: typeof registro.modelo === "string" ? registro.modelo : "atual",
+        empresa: typeof registro.empresa === "string" ? registro.empresa : "",
+        k: typeof registro.k === "number" ? registro.k : resumo.k,
+        totalUsd: typeof registro.totalUsd === "number" ? registro.totalUsd : undefined,
+        resumo,
+      };
+    });
+    console.log(tabelaDeColunas(colunas));
+    return;
+  }
+
+  const modeloArg = argumento(args, "modelo");
+  if (modeloArg && argumento(args, "historico")) {
+    throw new Error("--modelo não vale com --historico: as promoções pertencem ao modelo atual.");
+  }
+
   const saida = argumento(args, "saida");
   if (!saida) {
     throw new Error("--saida <arquivo.json> é obrigatório: a bancada só escreve no arquivo nomeado.");
@@ -64,6 +106,14 @@ export async function principal(args: string[]): Promise<void> {
   const guiada = empresaArg === "guiada";
   if (guiada && argumento(args, "historico")) {
     throw new Error("--historico não vale com --empresa guiada: as promoções de conjunto são da OBS.");
+  }
+  // Paid OpenRouter column: the key and the capability check come before the first case. A dry run with
+  // --modelo records the id only and calls no network.
+  let chaveOpenRouter = "";
+  if (modeloArg && !seco) {
+    chaveOpenRouter = envDoServidor("OPENROUTER_API_KEY") ?? "";
+    if (!chaveOpenRouter) throw new Error("Defina OPENROUTER_API_KEY no .env.local (rodada paga com --modelo).");
+    conferirModelo(modeloArg, await lerListaDeModelos());
   }
   const todosIds = CASOS.map((c) => c.id);
   const pedidos = argumento(args, "casos")?.split(",").map((s) => s.trim().toUpperCase()).filter(Boolean);
@@ -106,7 +156,13 @@ export async function principal(args: string[]): Promise<void> {
     `Empresa: ${obs.nome} [${obs.origem}] | modo: ${seco ? "SECO (modelo falso, sem custo)" : "PAGO (modelo real)"} | teto ${Number.isFinite(teto) ? `US$ ${teto}` : "sem teto"}`,
   );
 
-  const provedorBase = criarProvedor({ obs, escritorio, seco, apiKey });
+  const provedorBase = criarProvedor({
+    obs,
+    escritorio,
+    seco,
+    apiKey,
+    ...(modeloArg && !seco ? { coluna: () => criarColuna({ modelo: modeloArg, chave: chaveOpenRouter }) } : {}),
+  });
   const rodadas: RodadaDaBancada[] = [];
   let total = 0;
   let puladas = 0;
@@ -169,6 +225,7 @@ export async function principal(args: string[]): Promise<void> {
 
   const arquivo = {
     modo: seco ? "seco" : "pago",
+    modelo: modeloArg ?? "atual",
     empresa: obs.nome,
     k: vezes,
     teto: Number.isFinite(teto) ? teto : null,

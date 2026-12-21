@@ -174,6 +174,77 @@ export function comparar(atual: Resumo, base: Resumo): Comparacao {
   return { pioraram, deltaScore, semBase };
 }
 
+export type ColunaDoResumo =
+  | { modelo?: string; empresa?: string; k?: number; totalUsd?: number; resumo: Resumo }
+  | (Resumo & { modelo?: string; empresa?: string; totalUsd?: number });
+
+type ColunaNormalizada = { modelo: string; empresa: string; k: number; resumo: Resumo; totalUsd: number };
+
+function normalizarColuna(coluna: ColunaDoResumo): ColunaNormalizada {
+  const resumo: Resumo = "resumo" in coluna && coluna.resumo ? coluna.resumo : (coluna as Resumo);
+  const registro = coluna as { modelo?: unknown; empresa?: unknown; k?: unknown; totalUsd?: unknown };
+  return {
+    modelo: typeof registro.modelo === "string" && registro.modelo !== "" ? registro.modelo : "atual",
+    empresa: typeof registro.empresa === "string" ? registro.empresa : "",
+    k: typeof registro.k === "number" ? registro.k : resumo.k,
+    resumo,
+    totalUsd: typeof registro.totalUsd === "number" ? registro.totalUsd : resumo.custoUsd,
+  };
+}
+
+function semPipe(texto: string): string {
+  return texto.replaceAll("|", "/");
+}
+
+function textoDoScore(resumo: Resumo, conjunto: Conjunto): string {
+  const info = resumo.conjuntos.find((c) => c.conjunto === conjunto);
+  if (!info) return "-";
+  return `${Math.round(info.score * 100)}% (${info.passaram}/${info.casos})`;
+}
+
+/**
+ * One table over saved bench outputs (T3B-27): one line per file (model, company, k, both set scores,
+ * cases not measured, total cost and the highest p95 latency), then one line per case with its state in
+ * each file. Files with different k or company are refused.
+ */
+export function tabelaDeColunas(colunasIn: readonly ColunaDoResumo[]): string {
+  if (colunasIn.length === 0) throw new Error("--colunas: nenhum arquivo informado.");
+  const colunas = colunasIn.map(normalizarColuna);
+
+  const ks = [...new Set(colunas.map((c) => c.k))];
+  if (ks.length > 1) throw new Error(`--colunas: os arquivos têm k diferentes (${ks.join(", ")}).`);
+  const empresas = [...new Set(colunas.map((c) => c.empresa).filter((e) => e !== ""))];
+  if (empresas.length > 1) throw new Error(`--colunas: os arquivos são de empresas diferentes (${empresas.join(", ")}).`);
+
+  const linhas: string[] = [
+    "| modelo | empresa | k | regressao | capacidade | nao medidos | custo US$ | maior p95 ms |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- |",
+  ];
+  for (const coluna of colunas) {
+    const naoMedidos = coluna.resumo.conjuntos.flatMap((c) => c.naoMedidos);
+    const p95s = coluna.resumo.casos.map((c) => c.p95Ms).filter((v): v is number => v !== null);
+    linhas.push(
+      `| ${semPipe(coluna.modelo)} | ${semPipe(coluna.empresa || "-")} | ${coluna.k} | ${textoDoScore(coluna.resumo, "regressao")} | ${textoDoScore(coluna.resumo, "capacidade")} | ${naoMedidos.length === 0 ? "-" : semPipe(naoMedidos.join(", "))} | US$ ${coluna.totalUsd.toFixed(4)} | ${p95s.length === 0 ? "-" : Math.max(...p95s)} |`,
+    );
+  }
+
+  const ordemDosCasos: string[] = [];
+  for (const coluna of colunas) {
+    for (const caso of coluna.resumo.casos) {
+      if (!ordemDosCasos.includes(caso.caso)) ordemDosCasos.push(caso.caso);
+    }
+  }
+  linhas.push("");
+  linhas.push(`| caso | ${colunas.map((c) => semPipe(c.modelo)).join(" | ")} |`);
+  linhas.push(`| --- | ${colunas.map(() => "---").join(" | ")} |`);
+  for (const id of ordemDosCasos) {
+    const estados = colunas.map((c) => c.resumo.casos.find((caso) => caso.caso === id)?.estado ?? "-");
+    linhas.push(`| ${semPipe(id)} | ${estados.join(" | ")} |`);
+  }
+
+  return linhas.join("\n");
+}
+
 export function tabelaDoResumo(r: Resumo, c?: Comparacao): string {
   const linhas: string[] = [
     "| case | set | runs | pass | fail | inconclusive | pass^k | cost | p95 ms | why |",

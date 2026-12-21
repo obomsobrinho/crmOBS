@@ -31,6 +31,8 @@ export const OPCIONAIS_DO_SERVIDOR = [
   "VERCEL_GIT_COMMIT_SHA",
   // Default `gpt-5.4-mini` (lib/agent.ts).
   "OPENAI_AGENT_MODEL",
+  // Bench only (`--modelo` of the nucleus bench, T3B-27): production never warns for its absence.
+  "OPENROUTER_API_KEY",
   // Not in the Project tab of Production on 16/11/2026 (maybe in Shared): optional
   // until the owner confirms. Without the key the payment answers its own 500;
   // without ASAAS_ENV = "producao" the gateway is the sandbox (billing.md).

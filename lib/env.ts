@@ -22,6 +22,7 @@ export type VariavelDoServidor =
   | "N8N_WEBHOOK_SECRET"
   | "OPENAI_API_KEY"
   | "OPENAI_AGENT_MODEL"
+  | "OPENROUTER_API_KEY"
   | "ADMIN_USER_IDS"
   | "CRON_SECRET"
   | "NUCLEO_SECRET"

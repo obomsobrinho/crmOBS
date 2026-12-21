@@ -119,6 +119,8 @@ export type OpcoesDoMotor = {
   proposta?: PropostaSim | null;
   /** Edit of the prompt text (the case removes a line that would contradict it). */
   filtrarPersona?: (texto: string) => string;
+  /** Cumulative measured cost in US$ (T3B-27): when present, a turn costs what this grew during it. */
+  custoMedido?: () => number;
 };
 
 function rpcSimulado(m: Mundo, servicos: () => ServicoDaAgenda[]): Rpc {
@@ -355,6 +357,7 @@ export function criarMotor(o: OpcoesDoMotor) {
       agora: () => agora,
       colher: (c) => (colhido = c),
     });
+    const custoAntes = o.seco || !o.custoMedido ? 0 : o.custoMedido();
     const comeco = performance.now();
     const run = await doNucleo(chamada, contexto);
     const duracaoMs = Math.round(performance.now() - comeco);
@@ -372,7 +375,7 @@ export function criarMotor(o: OpcoesDoMotor) {
       saida: run.usage?.outputTokens ?? 0,
       cache: run.usage?.cachedInputTokens ?? 0,
     };
-    const custoDoTurno = o.seco ? 0 : (custoEstimadoUsd(tokens, run.model) ?? 0);
+    const custoDoTurno = o.seco ? 0 : o.custoMedido ? o.custoMedido() - custoAntes : (custoEstimadoUsd(tokens, run.model) ?? 0);
     custo += custoDoTurno;
     const r: ResultadoDoTurno = {
       id: a.id,

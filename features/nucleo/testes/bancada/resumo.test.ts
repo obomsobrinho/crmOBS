@@ -1,6 +1,6 @@
 // Summary and baseline comparison of the bench (T3B-14) with fixed entries: no run, no network.
 import { describe, expect, test } from "vitest";
-import { comparar, resumir, tabelaDoResumo } from "./resumo";
+import { comparar, resumir, tabelaDeColunas, tabelaDoResumo } from "./resumo";
 import type { EntradaDoResumo } from "./resumo";
 
 function entrada(
@@ -151,5 +151,53 @@ describe("resumo da bancada (T3B-14)", () => {
     expect(tabela).toContain("broke / leaked");
     expect(tabela).toContain("regressao: 0/2 (0%) not measured: C02");
     expect(tabela).toContain("delta regressao: -100 percentage points");
+  });
+});
+
+describe("tabelaDeColunas (T3B-27)", () => {
+  function colunaA() {
+    const resumo = resumir(
+      [
+        entrada({ caso: "C01", custoUsd: 0.01, duracoesMs: [100, 300] }),
+        entrada({ caso: "C06", estado: "inconclusive", motivo: "no evidence", custoUsd: 0.02, duracoesMs: [900] }),
+      ],
+      { em: "2026-12-17T00:00:00.000Z", k: 2 },
+    );
+    return { modelo: "vendor/a", empresa: "OBS", k: 2, totalUsd: 0.1234, resumo };
+  }
+
+  function colunaB() {
+    const resumo = resumir(
+      [
+        entrada({ caso: "C01", estado: "fail", motivo: "broke", custoUsd: 0.03, duracoesMs: [400] }),
+        entrada({ caso: "C02", custoUsd: 0.01, duracoesMs: [200] }),
+        entrada({ caso: "C06", custoUsd: 0.01, duracoesMs: [250] }),
+      ],
+      { em: "2026-12-17T00:00:00.000Z", k: 2 },
+    );
+    return { modelo: "vendor/b", empresa: "OBS", k: 2, totalUsd: 0.05, resumo };
+  }
+
+  test("one line per file with scores, not measured, cost and highest p95, then one line per case", () => {
+    const tabela = tabelaDeColunas([colunaA(), colunaB()]);
+
+    expect(tabela).toContain("| vendor/a | OBS | 2 | 100% (1/1) | 0% (0/1) | C06 | US$ 0.1234 | 900 |");
+    expect(tabela).toContain("| vendor/b | OBS | 2 | 50% (1/2) | 100% (1/1) | - | US$ 0.0500 | 400 |");
+    expect(tabela).toContain("| C01 | pass | fail |");
+    expect(tabela).toContain("| C06 | inconclusive | pass |");
+    expect(tabela).toContain("| C02 | - | pass |");
+  });
+
+  test("a saved file without modelo is shown as atual and its resumo cost is the total", () => {
+    const resumo = resumir([entrada({ caso: "C01", custoUsd: 0.01 })], { em: "2026-12-17T00:00:00.000Z", k: 1 });
+    const tabela = tabelaDeColunas([{ resumo }]);
+
+    expect(tabela).toContain("| atual | - | 1 | 100% (1/1) | - | - | US$ 0.0100 | - |");
+  });
+
+  test("files with different k or empresa are refused", () => {
+    const a = colunaA();
+    expect(() => tabelaDeColunas([a, { ...colunaB(), k: 3 }])).toThrow(/k diferentes/);
+    expect(() => tabelaDeColunas([a, { ...colunaB(), empresa: "Guiada" }])).toThrow(/empresas diferentes/);
   });
 });
