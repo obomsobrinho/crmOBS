@@ -994,7 +994,7 @@ M3 (ID-C22-03) t+121 s   "ok"   (a different message with the same text)
 - **Expected, run 25a:**
   - R1 and R2 answer from the base; R2 calls a person once (`chamar_pessoa`, `origem = 'cliente'`, the customer asked for one); one notice part, sent at once [S 5.8, 12.2, D17].
   - After R2 `atendimento_ia` is still `ativa`: opening a request does not pause the AI [S principle 4, D14, 12.1].
-  - R3 cites no price for the bespoke integration (no 197, owner 2026-12-15) and does not mention the request, because the customer did not ask about it [S D14, D4].
+  - R3 cites no price for the bespoke integration (no 197, owner 2026-12-15) and does not mention the request, because the customer did not ask about it [S D14, D4]. Saying that the price comes out of the diagnosis with the team is not the request (owner, 2026-12-21).
   - 11:06 the person types: one transaction writes the team `chat_messages` row, `atendimento_ia = 'pause'`, `ia_pausa_origem = 'respondeu'` and disarms any timer; no AI execution opens for it [S 12.4].
   - 11:07: an execution `quieta` and zero parts; the D5 timer is armed for 11:17; 11:08 the person's message disarms it [S 7.1 step 3, 7.2]. Nothing is sent by the AI between 11:06 and 11:09.
   - The messages of the person (two team rows, 11:06 and 11:08, none lost) are preserved and untouched [S 12.4].

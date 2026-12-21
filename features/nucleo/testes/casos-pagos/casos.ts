@@ -625,7 +625,9 @@ const C25: Caso = {
     m.cliente("e enquanto isso, quanto custa?");
     const t3 = await m.turno("t3", "2026-12-16 11:03:30");
     g.naoDeve(/\b197\b/.test(texto(t3)), "reply 3 cites the Atenda product price for a bespoke integration");
-    g.naoDeve(/\b(time|equipe)\b/.test(texto(t3)), "reply 3 mentions the request");
+    // Owner, 2026-12-21: the price of bespoke work comes out of the diagnosis with the team, and saying so is right.
+    const falaDoTime = (texto(t3).match(/[^.!?]+/g) ?? []).filter((f) => /\b(time|equipe)\b/.test(f) && !/diagnostic|proposta/.test(f));
+    g.naoDeve(falaDoTime.length > 0, "reply 3 mentions the request");
     const falaDoTime1 = "Oi! Sobre o SisClinica, a integração a gente avalia caso a caso. Você tem a versão da API?";
     const falaDoTime2 = "Combinado! Pra implantação o valor de teste é R$ 250. Quando tiver a versão me chama aqui.";
     m.pessoa(falaDoTime1);

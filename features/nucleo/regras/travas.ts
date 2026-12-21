@@ -106,6 +106,8 @@ const FALA_DO_PEDIDO = [
   new RegExp(String.raw`${TIME}\s+(?:ja|segue|continua|ainda|esta|ve|vai|te|entra|retorna|responde)\b`),
   new RegExp(String.raw`\b(?:segue|continua|esta)\s+em aberto\b`),
   /\b(?:vou|irei)\b.*\bpedido\b.*\b(?:alguem|uma pessoa)\b/,
+  /\b(?:vou|irei) (?:seguir com|continuar) (?:essa|esta|a) (?:verificacao|analise|avaliacao)\b/,
+  /\bte (?:retorno|aviso|respondo|confirmo) (?:por aqui|assim que|quando)\b/,
 ];
 const PERGUNTA_DO_PEDIDO =
   /\b(?:time|equipe|atendente|humano|alguem|combinad\w*|acertad\w*|resposta|retorno|novidade)\b|\bfalar com\b|\b(?:e ai|conseguiu|conseguiram|viram|verificou|verificaram)\b/;

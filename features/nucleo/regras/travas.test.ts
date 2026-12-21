@@ -183,6 +183,8 @@ it("C25: more wordings of the open request, never the opening hours of the team"
   expect(semFalarDoPedido(["O valor sai na proposta depois que o time entender o que vocês precisam."])).toEqual({ mensagens: ["O valor sai na proposta."], temConteudo: false });
   expect(semFalarDoPedido(["O valor depende do que entra na integração.", "A gente confirma isso com o time e te responde por aqui."])?.mensagens).toEqual(["O valor depende do que entra na integração."]);
   expect(semFalarDoPedido(["O time atende de segunda a sexta, das 8h às 18h."])).toBeNull();
+  expect(semFalarDoPedido(["O valor sai depois do diagnóstico.", "Por enquanto, vou seguir com essa verificação e te retorno por aqui."])?.mensagens).toEqual(["O valor sai depois do diagnóstico."]);
+  expect(semFalarDoPedido(["Quando chegar, te aviso por aqui."])?.mensagens).toEqual([]);
 });
 
 describe("C07, C10: the time the person means", () => {
