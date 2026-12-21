@@ -5,6 +5,7 @@ import {
   calibrar,
   entradaDaLinha,
   lerRotulos,
+  semRepetidas,
   LIMIAR_DE_CONCORDANCIA,
   type Julgar,
   type LinhaRotulada,
@@ -166,5 +167,101 @@ describe("calibracao do juiz da bancada (T3B-17)", () => {
     const textoInvalido = `${JSON.stringify(primeira)}\n${JSON.stringify(invalida)}`;
     expect(() => lerRotulos(textoInvalido)).toThrow(/line 2/);
     expect(() => lerRotulos(textoInvalido)).toThrow(/linha 2/);
+  });
+});
+
+describe("calibracao estendida (T3B-24)", () => {
+  test("kappa of a hand computed example is 0.5, with a judge error counting as the opposite label", async () => {
+    // Owner: 4 certo, 4 errado. Judge agrees on 6 of 8 (Po = 0.75) and its marginals are also
+    // 4 certo / 4 errado, so Pe = 0.5 * 0.5 + 0.5 * 0.5 = 0.5 and kappa = (0.75 - 0.5) / (1 - 0.5) = 0.5.
+    // c4 throws: for kappa it counts as disagreeing through the opposite label (errado).
+    const linhas: LinhaRotulada[] = [
+      linha("c1", "certo"),
+      linha("c2", "certo"),
+      linha("c3", "certo"),
+      linha("c4", "certo"),
+      linha("e1", "errado"),
+      linha("e2", "errado"),
+      linha("e3", "errado"),
+      linha("e4", "errado"),
+    ];
+    const mapa = mapaQueConcorda(linhas);
+    mapa["c4"] = new Error("fake judge failure");
+    mapa["e4"] = passa();
+
+    const resultado = await calibrar(linhas, RUBRICA, julgarPorMapa(mapa));
+
+    expect(resultado.certo).toEqual({ linhas: 4, concordou: 3, taxa: 0.75 });
+    expect(resultado.errado).toEqual({ linhas: 4, concordou: 3, taxa: 0.75 });
+    expect(resultado.kappa).toBeCloseTo(0.5, 10);
+  });
+
+  test("kappa is null when undefined: no rows, and a single unanimous side", async () => {
+    const vazio = await calibrar([], RUBRICA, julgarPorMapa({}));
+    expect(vazio.kappa).toBeNull();
+    expect(vazio.porOrigem).toEqual({});
+
+    const soCerto: LinhaRotulada[] = [linha("c1", "certo"), linha("c2", "certo")];
+    const resultado = await calibrar(soCerto, RUBRICA, julgarPorMapa(mapaQueConcorda(soCerto)));
+    // Both marginals are all "certo", so Pe = 1 and kappa is undefined, never a fake 1.
+    expect(resultado.kappa).toBeNull();
+  });
+
+  test("porOrigem mirrors porAba and leaves rows without origem out", async () => {
+    const comDono: LinhaRotulada = { ...linha("c1", "certo"), origem: "dono" };
+    const discordante: LinhaRotulada = { ...linha("c2", "certo"), origem: "dono" };
+    const deRegra: LinhaRotulada = { ...linha("e1", "errado"), origem: "regra" };
+    const deLeitura: LinhaRotulada = { ...linha("e2", "errado"), origem: "leitura" };
+    const semOrigem: LinhaRotulada = linha("c3", "certo");
+    const linhas = [comDono, discordante, deRegra, deLeitura, semOrigem];
+    const mapa = mapaQueConcorda(linhas);
+    mapa["c2"] = falha();
+    mapa["e2"] = passa();
+
+    const resultado = await calibrar(linhas, RUBRICA, julgarPorMapa(mapa));
+
+    expect(resultado.total).toBe(5);
+    expect(resultado.porOrigem).toEqual({
+      dono: { certo: { linhas: 2, concordou: 1 }, errado: { linhas: 0, concordou: 0 } },
+      regra: { certo: { linhas: 0, concordou: 0 }, errado: { linhas: 1, concordou: 1 } },
+      leitura: { certo: { linhas: 0, concordou: 0 }, errado: { linhas: 1, concordou: 0 } },
+    });
+    expect(resultado.porAba.atendimento?.certo).toEqual({ linhas: 3, concordou: 2 });
+  });
+
+  test("lerRotulos accepts a valid origem and rejects an unknown one naming the line", () => {
+    const comOrigem = { ...linha("c1", "certo"), origem: "regra" };
+    expect(lerRotulos(JSON.stringify(comOrigem))).toEqual([comOrigem]);
+    const invalida = { ...linha("c2", "certo"), origem: "chute" };
+    expect(() => lerRotulos(JSON.stringify(invalida))).toThrow(/line 1/);
+  });
+
+  test("semRepetidas keeps the first row of each trimmed reply and label pair", () => {
+    const primeira: LinhaRotulada = { ...linha("c1", "certo"), resposta: "  Mesma resposta  " };
+    const repetida: LinhaRotulada = { ...linha("c2", "certo"), resposta: "Mesma resposta" };
+    const outroRotulo: LinhaRotulada = { ...linha("e1", "errado"), resposta: "Mesma resposta" };
+    const outra: LinhaRotulada = { ...linha("c3", "certo"), resposta: "Outra resposta" };
+
+    const resultado = semRepetidas([primeira, repetida, outroRotulo, outra]);
+
+    expect(resultado).toEqual([primeira, outroRotulo, outra]);
+    expect(resultado[0]).toBe(primeira);
+    expect(semRepetidas([])).toEqual([]);
+  });
+
+  test("calibrar passes the dados option to the judge on every row", async () => {
+    const linhas = dezLinhas();
+    const dados = ["Fontes da Padaria Trigo Dourado.", "Sem tabela de preços."];
+    const dadosVistos: string[][] = [];
+    const julgar: Julgar = async (entrada) => {
+      dadosVistos.push(entrada.dados);
+      return passa();
+    };
+
+    await calibrar(linhas, RUBRICA, julgar, { dados });
+
+    expect(dadosVistos).toHaveLength(10);
+    for (const visto of dadosVistos) expect(visto).toEqual(dados);
+    expect(entradaDaLinha(linhas[0], dados).dados).toEqual(dados);
   });
 });
