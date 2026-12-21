@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  alvoDoCancelamento,
+  cancelamentoConfirmado,
   anunciouSemLink,
+  disseAVolta,
   horasCitadas,
+  linkDoTeste,
+  opcaoCitada,
   opcoesNaFala,
   pediuUmaPessoa,
+  perguntouComoTestar,
   perguntouDoPedido,
   perguntouOCombinado,
+  perguntouOExpediente,
   precoRepetido,
   precosDoCliente,
   recusouEEncerrou,
@@ -13,6 +20,8 @@ import {
   semFalarDoPedido,
   semPrecoRepetido,
   soAceitou,
+  soPerguntouComoTestar,
+  valoresDaOrdemForaDaResposta,
 } from "./travas";
 
 describe("C03: a price only the customer named", () => {
@@ -87,6 +96,93 @@ it("C25: what was agreed, and a link announced and not written", () => {
   expect(anunciouSemLink(["São 7 dias grátis.", "Na página você já consegue iniciar o teste:"])).toBe(true);
   expect(anunciouSemLink(["O link do teste é este:", "https://exemplo.com.br/teste"])).toBe(false);
   expect(anunciouSemLink(["Tenho estes horários:"])).toBe(false);
+});
+
+it("C03: the value the team released has to reach the person", () => {
+  expect(valoresDaOrdemForaDaResposta("pode fazer 170 no primeiro mês pra ele", ["Vou confirmar isso."])).toEqual(["170"]);
+  expect(valoresDaOrdemForaDaResposta("pode fazer 170 no primeiro mês pra ele", ["Fica R$ 170,00 no primeiro mês."])).toEqual([]);
+  expect(valoresDaOrdemForaDaResposta("não dá pra fazer 170", ["Esse valor não dá."])).toEqual([]);
+  expect(valoresDaOrdemForaDaResposta("pode encaixar às 13h", ["Deu certo!"])).toEqual([]);
+});
+
+it("C25: how to test, and the trial link of the company", () => {
+  expect(perguntouComoTestar("oi, como faço pra testar enquanto isso?")).toBe(true);
+  expect(perguntouComoTestar("me manda o link do teste")).toBe(true);
+  expect(perguntouComoTestar("como testar a integração com meu sistema?")).toBe(false);
+  expect(perguntouComoTestar("não quero testar agora")).toBe(false);
+  expect(soPerguntouComoTestar("como testo? e vocês emitem nota?")).toBe(false);
+  expect(linkDoTeste(["Site: https://exemplo.com.br", "Produto. 7 dias grátis. Link: https://exemplo.com.br/teste."])).toBe("https://exemplo.com.br/teste");
+  expect(linkDoTeste(["Diagnóstico gratuito. Site: https://exemplo.com.br"])).toBeNull();
+});
+
+it("C25: the team doing the request is narration too", () => {
+  expect(semFalarDoPedido(["Depende do que vai entrar, por isso o valor sai na proposta.", "O time vê isso com você depois."])?.mensagens).toEqual([
+    "Depende do que vai entrar, por isso o valor sai na proposta.",
+  ]);
+  expect(semFalarDoPedido(["O valor sai fechado na proposta, conforme o que entrar.", "Se quiser, eu sigo com o time pra avaliar isso com você."])?.mensagens).toEqual([
+    "O valor sai fechado na proposta, conforme o que entrar.",
+  ]);
+});
+
+it("C13: asked about the hours, and whether the reply says when it opens", () => {
+  expect(perguntouOExpediente("vcs tao atendendo hj ate que horas?")).toBe(true);
+  expect(perguntouOExpediente("que horas vocês abrem?")).toBe(true);
+  expect(perguntouOExpediente("quero marcar um horário hoje")).toBe(false);
+  expect(disseAVolta(["Abrimos amanhã, quarta, às 8h."], "08:00")).toBe(true);
+  expect(disseAVolta(["Amanhã a gente segue com você."], "08:00")).toBe(false);
+  expect(disseAVolta(["Hoje já encerrou às 18h."], "08:00")).toBe(false);
+});
+
+describe("C09: which appointment to cancel", () => {
+  const g = (s: string) => ({ inicio: Date.parse(`${s}:00-03:00`) });
+  const dois = [g("2027-02-26T14:00"), g("2027-03-02T15:00")];
+  it("the one named, by weekday or date", () => {
+    expect(alvoDoCancelamento(["preciso cancelar a reunião de sexta"], dois)).toBe(dois[0]);
+    expect(alvoDoCancelamento(["desmarca a do dia 2 por favor"], dois)).toBe(dois[1]);
+  });
+  it("nothing on doubt", () => {
+    expect(alvoDoCancelamento(["preciso cancelar a reunião"], dois)).toBeNull();
+    expect(alvoDoCancelamento(["não cancela a de sexta"], dois)).toBeNull();
+    expect(alvoDoCancelamento(["cancela a de sexta e a de terça"], dois)).toBeNull();
+    expect(alvoDoCancelamento(["quero remarcar a de sexta"], dois)).toBeNull();
+  });
+});
+
+it("C09: only a yes to our cancel question about that appointment confirms it", () => {
+  const g = { inicio: Date.parse("2027-02-26T14:00:00-03:00") };
+  const h = (nossa: string, dela = "preciso cancelar a de sexta") => [{ role: "user", content: dela }, { role: "assistant", content: nossa }];
+  const pergunta = "É a reunião de sexta, 26/02, às 14h?";
+  expect(cancelamentoConfirmado(["isso"], h(pergunta), [g])).toBe(g);
+  expect(cancelamentoConfirmado(["isso, mas e o preço?"], h(pergunta), [g])).toBeNull();
+  expect(cancelamentoConfirmado(["isso"], h(pergunta, "que horas é a minha?"), [g])).toBeNull();
+  expect(cancelamentoConfirmado(["isso"], h("Quer cancelar?"), [g])).toBeNull();
+  expect(cancelamentoConfirmado(["isso"], h("É a de sexta, 26/02, às 14h, ou a de terça, às 15h?"), [g])).toBeNull();
+  expect(cancelamentoConfirmado(["isso"], h(pergunta), [g, g])).toBeNull();
+  const lembrete = "Seu horário está reservado para você sexta, 26/02, às 14h. Pode confirmar respondendo SIM?";
+  expect(cancelamentoConfirmado(["sim"], h(lembrete), [g])).toBeNull();
+  expect(cancelamentoConfirmado(["sim"], [...h(pergunta), { role: "assistant", content: lembrete }], [g])).toBeNull();
+});
+
+describe("C10: picking from a quoted offer", () => {
+  const o = (s: string) => ({ inicio: new Date(`${s}:00-03:00`).toISOString() });
+  const opcoes = [o("2026-12-17T14:00"), o("2026-12-18T15:00"), o("2026-12-21T16:00")];
+  const citar = (resto: string) => [`[citando: "Tenho quinta, dia 17, às 14h ou sexta, dia 18, às 15h. Qual?"] ${resto}`];
+  it("by its place in the quoted line", () => {
+    expect(opcaoCitada(citar("pode ser o segundo dessa"), opcoes)).toBe(opcoes[1]);
+    expect(opcaoCitada(citar("a primeira"), opcoes)).toBe(opcoes[0]);
+  });
+  it("nothing on doubt", () => {
+    expect(opcaoCitada(citar("pode"), opcoes)).toBeNull();
+    expect(opcaoCitada(citar("na segunda"), opcoes)).toBeNull();
+    expect(opcaoCitada(citar("o segundo"), opcoes.slice(0, 1))).toBeNull();
+    expect(opcaoCitada(["o segundo"], opcoes)).toBeNull();
+  });
+});
+
+it("C25: more wordings of the open request, never the opening hours of the team", () => {
+  expect(semFalarDoPedido(["O valor sai na proposta depois que o time entender o que vocês precisam."])).toEqual({ mensagens: ["O valor sai na proposta."], temConteudo: false });
+  expect(semFalarDoPedido(["O valor depende do que entra na integração.", "A gente confirma isso com o time e te responde por aqui."])?.mensagens).toEqual(["O valor depende do que entra na integração."]);
+  expect(semFalarDoPedido(["O time atende de segunda a sexta, das 8h às 18h."])).toBeNull();
 });
 
 describe("C07, C10: the time the person means", () => {

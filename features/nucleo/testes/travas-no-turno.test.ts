@@ -49,6 +49,21 @@ describe("locks in the turn", () => {
     expect((await m.turno("t1", "2026-12-14 10:00")).mensagens).toEqual(["Isso, o valor de 90 está certo."]);
   });
 
+  test("C03: the team's order is the answer: no new request, and the released value reaches the person", async () => {
+    const { m } = abrir([
+      chamar("desconto combinado"),
+      { messages: ["Vou conferir isso."], action: "pausar" },
+      chamar("desconto combinado com o dono"),
+      { messages: ["Vou confirmar esse combinado."], action: "pausar" },
+      { messages: ["Fica 170 no primeiro mês."] },
+    ]);
+    m.cliente("o dono me prometeu um desconto");
+    await m.turno("t1", "2026-12-14 10:00");
+    const t = await m.ordem("t2", "2026-12-14 10:05", "pode fazer 170 no primeiro mês pra ele");
+    expect(t.mensagens).toEqual(["Fica 170 no primeiro mês."]);
+    expect(m.mundo.pedidos).toHaveLength(1);
+  });
+
   test("C04: a robot opens no request, by the tool or by the closing", async () => {
     const { m } = abrir([chamar("cobrança"), { messages: ["Recebido, obrigado."], action: "pausar", summary: "cobrança" }]);
     m.cliente("*Atendimento Virtual*\n\nRecebemos seu cadastro e ele está em análise.");
@@ -173,6 +188,52 @@ describe("locks in the turn", () => {
     await m.ordem("t2", "2026-12-14 09:05", "pode encaixar");
     expect(String(pedidos[3].extras?.at(-1)?.content)).toContain("responder_horario_segurado");
     expect(m.mundo.agendamentos.map((g) => g.status)).toEqual(["confirmado"]);
+  });
+
+  test("C09: the appointment the person named is marked by code, and their yes cancels only it", async () => {
+    const { m, pedidos } = abrir(
+      [{ messages: ["É a de amanhã, sexta, 18/12, às 9h?"] }, { messages: ["Cancelado. Quer remarcar para que dia?"] }],
+      { agenda: AGENDA(), agendamentos: ["2026-12-18 09:00", "2026-12-22 10:00"].map((s) => ({ servicoId: 1, servicoNome: "Consulta", inicio: sp(s), fim: sp(s) + 3600_000, status: "confirmado" as const })) },
+    );
+    m.cliente("preciso cancelar a de sexta");
+    await m.turno("t1", "2026-12-17 09:00");
+    expect(String(pedidos[0].extras?.at(-1)?.content)).toContain("não cite outro agendamento");
+    expect(m.mundo.agendamentos.map((g) => g.status)).toEqual(["confirmado", "confirmado"]);
+    m.cliente("isso");
+    await m.turno("t2", "2026-12-17 09:02");
+    expect(m.mundo.agendamentos.map((g) => g.status)).toEqual(["cancelado", "confirmado"]);
+  });
+
+  test("C09: naming it again with the mark there never cancels by code", async () => {
+    const { m } = abrir([{ messages: ["É a de amanhã, sexta, 18/12, às 9h?"] }], {
+      agenda: AGENDA(),
+      agendamentos: [{ servicoId: 1, servicoNome: "Consulta", inicio: sp("2026-12-18 09:00"), fim: sp("2026-12-18 10:00"), status: "confirmado" }],
+    });
+    m.cliente("preciso cancelar a de sexta");
+    await m.turno("t1", "2026-12-17 09:00");
+    m.cliente("posso cancelar na sexta?");
+    await m.turno("t2", "2026-12-17 09:02");
+    expect(m.mundo.agendamentos[0].status).toBe("confirmado");
+  });
+
+  test("C13: asked about the hours after closing, the reply always says when it opens, once", async () => {
+    const { m } = abrir([{ messages: ["Hoje já encerramos. Amanhã a gente segue com você."] }, { messages: ["Hoje já fechou, abrimos amanhã, quarta, às 8h."] }]);
+    m.cliente("vcs tao atendendo hj ate que horas?");
+    expect((await m.turno("t1", "2026-12-15 22:35")).mensagens).toEqual(["Hoje já encerramos. Amanhã a gente segue com você.", "A equipe volta amanhã, quarta, 16/12, às 8h."]);
+    m.cliente("fecha que horas?");
+    m.cliente("até que horas mesmo?");
+    expect((await m.turno("t2", "2026-12-15 22:36")).mensagens).toEqual(["Hoje já fechou, abrimos amanhã, quarta, às 8h."]);
+  });
+
+  test("C25: how to test gets the trial link and opens no request", async () => {
+    const { m } = abrir([chamar("como testar"), { messages: ["Vou verificar como testar."], action: "pausar" }], {
+      filtrarPersona: (p) => `${p}\n7 dias grátis. Link: https://exemplo.com.br/teste`,
+    });
+    m.cliente("oi, como faço pra testar?");
+    const t = await m.turno("t1", "2026-12-16 11:30");
+    expect(t.mensagens.join(" ")).toContain("https://exemplo.com.br/teste");
+    expect(t.action).toBe("none");
+    expect(m.mundo.pedidos).toHaveLength(0);
   });
 
   test("C25: a request opened by the closing is the customer's when they asked for a person", async () => {

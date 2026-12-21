@@ -417,5 +417,6 @@ Proof: `node --import <network logger> scripts/bancada-do-nucleo.mjs --seco --se
 
 ### Locks after the first regression run, 2026-12-21
 - The eight failing cases have code locks; the paid run through OpenRouter put C03, C04, C07, C10, C11 and C16 at 5 of 5. Details and numbers: `docs/adr/2026-12-21-core-locks-from-the-first-regression-run.md`.
-- Open: C09, C12, C17, C25 need a run on the direct OpenAI route (OpenRouter makes the model skip tools). It waits for the owner's cap on that key (the 2026-12-17 full run cost US$ 0.65). Then gate 1 (T3B-25) and his yes for `real`.
+- Direct OpenAI route, same day (US$ 1.48 of the US$ 2 cap): 15 of the 17 measurable cases at 5 of 5 in their last run; C03 4 of 4 finished runs (one 503); C25 3 passed, 1 failed, one 503. New locks: C03 (order), C09, C10, C13, C25.
+- Open: the owner reads the C25 reply 3 ("depois do diagnóstico com o time"). Then gate 1 (T3B-25) and his yes for `real`. Nothing pushed.
 - The judge does not reach the 90 percent bar (rubric v3: 91 percent right, 75 percent wrong): advice only, weight 0.

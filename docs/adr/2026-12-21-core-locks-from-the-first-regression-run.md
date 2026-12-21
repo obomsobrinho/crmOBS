@@ -28,6 +28,18 @@ The pure rules live in `features/nucleo/regras/travas.ts` and run only in the co
 - **C25, what was already answered.** Asking what was agreed opens no second request; a link announced and not written
   gets the retry. A request opened by the closing has origin `cliente` when the person asked for someone.
 
+Added the same day, after the run on the direct OpenAI route:
+
+- **C03, the team's order is the answer.** An orientation round never calls the team again (same rule as the current
+  engine's `retomada`), and a value the order released ("pode fazer 170") that the reply left out gets the retry.
+- **C09, cancel.** The one appointment the person names is marked by code, which only asks. A bare yes to our single
+  question about that appointment, right after the cancel request, cancels it by code. Any doubt stays with the model:
+  a mark already there, two appointments named, a reminder in between.
+- **C10, quoted offer.** Picking from a quoted offer that expired ("o segundo") tells the model which slot to read again.
+- **C13, hours after closing.** Asked about today's hours with the company closed, a reply that does not say when it opens
+  gets the fixed return sentence.
+- **C25, how to test.** "Como faço pra testar?" is answered with the trial link the company wrote, with no request opened.
+
 A help request opened by the code (model failure, reply held by the check) is never refused by these locks.
 No case and no grader was edited.
 
@@ -46,3 +58,9 @@ No case and no grader was edited.
   tools: C05 from 6 of 10 turns to 0, C16 from 12 of 20 to 1. Azure, no required parameters and explicit effort none gave
   the same zero. So C09, C12, C17 and C25 are not settled by this run: the gate needs the direct OpenAI route.
 - The bench column drops `parallel_tool_calls` when the model does not declare it; with `require_parameters` it was a 404.
+- Paid runs on the direct OpenAI route (US$ 1.48 of the US$ 2 cap, 5 runs per case). First run, before the added locks:
+  C12 and C17 at 5 of 5; C09 4, C10 4, C13 3 and C25 0. After them, 15 of the 17 measurable cases had 5 of 5 in their last
+  run. C03 passed the 4 runs that finished (a 503 of the provider stopped the fifth); it had 2 of 5 before its lock.
+  C25 passed 3, failed 1, and a 503 stopped 1.
+- The C25 failure left is reply 3 saying "o valor sai depois do diagnóstico com o time". The grader refuses any mention of
+  the team there; the OBS prompt teaches that very sentence for bespoke work. Not treated: it is the owner's reading.

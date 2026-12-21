@@ -87,9 +87,9 @@ export async function pensar(p: {
   /**
    * C06: what the code decided before the model (`reserva-por-codigo.ts`). `chamada` runs first as if the
    * model had called it; `sistema` is the instruction that goes with it (with a `chamada`, only when it was
-   * done). The D19 sentence the tool answers is added to the reply by code if the model did not write it.
+   * done, unless `sempre`). The D19 sentence the tool answers is added to the reply by code if the model did not write it.
    */
-  preparo?: { sistema?: string; chamada?: { nome: NomeDaFerramenta; args: Argumentos } } | null;
+  preparo?: { sistema?: string; chamada?: { nome: NomeDaFerramenta; args: Argumentos }; sempre?: boolean } | null;
   modelo: Modelo;
   agora?: () => number;
 }): Promise<Pensado> {
@@ -168,7 +168,7 @@ export async function pensar(p: {
     extras.push({ role: "tool", tool_call_id: id, content: r.texto });
     if (r.estado === "feita" || r.estado === "faria") fraseDaReserva = r.resposta ?? null;
   }
-  if (p.preparo?.sistema && (!p.preparo.chamada || fraseDaReserva)) extras.push({ role: "system", content: p.preparo.sistema });
+  if (p.preparo?.sistema && (!p.preparo.chamada || p.preparo.sempre || fraseDaReserva)) extras.push({ role: "system", content: p.preparo.sistema });
 
   for (;;) {
     const gasto = agora() - inicio;

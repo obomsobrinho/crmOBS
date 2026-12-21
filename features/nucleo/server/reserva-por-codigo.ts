@@ -8,6 +8,7 @@ import {
   diaFalado,
   PERIODOS_DA_AGENDA,
   periodosDoDia,
+  quandoFalado,
   validarHorario,
   type Intervalo,
   type ServicoDaAgenda,
@@ -15,10 +16,10 @@ import {
 import { diaIsoSP, inicioDoDiaSP, somarDias } from "@/lib/fuso";
 import type { ContextoDoModelo } from "@/lib/turno-do-nucleo";
 import { horarioPedido, horaSozinha, type MensagemEscrita } from "../regras/horario-pedido";
-import { horasCitadas, opcoesNaFala, soAceitou } from "../regras/travas";
+import { alvoDoCancelamento, cancelamentoConfirmado, horasCitadas, opcaoCitada, opcoesNaFala, soAceitou } from "../regras/travas";
 import type { Argumentos, NomeDaFerramenta } from "../regras/ferramentas";
 
-export type Preparo = { sistema: string; chamada?: { nome: NomeDaFerramenta; args: Argumentos } };
+export type Preparo = { sistema: string; chamada?: { nome: NomeDaFerramenta; args: Argumentos }; sempre?: boolean };
 
 /** How far ahead the next free day is looked for when the asked day has no free slot. */
 const DIAS_DE_BUSCA = 14;
@@ -42,15 +43,54 @@ export async function prepararReserva(a: {
   ocupados: (dia: string) => Promise<Intervalo[] | null>;
   /** The options still choosable, offered in earlier rounds (C07, C10); absent = none. */
   oferta?: () => Promise<{ servico: string; inicio: string }[]>;
+  /** Every option of the open proposal, expired and cancel marks included (C09, C10); absent = none. */
+  todas?: () => Promise<{ servico: string; inicio: string; expiraEm?: string }[]>;
+  /** The conversation before this round, for the yes to a cancel question (C09); absent = none. */
+  historia?: { role: string; content: string }[];
   /** Our last line, which an acceptance ("pode") answers. */
   ultimaFala?: string | null;
 }): Promise<Preparo | null> {
   const agenda = a.contexto.agenda;
   if (!agenda || !a.temMensagem || a.ordem || !a.mensagens?.length) return null;
+  const textos = a.mensagens.map((m) => m.texto);
+  // C09: the person named which appointment to cancel. The first `cancelar` only marks it and asks, so it runs
+  // by code; with a mark already there the next one would really cancel, and that stays with the model.
+  const alvo = a.todas ? alvoDoCancelamento(textos, agenda.daPessoa) : null;
+  if (alvo) {
+    const marcado = await a.todas!().then((os) => os.some((o) => o.servico === `cancelar:${alvo.id}`)).catch(() => true);
+    if (marcado) return null;
+    return {
+      chamada: { nome: "cancelar", args: { agendamento: alvo.codigo } },
+      sempre: true,
+      sistema: "A pessoa já disse qual agendamento quer cancelar (veja o resultado de cancelar acima). Pergunte só se é esse mesmo, com o dia da semana, a data e a hora, e não cite outro agendamento.",
+    };
+  }
+  if (a.todas && a.historia && soAceitou(textos)) {
+    const marcas = await a.todas().catch(() => []);
+    const vivas = agenda.daPessoa.filter((g) => marcas.some((o) => o.servico === `cancelar:${g.id}` && o.expiraEm && Date.parse(o.expiraEm) > a.agora));
+    const g = cancelamentoConfirmado(textos, a.historia, vivas);
+    if (g) {
+      return {
+        chamada: { nome: "cancelar", args: { agendamento: g.codigo } },
+        sempre: true,
+        sistema: "A pessoa confirmou o cancelamento e cancelar já foi chamado: siga o resultado acima, sem perguntar de novo qual é.",
+      };
+    }
+  }
   // One booking per person: with a future booking the batch may be about it (cancel, move), never a new one
   // by code (C09, C10). Words about an existing booking also keep the model's flow.
   if (agenda.daPessoa.length > 0 || SOBRE_AGENDAMENTO_EXISTENTE.test(limpo(a.mensagens.map((m) => m.texto).join(" ")))) return null;
   try {
+    // C10: the offer the person quoted expired; it is read again before it is offered.
+    const citada = a.todas && textos.some((t) => t.includes("[citando:")) ? opcaoCitada(textos, await a.todas()) : null;
+    if (citada?.expiraEm && Date.parse(citada.expiraEm) <= a.agora && Date.parse(citada.inicio) > a.agora) {
+      const inicio = Date.parse(citada.inicio);
+      const minutos = Math.round((inicio - inicioDoDiaSP(diaIsoSP(inicio))) / 60_000);
+      const hora = `${String(Math.floor(minutos / 60)).padStart(2, "0")}:${String(minutos % 60).padStart(2, "0")}`;
+      return {
+        sistema: `A pessoa escolheu ${quandoFalado(inicio, a.agora)}, de uma oferta que já venceu. Antes de responder, chame ver_horarios com o serviço "${citada.servico}", dia "${diaIsoSP(inicio)}" e hora "${hora}". Se estiver livre, pergunte se pode ser esse horário, com action none; se não, ofereça os que vierem.`,
+      };
+    }
     let pedido = horarioPedido(a.mensagens, a.agora);
     let s = servicoDoPedido(agenda.servicos, a.mensagens);
     if (pedido.tipo === "nenhum") {

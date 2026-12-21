@@ -56,6 +56,17 @@ export function semPrecoRepetido(texto: string, proibidos: ReadonlySet<string>):
   );
 }
 
+/** How the team releases a value: "pode fazer 170", "cobra 170", "fecha em 170". */
+const VALOR_LIBERADO = new RegExp(String.raw`\b(?:fazer|cobrar?|fechar?|deixar?|fica|sai|dar?)\s+(?:de\s+|por\s+|a\s+|em\s+)?${NUMERO}${NAO_E_DINHEIRO}`, "g");
+
+/** The money the team wrote in its order that the reply left out; empty when the order forbids or refuses something. */
+export function valoresDaOrdemForaDaResposta(ordem: string, mensagens: string[]): string[] {
+  if (/\bnao\b|\bnem\b|\bnunca\b|\bsem\b/.test(limpo(ordem))) return [];
+  const ditos = new Set([...mensagens.join("\n").matchAll(new RegExp(NUMERO, "g"))].map((m) => inteiro(m[1])));
+  const liberados = [...limpo(ordem).matchAll(VALOR_LIBERADO)].map((m) => inteiro(m[1])).filter((n) => n.length > 1);
+  return [...new Set([...precosDoCliente([ordem]), ...liberados])].filter((n) => !ditos.has(n));
+}
+
 // ---- C04: an automatic sender never opens a help request ---------------------------------------------------
 
 const ASSINATURA_DE_ROBO = /^[*_\s]*(?:atendimento|assistente|atendente) virtual\b|\bsou (?:o|a|um|uma) (?:assistente|atendente) virtual\b|\bmensagem automatica\b/;
@@ -91,14 +102,17 @@ const TIME = String.raw`\b(?:time|equipe)\b`;
 /** The AI talking about its own request, never the product ("chama alguém do time quando precisa"). */
 const FALA_DO_PEDIDO = [
   new RegExp(String.raw`\b(?:vou|irei)\b.*${TIME}`),
-  new RegExp(String.raw`\b(?:deixo|deixei|passei|repassei|avisei|chamei|mantenho)\b.*${TIME}`),
-  new RegExp(String.raw`${TIME}\s+(?:ja|segue|continua|ainda|esta)\b`),
+  new RegExp(String.raw`\b(?:sigo|vejo|confirm(?:o|a|amos)|peco|aviso|passo|falo|verifico|deixo|deixei|passei|repassei|avisei|chamei|mantenho)\b.*${TIME}`),
+  new RegExp(String.raw`${TIME}\s+(?:ja|segue|continua|ainda|esta|ve|vai|te|entra|retorna|responde)\b`),
   new RegExp(String.raw`\b(?:segue|continua|esta)\s+em aberto\b`),
   /\b(?:vou|irei)\b.*\bpedido\b.*\b(?:alguem|uma pessoa)\b/,
 ];
 const PERGUNTA_DO_PEDIDO =
   /\b(?:time|equipe|atendente|humano|alguem|combinad\w*|acertad\w*|resposta|retorno|novidade)\b|\bfalar com\b|\b(?:e ai|conseguiu|conseguiram|viram|verificou|verificaram)\b/;
 const TAMANHO_DE_CONTEUDO = 25;
+
+/** "o valor sai na proposta, depois que o time entender o que precisa": the sentence stands without it. */
+const DEPOIS_DO_TIME = /,?\s+(?:depois|assim|logo) que (?:o time|a equipe)\b[^.!?\n]*/gi;
 
 const falaDoPedido = (frase: string) => {
   const t = limpo(frase);
@@ -123,10 +137,10 @@ const NAO_RESPONDE = /\?\s*$|^(?:se (?:voce )?(?:quiser|preferir|puder|tiver)|as
  * question (C02), only a sentence that answers counts: "vou ver com a equipe" may be the whole answer.
  */
 export function semFalarDoPedido(mensagens: string[], pergunta = false): { mensagens: string[]; temConteudo: boolean } | null {
-  if (!mensagens.some((m) => frases(m).some(falaDoPedido))) return null;
+  if (!mensagens.some((m) => frases(m).some(falaDoPedido) || m.search(DEPOIS_DO_TIME) >= 0)) return null;
   const restam = mensagens
     // A link has dots inside: a part with one is kept or dropped whole.
-    .map((m) => (TEM_URL.test(m) ? m : frases(m).filter((f) => !falaDoPedido(f)).join("").trim()))
+    .map((m) => (TEM_URL.test(m) ? m : frases(m.replace(DEPOIS_DO_TIME, "")).filter((f) => !falaDoPedido(f)).join("").trim()))
     .filter(Boolean);
   const conteudo = (t: string) => t.length >= TAMANHO_DE_CONTEUDO;
   const temConteudo = pergunta
@@ -150,6 +164,98 @@ export const prometeVerificar = (texto: string) => PROMETE_VERIFICAR.test(limpo(
 /** "Na página você já consegue iniciar o teste:" with nothing after it. */
 export const anunciouSemLink = (mensagens: string[]) =>
   /\b(?:link|pagina|site|aqui|abaixo|teste)\b[^.!?]*:\s*$/.test(limpo(mensagens[mensagens.length - 1] ?? "")) && !mensagens.some((m) => TEM_URL.test(m));
+
+const PERGUNTA_DO_TESTE =
+  /\b(?:como|onde|posso|da (?:pra|para)|quero|queria|gostaria de|consigo)\b[^.!?\n]*\b(?:testar|testo|experimentar)\b|\blink (?:do|de|pra|para) (?:o )?test(?:e|ar)\b/;
+
+/** "Como faço pra testar?": the free trial of the company, never the test of an integration. */
+export const perguntouComoTestar = (mensagem: string) => {
+  const t = limpo(mensagem);
+  return PERGUNTA_DO_TESTE.test(t) && !/\bnao\b|integra/.test(t);
+};
+/** Nothing else fits next to the question, so the link is the whole answer and nobody needs to be called. */
+export const soPerguntouComoTestar = (mensagem: string) => perguntouComoTestar(mensagem) && mensagem.length <= 80 && (mensagem.match(/\?/g) ?? []).length <= 1;
+
+/** The trial link the company wrote: on a line that says it is free. Null when it has none. */
+export function linkDoTeste(textos: string[]): string | null {
+  for (const linha of textos.join("\n").split("\n")) {
+    if (!/\bgratis\b/.test(limpo(linha)) || !/\b(?:dias|test\w+)\b/.test(limpo(linha))) continue;
+    const url = linha.match(/https?:\/\/[^\s)>"]+/)?.[0].replace(/[.,;:!?]+$/, "");
+    if (url) return url;
+  }
+  return null;
+}
+export const temLink = (mensagens: string[]) => mensagens.some((m) => TEM_URL.test(m));
+
+// ---- C13: asked about today's hours after closing ----------------------------------------------------------
+
+const PERGUNTA_DO_EXPEDIENTE =
+  /\bate (?:que|q) horas?\b|\b(?:que|q) horas? (?:voces |vcs |vc )?(?:abre|fecha|atende|comeca|encerra)\w*|\b(?:atendendo|abert[oa]s?|abrem?|funcionando|funciona|atendem?)\b[^.!?\n]*\b(?:hoje|hj|agora|ainda)\b/;
+export const perguntouOExpediente = (mensagem: string) => PERGUNTA_DO_EXPEDIENTE.test(limpo(mensagem));
+
+/** The reply names a day ahead and the opening hour ("HH:MM"). */
+export const disseAVolta = (mensagens: string[], hora: string) =>
+  horasCitadas(mensagens).includes(hora) && /\b(?:amanha|segunda|terca|quarta|quinta|sexta|sabado|domingo)\b/.test(limpo(mensagens.join("\n")));
+
+// ---- C09: which appointment the person wants to cancel -----------------------------------------------------
+
+const DIAS = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
+
+/** The ONE appointment a cancel request names by weekday or date; null on any doubt. */
+export function alvoDoCancelamento<T extends { inicio: number }>(mensagens: string[], agendamentos: T[]): T | null {
+  const t = limpo(mensagens.join("\n"));
+  if (!/\b(?:cancel|desmarc)\w*/.test(t) || /\bnao\b|remarc|reagend/.test(t)) return null;
+  const citados = agendamentos.filter((g) => {
+    const [, mes, dia] = diaIsoSP(g.inicio).split("-").map(Number);
+    const semana = DIAS[new Date(`${diaIsoSP(g.inicio)}T12:00:00Z`).getUTCDay()];
+    return new RegExp(`\\b${semana}\\b|\\bdia 0?${dia}\\b|(?<!\\d)0?${dia}/0?${mes}\\b`).test(t);
+  });
+  return citados.length === 1 ? citados[0] : null;
+}
+
+/**
+ * The yes to "é a de sexta, dia 26, às 14h?" asked right after a cancel request: the appointment to cancel.
+ * Our line has to be the only one since that request, name one hour and be a question about that appointment;
+ * a reminder ("está reservado, responda SIM") is never a cancel question. Null on any doubt.
+ */
+export function cancelamentoConfirmado<T extends { inicio: number }>(
+  mensagens: string[],
+  historia: { role: string; content: string }[],
+  marcados: T[],
+): T | null {
+  if (!soAceitou(mensagens) || marcados.length !== 1) return null;
+  const nossa = historia.at(-1);
+  if (nossa?.role !== "assistant" || !nossa.content.includes("?") || /reservad|presenca|respond\w* sim/.test(limpo(nossa.content))) return null;
+  const delas: string[] = [];
+  for (let i = historia.length - 2; i >= 0 && historia[i].role === "user"; i--) delas.push(historia[i].content);
+  if (!/\b(?:cancel|desmarc)\w*/.test(limpo(delas.join("\n"))) || horasCitadas([nossa.content]).length !== 1) return null;
+  const opcao = { inicio: new Date(marcados[0].inicio).toISOString() };
+  return opcoesNaFala(nossa.content, [opcao]).length === 1 ? marcados[0] : null;
+}
+
+// ---- C10: the person quoted an offer of ours and picked from it --------------------------------------------
+
+const ORDINAIS = [/\bprimeir[oa]\b/, /\bsegundo\b/, /\bterceir[oa]\b/];
+
+/** "[citando: "quinta às 14h ou sexta às 15h"] pode ser o segundo": the option meant; null on any doubt. */
+export function opcaoCitada<T extends { inicio: string }>(mensagens: string[], opcoes: T[]): T | null {
+  for (const m of mensagens) {
+    const c = m.match(/\[citando: "([\s\S]*?)"\]\s*([\s\S]*)$/);
+    if (!c) continue;
+    const lidas = [...new Map(opcoesNaFala(c[1], opcoes).map((o) => [Date.parse(o.inicio), o])).values()];
+    // The place in the sentence only counts when every time written there is a known option.
+    if (lidas.length === 0 || lidas.length !== horasCitadas([c[1]]).length) return null;
+    if (lidas.length === 1) return soAceitou([c[2]]) ? lidas[0] : null;
+    const t = limpo(c[2]);
+    const ordens = ORDINAIS.flatMap((re, i) => (re.test(t) ? [i] : []));
+    if (ordens.length !== 1 || /\bnao\b/.test(t)) return null;
+    const fala = limpo(c[1]);
+    const lugar = (o: T) => fala.search(new RegExp(`(?<![\\d:/])0?${Number(diaIsoSP(Date.parse(o.inicio)).slice(8))}(?![\\dh:])`));
+    const emOrdem = [...lidas].sort((x, y) => lugar(x) - lugar(y) || Date.parse(x.inicio) - Date.parse(y.inicio));
+    return emOrdem[ordens[0]] ?? null;
+  }
+  return null;
+}
 
 // ---- C07, C10: the time the person means -------------------------------------------------------------------
 

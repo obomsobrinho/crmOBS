@@ -8,17 +8,21 @@ import { conjuntoDeFontes, valoresDaResposta, type ValorAceito } from "../regras
 import type { ContextoDaMemoria, Dados, Escopo } from "./dados";
 import type { NomeDaFerramenta } from "../regras/ferramentas";
 import { agendaDoNucleo, linhaDaSaude, REGRAS_DO_NUCLEO } from "../regras/regras-do-prompt";
-import { fraseDaVolta, quandoOTimeVolta } from "../regras/volta-do-time";
+import { fraseDaVolta, proximaAbertura, quandoOTimeVolta } from "../regras/volta-do-time";
 import type { MensagemEscrita } from "../regras/horario-pedido";
 import { criarExecutar, horaDoRelogio, type AmbienteDasFerramentas } from "./ferramentas";
 import { pensar, type Modelo, type Pensado } from "./pensar";
 import { prepararReserva } from "./reserva-por-codigo";
 import {
   anunciouSemLink,
+  disseAVolta,
   horasCitadas,
+  linkDoTeste,
   pediuUmaPessoa,
   perguntouDoPedido,
+  perguntouComoTestar,
   perguntouOCombinado,
+  perguntouOExpediente,
   precoRepetido,
   precosDoCliente,
   prometeVerificar,
@@ -26,13 +30,19 @@ import {
   remetenteAutomatico,
   semFalarDoPedido,
   semPrecoRepetido,
+  soPerguntouComoTestar,
+  temLink,
   trazPergunta,
+  valoresDaOrdemForaDaResposta,
 } from "../regras/travas";
 
 const SEM_PEDIDO_PARA_ROBO =
   "Quem escreve é um sistema automático de outra empresa: não abra pedido de ajuda nem diga que vai verificar. Responda em uma frase curta, com action none.";
 const JA_COMBINADO =
   "O time já respondeu esse assunto nesta conversa: não chame o time nem diga que vai verificar. Releia as mensagens anteriores e diga à pessoa, com as palavras de lá, tudo o que a empresa respondeu sobre o assunto: como vai ser feito e o que ficou faltando, e de quem. Use action none.";
+
+const ORDEM_E_A_RESPOSTA =
+  "A orientação de agora é a resposta do time a este pedido: não chame o time de novo nem diga que vai confirmar. Passe à pessoa o que a orientação decidiu, com os valores e as condições escritos nela.";
 
 export type Colhido = Pick<Pensado, "passos" | "chamadasAoModelo" | "limite" | "feitas"> & {
   valores: ValorAceito[];
@@ -109,12 +119,23 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
     const lote = falas.join("\n");
     const deRobo = remetenteAutomatico(falas);
     const jaCombinado = !deRobo && perguntouOCombinado(lote) && contexto.pedidos.length === 0 && !!chamada.pedidosResolvidos?.length;
-    const semPedido = deRobo ? SEM_PEDIDO_PARA_ROBO : jaCombinado ? JA_COMBINADO : null;
+    // C25: "como faço pra testar?" is answered by the company's own trial link.
+    const linkPedido = !deRobo && perguntouComoTestar(lote) ? linkDoTeste([chamada.persona, ...(chamada.knowledge ?? [])]) : null;
+    const comoTestar = linkPedido
+      ? `A pessoa perguntou como testar: a empresa tem teste grátis e o link é ${linkPedido}. Responda agora com esse link, sem dizer que vai verificar.`
+      : null;
+    // C03: the order IS the team's answer; asking them again leaves the customer without it. A held slot has its own rule (C17).
+    const soOrdem = !!a.ordem && !a.temMensagem;
+    const semPedido = soOrdem && a.ordem?.segurado == null ? ORDEM_E_A_RESPOSTA : deRobo ? SEM_PEDIDO_PARA_ROBO : jaCombinado ? JA_COMBINADO : comoTestar && soPerguntouComoTestar(lote) ? comoTestar : null;
     const pedidoCalado = contexto.pedidos.length > 0 && falas.length > 0 && !perguntouDoPedido(lote);
     const pergunta = trazPergunta(lote);
     const historia = chamada.history ?? [];
     // The return sentence is said once while the same request waits.
     const fraseVolta = fraseDaVolta(hours, agora);
+    // C13: asked about the hours with the company closed.
+    const abre = !deRobo && hours && fraseVolta && perguntouOExpediente(lote) ? proximaAbertura(hours, agora) : null;
+    const expediente =
+      abre === null ? null : `A pessoa perguntou do horário de atendimento. A empresa está fechada agora e volta a atender ${quandoOTimeVolta(hours, agora)}. Diga isso na resposta, com o dia e a hora.`;
     const voltaJaDita = !!fraseVolta && contexto.pedidos.length > 0 && historia.some((t) => t.role === "assistant" && t.content.includes(fraseVolta));
     const citados = precosDoCliente([...historia.filter((t) => t.role === "user").map((t) => t.content), ...falas]);
     const ambiente = {
@@ -148,6 +169,8 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
         if (r && (r.temConteudo || (ultima && r.mensagens.length > 0 && !pergunta))) messages = r.mensagens;
       }
       if (voltaJaDita && messages.length > 1) messages = messages.filter((m) => m.trim() !== fraseVolta);
+      if (linkPedido && ultima && !temLink(messages)) messages = [...messages, linkPedido];
+      if (abre !== null && !disseAVolta(messages, horaDoRelogio(abre))) messages = [...messages, fraseVolta!];
       let action = saida.action;
       if (semPedido && action === "pausar" && !feitas.includes("chamar_pessoa")) action = "none";
       // C10: asking whether the time suits is not booking it. C07: nor is talking about the appointment she already has.
@@ -164,11 +187,14 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       if (precoRepetido(texto, precosSoDoCliente(fontes))) {
         return "repetiu um valor que só a pessoa citou; fale dele como \"esse valor\", sem escrever o número";
       }
+      const faltam = soOrdem ? valoresDaOrdemForaDaResposta(chamada.operatorInstruction ?? "", saida.messages) : [];
+      if (faltam.length > 0) return `não disse à pessoa o valor que o time liberou (${faltam.join(", ")}). ${ORDEM_E_A_RESPOSTA}`;
       if (jaCombinado && prometeVerificar(texto)) return `prometeu verificar o que já está respondido. ${JA_COMBINADO}`;
       const pedido = pedidoCalado ? semFalarDoPedido(saida.messages, pergunta) : null;
       if (pedido && !pedido.temConteudo && !pergunta) {
         return "repetiu que vai verificar com o time, o que a pessoa já sabe; responda só ao que ela trouxe agora, sem citar o time nem a equipe: se ela acrescentou uma informação, agradeça e diga que anotou";
       }
+      if (linkPedido && !temLink(saida.messages)) return `não respondeu como testar. ${comoTestar}`;
       if (anunciouSemLink(saida.messages)) return "anunciou um link e não escreveu o endereço; escreva o link das informações da empresa";
       return null;
     };
@@ -199,12 +225,15 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
         const p = await a.d.lerProposta(a.e);
         return p?.estado === "aberta" ? p.opcoes.filter((o) => !o.expiraEm || Date.parse(o.expiraEm) > agora) : [];
       },
+      todas: async () => (await a.d.lerProposta(a.e))?.opcoes ?? [],
+      historia: historia.map((t) => ({ role: t.role, content: t.content })),
       ultimaFala: historia.findLast((t) => t.role === "assistant")?.content ?? null,
     });
     const recusou = recusouEEncerrou(falas);
+    const avisos = [...new Set([semPedido, comoTestar, expediente])].filter((x) => x !== null);
     const rodada = await pensar({
       // Knowing it before the first call saves the refused reply and the second one.
-      preparo: preparo ?? (semPedido ? { sistema: semPedido } : null),
+      preparo: preparo ?? (avisos.length > 0 ? { sistema: avisos.join("\n") } : null),
       arrumar,
       recusou,
       chamada: {
