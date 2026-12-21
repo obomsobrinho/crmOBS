@@ -50,6 +50,12 @@ describe("rotulosDaPlanilha", () => {
     ]);
   });
 
+  test("the origin of the label is kept; an unknown origin converts nothing", () => {
+    const r = rotulosDaPlanilha([{ ...base, rotuloAtual: "errado", origem: "você respondeu" }], [RODADA]);
+    expect(r.ok && r.rotulos[0].origem).toBe("dono");
+    expect(rotulosDaPlanilha([{ ...base, rotuloAtual: "errado", origem: "alguém" }], [RODADA]).ok).toBe(false);
+  });
+
   test("an unlabeled row is skipped", () => {
     expect(rotulosDaPlanilha([base], [RODADA])).toEqual({ ok: true, rotulos: [] });
   });
@@ -113,6 +119,9 @@ describe("campaign tab", () => {
     const ok = rotulosDaAbaDeCampanha([{ ...l, rotulo: "Errado", certa: "Somos a Casa Exemplo, de teste." }], [r]);
     expect(ok.ok && ok.rotulos[0]).toMatchObject({ aba: "campanha", motor: "atual", rotulo: "errado", respostaCerta: "Somos a Casa Exemplo, de teste." });
     expect(rotulosDaAbaDeCampanha([{ ...l, rotulo: "talvez" }], [r]).ok).toBe(false);
+    const regra = rotulosDaAbaDeCampanha([{ ...l, rotulo: "certo", origem: "regra sua (prompt ou decisão)" }], [r]);
+    expect(regra.ok && regra.rotulos[0].origem).toBe("regra");
+    expect(rotulosDaAbaDeCampanha([{ ...l, rotulo: "certo", origem: "outra" }], [r]).ok).toBe(false);
     expect(rotulosDaAbaDeCampanha([{ ...l, rotulo: "" }], [r])).toEqual({ ok: true, rotulos: [] });
   });
 });

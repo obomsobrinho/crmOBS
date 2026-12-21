@@ -24,6 +24,11 @@ describe("the guided company", () => {
     expect(p.length).toBeLessThan(20000);
   });
 
+  test("the calendar of the turn has the same days as the document: Tuesday to Saturday", () => {
+    const h = empresaGuiada(null).horario!;
+    expect((["seg", "ter", "qua", "qui", "sex", "sab", "dom"] as const).filter((d) => h[d].open)).toEqual(["ter", "qua", "qui", "sex", "sab"]);
+  });
+
   test("the dry run answers nothing from the knowledge base", async () => {
     expect(await empresaGuiada(null).buscar("quanto custa um corte?")).toEqual([]);
   });

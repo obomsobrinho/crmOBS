@@ -8,6 +8,7 @@
 //   node scripts/rotulos-do-nucleo.mjs campanha --planilha <file.xlsx>   (adds the campaign tab to an existing sheet)
 //   node scripts/rotulos-do-nucleo.mjs converter --planilha <file.xlsx>
 //   node scripts/rotulos-do-nucleo.mjs converter-perguntas --planilha <arquivo.xlsx>
+//   node scripts/rotulos-do-nucleo.mjs fontes      (T3B-24: prompt and documents of OBS, for the judge)
 //   node scripts/rotulos-do-nucleo.mjs perguntas   (T3B-22: empty question sheet plus the list of OBS documents)
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -18,6 +19,7 @@ import { ehImportada, respostaDaIa, respostaHumana } from "@/lib/mensagem";
 // eslint-disable-next-line no-restricted-imports -- bench script outside the app: the launcher swaps this client for the read-only one (scripts/ensaio/servico-somente-leitura.ts)
 import { createServiceClient } from "@/lib/supabase/service";
 import { mascarar } from "../../../regras/mascarar";
+import { carregarObs } from "../../casos-pagos/empresas";
 import {
   COLUNAS,
   COLUNAS_DA_CAMPANHA,
@@ -233,6 +235,15 @@ export async function gerar(limite: number): Promise<void> {
   console.log(`Planilha: ${join(PASTA, `${nome}.xlsx`)}`);
 }
 
+/** The "de onde veio" cell of a row, found by the header (the column was added by hand); absent = empty. */
+function origemDaLinha(aba: import("exceljs").Worksheet, linha: import("exceljs").Row): string {
+  let coluna = 0;
+  aba.getRow(1).eachCell((c, i) => {
+    if (c.text.trim().toLowerCase() === "de onde veio") coluna = i;
+  });
+  return coluna ? (linha.getCell(coluna).text ?? "") : "";
+}
+
 export async function converter(planilha: string): Promise<void> {
   const rodadasArq = planilha.replace(/\.xlsx$/i, ".rodadas.json");
   const rodadas = JSON.parse(readFileSync(rodadasArq, "utf8")) as RodadaReal[];
@@ -244,7 +255,7 @@ export async function converter(planilha: string): Promise<void> {
   const linhas: LinhaDaPlanilha[] = [];
   aba.eachRow((linha, n) => {
     if (n === 1) return;
-    linhas.push(Object.fromEntries(COLUNAS.map((c, i) => [c.chave, linha.getCell(i + 1).text ?? ""])) as LinhaDaPlanilha);
+    linhas.push({ ...(Object.fromEntries(COLUNAS.map((c, i) => [c.chave, linha.getCell(i + 1).text ?? ""])) as LinhaDaPlanilha), origem: origemDaLinha(aba, linha) });
   });
   const r = rotulosDaPlanilha(linhas, rodadas);
   if (!r.ok) throw new Error(`a planilha tem ${r.erros.length} problema(s), nada foi convertido:\n${r.erros.join("\n")}`);
@@ -255,7 +266,7 @@ export async function converter(planilha: string): Promise<void> {
     const linhasDaCampanha: LinhaDaAbaDeCampanha[] = [];
     abaCampanha.eachRow((linha, n) => {
       if (n === 1) return;
-      linhasDaCampanha.push(Object.fromEntries(COLUNAS_DA_CAMPANHA.map((c, i) => [c.chave, linha.getCell(i + 1).text ?? ""])) as LinhaDaAbaDeCampanha);
+      linhasDaCampanha.push({ ...(Object.fromEntries(COLUNAS_DA_CAMPANHA.map((c, i) => [c.chave, linha.getCell(i + 1).text ?? ""])) as LinhaDaAbaDeCampanha), origem: origemDaLinha(abaCampanha, linha) });
     });
     const rc = rotulosDaAbaDeCampanha(linhasDaCampanha, rodadasDaCampanha);
     if (!rc.ok) throw new Error(`a aba da campanha tem ${rc.erros.length} problema(s), nada foi convertido:\n${rc.erros.join("\n")}`);
@@ -307,6 +318,28 @@ export async function converterPerguntas(planilha: string): Promise<void> {
   console.log(saida);
 }
 
+/**
+ * T3B-24: what the judge may take as true of OBS (the served prompt and the knowledge documents), read only, for
+ * `scripts/calibrar-juiz.mjs --fontes`. Without it the judge cannot tell an invented price from a registered one.
+ */
+export async function fontes(): Promise<void> {
+  const svc = createServiceClient();
+  const clientId = await idDaObs(svc);
+  const { data, error } = await svc
+    .from("knowledge_chunks")
+    .select("content, chunk_index, knowledge_documents!inner(title)")
+    .eq("client_id", clientId)
+    .order("document_id")
+    .order("chunk_index");
+  falhou("knowledge_chunks", error);
+  const obs = await carregarObs(svc, "", false);
+  const dados = ["Prompt da empresa:", obs.persona(false), "Documentos da empresa:", ...(data ?? []).map((t) => t.content)];
+  mkdirSync(PASTA, { recursive: true });
+  const arquivo = join(PASTA, `fontes-obs-${new Date().toISOString().slice(0, 10)}.json`);
+  writeFileSync(arquivo, JSON.stringify({ dados }, null, 2), "utf8");
+  console.log(`fontes da OBS: ${data?.length ?? 0} trechos, ${dados.join("\n").length} caracteres: ${arquivo}`);
+}
+
 /** T3B-22: an empty sheet for the owner's knowledge questions, with the OBS documents listed in a second tab. */
 export async function perguntas(): Promise<void> {
   const svc = createServiceClient();
@@ -344,6 +377,7 @@ export async function principal(args: string[]): Promise<void> {
   };
   if (args[0] === "gerar") return gerar(Math.max(1, Number(valor("limite") ?? 80) || 80));
   if (args[0] === "perguntas") return perguntas();
+  if (args[0] === "fontes") return fontes();
   if (args[0] === "campanha") {
     const p = valor("planilha");
     if (!p) throw new Error("use: campanha --planilha <arquivo.xlsx>");
@@ -359,5 +393,5 @@ export async function principal(args: string[]): Promise<void> {
     if (!p) throw new Error("use: converter-perguntas --planilha <arquivo.xlsx>");
     return converterPerguntas(p);
   }
-  throw new Error("use: gerar [--limite 80] | campanha --planilha <arquivo.xlsx> | converter --planilha <arquivo.xlsx> | converter-perguntas --planilha <arquivo.xlsx> | perguntas");
+  throw new Error("use: gerar [--limite 80] | campanha --planilha <arquivo.xlsx> | converter --planilha <arquivo.xlsx> | converter-perguntas --planilha <arquivo.xlsx> | perguntas | fontes");
 }

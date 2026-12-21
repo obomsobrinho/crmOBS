@@ -10,7 +10,6 @@
 import { AGENT_PRESETS } from "@/lib/agent-presets";
 import { compilePersona, EMPTY_CONFIG, type AgentConfig } from "@/lib/agent-prompt";
 import { chunkText, embedTexts } from "@/lib/rag";
-import { segASex } from "./empresas";
 import type { Empresa } from "./motor";
 
 /** Invented document of the invented salon: the facts the prompt does NOT carry. */
@@ -174,7 +173,7 @@ export function empresaGuiada(embutir: Embutir | null, documento = CONHECIMENTO_
       if (!r.ok) throw new Error(`persona da guiada não compila (${r.motivo})`);
       return r.persona;
     },
-    horario: segASex("09:00", "19:00"),
+    horario: config.hours,
     buscar: async (pergunta) => {
       if (!embutir || !pergunta.trim()) return [];
       const [todos, [vetor]] = await Promise.all([indexar(), embutir([pergunta.slice(0, 2000)])]);

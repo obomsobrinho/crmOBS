@@ -4,6 +4,7 @@
 //   node scripts/rotulos-do-nucleo.mjs converter --planilha <arquivo.xlsx>
 //   node scripts/rotulos-do-nucleo.mjs converter-perguntas --planilha <arquivo.xlsx>
 //   node scripts/rotulos-do-nucleo.mjs perguntas
+//   node scripts/rotulos-do-nucleo.mjs fontes
 //
 // Fora do vitest e do CI. Lê o .env.local (Supabase). O banco é só lido (o cliente de serviço é trocado pelo que
 // barra toda escrita, scripts/ensaio/servico-somente-leitura.ts) e só a OBS. Tudo vai para

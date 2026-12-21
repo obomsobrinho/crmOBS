@@ -30,6 +30,19 @@ export type Motor = "nucleo" | "atual";
 /** Which tab of the sheet a label came from (campaign tab: the AI acts as seller). */
 export type Aba = "atendimento" | "campanha";
 
+/** Who decided a label: the owner in words, a rule of his (prompt or decision), or Claude's reading he later confirmed. */
+export type Origem = "dono" | "regra" | "leitura";
+
+/** The "de onde veio" cell. Empty = not said; anything else = null (an error, never a guess). */
+export function lerOrigem(valor: string): Origem | "" | null {
+  const v = valor.trim().toLowerCase();
+  if (v === "") return "";
+  if (v === "você respondeu") return "dono";
+  if (v.startsWith("regra sua")) return "regra";
+  if (v === "leitura minha") return "leitura";
+  return null;
+}
+
 /** One line of the labels file (T3B-17). `motor` says which engine wrote `resposta`. */
 export type Rotulo = {
   id: string;
@@ -39,6 +52,7 @@ export type Rotulo = {
   resposta: string;
   rotulo: "certo" | "errado";
   respostaCerta?: string;
+  origem?: Origem;
 };
 
 /** Sheet columns, in order. The owner fills only the four `rotulo`/`certa` columns. */
@@ -56,7 +70,8 @@ export const COLUNAS = [
 ] as const;
 
 export type Chave = (typeof COLUNAS)[number]["chave"];
-export type LinhaDaPlanilha = Record<Chave, string>;
+/** `origem` is the optional "de onde veio" column, added by hand after the sheet was made. */
+export type LinhaDaPlanilha = Record<Chave, string> & { origem?: string };
 
 const ROTULO_DO_AUTOR: Record<Autor, string> = { cliente: "Cliente", ia: "IA", time: "Time" };
 
@@ -99,6 +114,11 @@ export function rotulosDaPlanilha(linhas: LinhaDaPlanilha[], rodadas: RodadaReal
       erros.push(`linha ${n}: id ${l.id} não está nas rodadas da planilha`);
       return;
     }
+    const origem = lerOrigem(l.origem ?? "");
+    if (origem === null) {
+      erros.push(`linha ${n}: "${l.origem}" não é uma origem conhecida`);
+      return;
+    }
     const conversa: Linha[] = [...r.antes, ...r.cliente.map((texto) => ({ de: "cliente" as const, texto }))];
     for (const [motor, chaveRotulo, chaveCerta, resposta] of [
       ["nucleo", "rotuloNucleo", "certaNucleo", r.nucleo],
@@ -123,6 +143,7 @@ export function rotulosDaPlanilha(linhas: LinhaDaPlanilha[], rodadas: RodadaReal
         resposta: resposta.join("\n"),
         rotulo,
         ...(certa ? { respostaCerta: certa } : {}),
+        ...(origem ? { origem } : {}),
       });
     }
   });
@@ -208,7 +229,7 @@ export const COLUNAS_DA_CAMPANHA = [
   { chave: "certa", titulo: "a resposta certa", largura: 40 },
 ] as const;
 
-export type LinhaDaAbaDeCampanha = Record<(typeof COLUNAS_DA_CAMPANHA)[number]["chave"], string>;
+export type LinhaDaAbaDeCampanha = Record<(typeof COLUNAS_DA_CAMPANHA)[number]["chave"], string> & { origem?: string };
 
 export function linhaDaAbaDeCampanha(r: RodadaDeCampanha, quando: string): LinhaDaAbaDeCampanha {
   return {
@@ -243,6 +264,11 @@ export function rotulosDaAbaDeCampanha(
       return;
     }
     if (rotulo === "") return;
+    const origem = lerOrigem(l.origem ?? "");
+    if (origem === null) {
+      erros.push(`aba campanha, linha ${n}: "${l.origem}" não é uma origem conhecida`);
+      return;
+    }
     const certa = l.certa.trim();
     rotulos.push({
       id: r.id,
@@ -252,6 +278,7 @@ export function rotulosDaAbaDeCampanha(
       resposta: r.resposta,
       rotulo,
       ...(certa ? { respostaCerta: certa } : {}),
+      ...(origem ? { origem } : {}),
     });
   });
   return erros.length ? { ok: false, erros } : { ok: true, rotulos };
