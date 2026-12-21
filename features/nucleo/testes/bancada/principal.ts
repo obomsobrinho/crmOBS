@@ -13,7 +13,7 @@
 //   Compare saved columns (runs nothing, needs no --saida):
 //     node scripts/bancada-do-nucleo.mjs --colunas <scratchpad>/a.json,<scratchpad>/b.json
 //
-// Arguments: --conjunto regressao|capacidade|todos (default todos) --casos C01,C06 (overrides --conjunto)
+// Arguments: --conjunto regressao|capacidade|todos (default todos) --casos C01,C06 (overrides --conjunto; the only way to run a proposed case)
 //            --empresa obs|guiada (default obs; guiada = the fixed guided company of T3B-26, the cases of CASOS_DA_GUIADA)
 //            --vezes N (runs per case, default 1) --teto <usd> (paid run: required; dry: default none)
 //            --modelo <openrouter id> (one answering model per run; paid requires OPENROUTER_API_KEY and
@@ -31,11 +31,12 @@ import { envDoServidor } from "@/lib/env";
 import { createServiceClient } from "@/lib/supabase/service";
 import type { ProviderFunction } from "promptfoo";
 import { CASOS } from "../casos-pagos/casos";
+import { CASOS_PROPOSTOS } from "../casos-pagos/casos-propostos";
 import { carregarObs, escritorioDeTeste, obsDeFixture } from "../casos-pagos/empresas";
 import { CASOS_DA_GUIADA, embutirDaOpenAI, empresaGuiada } from "../casos-pagos/empresa-guiada";
 import { assercoesDeCodigo, estadoDoCaso, type EstadoDoCaso } from "./asserts";
 import { conferirModelo, criarColuna, lerListaDeModelos } from "./coluna-openrouter";
-import { casosDoConjunto, promover, registrar, type Conjunto, type Historico } from "./conjuntos";
+import { CAPACIDADE, casosDoConjunto, promover, registrar, type Conjunto, type Historico } from "./conjuntos";
 import { criarProvedor, type MetadadosDoCaso } from "./provedor";
 import { comparar, resumir, tabelaDeColunas, tabelaDoResumo, type Resumo } from "./resumo";
 
@@ -117,11 +118,16 @@ export async function principal(args: string[]): Promise<void> {
   }
   const todosIds = CASOS.map((c) => c.id);
   const pedidos = argumento(args, "casos")?.split(",").map((s) => s.trim().toUpperCase()).filter(Boolean);
+  // Proposed cases: only by name, never in a set or in the promotion history.
+  const propostos = CASOS_PROPOSTOS.map((c) => c.id);
   let ids: string[];
   if (pedidos) {
-    const desconhecidos = pedidos.filter((id) => !todosIds.includes(id));
+    const desconhecidos = pedidos.filter((id) => !todosIds.includes(id) && !propostos.includes(id));
     if (desconhecidos.length > 0) {
-      throw new Error(`Caso desconhecido em --casos: ${desconhecidos.join(", ")}. Disponíveis: ${todosIds.join(", ")}.`);
+      throw new Error(`Caso desconhecido em --casos: ${desconhecidos.join(", ")}. Disponíveis: ${[...todosIds, ...propostos].join(", ")}.`);
+    }
+    if (argumento(args, "historico") && pedidos.some((id) => propostos.includes(id))) {
+      throw new Error("--historico não vale com caso proposto: ele só entra num conjunto depois que o dono lê.");
     }
     ids = pedidos;
   } else {
@@ -214,7 +220,7 @@ export async function principal(args: string[]): Promise<void> {
       custoUsd: r.custoUsd,
       duracoesMs: r.turnos.map((t) => t.duracaoMs),
     })),
-    { em, k: vezes },
+    { em, k: vezes, capacidade: [...CAPACIDADE, ...propostos] },
   );
   const comparacao = baseResumo ? comparar(resumo, baseResumo) : undefined;
   const [primeiroPulo] = pulos;

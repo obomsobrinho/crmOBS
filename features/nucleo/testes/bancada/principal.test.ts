@@ -310,4 +310,15 @@ describe("promptfoo hosts never reached (B3)", () => {
     const r = await fetch("https://r.promptfoo.app/", { method: "POST", body: "{}" });
     expect(r.status).toBe(204);
   });
+
+  test("a proposed case runs only by name, outside the regression set and the history", async () => {
+    const saida = arquivoUnico("propostos");
+    await principal(["--seco", "--sem-banco", "--casos", "C26,C27,C28,C29", "--saida", saida]);
+    const casos = lerArquivo(saida).resumo.casos;
+    expect(casos.map((c) => c.caso)).toEqual(["C26", "C27", "C28", "C29"]);
+    expect(casos.every((c) => c.conjunto === "capacidade" && c.estado !== "inconclusive")).toBe(true);
+    await expect(
+      principal(["--seco", "--sem-banco", "--casos", "C28", "--saida", saida, "--historico", arquivoUnico("historico-propostos")]),
+    ).rejects.toThrow(/proposto/);
+  }, 60_000);
 });
