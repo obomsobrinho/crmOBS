@@ -159,6 +159,12 @@ export function soDisseQueJaEstaComOTime(mensagens: string[]): boolean {
 }
 const JA_COM_O_TIME = /\bja (?:esta|ta|ficou|foi) (?:com|pro|para) (?:o |a )?(?:time|equipe)\b/;
 
+const FALA_DE_RECEPCAO = /\b(?:em que|como) (?:posso|podemos|poderia|poderiamos) (?:te |lhe |o |a )?ajud\w+|\be um prazer\b|\bbem[ -]vind[oa]s?\b/;
+/** A round made only of automatic texts: at least one long menu or away notice, the others automatic or a shop greeting. */
+export const loteDeRobo = (mensagens: string[]) =>
+  mensagens.some((m) => m.trim().length >= 80 && temPadraoDeAutomacao(m)) &&
+  mensagens.every((m) => (m.trim().length >= 80 && temPadraoDeAutomacao(m)) || FALA_DE_RECEPCAO.test(limpo(m)));
+
 // ---- C05: another business's reminder ----------------------------------------------------------------------
 
 /** An automatic reminder of an appointment that is not ours, sent to this number by mistake: nothing here books it. */

@@ -2,7 +2,7 @@
 // writes that follow the final check.
 import type { AgentOutput } from "@/lib/agent";
 import { applyGuardrail, numberSet } from "@/lib/guardrail";
-import { blocoDoRobo, temCaraDeAutomacao, temPadraoDeAutomacao } from "@/lib/resposta-automatica";
+import { blocoDoRobo, temPadraoDeAutomacao } from "@/lib/resposta-automatica";
 import type { ContextoDoModelo, NucleoDoTurno } from "@/lib/turno-do-nucleo";
 import { blocoDasMemorias, blocoDasPendencias, blocoDoResumo } from "../regras/contexto-da-memoria";
 import { conjuntoDeFontes, valoresDaResposta, type ValorAceito } from "../regras/fontes";
@@ -30,6 +30,7 @@ import {
   semVoltaDoTime,
   soConfirmou,
   soDisseQueJaEstaComOTime,
+  loteDeRobo,
   lembreteDeOutraEmpresa,
   tratouNosComoCliente,
   horasCitadas,
@@ -60,11 +61,13 @@ const SEM_PEDIDO_PARA_ROBO =
   "Quem escreve é um sistema automático de outra empresa: não abra pedido de ajuda nem diga que vai verificar. Responda em uma frase curta, com action none.";
 // Gate 1 (owner, 2026-12-21): "Bom dia" alone is a person greeting, not a robot (docs/adr/2026-12-21-core-locks-from-the-first-regression-run.md).
 const SO_CUMPRIMENTO =
-  "A pessoa só cumprimentou: é uma pessoa, não um robô (resposta_automatica = false). Cumprimente de volta, diga em uma frase por que a empresa escreveu, usando só a mensagem de ORIGEM DESTE CONTATO e as informações da empresa, e pergunte quem cuida desse assunto aí (se a mensagem é sobre o atendimento pelo WhatsApp, quem cuida do atendimento pelo WhatsApp). Não afirme nada sobre o que a pessoa respondeu antes, sobre mensagem automática ou sobre ausência. Não peça para falar com a equipe.";
+  "A pessoa só cumprimentou: é uma pessoa, não um robô (resposta_automatica = false). Cumprimente de volta, diga em uma frase curta quem está escrevendo (o nome e a empresa que estão nas suas informações) e o que a empresa faz sobre o assunto da mensagem de ORIGEM DESTE CONTATO, e pergunte uma vez só quem cuida desse assunto aí (se a mensagem é sobre o atendimento pelo WhatsApp, quem cuida do atendimento pelo WhatsApp). Não afirme nada sobre o que a pessoa respondeu antes, sobre mensagem automática ou sobre ausência. Não peça para falar com a equipe.";
 // The company wrote first (campaign turns only). No name here: the model takes them from the origin block and persona.
 const NAO_CHAME = "Não diga que vai verificar e não chame o time.";
-const TOMOU_NOS_POR_CLIENTE = `A pessoa entendeu que a empresa quer marcar uma consulta ou um horário com ela. Foi a empresa que escreveu primeiro, pela mensagem de ORIGEM DESTE CONTATO. Esclareça: diga quem está escrevendo (o nome e a empresa que estão nas suas informações), que não é para marcar consulta nem tratamento, qual é o assunto da mensagem enviada, e pergunte se é ela quem cuida disso. Não pergunte especialidade, médico, dia nem horário e não ofereça agenda. ${NAO_CHAME}`;
-const NAO_ENTENDEU_A_ABORDAGEM = `A pessoa não entendeu a mensagem. Explique em poucas palavras quem está escrevendo (o nome e a empresa que estão nas suas informações) e por que a empresa escreveu, usando só a mensagem de ORIGEM DESTE CONTATO, e pergunte se é ela quem cuida desse assunto. ${NAO_CHAME}`;
+// Pre-read of gate 1: the sales clause added to the clarification is where the invented claims came from.
+const SO_ESCLARECA = "Só esclareça: sem argumento de venda, sem dizer o que a empresa viu ou acha do negócio da pessoa.";
+const TOMOU_NOS_POR_CLIENTE = `A pessoa entendeu que a empresa quer marcar uma consulta ou um horário com ela. Foi a empresa que escreveu primeiro, pela mensagem de ORIGEM DESTE CONTATO. Esclareça: diga quem está escrevendo (o nome e a empresa que estão nas suas informações), que não é para marcar consulta nem tratamento, qual é o assunto da mensagem enviada, e pergunte se é ela quem cuida disso. Não pergunte especialidade, médico, dia nem horário e não ofereça agenda. ${SO_ESCLARECA} ${NAO_CHAME}`;
+const NAO_ENTENDEU_A_ABORDAGEM = `A pessoa não entendeu a mensagem. Explique em poucas palavras quem está escrevendo (o nome e a empresa que estão nas suas informações) e por que a empresa escreveu, usando só a mensagem de ORIGEM DESTE CONTATO, e pergunte se é ela quem cuida desse assunto. ${SO_ESCLARECA} ${NAO_CHAME}`;
 const PEDIR_NOME_E_HORARIO = `A pessoa está indicando quem é o responsável. Agradeça e pergunte o nome dessa pessoa (se ainda não foi dito) e o melhor horário para falar. ${NAO_CHAME}`;
 const PEDIR_QUE_AVISE = `A pessoa passou os dados de quem é o responsável, e quem escreve agora não é o responsável. Agradeça e peça para ela avisar o responsável (pelo nome, se foi dito) que você, da empresa (nomes que estão nas suas informações), vai entrar em contato. Não fale como se já estivesse falando com o responsável. ${NAO_CHAME}`;
 const SO_CONFIRMOU = `A pessoa respondeu que sim à mensagem de ORIGEM DESTE CONTATO. Continue a conversa a partir do que essa mensagem perguntou, com uma frase curta e uma pergunta sobre o assunto. ${NAO_CHAME}`;
@@ -156,9 +159,9 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
     // The company wrote first (`blocoDoRobo` goes only in campaign turns): the locks of gate 1.
     const campanha = !!chamada.robo;
     const historia = chamada.history ?? [];
-    // Known by code, or a long automatic text (menu, away notice) in every message: neither opens a help request.
+    // Known by code, or a round made only of automatic texts: neither opens a help request.
     const roboDoSistema =
-      campanha && (chamada.robo === blocoDoRobo(true) || (falas.length > 0 && falas.every((m) => m.trim().length >= 80 && temPadraoDeAutomacao(m) && temCaraDeAutomacao(m))));
+      campanha && (chamada.robo === blocoDoRobo(true) || loteDeRobo(falas));
     const cumprimento = !deRobo && campanha && soCumprimentou(falas) ? SO_CUMPRIMENTO : null;
     /** A menu or an away notice may carry booking or referral words: none of those locks reads it. */
     const pessoa = campanha && !deRobo && !roboDoSistema && !falas.some(temPadraoDeAutomacao);

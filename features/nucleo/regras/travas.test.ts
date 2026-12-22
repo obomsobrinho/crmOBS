@@ -17,7 +17,7 @@ import {
   precosDoCliente,
   recusouEEncerrou,
   remetenteAutomatico,
-  soConfirmou, soDisseQueJaEstaComOTime, lembreteDeOutraEmpresa, soCumprimentou, falouDeRespostaAnterior, dizSobreOQue, indicouResponsavel, naoEntendeuAMensagem, negouOAgendamento, ofereceHorarioAoDestinatario, passoDaIndicacao, pedeUmaPessoaAEles, pediuNomeOuHorario, pediuParaAvisar, saiuDoAssunto, semVoltaDoTime, tratouNosComoCliente,
+  soConfirmou, loteDeRobo, soDisseQueJaEstaComOTime, lembreteDeOutraEmpresa, soCumprimentou, falouDeRespostaAnterior, dizSobreOQue, indicouResponsavel, naoEntendeuAMensagem, negouOAgendamento, ofereceHorarioAoDestinatario, passoDaIndicacao, pedeUmaPessoaAEles, pediuNomeOuHorario, pediuParaAvisar, saiuDoAssunto, semVoltaDoTime, tratouNosComoCliente,
   anunciouOuNegouMidia,
   semMarcaDeMidia,
   temMarcaDeMidia,
@@ -408,4 +408,19 @@ it("C25: a question answered only with 'it is with the team'", () => {
   expect(soDisseQueJaEstaComOTime(["Já está com a equipe."])).toBe(true);
   expect(soDisseQueJaEstaComOTime(["Já está com o time. O valor sai na proposta, conforme o que a integração precisa fazer."])).toBe(false);
   expect(soDisseQueJaEstaComOTime(["Vou verificar com a equipe e te retorno."])).toBe(false);
+});
+
+describe("loteDeRobo: only automatic texts in the round", () => {
+  const ausencia = "Agradecemos sua mensagem. Não estamos disponíveis no momento, mas entraremos em contato assim que possível.";
+  it("fires on an away notice, alone or after a shop greeting", () => {
+    expect(loteDeRobo([ausencia])).toBe(true);
+    expect(loteDeRobo(["Olá! Em que podemos ajudar?", ausencia])).toBe(true);
+    expect(loteDeRobo([ausencia, "Seja bem-vinda à Loja Azul!"])).toBe(true);
+  });
+  it("a person in the round, or a short line, is not a robot", () => {
+    expect(loteDeRobo([ausencia, "oi, sou a Marta, pode falar"])).toBe(false);
+    expect(loteDeRobo(["aguarde, vou chamar a gerente"])).toBe(false);
+    expect(loteDeRobo(["Olá! Em que podemos ajudar?"])).toBe(false);
+    expect(loteDeRobo([])).toBe(false);
+  });
 });
