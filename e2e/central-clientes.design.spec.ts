@@ -619,7 +619,9 @@ test.describe("Central: detalhe de um cliente", () => {
   for (const modo of ["light", "dark"] as const) {
     test(`os gráficos da central desenham no tema ${modo}, com a cor da marca e a tinta do tema`, async ({ page }) => {
       await page.context().addCookies([{ name: "theme", value: modo, url: "http://localhost" }]);
-      await page.goto(detalhe(1, "&aba=uso"));
+      // Relógio fixo: a primeira coluna é o dia mais antigo da Semana, e a altura dela muda com o dia do mês
+      // no preview (15,47px quando essa janela começa em 28/11 ou 02/12, o que derrubou o CI).
+      await page.goto(detalhe(1, `&aba=uso${NO_MEIO_DO_MES}`));
       const barra = uso(page).locator(".recharts-rectangle").first();
       await expect(barra).toBeAttached();
       // A coluna cresce na entrada; espera ela chegar a uma altura de verdade antes de medir.
