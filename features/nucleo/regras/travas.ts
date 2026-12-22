@@ -151,6 +151,29 @@ export function semFalarDoPedido(mensagens: string[], pergunta = false): { mensa
   return { mensagens: restam, temConteudo };
 }
 
+/** "Esse assunto já está com o time": said alone next to a question, it leaves the question without an answer. */
+export function soDisseQueJaEstaComOTime(mensagens: string[]): boolean {
+  const todas = mensagens.flatMap((m) => frases(m).map((f) => limpo(f).trim())).filter(Boolean);
+  const restam = todas.filter((f) => !JA_COM_O_TIME.test(f) && !falaDoPedido(f));
+  return todas.some((f) => JA_COM_O_TIME.test(f)) && !restam.some((f) => f.length >= TAMANHO_DE_CONTEUDO && !NAO_RESPONDE.test(f));
+}
+const JA_COM_O_TIME = /\bja (?:esta|ta|ficou|foi) (?:com|pro|para) (?:o |a )?(?:time|equipe)\b/;
+
+// ---- C05: another business's reminder ----------------------------------------------------------------------
+
+/** An automatic reminder of an appointment that is not ours, sent to this number by mistake: nothing here books it. */
+export const lembreteDeOutraEmpresa = (mensagens: string[]) =>
+  mensagens.some((m) => {
+    const t = limpo(m);
+    return (
+      m.trim().length >= 80 &&
+      /\b(?:lembrete|lembrando|lembrar|passando para lembrar)\b/.test(t) &&
+      /\b(?:seu|sua|do|da) (?:atendimento|consulta|agendamento|horario|sessao|exame|avaliacao|retorno)\b/.test(t) &&
+      /\b(?:aguard\w+|confirm\w+|nao comparec\w*|cancelad[oa])\b/.test(t) &&
+      !/\b(?:quero|queria|gostaria|posso|recebi|voces me)\b/.test(t)
+    );
+  });
+
 /** A round that brings a question: with nothing else to say, "vou verificar" is a fair answer. */
 export const trazPergunta = (mensagem: string) => /\?|\b(?:quer\w*|gostaria de) saber\b/.test(limpo(mensagem));
 

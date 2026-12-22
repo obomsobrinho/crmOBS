@@ -17,7 +17,7 @@ import {
   precosDoCliente,
   recusouEEncerrou,
   remetenteAutomatico,
-  soConfirmou, soCumprimentou, falouDeRespostaAnterior, dizSobreOQue, indicouResponsavel, naoEntendeuAMensagem, negouOAgendamento, ofereceHorarioAoDestinatario, passoDaIndicacao, pedeUmaPessoaAEles, pediuNomeOuHorario, pediuParaAvisar, saiuDoAssunto, semVoltaDoTime, tratouNosComoCliente,
+  soConfirmou, soDisseQueJaEstaComOTime, lembreteDeOutraEmpresa, soCumprimentou, falouDeRespostaAnterior, dizSobreOQue, indicouResponsavel, naoEntendeuAMensagem, negouOAgendamento, ofereceHorarioAoDestinatario, passoDaIndicacao, pedeUmaPessoaAEles, pediuNomeOuHorario, pediuParaAvisar, saiuDoAssunto, semVoltaDoTime, tratouNosComoCliente,
   anunciouOuNegouMidia,
   semMarcaDeMidia,
   temMarcaDeMidia,
@@ -386,4 +386,26 @@ describe("soConfirmou: only a yes to the campaign message", () => {
     expect(soConfirmou(["sim"], [...envio, { role: "user" }, { role: "assistant" }])).toBe(false);
     expect(soConfirmou(["sim"], [])).toBe(false);
   });
+});
+
+describe("C05: another business's reminder", () => {
+  it.each([
+    ["Olá, Marta! Passando para lembrar do seu horário amanhã às 10:00 no Studio Lírio. Responda SIM para confirmar."],
+    ["LEMBRETE: sua consulta com a Dra. Nina é dia 12 às 15h. Confirme sua presença ou ela será cancelada."],
+    ["Oi Bia, este é um lembrete da sua sessão de quinta às 08:30.\n*Aguardo a confirmação.*\nSem retorno o horário será liberado."],
+    ["Bom dia! Lembrando do seu exame de amanhã às 7h, em jejum. Por favor, confirme respondendo 1."],
+  ])("fires on %s", (m) => expect(lembreteDeOutraEmpresa([m])).toBe(true));
+  it.each([
+    ["Pode me mandar um lembrete da consulta?"],
+    ["Quero marcar uma consulta amanhã às 10h, e gostaria de receber um lembrete do horário no dia anterior, por favor. Pode confirmar?"],
+    ["Confirmado, amanhã às 9h estarei aí para o atendimento, obrigada por lembrar!"],
+    ["Recebi o lembrete da minha consulta de sexta às 9h e preciso trocar o horário, vocês conseguem confirmar outro dia para mim?"],
+  ])("ignores %s", (m) => expect(lembreteDeOutraEmpresa([m])).toBe(false));
+});
+
+it("C25: a question answered only with 'it is with the team'", () => {
+  expect(soDisseQueJaEstaComOTime(["Esse assunto já está com o time, e eu sigo por aqui com você."])).toBe(true);
+  expect(soDisseQueJaEstaComOTime(["Já está com a equipe."])).toBe(true);
+  expect(soDisseQueJaEstaComOTime(["Já está com o time. O valor sai na proposta, conforme o que a integração precisa fazer."])).toBe(false);
+  expect(soDisseQueJaEstaComOTime(["Vou verificar com a equipe e te retorno."])).toBe(false);
 });

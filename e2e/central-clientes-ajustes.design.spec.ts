@@ -729,12 +729,13 @@ test.describe("Rodada de 16/10: horários de pico (variação A), seguindo o fil
   });
 
   test("os chips mandam nos picos: o Dia tem uma data, a Quinzena tem 15 colunas, o Mês soma por dia da semana", async ({ page }) => {
-    await page.goto(detalhe(1, "uso"));
+    // Relógio fixo: antes das 8h o preview ainda não tem turno hoje e o Dia ficaria sem linha.
+    await page.goto(detalhe(1, "uso") + NO_MEIO_DO_MES);
     const aba = uso(page);
     const porDia = aba.locator('[data-tabela="picos-dia"] tbody tr');
     await aba.getByRole("tab", { name: "Dia", exact: true }).click();
     await expect(porDia).toHaveCount(1);
-    expect(await porDia.first().getAttribute("data-chave")).toBe(dia(0));
+    expect(await porDia.first().getAttribute("data-chave")).toBe("2026-10-16");
     await aba.getByRole("tab", { name: "Quinzena", exact: true }).click();
     await expect(porDia).toHaveCount(15);
     await expect(aba.locator('[data-bloco="picos-dia"]')).toContainText("Cada coluna é uma data do período");

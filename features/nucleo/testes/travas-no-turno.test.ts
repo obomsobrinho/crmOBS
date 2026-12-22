@@ -349,3 +349,17 @@ describe("gate 1 locks in a campaign turn", () => {
     expect(m.mundo.pedidos).toHaveLength(0);
   });
 });
+
+test("C05: the model tries to book from another business's reminder and nothing is booked", async () => {
+  const { m } = abrir(
+    [
+      { nome: "marcar", args: { opcao: null, servico: "Consulta", inicio: "2026-12-18T09:00:00-03:00" } },
+      { messages: ["Acho que esse lembrete veio para o número errado."] },
+    ],
+    { agenda: AGENDA() },
+  );
+  m.cliente("Oi Lia, este é um lembrete para o seu atendimento de amanhã, 18 de dezembro, às 09:00.\n*Aguardo a confirmação do horário.*");
+  const t = await m.turno("t1", "2026-12-17 19:42");
+  expect(m.mundo.agendamentos).toHaveLength(0);
+  expect(t.mensagens).toEqual(["Acho que esse lembrete veio para o número errado."]);
+});

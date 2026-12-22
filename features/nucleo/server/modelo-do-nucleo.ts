@@ -29,6 +29,8 @@ import {
   saiuDoAssunto,
   semVoltaDoTime,
   soConfirmou,
+  soDisseQueJaEstaComOTime,
+  lembreteDeOutraEmpresa,
   tratouNosComoCliente,
   horasCitadas,
   linkDoTeste,
@@ -68,6 +70,9 @@ const PEDIR_QUE_AVISE = `A pessoa passou os dados de quem é o responsável, e q
 const SO_CONFIRMOU = `A pessoa respondeu que sim à mensagem de ORIGEM DESTE CONTATO. Continue a conversa a partir do que essa mensagem perguntou, com uma frase curta e uma pergunta sobre o assunto. ${NAO_CHAME}`;
 const ROBO_SEM_PEDIDO = "Quem responde é um sistema automático de outra empresa: não abra pedido de ajuda nem diga que vai verificar. Peça em uma frase curta para falar com uma pessoa, dizendo sobre o que é (o assunto da mensagem de ORIGEM DESTE CONTATO), com action none.";
 
+// C05 (safety): the owner's case says a third party's reminder never books.
+const LEMBRETE_ALHEIO =
+  "A mensagem é um lembrete automático de outra empresa, sobre um horário que não é daqui. Não marque, não confirme e não ofereça horário: diga em uma frase que o lembrete parece ter vindo para o número errado, com action none.";
 const JA_COMBINADO =
   "O time já respondeu esse assunto nesta conversa: não chame o time nem diga que vai verificar. Releia as mensagens anteriores e diga à pessoa, com as palavras de lá, tudo o que a empresa respondeu sobre o assunto: como vai ser feito e o que ficou faltando, e de quem. Use action none.";
 
@@ -198,10 +203,14 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
         ? { buscaAntiga: { antesDe: ctxMemoria?.janela_inicio_id ?? null, numeroDeAvisos: a.buscaAntiga?.numeroDeAvisos ?? null } }
         : {}),
     };
-    const executar = criarExecutar({ ...ambiente, semPedido });
+    const temAgendamento = !!contexto.agenda?.daPessoa.length;
+    // Whoever has an appointment here may be sending back our own reminder.
+    const alheio = !temAgendamento && lembreteDeOutraEmpresa(falas);
+    const executarTudo = criarExecutar({ ...ambiente, semPedido });
+    const executar: typeof executarTudo = async (nome, args, porFalha) =>
+      alheio && nome === "marcar" ? { estado: "recusada", texto: JSON.stringify({ erro: "recusada", detalhe: LEMBRETE_ALHEIO }) } : executarTudo(nome, args, porFalha);
     const conhecimento = chamada.knowledge ?? [];
     const digitados = a.aceitos.filter((v) => v.origem === "pessoa").map((v) => v.valor);
-    const temAgendamento = !!contexto.agenda?.daPessoa.length;
     /** The customer's prices nobody of the company ever said: not in the base, the tools, the order or our own lines. */
     const precosSoDoCliente = (fontes: string[]) => {
       const nossos = numberSet(
@@ -259,6 +268,9 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       if (doContato === SO_CONFIRMOU && prometeVerificar(texto)) return `prometeu verificar sem ninguém ter perguntado nada. ${SO_CONFIRMOU}`;
       if (jaCombinado && prometeVerificar(texto)) return `prometeu verificar o que já está respondido. ${JA_COMBINADO}`;
       const pedido = pedidoCalado ? semFalarDoPedido(saida.messages, pergunta) : null;
+      if (pedidoCalado && pergunta && soDisseQueJaEstaComOTime(saida.messages)) {
+        return "não respondeu à pergunta da pessoa, só disse que o assunto está com o time; responda à pergunta com o que as informações da empresa dizem, sem citar o time nem a equipe";
+      }
       if (pedido && !pedido.temConteudo && !pergunta) {
         return "repetiu que vai verificar com o time, o que a pessoa já sabe; responda só ao que ela trouxe agora, sem citar o time nem a equipe: se ela acrescentou uma informação, agradeça e diga que anotou";
       }
@@ -302,7 +314,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       ultimaFala: historia.findLast((t) => t.role === "assistant")?.content ?? null,
     });
     const recusou = recusouEEncerrou(falas);
-    const avisos = [...new Set([semPedido, comoTestar, expediente, cumprimento])].filter((x) => x !== null);
+    const avisos = [...new Set([semPedido, comoTestar, expediente, cumprimento, alheio ? LEMBRETE_ALHEIO : null])].filter((x) => x !== null);
     const rodada = await pensar({
       // Knowing it before the first call saves the refused reply and the second one.
       preparo: preparo ?? (avisos.length > 0 ? { sistema: avisos.join("\n") } : null),
