@@ -432,3 +432,7 @@ Proof: `node --import <network logger> scripts/bancada-do-nucleo.mjs --seco --se
 - The owner labeled the 12 rounds where today's reply differs or is missing (`dados-reais/gate1-rotular-motor-atual.md`, outside git): 4 certo, 8 errado (silence on 56dcac78 counts as errado). The 5 rounds with identical text inherit the core label (all certo).
 - Per round on the 17 labeled: core 10 certo (59%), today's engine 9 certo (53%). Core better on 2 (f5cb17b1, 8ee2b54e), today's better on 1 (b31a0ece), tied on 14 (9 both errado or certo among the 12, plus the 5 identical).
 - Not a pass or a fail: n = 17, one round apart, and the core replies are from 2026-12-12 to 15 (before publication 120 and the 2026-12-21 locks). Next: replay the 17 rounds on the current core, owner's cap needed.
+
+### Gate 1 replay on the current core, 2026-12-21
+- New runner `features/nucleo/testes/bancada/replay-rodadas.ts` (launcher `scripts/replay-rodadas-do-nucleo.mjs`): the 17 labeled real rounds run again on the current core (same history, same customer messages, OBS read only). Paid on the direct OpenAI route, US$ 0.0719 of the US$ 0.15 cap. Output in `dados-reais/replay-2026-12-21.json`, sheet to label in `dados-reais/gate1-rotular-nucleo-atual.md` (both outside git).
+- Waits on the owner: label of the new replies that changed. Identical ones inherit the old label.
