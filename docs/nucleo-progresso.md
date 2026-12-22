@@ -427,3 +427,8 @@ Proof: `node --import <network logger> scripts/bancada-do-nucleo.mjs --seco --se
 - Of the 17 labeled rounds: 5 have identical core and current text, 11 differ, 1 has no current reply (56dcac78, labeled errado on the core).
 - The core replies were produced on 2026-12-12 to 15, before the persona change (publication 120) and the locks of 2026-12-21. Labels describe the old core, not the current one.
 - Proposal sent to the owner (nothing computed yet): label the 11 differing current replies (identical text inherits the core label), then replay the 17 rounds on the current core to compare like with like. Judge verdict shown beside, never counted alone.
+
+### Gate 1, owner's labels on today's engine, 2026-12-21
+- The owner labeled the 12 rounds where today's reply differs or is missing (`dados-reais/gate1-rotular-motor-atual.md`, outside git): 4 certo, 8 errado (silence on 56dcac78 counts as errado). The 5 rounds with identical text inherit the core label (all certo).
+- Per round on the 17 labeled: core 10 certo (59%), today's engine 9 certo (53%). Core better on 2 (f5cb17b1, 8ee2b54e), today's better on 1 (b31a0ece), tied on 14 (9 both errado or certo among the 12, plus the 5 identical).
+- Not a pass or a fail: n = 17, one round apart, and the core replies are from 2026-12-12 to 15 (before publication 120 and the 2026-12-21 locks). Next: replay the 17 rounds on the current core, owner's cap needed.
