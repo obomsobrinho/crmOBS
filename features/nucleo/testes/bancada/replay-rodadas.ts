@@ -9,6 +9,9 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { criarMotor } from "../casos-pagos/motor";
 import { carregarObs, escritorioDeTeste } from "../casos-pagos/empresas";
 import { runAgent } from "@/lib/agent";
+import { blocoDeOrigem } from "@/features/campanhas/regras";
+import { origemDaCampanha } from "@/features/campanhas/server/origem";
+import { blocoDoRobo, ehLoteDeRoboNaPrimeiraResposta } from "@/lib/resposta-automatica";
 
 type Linha = { de: "ia" | "cliente" | "time"; texto: string };
 type Rodada = { id: string; inicio: string; antes: Linha[]; cliente: string[]; nucleo: string[]; atual: string[] };
@@ -47,6 +50,11 @@ export async function principal(args: string[]): Promise<void> {
   const escritorio = escritorioDeTeste();
   void escritorio;
 
+  const svc = createServiceClient();
+  const { data: execs, error: ee } = await svc.from("nucleo_execucoes").select("id, phone").eq("client_id", obs.clientId).in("id", alvo.map((r) => r.id));
+  if (ee) throw new Error(`nucleo_execucoes: ${ee.message}`);
+  const telefone = new Map((execs ?? []).map((e) => [e.id as string, e.phone as string]));
+
   let total = 0;
   const out: unknown[] = [];
   for (const r of alvo) {
@@ -55,7 +63,21 @@ export async function principal(args: string[]): Promise<void> {
       out.push({ id: r.id, erro: "cap reached" });
       continue;
     }
-    const m = criarMotor({ empresa: obs, modelo: runAgent, apiKey, seco: false, caso: `REAL-${r.id.slice(0, 8)}` });
+    let origemTexto: string | null = null;
+    let roboTexto: string | null = null;
+    try {
+      const phone = telefone.get(r.id);
+      const origem = phone ? await origemDaCampanha(svc, obs.clientId, phone) : null;
+      if (origem) {
+        origemTexto = blocoDeOrigem(origem);
+        // Approximation of `decisaoDoTurno`: the code lock only knew a bot on the first reply after the send.
+        const primeira = r.antes.filter((l) => l.de === "ia").length === 1;
+        roboTexto = blocoDoRobo(primeira && ehLoteDeRoboNaPrimeiraResposta(r.cliente.map((texto) => ({ texto }))));
+      }
+    } catch (e) {
+      console.log(`${r.id.slice(0, 8)}: origin read failed: ${e instanceof Error ? e.message : e}`);
+    }
+    const m = criarMotor({ empresa: obs, modelo: runAgent, apiKey, seco: false, caso: `REAL-${r.id.slice(0, 8)}`, origemDaCampanha: origemTexto, blocoDoRobo: roboTexto });
     try {
       for (const l of r.antes) {
         if (l.de === "cliente") m.cliente(l.texto);
@@ -66,7 +88,7 @@ export async function principal(args: string[]): Promise<void> {
       const t = await m.turno("t1", spTexto(r.inicio));
       total += m.custo();
       console.log(`${r.id.slice(0, 8)}: ${t.mensagens.length} msg, US$ ${m.custo().toFixed(4)} (total ${total.toFixed(4)})`);
-      out.push({ id: r.id, cliente: r.cliente, nucleoAntigo: r.nucleo, atual: r.atual, nucleoNovo: t.mensagens, chamadas: t.chamadas.map((c) => c.nome), custoUsd: m.custo() });
+      out.push({ id: r.id, cliente: r.cliente, nucleoAntigo: r.nucleo, atual: r.atual, nucleoNovo: t.mensagens, chamadas: t.chamadas.map((c) => c.nome), comOrigem: origemTexto !== null, roboDetectado: roboTexto?.includes("já identificou") ?? false, custoUsd: m.custo() });
     } catch (e) {
       total += m.custo();
       out.push({ id: r.id, erro: e instanceof Error ? e.message : String(e) });

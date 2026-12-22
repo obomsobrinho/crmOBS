@@ -121,6 +121,9 @@ export type OpcoesDoMotor = {
   filtrarPersona?: (texto: string) => string;
   /** Cumulative measured cost in US$ (T3B-27): when present, a turn costs what this grew during it. */
   custoMedido?: () => number;
+  /** Campaign origin block and bot block the real turn hands the model (replay of real rounds only). */
+  origemDaCampanha?: string | null;
+  blocoDoRobo?: string | null;
 };
 
 function rpcSimulado(m: Mundo, servicos: () => ServicoDaAgenda[]): Rpc {
@@ -316,8 +319,8 @@ export function criarMotor(o: OpcoesDoMotor) {
       now: new Date(agora),
       hours: horario,
       agenda: null,
-      origem: null,
-      robo: null,
+      origem: o.origemDaCampanha ?? null,
+      robo: o.blocoDoRobo ?? null,
       midias: null,
     };
 
