@@ -17,7 +17,7 @@ import {
   precosDoCliente,
   recusouEEncerrou,
   remetenteAutomatico,
-  soConfirmou, loteDeRobo, soDisseQueJaEstaComOTime, lembreteDeOutraEmpresa, soCumprimentou, falouDeRespostaAnterior, dizSobreOQue, indicouResponsavel, naoEntendeuAMensagem, negouOAgendamento, ofereceHorarioAoDestinatario, passoDaIndicacao, pedeUmaPessoaAEles, pediuNomeOuHorario, pediuParaAvisar, saiuDoAssunto, semVoltaDoTime, tratouNosComoCliente,
+  soConfirmou, disseQueVaiMarcar, ofereceuOlharSemOlhar, loteDeRobo, soDisseQueJaEstaComOTime, lembreteDeOutraEmpresa, soCumprimentou, falouDeRespostaAnterior, dizSobreOQue, indicouResponsavel, naoEntendeuAMensagem, negouOAgendamento, ofereceHorarioAoDestinatario, passoDaIndicacao, pedeUmaPessoaAEles, pediuNomeOuHorario, pediuParaAvisar, saiuDoAssunto, semVoltaDoTime, tratouNosComoCliente,
   anunciouOuNegouMidia,
   semMarcaDeMidia,
   temMarcaDeMidia,
@@ -423,4 +423,19 @@ describe("loteDeRobo: only automatic texts in the round", () => {
     expect(loteDeRobo(["Olá! Em que podemos ajudar?"])).toBe(false);
     expect(loteDeRobo([])).toBe(false);
   });
+});
+
+it("C07: offers to look at the agenda instead of looking", () => {
+  expect(ofereceuOlharSemOlhar(["tem vaga quinta de tarde?"], ["Posso conferir a agenda de quinta para você?"])).toBe(true);
+  expect(ofereceuOlharSemOlhar(["dia 20 eu consigo"], ["Me diga um horário que eu confiro para você."])).toBe(true);
+  expect(ofereceuOlharSemOlhar(["quero marcar"], ["Posso verificar um horário, que dia fica bom?"])).toBe(false);
+  expect(ofereceuOlharSemOlhar(["tem vaga quinta?"], ["Na quinta tenho 14h e 15h."])).toBe(false);
+});
+
+it("C09: says it will book and books nothing", () => {
+  expect(disseQueVaiMarcar(["Quinta às 9h está livre. Vou agendar para você."])).toBe(true);
+  expect(disseQueVaiMarcar(["Já vou reservar esse horário!"])).toBe(true);
+  expect(disseQueVaiMarcar(["Se quiser, vou marcar para quinta."])).toBe(false);
+  expect(disseQueVaiMarcar(["Quer que eu marque quinta às 9h?"])).toBe(false);
+  expect(disseQueVaiMarcar(["Horário agendado: quinta, dia 12, às 9h"])).toBe(false);
 });

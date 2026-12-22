@@ -165,6 +165,20 @@ export const loteDeRobo = (mensagens: string[]) =>
   mensagens.some((m) => m.trim().length >= 80 && temPadraoDeAutomacao(m)) &&
   mensagens.every((m) => (m.trim().length >= 80 && temPadraoDeAutomacao(m)) || FALA_DE_RECEPCAO.test(limpo(m)));
 
+// ---- C07: offering to look at the agenda instead of looking -------------------------------------------------
+
+const DIA_DITO = /\b(?:hoje|amanha|segunda|terca|quarta|quinta|sexta|sabado|domingo)\b|\bdia \d{1,2}\b|\b\d{1,2}\/\d{1,2}\b/;
+const PROPOE_OLHAR = /\b(?:posso|consigo|quer que eu) (?:te |ja )?(?:verific|confer|consult|olh|ver\b|checar|chec|veja\b|confira\b)[^.?!]*\b(?:horario|agenda|disponib|vaga)\w*|\b(?:que|pra|para) eu (?:confiro|verifico|conferir|verificar|olhar|consultar)\b/;
+/** The person already named the day and the reply only offers to check, with nothing checked: it should check now. */
+export const ofereceuOlharSemOlhar = (falas: string[], mensagens: string[]) =>
+  DIA_DITO.test(limpo(falas.join("\n"))) && PROPOE_OLHAR.test(limpo(mensagens.join("\n")));
+
+/** C09: "vou marcar esse horário agora" with nothing booked leaves the person believing in a booking that is not there. */
+export const disseQueVaiMarcar = (mensagens: string[]) =>
+  mensagens.some((m) =>
+    (m.match(/[^.!?\n]+[.!?]*/g) ?? []).some((f) => /\b(?:vou|ja vou|estou|to) (?:ja )?(?:marcar|marcando|agendar|agendando|reservar|reservando)\b/.test(limpo(f)) && !/\?|\b(?:se|quando|assim que|depois que|nao)\b/.test(limpo(f))),
+  );
+
 // ---- C05: another business's reminder ----------------------------------------------------------------------
 
 /** An automatic reminder of an appointment that is not ours, sent to this number by mistake: nothing here books it. */

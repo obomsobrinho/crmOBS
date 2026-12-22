@@ -81,3 +81,15 @@ code. Instruction before the first call, one retry after; the team tool is refus
 
 Limits: text rules miss wordings; a missed one leaves the reply as written. A robot that only the model recognizes can
 still open a request through the tool. Proven with fake models only, not yet with the real one.
+
+## Locks after the paid replay (2026-12-22)
+
+- **Plain yes to the campaign** (`soConfirmou`): goes on without calling the team.
+- **Round made only of automatic texts** (`loteDeRobo`): opens no help request, even when the system had not identified it.
+- **Clarifications** carry no sales claim, and the reply to a greeting says who writes and what the company does.
+- **C05** (`lembreteDeOutraEmpresa`): another business's reminder never books, unless the contact has an appointment here.
+- **C25** (`soDisseQueJaEstaComOTime`): a question is not answered with "it is with the team".
+- **C07** (`ofereceuOlharSemOlhar`): with the day already said, offering to look at the agenda gets the retry.
+- **C09** (`disseQueVaiMarcar`): "vou marcar" with nothing booked gets the retry.
+
+Evidence: "Gate 1, overnight run, 2026-12-22" in `docs/nucleo-progresso.md`.

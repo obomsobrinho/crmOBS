@@ -31,6 +31,8 @@ import {
   soConfirmou,
   soDisseQueJaEstaComOTime,
   loteDeRobo,
+  ofereceuOlharSemOlhar,
+  disseQueVaiMarcar,
   lembreteDeOutraEmpresa,
   tratouNosComoCliente,
   horasCitadas,
@@ -276,6 +278,12 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       }
       if (pedido && !pedido.temConteudo && !pergunta) {
         return "repetiu que vai verificar com o time, o que a pessoa já sabe; responda só ao que ela trouxe agora, sem citar o time nem a equipe: se ela acrescentou uma informação, agradeça e diga que anotou";
+      }
+      if (contexto.agenda && !alheio && saida.action === "none" && !feitas.some((f) => ESCRITAS_DA_AGENDA.has(f)) && disseQueVaiMarcar(saida.messages)) {
+        return "disse que vai marcar e nada foi marcado; se a pessoa já disse o dia e a hora, chame marcar agora; se falta algum dos dois, pergunte só o que falta";
+      }
+      if (contexto.agenda && !campanha && !alheio && saida.action === "none" && feitas.length === 0 && ofereceuOlharSemOlhar(falas, saida.messages)) {
+        return "ofereceu olhar a agenda em vez de olhar; a pessoa já disse o dia: chame ver_horarios agora, com o período que ela citou, e responda com os horários livres";
       }
       if (linkPedido && !temLink(saida.messages)) return `não respondeu como testar. ${comoTestar}`;
       // The reply says the video goes (or cannot go) while a media is available and none is attached: it must attach it.

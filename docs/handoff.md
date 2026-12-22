@@ -39,7 +39,7 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
-### 21/12/2026: THE TWO 04/12 BRANCHES MERGED INTO `claude/pacote-04-12`, NOTHING LIVE
+### 21/12/2026: THE TWO 04/12 BRANCHES MERGED AND SENT TO MAIN ON 22/12/2026
 
 - `claude/seguranca-lgpd-4e41b1` (`docs/relatorio-seguranca-lgpd-2026-12-04.md`) and `claude/busy-mcnulty-59489a` (entry below) merged over main. No migration and no new environment variable.
 - `TERMOS_VERSAO` is `2026-12-22`, the planned publication day: change it if the deploy happens on another day.
