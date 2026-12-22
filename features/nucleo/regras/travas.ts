@@ -392,7 +392,7 @@ export const indicouResponsavel = (mensagens: string[]) =>
 const QUANDO = /\bhorario comercial\b|\bcomercial\b|\b\d{1,2} ?(?:h|hs|horas?)\b|\b\d{1,2}:\d{2}\b|\b(?:de|pela) (?:manha|tarde|noite)\b|\ba (?:tarde|noite)\b|\b(?:segunda|terca|quarta|quinta|sexta)\b/;
 const NOMEOU = /\bse chama\b|\bchama-se\b|\bnome (?:dela|dele|e)\b/;
 const SO_UM_NOME = /^(?:(?:é|e) )?(?:(?:a|o) )?\p{Lu}\p{Ll}+(?: \p{Lu}\p{Ll}+)?[\s.!]*$/u;
-const NAO_E_NOME = /^(?:obrigad|valeu|ok|certo|sim|nao|blz|beleza|claro|perfeito|entendi|combinado|bom|boa|ola|oi|pode|isso)/;
+const NAO_E_NOME = /^(?:obrigad|valeu|ok|certo|sim|nao|blz|beleza|claro|perfeito|entendi|combinado|bom|boa|ola|oi|pode|isso|amanha|hoje|depois|agora|talvez)/;
 
 /** Our last line asked for the responsible person's name, or asked a name after they were pointed to. */
 function pediuONomeDaPessoa(historia: { role: string; content: string }[]): boolean {

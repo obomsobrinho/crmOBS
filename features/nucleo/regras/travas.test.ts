@@ -316,7 +316,7 @@ describe("gate 1: the contact points to who is responsible", () => {
     (t) => expect(indicouResponsavel([t])).toBe(false),
   );
   it("nothing on doubt, and never for a name we asked of the lead", () => {
-    for (const t of ["Obrigada", "vou ver e te falo", "não quero", "quem fala?"]) expect(passoDaIndicacao([t], nossa), t).toBeNull();
+    for (const t of ["Amanhã", "Depois", "Obrigada", "vou ver e te falo", "não quero", "quem fala?"]) expect(passoDaIndicacao([t], nossa), t).toBeNull();
     expect(passoDaIndicacao(["Joana Prado"], [{ role: "assistant", content: "Qual o seu nome?" }])).toBeNull();
     expect(passoDaIndicacao(["às 14h"], [{ role: "assistant", content: "Que horário fica bom?" }])).toBeNull();
   });
