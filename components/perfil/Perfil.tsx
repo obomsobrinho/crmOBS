@@ -17,6 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ChangePassword from "@/components/ChangePassword";
 import LogoutButton from "@/components/LogoutButton";
 import ThemeToggle from "@/components/ThemeToggle";
+import LinksLegais from "@/features/legal/components/LinksLegais";
 import AbaPlano from "./AbaPlano";
 import Saude from "./Saude";
 import { CartaoDeDado, SecaoTitulo } from "./pecas";
@@ -221,6 +222,10 @@ export default function Perfil({
                   <AbaPlano dados={dados} fonte={fonte} />
                 </TabsContent>
               )}
+
+              {/* Termos e Privacidade para quem já entrou, em toda aba e para todo papel
+                  (auditoria LGPD de 04/12/2026, item 1): o mesmo rodapé do login. */}
+              <LinksLegais novaAba className="mt-8" />
             </div>
           </AreaRolavel>
         </Tabs>

@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import BrandMark from "@/components/BrandMark";
+import { caminhoInterno } from "@/lib/caminho-interno";
 import { createClient } from "@/lib/supabase/client";
 
 // Fecha o link de e-mail que chega no FLUXO IMPLÍCITO (convite do cadastro e da
@@ -25,10 +26,8 @@ export default function ConcluirLink() {
     const busca = new URLSearchParams(window.location.search);
     window.history.replaceState(null, "", window.location.pathname);
 
-    const nextParam = busca.get("next") ?? "/";
     // Só caminho da mesma origem: `//outro.site` seria redirecionamento aberto.
-    const next =
-      nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/";
+    const next = caminhoInterno(busca.get("next"));
 
     const accessToken = hash.get("access_token");
     const refreshToken = hash.get("refresh_token");

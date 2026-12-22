@@ -56,6 +56,24 @@ export function decisaoDaFoto(
   return "baixar";
 }
 
+/**
+ * Nome do arquivo da foto guardada, como `lib/fotos-servidor.ts` grava:
+ * `{id do contato}-{12 hex do sha256}.{jpg|png|webp}`. A rota `/api/fotos` baixa
+ * com service_role, então só serve um nome neste formato: nada de `/`, `..` nem
+ * `%2F` decodificado (auditoria de segurança de 04/12/2026, item 2).
+ */
+export const NOME_DA_FOTO = /^\d{1,19}-[a-f0-9]{12}\.(?:jpg|png|webp)$/;
+
+/** Caminho que a rota `/api/fotos` aceita: `{tenant}/fotos/{nome}` do próprio tenant. */
+export function caminhoDeFotoValido(partes: readonly string[], clientId: string): boolean {
+  return (
+    partes.length === 3 &&
+    partes[0] === clientId &&
+    partes[1] === "fotos" &&
+    NOME_DA_FOTO.test(partes[2])
+  );
+}
+
 /** Endereço da foto guardada, servido pelo app (`/api/fotos/...`). */
 export function urlDaFoto(fotoPath: string | null | undefined): string | null {
   if (!fotoPath) return null;

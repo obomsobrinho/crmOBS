@@ -33,6 +33,7 @@ import {
 import { cn } from "@/lib/utils";
 import { clienteDoNavegador as createClient } from "@/features/conversas/api/navegador";
 import { formatEspera } from "@/lib/format";
+import { ACCEPT_DA_MIDIA_ENVIADA } from "@/lib/midia-enviada";
 import { rotuloDoMotivo } from "@/lib/motivos";
 import type { Handoff } from "@/components/HandoffCard";
 
@@ -409,6 +410,7 @@ export default function MessageComposer({
           <input
             ref={fileRef}
             type="file"
+            accept={ACCEPT_DA_MIDIA_ENVIADA}
             onChange={onPickFile}
             className="hidden"
             aria-hidden

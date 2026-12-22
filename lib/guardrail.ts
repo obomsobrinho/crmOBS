@@ -107,6 +107,9 @@ function checkOutput(
   const price = firstUngroundedPrice(text, sources, !!ctx.nucleo);
   if (price) return `mencionou um valor (${price}) que não está na base`;
 
+  const concession = firstUngroundedConcession(text, sources);
+  if (concession) return `ofereceu uma condição (${concession}) que não está na base`;
+
   const link = firstUngroundedLink(text, sources);
   if (link) return `mencionou um link (${link}) que não está na base`;
 
@@ -188,6 +191,69 @@ export function numberSet(sources: string): Set<string> {
 // "R$ 1.200,00" -> "1200"; "50 reais" -> "50"; "R$50" -> "50".
 function normalizeNum(s: string): string {
   return s.split(",")[0].replace(/\D/g, "");
+}
+
+// ---- Regra 1b: porcentagem e condição comercial sem lastro ----
+// A regra 1 só vê dinheiro escrito como "R$" ou "reais"; "50% de desconto",
+// "grátis" e "frete grátis" passavam (auditoria de segurança de 04/12/2026, item
+// 11). Uma porcentagem só passa se o MESMO número com "%" estiver nas fontes; uma
+// palavra de concessão só passa se a mesma família aparecer nas fontes FORA de
+// uma negação na mesma frase ("nunca dar desconto por conta própria", do preset,
+// não autoriza desconto nenhum). A resposta que NEGA ("não temos desconto") sem
+// lastro também é retida: é condição comercial que a base não diz, e a saída
+// segura (confirmar com o time) dá no mesmo para o cliente.
+const PERCENT_RE = /\d+(?:[.,]\d+)?\s?(?:%|por\s?cento\b)/gi;
+
+// Famílias de concessão, sem acento e em minúsculas. A ordem importa: "frete
+// grátis" é conferido antes de "grátis", e só "frete grátis" nas fontes o autoriza.
+const CONCESSIONS: { key: string; re: RegExp }[] = [
+  // "frete grátis", "o frete é grátis", "entrega gratuita": até 20 caracteres na mesma frase.
+  { key: "frete", re: /\b(?:frete|entrega)\b[^.!?\n]{0,20}?\b(?:gratis|gratuit[oa])\b/g },
+  { key: "desconto", re: /\bdescontos?\b/g },
+  {
+    key: "gratis",
+    re: /\bgratis\b|\bgratuit(?:o|a|os|as|amente)\b|\bde graca\b|\bsem (?:nenhum )?custos?\b/g,
+  },
+  { key: "taxa", re: /\bsem (?:nenhuma )?taxas?\b|\bisent[oa]s? de taxas?\b/g },
+];
+
+// Negação no começo da mesma frase da fonte, antes do termo.
+const NEGATION_RE = /\b(?:nao|nunca|jamais|nem|sem)\b/;
+
+function firstUngroundedConcession(text: string, sources: string): string | null {
+  const srcPercents = new Set<string>();
+  for (const m of sources.match(PERCENT_RE) ?? []) srcPercents.add(percentKey(m));
+  for (const m of text.match(PERCENT_RE) ?? []) {
+    if (!srcPercents.has(percentKey(m))) return m.trim();
+  }
+
+  let t = stripAccents(text.toLowerCase());
+  const src = stripAccents(sources.toLowerCase());
+  for (const { key, re } of CONCESSIONS) {
+    const hit = new RegExp(re.source).exec(t);
+    if (!hit) continue;
+    // Sem acento e em minúsculas o tamanho não muda: o trecho original sai no motivo.
+    if (!affirmedIn(src, re)) return text.slice(hit.index, hit.index + hit[0].length);
+    // "frete grátis" com lastro: apaga a frase (mesmo tamanho) para "grátis" não barrá-la de novo.
+    if (key === "frete") t = t.replace(re, (m) => " ".repeat(m.length));
+  }
+  return null;
+}
+
+// "10%", "10 %", "10 por cento", "10,0%" -> "10"; "12,5%" -> "12.5".
+function percentKey(s: string): string {
+  const n = s.match(/\d+(?:[.,]\d+)?/)?.[0] ?? "";
+  return n.replace(",", ".").replace(/\.0+$/, "");
+}
+
+// A família aparece nas fontes pelo menos uma vez sem negação antes dela na mesma frase.
+function affirmedIn(src: string, re: RegExp): boolean {
+  for (const m of src.matchAll(new RegExp(re.source, "g"))) {
+    const before = src.slice(0, m.index);
+    const sentence = before.slice(Math.max(...[".", "!", "?", "\n", ";"].map((c) => before.lastIndexOf(c))) + 1);
+    if (!NEGATION_RE.test(sentence)) return true;
+  }
+  return false;
 }
 
 // ---- Regra 2: links fabricados ----
