@@ -10,6 +10,7 @@ import type { BusinessHours } from "@/lib/agent-prompt";
 import { custoEstimadoUsd } from "@/lib/custo-ia";
 import { diaMesHoraSP } from "@/lib/fuso";
 import { applyGuardrail } from "@/lib/guardrail";
+import { blocoDeMidias, chavesParaOModelo, midiasDisponiveis, type MidiaDoCatalogo } from "@/lib/midias";
 import type { ContextoDoModelo } from "@/lib/turno-do-nucleo";
 import { paraOModelo } from "../../regras/entrada";
 import { marcaDaHoraEscrita } from "../../regras/hora-escrita";
@@ -86,6 +87,8 @@ export type ResultadoDoTurno = {
   action: string;
   resumo: string;
   parouDePuxar: boolean;
+  /** Key of the media the turn sends ("" = none). */
+  midia?: string;
   chamadas: { nome: string; argumentos: unknown }[];
   /** One entry per tool run of the loop; `feita` of a simulated write is reported as `faria`. */
   estados: { nome: string; estado: string }[];
@@ -124,6 +127,9 @@ export type OpcoesDoMotor = {
   /** Campaign origin block and bot block the real turn hands the model (replay of real rounds only). */
   origemDaCampanha?: string | null;
   blocoDoRobo?: string | null;
+  /** Media catalog and the keys already sent in the conversation (replay of real rounds only). */
+  catalogoDeMidias?: MidiaDoCatalogo[];
+  midiasEnviadas?: string[];
 };
 
 function rpcSimulado(m: Mundo, servicos: () => ServicoDaAgenda[]): Rpc {
@@ -290,6 +296,8 @@ export function criarMotor(o: OpcoesDoMotor) {
       .map((p) => `${diaMesHoraSP(p.fechadoEm!)}: ${p.resumo.trim()} (já respondido pelo time)`);
     const comResumo = abertos.filter((p) => p.resumo.trim() !== "");
 
+    const midiasDoTurno = retomada ? [] : midiasDisponiveis(o.catalogoDeMidias ?? [], o.midiasEnviadas ?? [], lote);
+    const blocoMidias = blocoDeMidias(midiasDoTurno, o.midiasEnviadas ?? []);
     const contexto: ContextoDoModelo = {
       agenda: agenda
         ? {
@@ -390,6 +398,7 @@ export function criarMotor(o: OpcoesDoMotor) {
       action: saida.action,
       resumo: saida.summary,
       parouDePuxar: saida.parou_de_puxar === true,
+      midia: saida.midia ?? "",
       chamadas,
       estados: (colhido?.passos ?? [])
         .filter((p) => p.tipo === "ferramenta")

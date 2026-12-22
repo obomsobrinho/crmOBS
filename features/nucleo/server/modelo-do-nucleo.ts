@@ -28,6 +28,10 @@ import {
   prometeVerificar,
   recusouEEncerrou,
   remetenteAutomatico,
+  soCumprimentou,
+  anunciouOuNegouMidia,
+  semMarcaDeMidia,
+  temMarcaDeMidia,
   semFalarDoPedido,
   semPrecoRepetido,
   soPerguntouComoTestar,
@@ -38,6 +42,9 @@ import {
 
 const SEM_PEDIDO_PARA_ROBO =
   "Quem escreve é um sistema automático de outra empresa: não abra pedido de ajuda nem diga que vai verificar. Responda em uma frase curta, com action none.";
+// Gate 1 (owner, 2026-12-21): "Bom dia" alone is a person greeting, not a robot (docs/adr/2026-12-21-core-locks-from-the-first-regression-run.md).
+const SO_CUMPRIMENTO =
+  "A pessoa só cumprimentou: é uma pessoa, não um robô (resposta_automatica = false). Cumprimente de volta, diga em uma frase por que a empresa escreveu e pergunte quem cuida desse assunto. Não peça para falar com a equipe.";
 const JA_COMBINADO =
   "O time já respondeu esse assunto nesta conversa: não chame o time nem diga que vai verificar. Releia as mensagens anteriores e diga à pessoa, com as palavras de lá, tudo o que a empresa respondeu sobre o assunto: como vai ser feito e o que ficou faltando, e de quem. Use action none.";
 
@@ -118,6 +125,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
     const falas = a.temMensagem ? (a.mensagens?.map((m) => m.texto) ?? (chamada.message ? [chamada.message] : [])) : [];
     const lote = falas.join("\n");
     const deRobo = remetenteAutomatico(falas);
+    const cumprimento = !deRobo && !!chamada.robo && soCumprimentou(falas) ? SO_CUMPRIMENTO : null;
     const jaCombinado = !deRobo && perguntouOCombinado(lote) && contexto.pedidos.length === 0 && !!chamada.pedidosResolvidos?.length;
     // C25: "como faço pra testar?" is answered by the company's own trial link.
     const linkPedido = !deRobo && perguntouComoTestar(lote) ? linkDoTeste([chamada.persona, ...(chamada.knowledge ?? [])]) : null;
@@ -168,6 +176,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
         const r = semFalarDoPedido(messages, pergunta);
         if (r && (r.temConteudo || (ultima && r.mensagens.length > 0 && !pergunta))) messages = r.mensagens;
       }
+      if (temMarcaDeMidia(messages)) messages = semMarcaDeMidia(messages);
       if (voltaJaDita && messages.length > 1) messages = messages.filter((m) => m.trim() !== fraseVolta);
       if (linkPedido && ultima && !temLink(messages)) messages = [...messages, linkPedido];
       if (abre !== null && !disseAVolta(messages, horaDoRelogio(abre))) messages = [...messages, fraseVolta!];
@@ -195,6 +204,10 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
         return "repetiu que vai verificar com o time, o que a pessoa já sabe; responda só ao que ela trouxe agora, sem citar o time nem a equipe: se ela acrescentou uma informação, agradeça e diga que anotou";
       }
       if (linkPedido && !temLink(saida.messages)) return `não respondeu como testar. ${comoTestar}`;
+      // The reply says the video goes (or cannot go) while a media is available and none is attached: it must attach it.
+      if (contexto.midias.length > 0 && !saida.midia && !feitas.includes("enviar_midia") && anunciouOuNegouMidia(saida.messages)) {
+        return `disse que a mídia vai (ou que não dá para mandar) e não anexou nada; chame enviar_midia com a chave de ${contexto.midias.map((m) => m.chave).join(" ou ")} e não escreva a chave no texto`;
+      }
       if (anunciouSemLink(saida.messages)) return "anunciou um link e não escreveu o endereço; escreva o link das informações da empresa";
       return null;
     };
@@ -230,7 +243,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       ultimaFala: historia.findLast((t) => t.role === "assistant")?.content ?? null,
     });
     const recusou = recusouEEncerrou(falas);
-    const avisos = [...new Set([semPedido, comoTestar, expediente])].filter((x) => x !== null);
+    const avisos = [...new Set([semPedido, comoTestar, expediente, cumprimento])].filter((x) => x !== null);
     const rodada = await pensar({
       // Knowing it before the first call saves the refused reply and the second one.
       preparo: preparo ?? (avisos.length > 0 ? { sistema: avisos.join("\n") } : null),

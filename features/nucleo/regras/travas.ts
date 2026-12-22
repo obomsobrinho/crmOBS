@@ -292,3 +292,32 @@ export function opcoesNaFala<T extends { inicio: string }>(fala: string, opcoes:
     return new RegExp(`(?<!\\d)0?${hora}`).test(t) && new RegExp(`(?<![\\d:/])0?${dia}(?![\\dh:])`).test(t);
   });
 }
+
+// ---- Gate 1 (owner, 2026-12-21): a bare greeting is a person, never a robot --------------------------------
+
+const CUMPRIMENTO = /^(?:oi+|ola|opa|e ai|eae|bom dia|boa tarde|boa noite|tudo bem|bom dia a todos)(?:[\s,]+(?:tudo bem|tudo bom))?[\s!?.,:;)\u{1F300}-\u{1FAFF}\u2600-\u27BF]*$/u;
+
+/** Every message of the round is only a greeting ("Bom dia"): a person, so no help request to a robot and no ask for the team. */
+export function soCumprimentou(mensagens: string[]): boolean {
+  return mensagens.length > 0 && mensagens.every((m) => CUMPRIMENTO.test(limpo(m).trim()) && m.trim().length <= 30);
+}
+
+// ---- Gate 1 (owner, 2026-12-21): a reply that says the video goes must carry it ----------------------------
+
+const MARCA_DE_MIDIA = /\(\s*midia\b[^)]*\)/gi;
+const ANUNCIA_MIDIA = /\b(?:segue|aqui esta|ta aqui|esta aqui|ai vai|aqui vai|vou (?:te )?mandar|te mando|te mandei|te envio|te enviei|mandei|enviei|mando)\b[^.!?\n]{0,50}\b(?:videos?|fotos?|imagem|pdf|documento)\b/;
+const NEGA_MIDIA = /\b(?:nao (?:veio|consigo|tenho|posso)|sem)\b[^.!?\n]{0,60}\b(?:mandar|enviar|anexo|video|arquivo)\b/;
+
+/** The model typed the media key in the text ("(midia como_funciona)") instead of attaching it. */
+export const temMarcaDeMidia = (mensagens: string[]) => mensagens.some((m) => limpo(m).search(/\(\s*midia\b/) >= 0);
+
+/** The reply without any typed media mark. */
+export function semMarcaDeMidia(mensagens: string[]): string[] {
+  return mensagens.map((m) => m.replace(MARCA_DE_MIDIA, "").replace(/[ \t]+\n/g, "\n").trim()).filter((m) => m !== "");
+}
+
+/** The reply says a video, photo or file goes along, or that it cannot go, when it was meant to be attached. */
+export const anunciouOuNegouMidia = (mensagens: string[]) => {
+  const t = limpo(mensagens.join("\n"));
+  return ANUNCIA_MIDIA.test(t) || NEGA_MIDIA.test(t) || temMarcaDeMidia(mensagens);
+};

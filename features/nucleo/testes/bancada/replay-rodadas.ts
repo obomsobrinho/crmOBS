@@ -11,6 +11,8 @@ import { carregarObs, escritorioDeTeste } from "../casos-pagos/empresas";
 import { runAgent } from "@/lib/agent";
 import { blocoDeOrigem } from "@/features/campanhas/regras";
 import { origemDaCampanha } from "@/features/campanhas/server/origem";
+import { catalogoDasLinhas } from "@/lib/midias";
+import { MIDIA_DA_IA } from "@/lib/mensagem";
 import { blocoDoRobo, ehLoteDeRoboNaPrimeiraResposta } from "@/lib/resposta-automatica";
 
 type Linha = { de: "ia" | "cliente" | "time"; texto: string };
@@ -45,7 +47,8 @@ export async function principal(args: string[]): Promise<void> {
       .filter((r) => r.aba === "atendimento" && r.motor === "nucleo")
       .map((r) => r.id.split(":")[0]),
   );
-  const alvo = rodadas.filter((r) => rotulados.has(r.id));
+  const so = arg(args, "so")?.split(",") ?? null;
+  const alvo = rodadas.filter((r) => rotulados.has(r.id) && (!so || so.some((p) => r.id.startsWith(p))));
   const obs = await carregarObs(createServiceClient(), apiKey, true);
   const escritorio = escritorioDeTeste();
   void escritorio;
@@ -54,6 +57,15 @@ export async function principal(args: string[]): Promise<void> {
   const { data: execs, error: ee } = await svc.from("nucleo_execucoes").select("id, phone").eq("client_id", obs.clientId).in("id", alvo.map((r) => r.id));
   if (ee) throw new Error(`nucleo_execucoes: ${ee.message}`);
   const telefone = new Map((execs ?? []).map((e) => [e.id as string, e.phone as string]));
+
+  const { data: linhasDeMidia, error: em } = await svc
+    .from("agent_midias")
+    .select("chave, tipo, path, mime, nome_arquivo, descricao, quando_enviar, legenda")
+    .eq("client_id", obs.clientId)
+    .eq("ativo", true);
+  if (em) throw new Error(`agent_midias: ${em.message}`);
+  const catalogo = catalogoDasLinhas(obs.clientId, linhasDeMidia ?? []);
+  console.log(`Media catalog: ${catalogo.map((m) => m.chave).join(", ") || "(empty)"}`);
 
   let total = 0;
   const out: unknown[] = [];
@@ -77,7 +89,14 @@ export async function principal(args: string[]): Promise<void> {
     } catch (e) {
       console.log(`${r.id.slice(0, 8)}: origin read failed: ${e instanceof Error ? e.message : e}`);
     }
-    const m = criarMotor({ empresa: obs, modelo: runAgent, apiKey, seco: false, caso: `REAL-${r.id.slice(0, 8)}`, origemDaCampanha: origemTexto, blocoDoRobo: roboTexto });
+    // What was already sent to this contact before the round (the media rows of the conversation, read only).
+    let enviadas: string[] = [];
+    const fone = telefone.get(r.id);
+    if (fone && catalogo.length) {
+      const { data: jaIam } = await svc.from("chat_messages").select("media_url").eq("client_id", obs.clientId).eq("phone", fone).eq("message_type", MIDIA_DA_IA).lt("created_at", r.inicio).limit(20);
+      enviadas = catalogo.filter((c) => (jaIam ?? []).some((x) => typeof x.media_url === "string" && x.media_url.includes(c.path))).map((c) => c.chave);
+    }
+    const m = criarMotor({ empresa: obs, catalogoDeMidias: catalogo, midiasEnviadas: enviadas, modelo: runAgent, apiKey, seco: false, caso: `REAL-${r.id.slice(0, 8)}`, origemDaCampanha: origemTexto, blocoDoRobo: roboTexto });
     try {
       for (const l of r.antes) {
         if (l.de === "cliente") m.cliente(l.texto);
@@ -88,7 +107,7 @@ export async function principal(args: string[]): Promise<void> {
       const t = await m.turno("t1", spTexto(r.inicio));
       total += m.custo();
       console.log(`${r.id.slice(0, 8)}: ${t.mensagens.length} msg, US$ ${m.custo().toFixed(4)} (total ${total.toFixed(4)})`);
-      out.push({ id: r.id, cliente: r.cliente, nucleoAntigo: r.nucleo, atual: r.atual, nucleoNovo: t.mensagens, chamadas: t.chamadas.map((c) => c.nome), comOrigem: origemTexto !== null, roboDetectado: roboTexto?.includes("já identificou") ?? false, custoUsd: m.custo() });
+      out.push({ id: r.id, cliente: r.cliente, nucleoAntigo: r.nucleo, atual: r.atual, nucleoNovo: t.mensagens, chamadas: t.chamadas.map((c) => c.nome), comOrigem: origemTexto !== null, midiaEscolhida: t.midia, midiasJaEnviadas: enviadas, roboDetectado: roboTexto?.includes("já identificou") ?? false, custoUsd: m.custo() });
     } catch (e) {
       total += m.custo();
       out.push({ id: r.id, erro: e instanceof Error ? e.message : String(e) });

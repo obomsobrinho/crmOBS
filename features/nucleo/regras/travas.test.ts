@@ -17,6 +17,10 @@ import {
   precosDoCliente,
   recusouEEncerrou,
   remetenteAutomatico,
+  soCumprimentou,
+  anunciouOuNegouMidia,
+  semMarcaDeMidia,
+  temMarcaDeMidia,
   semFalarDoPedido,
   semPrecoRepetido,
   soAceitou,
@@ -204,5 +208,37 @@ describe("C07, C10: the time the person means", () => {
     expect(soAceitou(["Pode ser!"])).toBe(true);
     expect(soAceitou(["pode ser outro dia"])).toBe(false);
     expect(soAceitou(["ok, vou ver"])).toBe(false);
+  });
+});
+
+describe("gate 1: a bare greeting", () => {
+  it("only greetings count", () => {
+    expect(soCumprimentou(["Bom dia"])).toBe(true);
+    expect(soCumprimentou(["Boa tarde!", "oi"])).toBe(true);
+    expect(soCumprimentou(["Oi, tudo bem? 😊"])).toBe(true);
+  });
+  it("a greeting with content, a menu or nothing is not one", () => {
+    expect(soCumprimentou(["Bom dia, quero saber o valor"])).toBe(false);
+    expect(soCumprimentou(["Olá! Seja bem-vindo(a) à Peixoto e Zini Odontologia!"])).toBe(false);
+    expect(soCumprimentou(["Bom dia", "digite 1 para agendar"])).toBe(false);
+    expect(soCumprimentou([])).toBe(false);
+  });
+});
+
+describe("gate 1: a reply that says the video goes must carry it", () => {
+  it("sees the typed mark and removes it", () => {
+    expect(temMarcaDeMidia(["Segue aqui o vídeo curto de apresentação do Atenda.\n(midia como_funciona)"])).toBe(true);
+    expect(semMarcaDeMidia(["Segue o vídeo.\n(midia como_funciona)"])).toEqual(["Segue o vídeo."]);
+    expect(semMarcaDeMidia(["(midia como_funciona)"])).toEqual([]);
+  });
+  it("sees an announce or a refusal", () => {
+    expect(anunciouOuNegouMidia(["Claro, segue o vídeo curto de apresentação:"])).toBe(true);
+    expect(anunciouOuNegouMidia(["Tá aqui o vídeo de apresentação do Atenda."])).toBe(true);
+    expect(anunciouOuNegouMidia(["Esse vídeo de apresentação não veio aqui pra eu te mandar direto."])).toBe(true);
+  });
+  it("a plain reply is not one", () => {
+    expect(anunciouOuNegouMidia(["Você testa grátis por 7 dias."])).toBe(false);
+    expect(anunciouOuNegouMidia(["Por nada!"])).toBe(false);
+    expect(temMarcaDeMidia(["Oi, tudo bem?"])).toBe(false);
   });
 });
