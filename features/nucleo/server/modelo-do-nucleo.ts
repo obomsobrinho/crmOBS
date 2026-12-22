@@ -206,7 +206,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       if (linkPedido && !temLink(saida.messages)) return `não respondeu como testar. ${comoTestar}`;
       // The reply says the video goes (or cannot go) while a media is available and none is attached: it must attach it.
       if (contexto.midias.length > 0 && !saida.midia && !feitas.includes("enviar_midia") && anunciouOuNegouMidia(saida.messages)) {
-        return `disse que a mídia vai (ou que não dá para mandar) e não anexou nada; chame enviar_midia com a chave de ${contexto.midias.map((m) => m.chave).join(" ou ")} e não escreva a chave no texto`;
+        return `disse que a mídia vai (ou que não dá para mandar) e não anexou nada; preencha o campo midia (ou chame enviar_midia, é a mesma coisa) com a chave ${contexto.midias.map((m) => m.chave).join(" ou ")} e não escreva a chave no texto`;
       }
       if (anunciouSemLink(saida.messages)) return "anunciou um link e não escreveu o endereço; escreva o link das informações da empresa";
       return null;

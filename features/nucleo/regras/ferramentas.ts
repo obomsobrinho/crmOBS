@@ -73,7 +73,7 @@ export const FERRAMENTAS = {
     z.strictObject({ resumo: z.string(), cliente_pediu: z.boolean(), horario: horario.nullable() }),
     "escreve",
   ),
-  enviar_midia: def("Anexa à resposta uma mídia cadastrada pela empresa.", z.strictObject({ chave: z.string() }), "le"),
+  enviar_midia: def("Anexa à resposta uma mídia cadastrada pela empresa. É o mesmo que preencher o campo midia: use um dos dois.", z.strictObject({ chave: z.string() }), "le"),
   responder_horario_segurado: def(
     "Só numa orientação do time sobre um horário segurado: `pode` marca o horário, `nao_pode` libera.",
     z.strictObject({ decisao: z.enum(["pode", "nao_pode"]) }),
