@@ -17,7 +17,7 @@ import {
   precosDoCliente,
   recusouEEncerrou,
   remetenteAutomatico,
-  soCumprimentou,
+  soCumprimentou, falouDeRespostaAnterior,
   anunciouOuNegouMidia,
   semMarcaDeMidia,
   temMarcaDeMidia,
@@ -241,4 +241,20 @@ describe("gate 1: a reply that says the video goes must carry it", () => {
     expect(anunciouOuNegouMidia(["Por nada!"])).toBe(false);
     expect(temMarcaDeMidia(["Oi, tudo bem?"])).toBe(false);
   });
+});
+
+describe("gate 1: the reply to a greeting claims nothing about earlier replies", () => {
+  it.each([
+    "Bom dia! Vocês tinham me respondido que estão off-line; quem aí cuida desse assunto?",
+    "Oi! Vi que vocês estavam ausentes, quem cuida disso?",
+    "Bom dia! Isso ainda é a mensagem automática de vocês?",
+    "Olá, recebi a sua resposta de ontem. Quem cuida disso?",
+    "Oi, vocês me avisaram que voltavam hoje.",
+  ])("fires: %s", (t) => expect(falouDeRespostaAnterior([t])).toBe(true));
+  it.each([
+    "Bom dia! Escrevi sobre o atendimento de vocês no WhatsApp. Quem cuida disso aí?",
+    "Oi, tudo bem? Quem responde os clientes de vocês no WhatsApp hoje?",
+    "Boa tarde! A ideia é ajudar vocês a responder mais rápido. É com você?",
+    "Olá! Mandei uma mensagem sobre atendimento. Quem cuida dessa parte?",
+  ])("stays: %s", (t) => expect(falouDeRespostaAnterior([t])).toBe(false));
 });

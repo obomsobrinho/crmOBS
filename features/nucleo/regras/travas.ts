@@ -302,6 +302,10 @@ export function soCumprimentou(mensagens: string[]): boolean {
   return mensagens.length > 0 && mensagens.every((m) => CUMPRIMENTO.test(limpo(m).trim()) && m.trim().length <= 30);
 }
 
+/** The reply to a bare greeting talks about what the person "answered" before, an away notice or a robot. */
+export const falouDeRespostaAnterior = (mensagens: string[]) =>
+  /\boff[ -]?line\b|\b(?:mensagem|resposta) automatica\b|\b(?:voces?|vcs?) (?:(?:ja|tinham?|haviam?|me|nos) )*(?:respond|avis|disser|inform|falar)\w*|\b(?:sua|tua) (?:resposta|mensagem)\b|\b(?:vi|recebi|recebemos) (?:que (?:voces|vcs)|(?:a|o) (?:aviso|mensagem|resposta))\b/.test(limpo(mensagens.join("\n")));
+
 // ---- Gate 1 (owner, 2026-12-21): a reply that says the video goes must carry it ----------------------------
 
 const MARCA_DE_MIDIA = /\(\s*midia\b[^)]*\)/gi;

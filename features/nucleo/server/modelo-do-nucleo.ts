@@ -16,6 +16,7 @@ import { prepararReserva } from "./reserva-por-codigo";
 import {
   anunciouSemLink,
   disseAVolta,
+  falouDeRespostaAnterior,
   horasCitadas,
   linkDoTeste,
   pediuUmaPessoa,
@@ -44,7 +45,7 @@ const SEM_PEDIDO_PARA_ROBO =
   "Quem escreve é um sistema automático de outra empresa: não abra pedido de ajuda nem diga que vai verificar. Responda em uma frase curta, com action none.";
 // Gate 1 (owner, 2026-12-21): "Bom dia" alone is a person greeting, not a robot (docs/adr/2026-12-21-core-locks-from-the-first-regression-run.md).
 const SO_CUMPRIMENTO =
-  "A pessoa só cumprimentou: é uma pessoa, não um robô (resposta_automatica = false). Cumprimente de volta, diga em uma frase por que a empresa escreveu e pergunte quem cuida desse assunto. Não peça para falar com a equipe.";
+  "A pessoa só cumprimentou: é uma pessoa, não um robô (resposta_automatica = false). Cumprimente de volta, diga em uma frase por que a empresa escreveu, usando só a mensagem de ORIGEM DESTE CONTATO e as informações da empresa, e pergunte quem cuida desse assunto aí (se a mensagem é sobre o atendimento pelo WhatsApp, quem cuida do atendimento pelo WhatsApp). Não afirme nada sobre o que a pessoa respondeu antes, sobre mensagem automática ou sobre ausência. Não peça para falar com a equipe.";
 const JA_COMBINADO =
   "O time já respondeu esse assunto nesta conversa: não chame o time nem diga que vai verificar. Releia as mensagens anteriores e diga à pessoa, com as palavras de lá, tudo o que a empresa respondeu sobre o assunto: como vai ser feito e o que ficou faltando, e de quem. Use action none.";
 
@@ -198,6 +199,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       }
       const faltam = soOrdem ? valoresDaOrdemForaDaResposta(chamada.operatorInstruction ?? "", saida.messages) : [];
       if (faltam.length > 0) return `não disse à pessoa o valor que o time liberou (${faltam.join(", ")}). ${ORDEM_E_A_RESPOSTA}`;
+      if (cumprimento && falouDeRespostaAnterior(saida.messages)) return `afirmou algo sobre respostas anteriores ou mensagem automática. ${SO_CUMPRIMENTO}`;
       if (jaCombinado && prometeVerificar(texto)) return `prometeu verificar o que já está respondido. ${JA_COMBINADO}`;
       const pedido = pedidoCalado ? semFalarDoPedido(saida.messages, pergunta) : null;
       if (pedido && !pedido.temConteudo && !pergunta) {

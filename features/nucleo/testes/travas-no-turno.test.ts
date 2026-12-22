@@ -2,6 +2,7 @@
 // the in-memory company of the paid cases, with a model that repeats the slips of 2026-12-17. Invented texts.
 import { describe, expect, test, vi } from "vitest";
 import { normalizeOutput } from "@/lib/agent";
+import { blocoDoRobo } from "@/lib/resposta-automatica";
 import { agendaDe, escritorioDeTeste, segASex } from "./casos-pagos/empresas";
 import { criarMotor, sp, type OpcoesDoMotor } from "./casos-pagos/motor";
 import type { Modelo } from "../server/pensar";
@@ -259,5 +260,17 @@ describe("locks in the turn", () => {
     expect(m.mundo.pedidos).toHaveLength(1);
     expect(String(pedidos[2].extras?.at(-1)?.content)).toContain("já respondeu esse assunto");
     expect(t.mensagens).toEqual(["A gente avalia caso a caso, e falta a versão da API com você."]);
+  });
+
+  test("gate 1: a greeting reply that invents an earlier answer gets the retry", async () => {
+    const { m, pedidos } = abrir(
+      [{ messages: ["Vocês tinham me respondido que estão off-line, quem cuida disso?"] }, { messages: ["Bom dia! Quem cuida desse assunto aí?"] }],
+      { blocoDoRobo: blocoDoRobo(false), origemDaCampanha: "### ORIGEM DESTE CONTATO\nMensagem sobre um serviço." },
+    );
+    m.cliente("Bom dia");
+    const t = await m.turno("t1", "2026-12-14 10:00");
+    expect(String(pedidos[0].extras?.at(-1)?.content)).toContain("só cumprimentou");
+    expect(pedidos).toHaveLength(2);
+    expect(t.mensagens).toEqual(["Bom dia! Quem cuida desse assunto aí?"]);
   });
 });
