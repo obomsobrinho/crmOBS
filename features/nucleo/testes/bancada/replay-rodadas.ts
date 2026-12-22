@@ -12,8 +12,8 @@ import { runAgent } from "@/lib/agent";
 import { blocoDeOrigem } from "@/features/campanhas/regras";
 import { origemDaCampanha } from "@/features/campanhas/server/origem";
 import { catalogoDasLinhas } from "@/lib/midias";
-import { MIDIA_DA_IA } from "@/lib/mensagem";
-import { blocoDoRobo, ehLoteDeRoboNaPrimeiraResposta } from "@/lib/resposta-automatica";
+import { comEnvioDaCampanha, MIDIA_DA_IA } from "@/lib/mensagem";
+import { blocoDoRobo, decisaoDoTurno } from "@/lib/resposta-automatica";
 
 type Linha = { de: "ia" | "cliente" | "time"; texto: string };
 type Rodada = { id: string; inicio: string; antes: Linha[]; cliente: string[]; nucleo: string[]; atual: string[] };
@@ -22,6 +22,9 @@ function arg(args: string[], nome: string): string | null {
   const i = args.indexOf(`--${nome}`);
   return i >= 0 && args[i + 1] && !args[i + 1].startsWith("--") ? args[i + 1] : null;
 }
+
+/** Rows read to tell a bot from a person. */
+const JANELA = 40;
 
 const spTexto = (iso: string) => {
   const d = new Date(Date.parse(iso) - 3 * 3600_000);
@@ -77,14 +80,26 @@ export async function principal(args: string[]): Promise<void> {
     }
     let origemTexto: string | null = null;
     let roboTexto: string | null = null;
+    let envio: string | null = null;
     try {
       const phone = telefone.get(r.id);
       const origem = phone ? await origemDaCampanha(svc, obs.clientId, phone) : null;
       if (origem) {
         origemTexto = blocoDeOrigem(origem);
-        // Approximation of `decisaoDoTurno`: the code lock only knew a bot on the first reply after the send.
-        const primeira = r.antes.filter((l) => l.de === "ia").length === 1;
-        roboTexto = blocoDoRobo(primeira && ehLoteDeRoboNaPrimeiraResposta(r.cliente.map((texto) => ({ texto }))));
+        // The same decision production takes, over the real rows of the conversation up to the round.
+        const { data: doChat, error: ec } = await svc
+          .from("chat_messages")
+          .select("user_message, bot_message, created_at, message_type")
+          .eq("client_id", obs.clientId)
+          .eq("phone", phone!)
+          .lte("created_at", r.inicio)
+          .order("created_at", { ascending: false })
+          .limit(JANELA);
+        if (ec) throw ec;
+        const linhas = comEnvioDaCampanha(doChat ?? [], origem, JANELA);
+        roboTexto = blocoDoRobo(decisaoDoTurno(linhas, r.cliente.length, origem.enviadoEm) === "silenciar");
+        // The campaign message is part of the history the real turn reads (it is not a row of chat_messages).
+        if (origem.enviadoEm < new Date(r.inicio).toISOString() && !r.antes.some((l) => l.texto === origem.texto)) envio = origem.texto;
       }
     } catch (e) {
       console.log(`${r.id.slice(0, 8)}: origin read failed: ${e instanceof Error ? e.message : e}`);
@@ -98,6 +113,7 @@ export async function principal(args: string[]): Promise<void> {
     }
     const m = criarMotor({ empresa: obs, catalogoDeMidias: catalogo, midiasEnviadas: enviadas, modelo: runAgent, apiKey, seco: false, caso: `REAL-${r.id.slice(0, 8)}`, origemDaCampanha: origemTexto, blocoDoRobo: roboTexto });
     try {
+      if (envio) m.ia(envio);
       for (const l of r.antes) {
         if (l.de === "cliente") m.cliente(l.texto);
         else if (l.de === "time") m.pessoa(l.texto);
