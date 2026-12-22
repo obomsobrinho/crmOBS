@@ -15,7 +15,7 @@ test.describe("Cadastro (/cadastro)", () => {
     // A senha NUNCA passa pelo nosso servidor: o formulário não tem campo dela.
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
     await expect(
-      page.getByText(/Você escolhe sua senha pelo link/)
+      page.getByText(/Você cria a senha pelo link/)
     ).toBeVisible();
   });
 
@@ -216,7 +216,7 @@ test.describe("Recuperar senha (/recuperar-senha)", () => {
     // Endereço inexistente de propósito: nenhum e-mail é enviado.
     await page.getByLabel("E-mail").fill("ninguem-aqui-e2e@deskcrm-teste.local");
     await page.getByRole("button", { name: "Enviar link" }).click();
-    await expect(page.getByRole("heading", { name: "Link enviado" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Confira seu e-mail" })).toBeVisible();
     await expect(page.getByText(/Se existir uma conta com esse e-mail/)).toBeVisible();
   });
 });

@@ -51,7 +51,7 @@ test.describe("Login e senha, sem sessão", () => {
     // Mesma resposta de uma conta inexistente (não vira verificador de
     // contas), mas aqui o pedido vai ao Supabase com um usuário real, e um
     // erro dele (SMTP, limite) apareceria como falha.
-    await expect(page.getByRole("heading", { name: "Link enviado" })).toBeVisible({
+    await expect(page.getByRole("heading", { name: "Confira seu e-mail" })).toBeVisible({
       timeout: 20_000,
     });
   });

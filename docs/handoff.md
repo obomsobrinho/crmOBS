@@ -69,6 +69,14 @@ global de acesso livre.
 - Incidente de 05/12 (Giovanna Karolynna, pedido 917): a Evolution recusou o aviso e a atualização do pedido não avisava. Agora: 3 tentativas (3 s e 6 s), motivo gravado em `agent_turns.falhas` sem telefone, `handoffs.avisado_em` (pendente até sair), aviso de atualização no máximo a cada 30 min por pedido. ADR `2026-12-06-help-request-notice-retry-pending-and-update`.
 - Migração `20261207012651`, APLICADA em produção em 06/12/2026 às ~22h26 (SP) antes do deploy (coluna aditiva, backfill, função `admin_cliente_contatos`). O backfill deixa pendentes os pedidos ABERTOS cujo turno de abertura falhou o aviso: 917, 918 e 919, todos da Giovanna (918 e 919 de 06/12: a Evolution dela recusa de novo, olhar o motivo gravado nas falhas novas).
 - Central, Visão geral: "Contatos (conversas com mensagem)" e "Contatos ativos (mensagem em 30 dias)", sem o DDD 00 e sem o número de avisos.
+### 04/12/2026: AJUSTES DO DONO NO CADASTRO, SENHA, E-MAIL, CARÊNCIA E TESTES DE HORÁRIO, BRANCH `claude/busy-mcnulty-59489a`, NADA NO AR
+
+- **Entrada com a cara do login**: `/login`, `/cadastro` e `/definir-senha` (componente `DefinirSenha`, prévia em `/design/definir-senha`) usam `TelaDeEntrada` (coluna `max-w-sm` mais painel de marca) e `CampoSenha` (olho para ver a senha). O aceite dos Termos no cadastro não mudou. `/recuperar-senha` ficou como estava (pergunta aberta ao dono).
+- **Largura do fluxo**: token `--container-fluxo` (768px, `max-w-fluxo`) na montagem inteira, conteúdo e rodapé. Regra em `ui.md`, ADR `2026-12-04-entry-screens-login-layout-and-flow-width.md`.
+- **E-mails com a marca**: `supabase/templates/convite.html` (Invite user: cadastro e convite de equipe) e `redefinir-senha.html`. **O dono cola no painel do Supabase**; onde e como em `docs/emails-supabase.md`. Nada foi mudado no Supabase daqui.
+- **Carência de 7 dias** (`PAST_DUE_GRACE_DAYS`, era 5) e **faixa 3 dias antes do vencimento** (`avisoDoVencimento`, só para o dono de conta `ativo`, lida de `billing_events` por `lib/vencimento-servidor.ts`, sem chamar o Asaas; prévia em `/design/vencimento`). ADR `2026-12-04-grace-7-days-and-pre-due-warning.md`. Os Termos dizem 7 dias (a Privacidade não fala de carência); teste em `features/legal/documento.test.ts` amarra o texto à constante.
+- **No merge que publica:** pôr em `TERMOS_VERSAO` (`features/legal/versao.ts`, hoje `2026-12-04`) o dia do deploy.
+- **Testes pagos de horário** proíbem a LEITURA errada, não a palavra: `e2e/leitura-de-horario.ts` (provado sem custo em `leitura-de-horario.design.spec.ts`), usado em `horarios.ia.spec.ts` e `agenda.ia.spec.ts`. Não rodados (pagos): `npx playwright test --project=ia e2e/horarios.ia.spec.ts e2e/agenda.ia.spec.ts`, ou `npm run test:e2e:ia` inteiro antes do deploy.
 
 ### 03/12/2026 (noite): COBRANÇA E TERMOS EM PRODUÇÃO, `ASAAS_ENV=producao`
 

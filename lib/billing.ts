@@ -22,8 +22,18 @@ export const TRIAL_DAYS = 7;
 /** Avisa que o teste está acabando quando faltam estes dias ou menos. */
 export const TRIAL_WARN_DAYS = 3;
 
-/** Dias de carência quando o pagamento atrasa (Pix e boleto atrasam na PME). */
-export const PAST_DUE_GRACE_DAYS = 5;
+/**
+ * Dias de carência quando o pagamento atrasa (Pix atrasa na PME por motivo bobo).
+ * 7 desde 04/12/2026 (dono: "concordo, 7 dias"; eram 5). Os Termos de Uso dizem o
+ * mesmo número (`features/legal/termos-de-uso.ts`): mudar um é mudar o outro.
+ */
+export const PAST_DUE_GRACE_DAYS = 7;
+
+/**
+ * Avisa da fatura da assinatura paga quando faltam estes dias ou menos para o
+ * vencimento (dono, 04/12/2026). Mesmo número do aviso do fim do teste.
+ */
+const DUE_WARN_DAYS = 3;
 
 /** As colunas de assinatura de `clients` que a regra precisa. */
 export interface BillingRow {
@@ -579,6 +589,38 @@ export function fimDoPeriodoPago(lista: readonly CobrancaParaEscolher[]): string
   const [a, m, d] = ultima.split("-").map(Number);
   const ultimoDia = new Date(Date.UTC(a, m + 1, 0)).getUTCDate();
   return new Date(Date.UTC(a, m, Math.min(d, ultimoDia))).toISOString().slice(0, 10);
+}
+
+/** Dias civis de `de` até `ate` (os dois `AAAA-MM-DD`); negativo quando `ate` já passou. */
+function diasAteOVencimento(de: string, ate: string): number {
+  const dia = (s: string) => {
+    const [a, m, d] = s.split("-").map(Number);
+    return Date.UTC(a, m - 1, d);
+  };
+  return Math.round((dia(ate) - dia(de)) / DAY_MS);
+}
+
+/**
+ * O aviso da faixa do topo antes do vencimento da assinatura paga (dono, 04/12/2026): de
+ * `DUE_WARN_DAYS` dias antes até o dia. Só na conta `ativo` (as outras já têm o seu aviso
+ * ou estão bloqueadas). `proximoVencimento` é o fim do período pago (`fimDoPeriodoPago`,
+ * a mesma regra do cancelamento): numa assinatura mensal em dia, a próxima cobrança vence
+ * no dia em que o período pago acaba. No cartão o Asaas cobra sozinho no vencimento, e a
+ * frase diz isso em vez de pedir pagamento. `null` = sem aviso.
+ */
+export function avisoDoVencimento(c: {
+  kind: AccessKind;
+  proximoVencimento: string | null;
+  hoje: string;
+  forma: FormaDePagamento | null;
+}): string | null {
+  if (c.kind !== "ativo" || !c.proximoVencimento) return null;
+  const dias = diasAteOVencimento(c.hoje, c.proximoVencimento);
+  if (dias < 0 || dias > DUE_WARN_DAYS) return null;
+  const quando = dias === 0 ? "hoje" : dias === 1 ? "amanhã" : `em ${dias} dias`;
+  return c.forma === "CREDIT_CARD"
+    ? `A mensalidade será cobrada no seu cartão ${quando}.`
+    : `Sua fatura vence ${quando}.`;
 }
 
 /** Até quando a conta segue com acesso depois de cancelar, e por quê (a tela diz qual). */

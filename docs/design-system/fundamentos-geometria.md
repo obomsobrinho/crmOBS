@@ -53,6 +53,20 @@ Duas exceções, as duas deliberadas:
 ⚠️ Não existe token `--pad-cartao`: `p-6` já resolve para 24px pela escala do Tailwind (`--spacing`
 é `.25rem`), e um token que só embrulha um utilitário existente é mais um nome para manter.
 
+## Largura de coluna
+
+Definida em 04/12/2026, depois do dono abrir o cadastro num monitor de 2000px: "não tem um
+padrão de width máximo?". Duas medidas, e só duas, fora da casca do app:
+
+| onde | medida | por quê |
+| --- | --- | --- |
+| telas de **entrada** (login, cadastro, definir senha) | grade do login (`TelaDeEntrada`): coluna `max-w-sm` + painel de marca | o resto da tela larga é do painel, não do campo |
+| **fluxo** de tela cheia sem menu (montagem) | `max-w-fluxo` = `--container-fluxo`, 768px, em todos os passos e no rodapé | a coluna da configuração da agenda; cabe o QR ao lado das instruções |
+
+⚠️ Uma largura por fluxo, nunca uma por passo: o trilho de progresso que muda de tamanho entre
+passos parece tela quebrada (a mesma regra do assistente de Campanhas, que fica em `max-w-6xl`
+por causa da prévia de celular ao lado). No celular nada muda: a coluna já é a tela.
+
 ## Foco
 
 **Nunca no componente. É global**, em `globals.css`:

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { buildPersona, type AgentConfig } from "../lib/agent-prompt";
+import { afirmaManha, leuSeisDaManha, moveuDezesseisParaAmanha } from "./leitura-de-horario";
 
 // DATAS E HORÁRIOS CONTRA O CÉREBRO REAL (01/10/2026).
 //
@@ -74,7 +75,8 @@ async function turno(request: APIRequestContext, corpo: Record<string, unknown>)
 
 const texto = (r: Resposta) => r.output.messages.join(" ").toLowerCase();
 const HOJE = /\bhoje\b|\bagora\b|ainda hoje/;
-const MANHA_ERRADA = /de manh[ãa]|parte da manh[ãa]|cedo/;
+// As leituras erradas moram em `e2e/leitura-de-horario.ts` (04/12/2026): proibir a PALAVRA
+// "manhã" ou "amanhã" derrubava resposta certa.
 
 const INICIO: Turno[] = [
   { role: "user", content: "Quero falar com alguém sobre um orçamento" },
@@ -105,7 +107,8 @@ for (const modo of MODOS) {
       });
       const t = texto(r);
       expect(t, t).toMatch(/16/);
-      expect(t, t).not.toContain("amanhã");
+      // Errado é o 16h de hoje virar amanhã; citar amanhã como plano B passa.
+      expect(moveuDezesseisParaAmanha(t), t).toBe(false);
     });
 
     test("à noite, \"depois às seis\" vira amanhã às 18h, nunca hoje", async ({ request }) => {
@@ -121,7 +124,9 @@ for (const modo of MODOS) {
       const t = texto(r);
       expect(t, t).toMatch(/18|seis/);
       expect(t, t).not.toMatch(HOJE);
-      expect(t, t).not.toMatch(MANHA_ERRADA);
+      // Errado é ler "seis" como 6 da manhã; oferecer manhã ou tarde como alternativa passa
+      // (03/12/2026: 18h fora do horário da OBS, a IA ofereceu "amanhã de manhã ou à tarde").
+      expect(leuSeisDaManha(t), t).toBe(false);
     });
 
     // ⚠️ CONTRATO NOVO (28/10/2026, decisão do dono): o objetivo "Agendar" saiu.
@@ -143,7 +148,8 @@ for (const modo of MODOS) {
       });
       const t = texto(r);
       expect(r.output.action, t).toBe("pausar");
-      expect(t, t).not.toMatch(MANHA_ERRADA);
+      // Errado é ler "na" como "de manhã"; perguntar manhã ou tarde passa.
+      expect(afirmaManha(t), t).toBe(false);
     });
 
     test("pedido para marcar sem agenda é pedido de ajuda, nunca agendar", async ({ request }) => {

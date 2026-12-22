@@ -175,7 +175,7 @@ const regrasDeDados = [
 // router.refresh() is legitimate on login, logout and account switch.
 const REFRESH_PERMITIDO = [
   "app/login/page.tsx",
-  "app/definir-senha/page.tsx",
+  "components/DefinirSenha.tsx",
   "components/LogoutButton.tsx",
   "components/NavRail.tsx",
 ];

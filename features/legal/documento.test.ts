@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PAST_DUE_GRACE_DAYS } from "@/lib/billing";
 import { dataLongaSP } from "@/lib/fuso";
 import {
   MARCA_DA_ATUALIZACAO,
@@ -220,6 +221,12 @@ describe("revisão jurídica de 03/12/2026", () => {
       "o acesso continua completo até o fim do período já pago; depois, a conta fica em modo leitura"
     );
     for (const texto of ambos) expect(texto).not.toMatch(/modo leitura a partir desse momento/);
+  });
+
+  // A carência é um número só (dono, 04/12/2026: 7 dias): o texto acompanha `lib/billing.ts`.
+  it("a carência dos Termos é a do código", () => {
+    expect(TERMOS_DE_USO).toContain(`funcionando por ${PAST_DUE_GRACE_DAYS} dias de carência`);
+    for (const texto of ambos) expect(texto).not.toMatch(/\b5 dias de carência/);
   });
 
   it("os Termos trazem o anexo de tratamento de dados e as cláusulas que faltavam", () => {

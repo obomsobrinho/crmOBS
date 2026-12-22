@@ -31,6 +31,14 @@ export function plural(n: number, um: string, muitos: string): string {
   return n === 1 ? um : muitos;
 }
 
+/**
+ * Frase que vem de uma rota da casa, para a tela: as mensagens de erro das rotas
+ * começam em minúscula (convenção), e na tela a frase começa em maiúscula.
+ */
+export function primeiraMaiuscula(t: string): string {
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 export function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString("pt-BR", {
     hour: "2-digit",

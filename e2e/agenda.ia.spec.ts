@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import type { AgentConfig } from "../lib/agent-prompt";
+import { ofereceManha } from "./leitura-de-horario";
 
 // AGENDA CONVERSANDO DE VERDADE (29/10/2026). Nasceu do teste do dono na OBS:
 // ele ligou a agenda (só à tarde), pediu "amanhã" e a IA perguntou "manhã ou
@@ -102,7 +103,9 @@ test.describe("Agenda ligada, a conversa do dono na OBS (só à tarde)", () => {
     expect(r1.diagnostics.agenda?.decisao, diag(r1)).toBe("consultar");
     expect(r1.diagnostics.agenda?.ofertas ?? 0, diag(r1)).toBeGreaterThan(0);
     expect(texto(r1), diag(r1)).toMatch(/13h/);
-    expect(texto(r1), diag(r1)).not.toMatch(/(?<!a)manh[ãa]/i);
+    // Errado é OFERECER manhã ("manhã ou tarde?", um horário das 9h); dizer que de manhã não
+    // tem passa (04/12/2026, aprovado pelo dono).
+    expect(ofereceManha(texto(r1)), diag(r1)).toBe(false);
     expect(r1.output.action, diag(r1)).not.toBe("pausar");
     // Turno 2: escolheu um horário oferecido: marcado (no dryRun, só diz).
     expect(r2.diagnostics.agenda?.decisao, diag(r2)).toBe("marcar");
@@ -119,7 +122,7 @@ test.describe("Agenda ligada, a conversa do dono na OBS (só à tarde)", () => {
 
   test("quer marcar sem dizer o dia: pergunta o dia e diz que é à tarde, sem oferecer manhã", async ({ request }) => {
     const [r] = await conversa(request, OBS, INICIO_OBS, ["quero sim"]);
-    expect(texto(r), diag(r)).not.toMatch(/(?<!a)manh[ãa]/i);
+    expect(ofereceManha(texto(r)), diag(r)).toBe(false);
     expect(r.output.action, diag(r)).not.toBe("pausar");
   });
 });

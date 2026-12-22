@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import NavRail from "@/components/NavRail";
 import AvisoMontagem from "@/components/AvisoMontagem";
-import BillingBanner from "@/components/BillingBanner";
+import BillingBanner, { FaixaDeAvisoDaConta } from "@/components/BillingBanner";
 import WhatsAppBanner from "@/components/WhatsAppBanner";
 import BannerLimiteIa from "@/components/BannerLimiteIa";
 import BannerAvisos from "@/components/BannerAvisos";
@@ -16,9 +16,10 @@ import AvisoGlobal from "@/components/AvisoGlobal";
 import PonteDoRealtime from "@/lib/realtime/PonteDoRealtime";
 import NovidadesModal from "@/components/NovidadesModal";
 import ModalNaConversa from "@/components/ModalNaConversa";
-import { planFor } from "@/lib/billing";
+import { avisoDoVencimento, planFor } from "@/lib/billing";
+import { proximoVencimentoDoTenant } from "@/lib/vencimento-servidor";
 import { notaAtual, novidadeParaMostrar } from "@/lib/novidades";
-import { inicioDoDiaSP } from "@/lib/fuso";
+import { diaIsoSP, inicioDoDiaSP } from "@/lib/fuso";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,20 @@ export const dynamic = "force-dynamic";
 async function FaixaLimiteIa({ clientId }: { clientId: string }) {
   const estado = await estadoDoConsumoDoTenant(clientId, agoraMs());
   return estado === "parado" ? <BannerLimiteIa /> : null;
+}
+
+// A fatura que vence em até 3 dias (04/12/2026): o vencimento sai do NOSSO histórico
+// (`billing_events`, lib/vencimento-servidor.ts), nunca do Asaas, e em Suspense para não
+// segurar a navegação. Só o dono vê: é ele quem paga, e o link leva à aba dele.
+async function FaixaDoVencimento({ clientId }: { clientId: string }) {
+  const proximo = await proximoVencimentoDoTenant(clientId);
+  const texto = avisoDoVencimento({
+    kind: "ativo",
+    proximoVencimento: proximo?.dia ?? null,
+    hoje: diaIsoSP(agoraMs()),
+    forma: proximo?.forma ?? null,
+  });
+  return texto ? <FaixaDeAvisoDaConta texto={texto} /> : null;
 }
 
 // Shell autenticado: nav rail + área de conteúdo. Compartilhado por
@@ -99,6 +114,11 @@ export default async function AppLayout({
         {/* Estado da conta: bloqueio (leitura só) ou aviso (trial acabando,
             pagamento em carência). Vem antes do trilho porque é mais urgente. */}
         <BillingBanner access={client.access} isOwner={client.role === "dono"} />
+        {client.access.kind === "ativo" && client.role === "dono" && (
+          <Suspense fallback={null}>
+            <FaixaDoVencimento clientId={client.id} />
+          </Suspense>
+        )}
         {/* Estado do WhatsApp: some quando a instância está `open`. A checagem
             é no BROWSER, com intervalo, e nunca aqui: este layout roda em toda
             navegação, e uma chamada à Evolution por página faria a tela inteira
