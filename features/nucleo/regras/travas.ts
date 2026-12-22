@@ -325,3 +325,120 @@ export const anunciouOuNegouMidia = (mensagens: string[]) => {
   const t = limpo(mensagens.join("\n"));
   return ANUNCIA_MIDIA.test(t) || NEGA_MIDIA.test(t) || temMarcaDeMidia(mensagens);
 };
+
+// ---- Gate 1 (owner, 2026-12-21): the company wrote first (campaign turns only) -------------------------------
+// The caller applies all of these ONLY to a campaign turn. No company or person name here: the model takes them
+// from the origin block and the persona.
+
+const frasesLimpas = (mensagens: string[]) => mensagens.flatMap((m) => frases(limpo(m)).map((f) => f.trim()));
+
+/** The campaign itself offers the recipient an appointment: booking talk is then expected, never a confusion. */
+export const ofereceHorarioAoDestinatario = (origem: string) =>
+  /\b(?:sua|tua) (?:consulta|avaliacao|sessao|visita|revisao|limpeza)\b|\bseu (?:retorno|horario|check-?up|tratamento|exame|agendamento)\b|\b(?:agende|marque|reagende)\b|\b(?:quer|gostaria de|deseja|vamos) (?:agendar|marcar|remarcar)\b/.test(limpo(origem));
+
+const PROFISSIONAL = String.raw`(?:medic[oa]|doutora?|dra?|profissional|especialidade|especialista|dentista|procedimento|tratamento|servico)\b`;
+const PERGUNTA_A_NOS = [
+  // "Agendar consulta com qual médico?", "o agendamento é para qual profissional?"
+  new RegExp(String.raw`\b(?:agendar|marcar|agendamento|consulta)\b[^.!?\n]*\b(?:qual|que) ${PROFISSIONAL}`),
+  new RegExp(String.raw`\b(?:com|para|pra) (?:o |a )?(?:qual|que) ${PROFISSIONAL}[^.!?\n]*\b(?:consulta|agendar|marcar|agendamento|seria)\b`),
+  new RegExp(String.raw`\b(?:qual|que) ${PROFISSIONAL}[^.!?\n]*\b(?:voce|vc|o senhor|a senhora|o sr|a sra)\b[^.!?\n]*\b(?:quer|deseja|precisa|gostaria|procura)\b`),
+  new RegExp(String.raw`\b(?:qual|que) ${PROFISSIONAL}[^.!?\n]*\b(?:deseja|seria)\b`),
+  /\b(?:voce|vc|o senhor|a senhora|o sr|a sra)\b[^.!?\n]*\b(?:quer|deseja|precisa|gostaria de|procura)\b[^.!?\n]*\b(?:consulta|agendar|marcar|avaliacao)\b/,
+  /(?:^|[.!?,\n]\s*)(?:deseja|gostaria de|quer|vai querer) (?:agendar|marcar|uma consulta|uma avaliacao)\b/,
+];
+/** Who wants the appointment is the person who writes: a customer, not a business offering to book us. */
+const PRIMEIRA_PESSOA = /\b(?:quero|queria|gostaria|preciso|posso|consigo|vou|minha|meu|pra mim|para mim)\b/;
+
+/** The contact took us for their customer and asks what WE want to book. */
+export const tratouNosComoCliente = (mensagens: string[]) =>
+  mensagens.some((m) => {
+    const t = limpo(m);
+    return !PRIMEIRA_PESSOA.test(t) && PERGUNTA_A_NOS.some((re) => re.test(t));
+  });
+
+const SAUDACAO = String.raw`(?:(?:oi+|ola|opa|bom dia|boa tarde|boa noite|desculpa|desculpe|moco|moca|gente)\b[\s,.!-]*)*`;
+const NAO_ENTENDEU = new RegExp(
+  String.raw`^${SAUDACAO}(?:(?:eu )?nao (?:(?:estou|to|tou) )?(?:entendendo|entendi|compreendi|compreendo|entendo)(?: (?:(?:a|essa|sua|esta|da|dessa) )?(?:mensagem|msg)| nada| (?:o que|oq) (?:e|seria) isso| isso| do que se trata)?|como assim|do que se trata|de que se trata|sobre o que (?:e|seria)(?: isso| essa mensagem)?|que (?:mensagem|msg) (?:e|eh) essa|o que (?:e|seria) (?:isso|essa mensagem)|quem (?:e|eh)(?: voce| vc)?|quem (?:fala|esta falando))[\s?!.,]*$`,
+);
+
+/** The whole round is "I did not get your message" (greetings aside); a doubt about a detail is not this. */
+export function naoEntendeuAMensagem(mensagens: string[]): boolean {
+  const t = mensagens.map((m) => limpo(m).trim()).filter((m) => !soCumprimentou([m]));
+  return t.length > 0 && t.every((m) => NAO_ENTENDEU.test(m));
+}
+
+/** Scheduling talk or "I will check" in a reply that only had to clarify why the company wrote. */
+export const saiuDoAssunto = (mensagens: string[]) =>
+  /\bqual (?:dia|horario|especialidade|medico|doutor|profissional|data|periodo)\b|\bque (?:dia|horas?)\b|\bvou (?:ver|verificar|confirmar|conferir|checar|consultar)\b|\b(?:com o|pro|para o) time\b|\bcom a equipe\b/.test(limpo(mensagens.join("\n")));
+
+/** "Não é sobre consulta nem tratamento": some sentence says the booking is not the subject. */
+export const negouOAgendamento = (mensagens: string[]) =>
+  frasesLimpas(mensagens).some((f) => /\bnao\b/.test(f) && /consulta|tratamento|agendamento|agendar|marcar|paciente|atendimento medico/.test(f));
+
+const PAPEL = String.raw`(?:gerente|gerencia|responsavel|administrador\w*|administrativ\w*|coordenador\w*|secretari\w*|dono|dona|soci[oa]|supervisor\w*|diretor\w*|marketing|recepcao)\b`;
+const INDICACAO = [
+  new RegExp(String.raw`\b(?:segue|vou (?:te )?(?:passar|mandar|enviar)|te (?:passo|mando|envio)|anota|esse e|este e|aqui (?:esta|vai))\b[^.!?\n]{0,25}\b(?:contato|numero|telefone|whats\w*)\b[^.!?\n]{0,30}\b${PAPEL}`),
+  new RegExp(String.raw`\b(?:fale|fala|falar|trate|trata|tratar|ver|veja|procure|procura|procurar|conversa|conversar) (?:direto )?(?:com )?(?:a |o )(?:noss[ao] )?${PAPEL}`),
+  new RegExp(String.raw`\b(?:e|eh|so) com (?:a |o )(?:noss[ao] )?${PAPEL}`),
+  new RegExp(String.raw`\b(?:quem (?:cuida|resolve|ve|responde|decide)[^.!?\n]{0,30}|(?:a|o) responsavel[^.!?\n]{0,20})\b(?:e|eh) (?:a |o )(?!senhor|voce)\w+`),
+];
+const QUER_ELA_MESMA = /\b(?:quero|queria|gostaria|preciso|posso|consigo)\b/;
+const RECUSOU_PASSAR = /\bnao (?:\w+ ){0,2}(?:quer|queremos|interess\w*|precis\w*|pode|posso|passo|passar|passamos|autoriz\w*)\b|\bsem interesse\b/;
+
+/** The contact points to the person who is responsible, instead of being that person. */
+export const indicouResponsavel = (mensagens: string[]) =>
+  frasesLimpas(mensagens).some((f) => !f.endsWith("?") && !QUER_ELA_MESMA.test(f) && !RECUSOU_PASSAR.test(f) && INDICACAO.some((re) => re.test(f)));
+
+const QUANDO = /\bhorario comercial\b|\bcomercial\b|\b\d{1,2} ?(?:h|hs|horas?)\b|\b\d{1,2}:\d{2}\b|\b(?:de|pela) (?:manha|tarde|noite)\b|\ba (?:tarde|noite)\b|\b(?:segunda|terca|quarta|quinta|sexta)\b/;
+const NOMEOU = /\bse chama\b|\bchama-se\b|\bnome (?:dela|dele|e)\b/;
+const SO_UM_NOME = /^(?:(?:é|e) )?(?:(?:a|o) )?\p{Lu}\p{Ll}+(?: \p{Lu}\p{Ll}+)?[\s.!]*$/u;
+const NAO_E_NOME = /^(?:obrigad|valeu|ok|certo|sim|nao|blz|beleza|claro|perfeito|entendi|combinado|bom|boa|ola|oi|pode|isso)/;
+
+/** Our last line asked for the responsible person's name, or asked a name after they were pointed to. */
+function pediuONomeDaPessoa(historia: { role: string; content: string }[]): boolean {
+  const nossa = limpo(historia.findLast((t) => t.role === "assistant")?.content ?? "");
+  if (/\bnome (?:dela|dele|da pessoa|de quem|do responsavel|da responsavel)\b/.test(nossa)) return true;
+  return /\bnome\b/.test(nossa) && indicouResponsavel(historia.filter((t) => t.role === "user").map((t) => t.content));
+}
+
+/**
+ * Where a referral stands: "pedir" = they pointed to someone, ask name and time; "avisar" = they gave the data,
+ * ask them to tell that person we will get in touch. Null = no referral, or any doubt.
+ */
+export function passoDaIndicacao(mensagens: string[], historia: { role: string; content: string }[]): "pedir" | "avisar" | null {
+  const t = limpo(mensagens.join("\n"));
+  if (mensagens.length === 0 || t.includes("?") || RECUSOU_PASSAR.test(t) || /\b(?:vou ver|depois te|nao sei)\b/.test(t)) return null;
+  const agora = indicouResponsavel(mensagens);
+  if (!agora && !pediuONomeDaPessoa(historia)) return null;
+  const deuDados = QUANDO.test(t) || NOMEOU.test(t) || (!agora && mensagens.some((m) => SO_UM_NOME.test(m.trim()) && !NAO_E_NOME.test(limpo(m))));
+  return deuDados ? "avisar" : agora ? "pedir" : null;
+}
+
+export const pediuNomeOuHorario = (mensagens: string[]) =>
+  /\bnome\b|\bse chama\b|\bhorario\b|\bque horas\b|\bquando\b/.test(limpo(mensagens.join("\n"))) && !saiuDoAssunto(mensagens);
+
+export const pediuParaAvisar = (mensagens: string[]) =>
+  /\b(?:pode|consegue|poderia)\b[^.!?\n]*\b(?:avis\w+|dizer|falar|passar|informar)\b|\b(?:avisa|avise|diz|diga|fala|fale) (?:a |o |pra |para |com )?(?:ela|ele|\p{L}+ que)\b/u.test(limpo(mensagens.join("\n"))) &&
+  !saiuDoAssunto(mensagens) &&
+  !/\b(?:aviso assim que|assim que (?:alguem|o time|a equipe)|te retorno)\b/.test(limpo(mensagens.join("\n")));
+
+const PEDE_ALGUEM_A_ELES = [
+  /\b(?:consegue|pode|poderia|tem como|da pra|da para)\b[^.!?\n]{0,20}\b(?:passar|transferir|encaminhar|direcionar)\b[^.!?\n]{0,20}\b(?:alguem|pessoa|atendente|humano|responsavel|quem)\b/,
+  /\b(?:consegue|pode|poderia)(?: me)? chamar (?:alguem|uma pessoa|um atendente|o responsavel|a responsavel|quem)\b/,
+  /\b(?:posso|consigo|queria|gostaria de) falar com (?:alguem|uma pessoa|um atendente|quem cuida|o responsavel|a responsavel)\b/,
+  /\btem alguem\b[^.!?\n]*\?/,
+];
+/** Our reply asks the contact to put a person on. "Vou chamar alguém do time" is ours and is not this. */
+export const pedeUmaPessoaAEles = (mensagens: string[]) => PEDE_ALGUEM_A_ELES.some((re) => re.test(limpo(mensagens.join("\n"))));
+
+export const dizSobreOQue = (mensagens: string[]) =>
+  /\bsobre\b|\ba respeito\b|\bassunto\b|\bquem (?:cuida|responde|e responsavel) (?:d|pel)|\bpor causa d|\b(?:para|pra) (?:falar|tratar) d/.test(limpo(mensagens.join("\n")));
+
+const VOLTA_DA_EQUIPE = /\b(?:(?:a |nossa )equipe|a nossa equipe|(?:o |nosso )time|o nosso time) (?:volta|retorna|responde)\b/;
+/** Without the sentence about when OUR team is back; the messages untouched when nothing would be left. */
+export function semVoltaDoTime(mensagens: string[]): string[] {
+  const restam = mensagens
+    .map((m) => (VOLTA_DA_EQUIPE.test(limpo(m)) && !TEM_URL.test(m) ? frases(m).filter((f) => !VOLTA_DA_EQUIPE.test(limpo(f))).join("").trim() : m))
+    .filter(Boolean);
+  return restam.length > 0 ? restam : mensagens;
+}

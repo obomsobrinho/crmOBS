@@ -17,7 +17,7 @@ import {
   precosDoCliente,
   recusouEEncerrou,
   remetenteAutomatico,
-  soCumprimentou, falouDeRespostaAnterior,
+  soCumprimentou, falouDeRespostaAnterior, dizSobreOQue, indicouResponsavel, naoEntendeuAMensagem, negouOAgendamento, ofereceHorarioAoDestinatario, passoDaIndicacao, pedeUmaPessoaAEles, pediuNomeOuHorario, pediuParaAvisar, saiuDoAssunto, semVoltaDoTime, tratouNosComoCliente,
   anunciouOuNegouMidia,
   semMarcaDeMidia,
   temMarcaDeMidia,
@@ -257,4 +257,118 @@ describe("gate 1: the reply to a greeting claims nothing about earlier replies",
     "Boa tarde! A ideia é ajudar vocês a responder mais rápido. É com você?",
     "Olá! Mandei uma mensagem sobre atendimento. Quem cuida dessa parte?",
   ])("stays: %s", (t) => expect(falouDeRespostaAnterior([t])).toBe(false));
+});
+
+describe("gate 1: the contact takes us for their customer", () => {
+  it.each([
+    ["Marcar consulta com qual médico?"],
+    ["Aqui é da clínica Exemplo, você precisa marcar consulta com qual doutor?"],
+    ["Qual especialidade o senhor deseja?"],
+    ["Bom dia! Deseja agendar uma avaliação?"],
+    ["Para qual profissional seria o agendamento?"],
+    ["Você quer marcar um horário?"],
+  ])("fires: %s", (t) => expect(tratouNosComoCliente([t])).toBe(true));
+  it.each([
+    ["Quero agendar uma consulta, com qual médico consigo?"],
+    ["Queria marcar minha consulta com o doutor Exemplo"],
+    ["Quanto custa a consulta?"],
+    ["Vocês fazem agendamento de consulta pelo WhatsApp?"],
+    ["Qual médico atende na sexta?"],
+    ["Já marquei consulta hoje, obrigado"],
+  ])("stays: %s", (t) => expect(tratouNosComoCliente([t])).toBe(false));
+  it("a campaign that offers the recipient an appointment is not a confusion", () => {
+    for (const t of ["Faz tempo da sua consulta, vamos marcar?", "Agende seu retorno", "Seu check-up venceu", "Quer remarcar?"]) {
+      expect(ofereceHorarioAoDestinatario(t), t).toBe(true);
+    }
+    for (const t of ["Ajudamos a responder pacientes no WhatsApp.", "Ele já marcou na concorrente.", "Quem cuida do atendimento aí?", "Vendemos software para clínicas."]) {
+      expect(ofereceHorarioAoDestinatario(t), t).toBe(false);
+    }
+  });
+});
+
+describe("gate 1: the contact did not get the message", () => {
+  it.each(["não compreendi essa msg", "Não entendi", "como assim?", "do que se trata?", "Oi, quem é você?", "não to entendendo nada"])("fires: %s", (t) =>
+    expect(naoEntendeuAMensagem([t])).toBe(true),
+  );
+  it.each(["não entendi o valor do plano", "entendi, obrigado", "como assim 7 dias grátis?", "quem atende é a recepção", "Bom dia"])("stays: %s", (t) =>
+    expect(naoEntendeuAMensagem([t])).toBe(false),
+  );
+  it("the reply that clarifies", () => {
+    expect(saiuDoAssunto(["Qual dia você quer?"])).toBe(true);
+    expect(saiuDoAssunto(["Vou ver isso com o time."])).toBe(true);
+    expect(saiuDoAssunto(["Não é sobre consulta, é sobre o atendimento de vocês. É você que cuida disso?"])).toBe(false);
+    expect(negouOAgendamento(["Não é para marcar consulta, é sobre o WhatsApp de vocês."])).toBe(true);
+    expect(negouOAgendamento(["Estou falando do agendamento de consulta aí."])).toBe(false);
+  });
+});
+
+describe("gate 1: the contact points to who is responsible", () => {
+  const nossa = [{ role: "assistant", content: "Perfeito, pode me passar o nome dela e o melhor horário pra falar?" }];
+  it.each(["segue o contato da nossa supervisora", "vou te passar o número do responsável", "Fala com a coordenadora", "isso é com o dono", "quem cuida disso é a Joana"])(
+    "asks name and time: %s",
+    (t) => expect(passoDaIndicacao([t], [])).toBe("pedir"),
+  );
+  it.each(["Marina, ela fica em horário comercial", "se chama Paulo", "Joana Prado", "depois das 14h"])("asks them to tell: %s", (t) =>
+    expect(passoDaIndicacao([t], nossa)).toBe("avisar"),
+  );
+  it.each(["quero falar com o gerente", "quem é o responsável por isso?", "não vou passar o contato do dono", "sou eu mesma, pode falar", "o médico responsável atende hoje"])(
+    "no referral: %s",
+    (t) => expect(indicouResponsavel([t])).toBe(false),
+  );
+  it("nothing on doubt, and never for a name we asked of the lead", () => {
+    for (const t of ["Obrigada", "vou ver e te falo", "não quero", "quem fala?"]) expect(passoDaIndicacao([t], nossa), t).toBeNull();
+    expect(passoDaIndicacao(["Joana Prado"], [{ role: "assistant", content: "Qual o seu nome?" }])).toBeNull();
+    expect(passoDaIndicacao(["às 14h"], [{ role: "assistant", content: "Que horário fica bom?" }])).toBeNull();
+  });
+  it("the two replies", () => {
+    expect(pediuNomeOuHorario(["Pode me passar o nome dela e o melhor horário?"])).toBe(true);
+    expect(pediuNomeOuHorario(["Vou verificar o contato e já te confirmo."])).toBe(false);
+    expect(pediuParaAvisar(["Obrigado! Pode avisar a Joana que vou entrar em contato?"])).toBe(true);
+    expect(pediuParaAvisar(["Vou chamar a Joana e aviso assim que alguém do time responder."])).toBe(false);
+    expect(pediuParaAvisar(["Obrigado, Joana. Em breve entramos em contato."])).toBe(false);
+  });
+});
+
+describe("gate 1: asking them for a person", () => {
+  it.each([
+    "Consegue me passar para alguém da equipe?",
+    "Pode me transferir para um atendente?",
+    "Tem alguém aí que possa me atender?",
+    "Posso falar com quem cuida disso?",
+    "Poderia chamar o responsável?",
+  ])("fires: %s", (t) => expect(pedeUmaPessoaAEles([t])).toBe(true));
+  it.each([
+    "Vou chamar alguém do time pra te ajudar.",
+    "Posso chamar a equipe pra ver isso.",
+    "Consegue me passar o nome dela?",
+    "Alguém da equipe já vai falar com você.",
+  ])("stays: %s", (t) => expect(pedeUmaPessoaAEles([t])).toBe(false));
+  it("the subject, and the return sentence of our team", () => {
+    expect(dizSobreOQue(["Consegue me passar para alguém? É sobre o atendimento de vocês."])).toBe(true);
+    expect(dizSobreOQue(["Pode me passar para quem cuida do site?"])).toBe(true);
+    expect(dizSobreOQue(["Consegue me passar para alguém da equipe?"])).toBe(false);
+    expect(semVoltaDoTime(["Consegue me passar para alguém?", "A equipe volta segunda, 14/12, às 8h."])).toEqual(["Consegue me passar para alguém?"]);
+    expect(semVoltaDoTime(["Tem alguém aí? O time volta amanhã."])).toEqual(["Tem alguém aí?"]);
+  });
+});
+
+describe("gate 1: the subject of the ask, and the return of our team, each side", () => {
+  it.each([
+    "Me passa quem cuida do site? ",
+    "Pode me transferir? É a respeito do orçamento de vocês.",
+    "Consegue chamar alguém? O assunto é a entrega.",
+    "Tem alguém aí pra falar de uma proposta?",
+  ])("has a subject: %s", (t) => expect(dizSobreOQue([t])).toBe(true));
+  it.each([
+    "Consegue me passar para um atendente?",
+    "Tem alguém aí?",
+    "Pode chamar o responsável, por favor?",
+    "Oi! Posso falar com uma pessoa?",
+  ])("has no subject: %s", (t) => expect(dizSobreOQue([t])).toBe(false));
+  it.each(["A equipe volta amanhã, às 8h.", "Nossa equipe retorna segunda.", "A nossa equipe volta às 9h.", "O time responde amanhã cedo."])("leaves: %s", (t) =>
+    expect(semVoltaDoTime(["Oi!", t])).toEqual(["Oi!"]),
+  );
+  it.each(["A equipe de vocês está aí?", "Quem da equipe cuida disso?", "Vocês voltam que horas?", "É sobre o retorno de vocês aos clientes."])("stays: %s", (t) =>
+    expect(semVoltaDoTime(["Oi!", t])).toEqual(["Oi!", t]),
+  );
 });

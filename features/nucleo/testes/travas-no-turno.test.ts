@@ -274,3 +274,78 @@ describe("locks in the turn", () => {
     expect(t.mensagens).toEqual(["Bom dia! Quem cuida desse assunto aí?"]);
   });
 });
+
+// Campaign turns: the company wrote first. Invented company, contacts and texts.
+const CAMPANHA = { blocoDoRobo: blocoDoRobo(false), origemDaCampanha: "### ORIGEM DESTE CONTATO\nMensagem sobre o atendimento de vocês no WhatsApp." };
+const ESCLARECE = "Aqui é da empresa. Não é para marcar consulta, é sobre o atendimento de vocês no WhatsApp. É você que cuida disso?";
+
+describe("gate 1 locks in a campaign turn", () => {
+  test("taken for a customer: told before the first call, the team tool is refused, the booking reply redone", async () => {
+    const { m, pedidos } = abrir([chamar("qual médico"), { messages: ["Vou ver isso com o time. Qual especialidade?"], action: "pausar" }, { messages: [ESCLARECE] }], CAMPANHA);
+    m.cliente("Agendar consulta com qual médico?");
+    const t = await m.turno("t1", "2026-12-14 10:00");
+    expect(String(pedidos[0].extras?.at(-1)?.content)).toContain("não é para marcar consulta");
+    expect(t.mensagens).toEqual([ESCLARECE]);
+    expect(t.action).toBe("none");
+    expect(m.mundo.pedidos).toHaveLength(0);
+  });
+
+  test("not understood after that confusion: the booking clarification again", async () => {
+    const { m, pedidos } = abrir([{ messages: [ESCLARECE] }], CAMPANHA);
+    m.cliente("Agendar consulta com qual médico?");
+    await m.turno("t1", "2026-12-14 10:00");
+    m.cliente("não estou entendendo a mensagem");
+    await m.turno("t2", "2026-12-14 10:05");
+    expect(String(pedidos.at(-1)?.extras?.at(-1)?.content)).toContain("não é para marcar consulta");
+  });
+
+  test("a clinic whose own patient books is never touched: no campaign, or a campaign that offers the appointment", async () => {
+    for (const mais of [{}, { ...CAMPANHA, origemDaCampanha: "### ORIGEM DESTE CONTATO\nFaz tempo da sua consulta. Vamos marcar?" }]) {
+      const { m, pedidos } = abrir([{ messages: ["Claro! Qual dia você prefere?"] }], mais);
+      m.cliente("Você precisa marcar consulta com qual médico?");
+      const t = await m.turno("t1", "2026-12-14 10:00");
+      expect(pedidos).toHaveLength(1);
+      expect(pedidos[0].extras ?? []).toEqual([]);
+      expect(t.mensagens).toEqual(["Claro! Qual dia você prefere?"]);
+    }
+  });
+
+  test("referral: asks name and time, then asks them to tell that person, with no help request", async () => {
+    const pedir = "Perfeito, pode me passar o nome dela e o melhor horário?";
+    const avisar = "Obrigado! Pode avisar a Marina que vou entrar em contato?";
+    const { m } = abrir(
+      [chamar("gerente"), { messages: ["Vou verificar o contato."], action: "pausar" }, { messages: [pedir] }, chamar("gerente"), { messages: ["Vou chamar a Marina."], action: "pausar" }, { messages: [avisar] }],
+      CAMPANHA,
+    );
+    m.cliente("segue o contato da nossa supervisora");
+    expect((await m.turno("t1", "2026-12-14 16:00")).mensagens).toEqual([pedir]);
+    m.cliente("Marina, horário comercial");
+    expect((await m.turno("t2", "2026-12-14 16:02")).mensagens).toEqual([avisar]);
+    expect(m.mundo.pedidos).toHaveLength(0);
+  });
+
+  test("asking for a person without the subject gets the retry", async () => {
+    const certo = "Consegue me passar para alguém? É sobre o atendimento de vocês.";
+    const { m, pedidos } = abrir([{ messages: ["Consegue me passar para alguém?"] }, { messages: [certo] }], CAMPANHA);
+    m.cliente("Recebemos sua mensagem, em breve retornaremos.");
+    expect((await m.turno("t1", "2026-12-14 10:00")).mensagens).toEqual([certo]);
+    expect(pedidos).toHaveLength(2);
+  });
+
+  test("asking them for a person never carries our team's return sentence, by the tool or by the closing", async () => {
+    const pede = "Consegue me passar para alguém? É sobre o atendimento de vocês.";
+    for (const passos of [[chamar("robô"), { messages: [pede], action: "pausar" }], [{ messages: [pede], action: "pausar" }]]) {
+      const { m } = abrir(passos, CAMPANHA);
+      m.cliente("Recebemos sua mensagem, em breve retornaremos.");
+      expect((await m.turno("t1", "2026-12-12 20:05")).mensagens).toEqual([pede]);
+    }
+  });
+
+  test("a robot the system already identified opens no request", async () => {
+    const pede = "Consegue me passar para alguém? É sobre o atendimento de vocês.";
+    const { m } = abrir([chamar("robô"), { messages: [pede], action: "pausar" }], { ...CAMPANHA, blocoDoRobo: blocoDoRobo(true) });
+    m.cliente("Recebemos sua mensagem, em breve retornaremos.");
+    await m.turno("t1", "2026-12-12 20:05");
+    expect(m.mundo.pedidos).toHaveLength(0);
+  });
+});
