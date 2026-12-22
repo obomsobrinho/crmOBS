@@ -2,6 +2,7 @@
 // writes that follow the final check.
 import type { AgentOutput } from "@/lib/agent";
 import { applyGuardrail, numberSet } from "@/lib/guardrail";
+import { blocoDoRobo, temCaraDeAutomacao, temPadraoDeAutomacao } from "@/lib/resposta-automatica";
 import type { ContextoDoModelo, NucleoDoTurno } from "@/lib/turno-do-nucleo";
 import { blocoDasMemorias, blocoDasPendencias, blocoDoResumo } from "../regras/contexto-da-memoria";
 import { conjuntoDeFontes, valoresDaResposta, type ValorAceito } from "../regras/fontes";
@@ -16,6 +17,19 @@ import { prepararReserva } from "./reserva-por-codigo";
 import {
   anunciouSemLink,
   disseAVolta,
+  falouDeRespostaAnterior,
+  dizSobreOQue,
+  naoEntendeuAMensagem,
+  negouOAgendamento,
+  ofereceHorarioAoDestinatario,
+  passoDaIndicacao,
+  pedeUmaPessoaAEles,
+  pediuNomeOuHorario,
+  pediuParaAvisar,
+  saiuDoAssunto,
+  semVoltaDoTime,
+  soConfirmou,
+  tratouNosComoCliente,
   horasCitadas,
   linkDoTeste,
   pediuUmaPessoa,
@@ -44,7 +58,16 @@ const SEM_PEDIDO_PARA_ROBO =
   "Quem escreve é um sistema automático de outra empresa: não abra pedido de ajuda nem diga que vai verificar. Responda em uma frase curta, com action none.";
 // Gate 1 (owner, 2026-12-21): "Bom dia" alone is a person greeting, not a robot (docs/adr/2026-12-21-core-locks-from-the-first-regression-run.md).
 const SO_CUMPRIMENTO =
-  "A pessoa só cumprimentou: é uma pessoa, não um robô (resposta_automatica = false). Cumprimente de volta, diga em uma frase por que a empresa escreveu e pergunte quem cuida desse assunto. Não peça para falar com a equipe.";
+  "A pessoa só cumprimentou: é uma pessoa, não um robô (resposta_automatica = false). Cumprimente de volta, diga em uma frase por que a empresa escreveu, usando só a mensagem de ORIGEM DESTE CONTATO e as informações da empresa, e pergunte quem cuida desse assunto aí (se a mensagem é sobre o atendimento pelo WhatsApp, quem cuida do atendimento pelo WhatsApp). Não afirme nada sobre o que a pessoa respondeu antes, sobre mensagem automática ou sobre ausência. Não peça para falar com a equipe.";
+// The company wrote first (campaign turns only). No name here: the model takes them from the origin block and persona.
+const NAO_CHAME = "Não diga que vai verificar e não chame o time.";
+const TOMOU_NOS_POR_CLIENTE = `A pessoa entendeu que a empresa quer marcar uma consulta ou um horário com ela. Foi a empresa que escreveu primeiro, pela mensagem de ORIGEM DESTE CONTATO. Esclareça: diga quem está escrevendo (o nome e a empresa que estão nas suas informações), que não é para marcar consulta nem tratamento, qual é o assunto da mensagem enviada, e pergunte se é ela quem cuida disso. Não pergunte especialidade, médico, dia nem horário e não ofereça agenda. ${NAO_CHAME}`;
+const NAO_ENTENDEU_A_ABORDAGEM = `A pessoa não entendeu a mensagem. Explique em poucas palavras quem está escrevendo (o nome e a empresa que estão nas suas informações) e por que a empresa escreveu, usando só a mensagem de ORIGEM DESTE CONTATO, e pergunte se é ela quem cuida desse assunto. ${NAO_CHAME}`;
+const PEDIR_NOME_E_HORARIO = `A pessoa está indicando quem é o responsável. Agradeça e pergunte o nome dessa pessoa (se ainda não foi dito) e o melhor horário para falar. ${NAO_CHAME}`;
+const PEDIR_QUE_AVISE = `A pessoa passou os dados de quem é o responsável, e quem escreve agora não é o responsável. Agradeça e peça para ela avisar o responsável (pelo nome, se foi dito) que você, da empresa (nomes que estão nas suas informações), vai entrar em contato. Não fale como se já estivesse falando com o responsável. ${NAO_CHAME}`;
+const SO_CONFIRMOU = `A pessoa respondeu que sim à mensagem de ORIGEM DESTE CONTATO. Continue a conversa a partir do que essa mensagem perguntou, com uma frase curta e uma pergunta sobre o assunto. ${NAO_CHAME}`;
+const ROBO_SEM_PEDIDO = "Quem responde é um sistema automático de outra empresa: não abra pedido de ajuda nem diga que vai verificar. Peça em uma frase curta para falar com uma pessoa, dizendo sobre o que é (o assunto da mensagem de ORIGEM DESTE CONTATO), com action none.";
+
 const JA_COMBINADO =
   "O time já respondeu esse assunto nesta conversa: não chame o time nem diga que vai verificar. Releia as mensagens anteriores e diga à pessoa, com as palavras de lá, tudo o que a empresa respondeu sobre o assunto: como vai ser feito e o que ficou faltando, e de quem. Use action none.";
 
@@ -125,7 +148,27 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
     const falas = a.temMensagem ? (a.mensagens?.map((m) => m.texto) ?? (chamada.message ? [chamada.message] : [])) : [];
     const lote = falas.join("\n");
     const deRobo = remetenteAutomatico(falas);
-    const cumprimento = !deRobo && !!chamada.robo && soCumprimentou(falas) ? SO_CUMPRIMENTO : null;
+    // The company wrote first (`blocoDoRobo` goes only in campaign turns): the locks of gate 1.
+    const campanha = !!chamada.robo;
+    const historia = chamada.history ?? [];
+    // Known by code, or a long automatic text (menu, away notice) in every message: neither opens a help request.
+    const roboDoSistema =
+      campanha && (chamada.robo === blocoDoRobo(true) || (falas.length > 0 && falas.every((m) => m.trim().length >= 80 && temPadraoDeAutomacao(m) && temCaraDeAutomacao(m))));
+    const cumprimento = !deRobo && campanha && soCumprimentou(falas) ? SO_CUMPRIMENTO : null;
+    /** A menu or an away notice may carry booking or referral words: none of those locks reads it. */
+    const pessoa = campanha && !deRobo && !roboDoSistema && !falas.some(temPadraoDeAutomacao);
+    const agendavel = pessoa && !ofereceHorarioAoDestinatario(chamada.origem ?? "");
+    const confundiu = !pessoa
+      ? null
+      : agendavel && tratouNosComoCliente(falas)
+        ? TOMOU_NOS_POR_CLIENTE
+        : !naoEntendeuAMensagem(falas)
+          ? null
+          : agendavel && tratouNosComoCliente(historia.filter((t) => t.role === "user").map((t) => t.content))
+            ? TOMOU_NOS_POR_CLIENTE
+            : NAO_ENTENDEU_A_ABORDAGEM;
+    const indicacao = pessoa && !confundiu ? passoDaIndicacao(falas, historia) : null;
+    const doContato = confundiu ?? (indicacao === "pedir" ? PEDIR_NOME_E_HORARIO : indicacao === "avisar" ? PEDIR_QUE_AVISE : pessoa && soConfirmou(falas, historia) ? SO_CONFIRMOU : null);
     const jaCombinado = !deRobo && perguntouOCombinado(lote) && contexto.pedidos.length === 0 && !!chamada.pedidosResolvidos?.length;
     // C25: "como faço pra testar?" is answered by the company's own trial link.
     const linkPedido = !deRobo && perguntouComoTestar(lote) ? linkDoTeste([chamada.persona, ...(chamada.knowledge ?? [])]) : null;
@@ -134,10 +177,9 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       : null;
     // C03: the order IS the team's answer; asking them again leaves the customer without it. A held slot has its own rule (C17).
     const soOrdem = !!a.ordem && !a.temMensagem;
-    const semPedido = soOrdem && a.ordem?.segurado == null ? ORDEM_E_A_RESPOSTA : deRobo ? SEM_PEDIDO_PARA_ROBO : jaCombinado ? JA_COMBINADO : comoTestar && soPerguntouComoTestar(lote) ? comoTestar : null;
+    const semPedido = soOrdem && a.ordem?.segurado == null ? ORDEM_E_A_RESPOSTA : deRobo ? SEM_PEDIDO_PARA_ROBO : roboDoSistema ? ROBO_SEM_PEDIDO : doContato ? doContato : jaCombinado ? JA_COMBINADO : comoTestar && soPerguntouComoTestar(lote) ? comoTestar : null;
     const pedidoCalado = contexto.pedidos.length > 0 && falas.length > 0 && !perguntouDoPedido(lote);
     const pergunta = trazPergunta(lote);
-    const historia = chamada.history ?? [];
     // The return sentence is said once while the same request waits.
     const fraseVolta = fraseDaVolta(hours, agora);
     // C13: asked about the hours with the company closed.
@@ -167,6 +209,8 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       );
       return new Set([...citados].filter((n) => !nossos.has(n)));
     };
+    /** Our reply asks THEM for a person (or answers a robot): when our team is back is no news to them. */
+    const falaComEles = (saida: AgentOutput) => campanha && (saida.resposta_automatica === true || pedeUmaPessoaAEles(saida.messages));
     const arrumar = (saida: AgentOutput, feitas: string[], ultima: boolean): AgentOutput => {
       let messages = saida.messages;
       const proibidos = precosSoDoCliente([]);
@@ -179,8 +223,13 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       if (temMarcaDeMidia(messages)) messages = semMarcaDeMidia(messages);
       if (voltaJaDita && messages.length > 1) messages = messages.filter((m) => m.trim() !== fraseVolta);
       if (linkPedido && ultima && !temLink(messages)) messages = [...messages, linkPedido];
-      if (abre !== null && !disseAVolta(messages, horaDoRelogio(abre))) messages = [...messages, fraseVolta!];
+      if (abre !== null && !falaComEles({ ...saida, messages }) && !disseAVolta(messages, horaDoRelogio(abre))) messages = [...messages, fraseVolta!];
+      const aEles = falaComEles({ ...saida, messages });
+      if (aEles) messages = semVoltaDoTime(messages);
       let action = saida.action;
+      // A robot opens nothing; a clarification or a referral schedules nothing.
+      if (saida.resposta_automatica === true && campanha) action = "none";
+      if (doContato && action === "agendar") action = "none";
       if (semPedido && action === "pausar" && !feitas.includes("chamar_pessoa")) action = "none";
       // C10: asking whether the time suits is not booking it. C07: nor is talking about the appointment she already has.
       if (action === "agendar" && !feitas.some((f) => ESCRITAS_DA_AGENDA.has(f)) && (temAgendamento || messages.some((m) => m.includes("?")))) action = "none";
@@ -198,6 +247,16 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       }
       const faltam = soOrdem ? valoresDaOrdemForaDaResposta(chamada.operatorInstruction ?? "", saida.messages) : [];
       if (faltam.length > 0) return `não disse à pessoa o valor que o time liberou (${faltam.join(", ")}). ${ORDEM_E_A_RESPOSTA}`;
+      if (cumprimento && falouDeRespostaAnterior(saida.messages)) return `afirmou algo sobre respostas anteriores ou mensagem automática. ${SO_CUMPRIMENTO}`;
+      if (confundiu && (saiuDoAssunto(saida.messages) || (confundiu === TOMOU_NOS_POR_CLIENTE && !negouOAgendamento(saida.messages)))) {
+        return `não esclareceu por que a empresa escreveu. ${confundiu}`;
+      }
+      if (indicacao === "pedir" && !pediuNomeOuHorario(saida.messages)) return `não pediu o nome e o horário do responsável. ${PEDIR_NOME_E_HORARIO}`;
+      if (indicacao === "avisar" && !pediuParaAvisar(saida.messages)) return `não pediu para avisarem o responsável. ${PEDIR_QUE_AVISE}`;
+      if (campanha && pedeUmaPessoaAEles(saida.messages) && !dizSobreOQue(saida.messages)) {
+        return "pediu uma pessoa sem dizer sobre o que é; peça de novo na mesma frase curta, dizendo o assunto da mensagem de ORIGEM DESTE CONTATO";
+      }
+      if (doContato === SO_CONFIRMOU && prometeVerificar(texto)) return `prometeu verificar sem ninguém ter perguntado nada. ${SO_CONFIRMOU}`;
       if (jaCombinado && prometeVerificar(texto)) return `prometeu verificar o que já está respondido. ${JA_COMBINADO}`;
       const pedido = pedidoCalado ? semFalarDoPedido(saida.messages, pergunta) : null;
       if (pedido && !pedido.temConteudo && !pergunta) {
@@ -206,7 +265,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       if (linkPedido && !temLink(saida.messages)) return `não respondeu como testar. ${comoTestar}`;
       // The reply says the video goes (or cannot go) while a media is available and none is attached: it must attach it.
       if (contexto.midias.length > 0 && !saida.midia && !feitas.includes("enviar_midia") && anunciouOuNegouMidia(saida.messages)) {
-        return `disse que a mídia vai (ou que não dá para mandar) e não anexou nada; chame enviar_midia com a chave de ${contexto.midias.map((m) => m.chave).join(" ou ")} e não escreva a chave no texto`;
+        return `disse que a mídia vai (ou que não dá para mandar) e não anexou nada; preencha o campo midia (ou chame enviar_midia, é a mesma coisa) com a chave ${contexto.midias.map((m) => m.chave).join(" ou ")} e não escreva a chave no texto`;
       }
       if (anunciouSemLink(saida.messages)) return "anunciou um link e não escreveu o endereço; escreva o link das informações da empresa";
       return null;
@@ -249,6 +308,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       preparo: preparo ?? (avisos.length > 0 ? { sistema: avisos.join("\n") } : null),
       arrumar,
       recusou,
+      semVolta: falaComEles,
       chamada: {
         ...chamada,
         agenda: contexto.agenda
@@ -282,7 +342,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
           const abrir = barrada && !deRobo ? criarExecutar(ambiente) : executar;
           const r = await abrir("chamar_pessoa", { resumo, cliente_pediu: pediuUmaPessoa(lote), horario: null });
           // C02: the loop never saw this call, so the return sentence goes out here, once, on a new request.
-          if (r.avisaVolta && volta && !saida.messages.some((m) => m.includes(volta))) {
+          if (r.avisaVolta && volta && !falaComEles(saida) && !saida.messages.some((m) => m.includes(volta))) {
             saida.messages = [...saida.messages, volta];
           }
           pedidoNaFila = r.estado === "feita" || r.estado === "faria";

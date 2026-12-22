@@ -309,7 +309,7 @@ export function criarMotor(o: OpcoesDoMotor) {
           }
         : null,
       pedidos: comResumo.map((p) => ({ id: p.id, summary: p.resumo, motivo: null, avisado_em: null })),
-      midias: [],
+      midias: midiasDoTurno,
       agoraMs: agora,
       agenteId: null,
     };
@@ -329,7 +329,7 @@ export function criarMotor(o: OpcoesDoMotor) {
       agenda: null,
       origem: o.origemDaCampanha ?? null,
       robo: o.blocoDoRobo ?? null,
-      midias: null,
+      midias: blocoMidias ? { bloco: blocoMidias, chaves: chavesParaOModelo(midiasDoTurno) } : null,
     };
 
     const chamadas: ResultadoDoTurno["chamadas"] = [];

@@ -64,3 +64,20 @@ No case and no grader was edited.
   C25 passed 3, failed 1, and a 503 stopped 1.
 - The C25 failure left is reply 3 saying "o valor sai depois do diagnóstico com o time". The grader refuses any mention of
   the team there; the OBS prompt teaches that very sentence for bespoke work. Not treated: it is the owner's reading.
+
+## Gate 1 locks (2026-12-22, owner's labels on the replay)
+
+All in `regras/travas.ts`, only in a campaign turn (the turn carries the robot block), with no company or person name in
+code. Instruction before the first call, one retry after; the team tool is refused where the table says so.
+
+- **Taken for a customer** (the contact asks which doctor or service we want, or offers to book us): clarify who writes
+  and why, not a booking, ask if they look after the subject. No team tool. Off when the sent campaign itself offers the
+  recipient an appointment, when the contact speaks in the first person, or when the batch looks automated.
+- **Did not get the message** (the whole round is that): explain who and why from the origin block. No team tool.
+- **Referral**: ask name and best time; once given, ask them to tell that person we will get in touch. No help request.
+- **Asking them for a person** says what it is about, and never carries our team's return sentence.
+- A robot the system already identified opens no help request.
+- The reply to a bare greeting claims nothing about earlier replies or away notices (retry).
+
+Limits: text rules miss wordings; a missed one leaves the reply as written. A robot that only the model recognizes can
+still open a request through the tool. Proven with fake models only, not yet with the real one.

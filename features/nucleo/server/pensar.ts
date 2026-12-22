@@ -84,6 +84,8 @@ export async function pensar(p: {
   arrumar?: (saida: AgentOutput, feitas: string[], ultima: boolean) => AgentOutput;
   /** D6 sentence for outside business hours, or null. */
   voltaDoTime?: string | null;
+  /** The reply asks the other side for a person: the return sentence of OUR team is never appended to it. */
+  semVolta?: (saida: AgentOutput) => boolean;
   /**
    * C06: what the code decided before the model (`reserva-por-codigo.ts`). `chamada` runs first as if the
    * model had called it; `sistema` is the instruction that goes with it (with a `chamada`, only when it was
@@ -226,7 +228,7 @@ export async function pensar(p: {
         saida = { ...saida, messages: [...saida.messages, fraseDaReserva] };
       }
       const volta = p.voltaDoTime;
-      if (avisaVolta && volta && !saida.messages.some((m) => m.includes(volta))) {
+      if (avisaVolta && volta && !p.semVolta?.(saida) && !saida.messages.some((m) => m.includes(volta))) {
         saida = { ...saida, messages: [...saida.messages, volta] };
       }
       return fim(saida);
