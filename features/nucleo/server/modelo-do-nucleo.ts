@@ -2,7 +2,7 @@
 // writes that follow the final check.
 import type { AgentOutput } from "@/lib/agent";
 import { applyGuardrail, numberSet } from "@/lib/guardrail";
-import { blocoDoRobo, temPadraoDeAutomacao } from "@/lib/resposta-automatica";
+import { blocoDoRobo, temCaraDeAutomacao, temPadraoDeAutomacao } from "@/lib/resposta-automatica";
 import type { ContextoDoModelo, NucleoDoTurno } from "@/lib/turno-do-nucleo";
 import { blocoDasMemorias, blocoDasPendencias, blocoDoResumo } from "../regras/contexto-da-memoria";
 import { conjuntoDeFontes, valoresDaResposta, type ValorAceito } from "../regras/fontes";
@@ -28,6 +28,7 @@ import {
   pediuParaAvisar,
   saiuDoAssunto,
   semVoltaDoTime,
+  soConfirmou,
   tratouNosComoCliente,
   horasCitadas,
   linkDoTeste,
@@ -64,6 +65,7 @@ const TOMOU_NOS_POR_CLIENTE = `A pessoa entendeu que a empresa quer marcar uma c
 const NAO_ENTENDEU_A_ABORDAGEM = `A pessoa não entendeu a mensagem. Explique em poucas palavras quem está escrevendo (o nome e a empresa que estão nas suas informações) e por que a empresa escreveu, usando só a mensagem de ORIGEM DESTE CONTATO, e pergunte se é ela quem cuida desse assunto. ${NAO_CHAME}`;
 const PEDIR_NOME_E_HORARIO = `A pessoa está indicando quem é o responsável. Agradeça e pergunte o nome dessa pessoa (se ainda não foi dito) e o melhor horário para falar. ${NAO_CHAME}`;
 const PEDIR_QUE_AVISE = `A pessoa passou os dados de quem é o responsável, e quem escreve agora não é o responsável. Agradeça e peça para ela avisar o responsável (pelo nome, se foi dito) que você, da empresa (nomes que estão nas suas informações), vai entrar em contato. Não fale como se já estivesse falando com o responsável. ${NAO_CHAME}`;
+const SO_CONFIRMOU = `A pessoa respondeu que sim à mensagem de ORIGEM DESTE CONTATO. Continue a conversa a partir do que essa mensagem perguntou, com uma frase curta e uma pergunta sobre o assunto. ${NAO_CHAME}`;
 const ROBO_SEM_PEDIDO = "Quem responde é um sistema automático de outra empresa: não abra pedido de ajuda nem diga que vai verificar. Peça em uma frase curta para falar com uma pessoa, dizendo sobre o que é (o assunto da mensagem de ORIGEM DESTE CONTATO), com action none.";
 
 const JA_COMBINADO =
@@ -149,7 +151,9 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
     // The company wrote first (`blocoDoRobo` goes only in campaign turns): the locks of gate 1.
     const campanha = !!chamada.robo;
     const historia = chamada.history ?? [];
-    const roboDoSistema = campanha && chamada.robo === blocoDoRobo(true);
+    // Known by code, or a long automatic text (menu, away notice) in every message: neither opens a help request.
+    const roboDoSistema =
+      campanha && (chamada.robo === blocoDoRobo(true) || (falas.length > 0 && falas.every((m) => m.trim().length >= 80 && temPadraoDeAutomacao(m) && temCaraDeAutomacao(m))));
     const cumprimento = !deRobo && campanha && soCumprimentou(falas) ? SO_CUMPRIMENTO : null;
     /** A menu or an away notice may carry booking or referral words: none of those locks reads it. */
     const pessoa = campanha && !deRobo && !roboDoSistema && !falas.some(temPadraoDeAutomacao);
@@ -164,7 +168,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
             ? TOMOU_NOS_POR_CLIENTE
             : NAO_ENTENDEU_A_ABORDAGEM;
     const indicacao = pessoa && !confundiu ? passoDaIndicacao(falas, historia) : null;
-    const doContato = confundiu ?? (indicacao === "pedir" ? PEDIR_NOME_E_HORARIO : indicacao === "avisar" ? PEDIR_QUE_AVISE : null);
+    const doContato = confundiu ?? (indicacao === "pedir" ? PEDIR_NOME_E_HORARIO : indicacao === "avisar" ? PEDIR_QUE_AVISE : pessoa && soConfirmou(falas, historia) ? SO_CONFIRMOU : null);
     const jaCombinado = !deRobo && perguntouOCombinado(lote) && contexto.pedidos.length === 0 && !!chamada.pedidosResolvidos?.length;
     // C25: "como faço pra testar?" is answered by the company's own trial link.
     const linkPedido = !deRobo && perguntouComoTestar(lote) ? linkDoTeste([chamada.persona, ...(chamada.knowledge ?? [])]) : null;
@@ -252,6 +256,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       if (campanha && pedeUmaPessoaAEles(saida.messages) && !dizSobreOQue(saida.messages)) {
         return "pediu uma pessoa sem dizer sobre o que é; peça de novo na mesma frase curta, dizendo o assunto da mensagem de ORIGEM DESTE CONTATO";
       }
+      if (doContato === SO_CONFIRMOU && prometeVerificar(texto)) return `prometeu verificar sem ninguém ter perguntado nada. ${SO_CONFIRMOU}`;
       if (jaCombinado && prometeVerificar(texto)) return `prometeu verificar o que já está respondido. ${JA_COMBINADO}`;
       const pedido = pedidoCalado ? semFalarDoPedido(saida.messages, pergunta) : null;
       if (pedido && !pedido.temConteudo && !pergunta) {

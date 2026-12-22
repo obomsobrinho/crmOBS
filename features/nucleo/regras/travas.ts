@@ -375,6 +375,16 @@ export const saiuDoAssunto = (mensagens: string[]) =>
 export const negouOAgendamento = (mensagens: string[]) =>
   frasesLimpas(mensagens).some((f) => /\bnao\b/.test(f) && /consulta|tratamento|agendamento|agendar|marcar|paciente|atendimento medico/.test(f));
 
+const CONFIRMOU = new RegExp(
+  String.raw`^${SAUDACAO}(?:(?:sim|isso|isso mesmo|exato|claro|com certeza|aham|uhum|sou eu|sou eu mesm[oa]|eu mesm[oa]|pode falar|pode sim|pois nao|tudo sim|tudo bem)\b[\s!.,]*)+$`,
+);
+/** The first answer to the campaign is only a yes ("Oi, sim!"): the talk goes on, there is nothing to ask the team. */
+export function soConfirmou(mensagens: string[], historia: { role: string }[]): boolean {
+  if (historia.filter((t) => t.role === "assistant").length !== 1) return false;
+  const t = mensagens.map((m) => limpo(m).trim()).filter((m) => !soCumprimentou([m]));
+  return t.length > 0 && t.every((m) => CONFIRMOU.test(m));
+}
+
 const PAPEL = String.raw`(?:gerente|gerencia|responsavel|administrador\w*|administrativ\w*|coordenador\w*|secretari\w*|dono|dona|soci[oa]|supervisor\w*|diretor\w*|marketing|recepcao)\b`;
 const INDICACAO = [
   new RegExp(String.raw`\b(?:segue|vou (?:te )?(?:passar|mandar|enviar)|te (?:passo|mando|envio)|anota|esse e|este e|aqui (?:esta|vai))\b[^.!?\n]{0,25}\b(?:contato|numero|telefone|whats\w*)\b[^.!?\n]{0,30}\b${PAPEL}`),

@@ -17,7 +17,7 @@ import {
   precosDoCliente,
   recusouEEncerrou,
   remetenteAutomatico,
-  soCumprimentou, falouDeRespostaAnterior, dizSobreOQue, indicouResponsavel, naoEntendeuAMensagem, negouOAgendamento, ofereceHorarioAoDestinatario, passoDaIndicacao, pedeUmaPessoaAEles, pediuNomeOuHorario, pediuParaAvisar, saiuDoAssunto, semVoltaDoTime, tratouNosComoCliente,
+  soConfirmou, soCumprimentou, falouDeRespostaAnterior, dizSobreOQue, indicouResponsavel, naoEntendeuAMensagem, negouOAgendamento, ofereceHorarioAoDestinatario, passoDaIndicacao, pedeUmaPessoaAEles, pediuNomeOuHorario, pediuParaAvisar, saiuDoAssunto, semVoltaDoTime, tratouNosComoCliente,
   anunciouOuNegouMidia,
   semMarcaDeMidia,
   temMarcaDeMidia,
@@ -371,4 +371,19 @@ describe("gate 1: the subject of the ask, and the return of our team, each side"
   it.each(["A equipe de vocês está aí?", "Quem da equipe cuida disso?", "Vocês voltam que horas?", "É sobre o retorno de vocês aos clientes."])("stays: %s", (t) =>
     expect(semVoltaDoTime(["Oi!", t])).toEqual(["Oi!", t]),
   );
+});
+
+describe("soConfirmou: only a yes to the campaign message", () => {
+  const envio = [{ role: "assistant" }];
+  it.each([["Sim"], ["Bom dia! Sim, sou eu"], ["olá, pode falar"], ["isso mesmo"], ["Boa tarde, com certeza!"]])("fires on %s", (m) => {
+    expect(soConfirmou([m], envio)).toBe(true);
+  });
+  it("reads the greeting and the yes in two messages", () => expect(soConfirmou(["Boa noite", "sim"], envio)).toBe(true));
+  it.each([["Sim, quanto custa?"], ["Bom dia"], ["sim mas agora não posso"], ["pode falar com a gerente"], ["não"]])("ignores %s", (m) => {
+    expect(soConfirmou([m], envio)).toBe(false);
+  });
+  it("a yes later in the talk may be accepting a time: ignored", () => {
+    expect(soConfirmou(["sim"], [...envio, { role: "user" }, { role: "assistant" }])).toBe(false);
+    expect(soConfirmou(["sim"], [])).toBe(false);
+  });
 });
