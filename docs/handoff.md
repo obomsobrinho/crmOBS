@@ -39,6 +39,12 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 21/12/2026: THE TWO 04/12 BRANCHES MERGED INTO `claude/pacote-04-12`, NOTHING LIVE
+
+- `claude/seguranca-lgpd-4e41b1` (`docs/relatorio-seguranca-lgpd-2026-12-04.md`) and `claude/busy-mcnulty-59489a` (entry below) merged over main. No migration and no new environment variable.
+- `TERMOS_VERSAO` is `2026-12-22`, the planned publication day: change it if the deploy happens on another day.
+- Still the owner's after publishing: paste the two e-mail templates in the Supabase dashboard (`docs/emails-supabase.md`).
+
 ### 11/12/2026: SPEC DO NÚCLEO DO AGENTE (RASCUNHO) E CASO DAS 13H CORRIGIDO, NADA NO AR
 
 - Núcleo novo do agente: fluxograma aprovado (artefato privado "Fluxo do atendimento") e spec em rascunho, `docs/plano-core-agente.md` (fora do git até o dono aprovar), revisada com a segunda avaliação. Esperando o dono responder a seção 20. Nenhum código do núcleo.
@@ -75,7 +81,7 @@ global de acesso livre.
 - **Largura do fluxo**: token `--container-fluxo` (768px, `max-w-fluxo`) na montagem inteira, conteúdo e rodapé. Regra em `ui.md`, ADR `2026-12-04-entry-screens-login-layout-and-flow-width.md`.
 - **E-mails com a marca**: `supabase/templates/convite.html` (Invite user: cadastro e convite de equipe) e `redefinir-senha.html`. **O dono cola no painel do Supabase**; onde e como em `docs/emails-supabase.md`. Nada foi mudado no Supabase daqui.
 - **Carência de 7 dias** (`PAST_DUE_GRACE_DAYS`, era 5) e **faixa 3 dias antes do vencimento** (`avisoDoVencimento`, só para o dono de conta `ativo`, lida de `billing_events` por `lib/vencimento-servidor.ts`, sem chamar o Asaas; prévia em `/design/vencimento`). ADR `2026-12-04-grace-7-days-and-pre-due-warning.md`. Os Termos dizem 7 dias (a Privacidade não fala de carência); teste em `features/legal/documento.test.ts` amarra o texto à constante.
-- **No merge que publica:** pôr em `TERMOS_VERSAO` (`features/legal/versao.ts`, hoje `2026-12-04`) o dia do deploy.
+- **No merge que publica:** pôr em `TERMOS_VERSAO` (`features/legal/versao.ts`) o dia do deploy (posto `2026-12-22` no merge de 21/12).
 - **Testes pagos de horário** proíbem a LEITURA errada, não a palavra: `e2e/leitura-de-horario.ts` (provado sem custo em `leitura-de-horario.design.spec.ts`), usado em `horarios.ia.spec.ts` e `agenda.ia.spec.ts`. Não rodados (pagos): `npx playwright test --project=ia e2e/horarios.ia.spec.ts e2e/agenda.ia.spec.ts`, ou `npm run test:e2e:ia` inteiro antes do deploy.
 
 ### 03/12/2026 (noite): COBRANÇA E TERMOS EM PRODUÇÃO, `ASAAS_ENV=producao`
