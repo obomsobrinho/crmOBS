@@ -525,7 +525,7 @@ test.describe("Conversa redesenhada: fidelidade ao desenho", () => {
     expect(medido.cor).not.toBe(medido.corDoAvatar);
     // Tipografia de título da casa, na família de display (medida no desenho).
     expect(medido.fonte).toMatch(/Space Grotesk/);
-    expect(medido.tamanho).toBe("18px");
+    expect(medido.tamanho).toBe("17px");
     expect(medido.peso).toBe("600");
   });
 

@@ -92,7 +92,7 @@ export default function PainelOperacaoBloco({
             período anterior
           </p>
         </div>
-        <SeletorDePeriodo valor={periodo} aoMudar={setPeriodo} />
+        <SeletorDePeriodo noFundo valor={periodo} aoMudar={setPeriodo} />
       </div>
 
       {/* Quatro numa linha a partir de 1280. Abaixo disso vira duas, e nunca

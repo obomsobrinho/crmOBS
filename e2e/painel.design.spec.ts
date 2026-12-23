@@ -32,7 +32,7 @@ async function periodo(
 }
 
 test.describe("Painel: hierarquia de numeral", () => {
-  test("quatro degraus de número, e a manchete é o maior", async ({ page }) => {
+  test("os degraus de número, e a manchete é o maior", async ({ page }) => {
     await page.goto("/design/painel");
 
     // O defeito que isto conserta: os dez números da tela usavam o MESMO
@@ -78,8 +78,8 @@ test.describe("Painel: hierarquia de numeral", () => {
     // leitura antes de qualquer palavra ser lida.
     expect(tamanhos.manchete).toBe(68);
     expect(tamanhos.manchete).toBe(tamanhos.maior);
-    // E o movimento fica no degrau do meio, 44, entre a manchete e o cartão.
-    expect(tamanhos.movimento).toBe(44);
+    // O movimento usa o mesmo numeral do cartão: o degrau de 44 saiu em 23/12/2026.
+    expect(tamanhos.movimento).toBe(32);
   });
 
   test("todo cartão diz de qual período é o número", async ({ page }) => {

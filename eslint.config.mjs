@@ -117,6 +117,11 @@ const regrasGerais = [
       "No text-white, bg-white or bg-black outside components/ui: use the tokens in app/globals.css (docs/design-system/fundamentos-cor.md).",
   },
   {
+    selector: "JSXAttribute[name.name='className'] Literal[value=/(^|[\\s:])font-display\\b/]",
+    message:
+      "The title font comes with the type role (text-pagina, text-numero): no font-display outside components/ui (docs/adr/2026-12-23-new-design-system-base-and-menu.md).",
+  },
+  {
     selector: "Literal[value=/closed_how/], Property[key.name='closed_how'], MemberExpression[property.name='closed_how']",
     message:
       "handoffs.closed_how is legacy (dropped after the deploy): read and write handoffs.solucao through lib/solucoes.ts (docs/adr/2026-10-08-help-request-resolution-is-stored.md).",

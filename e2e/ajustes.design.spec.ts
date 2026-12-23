@@ -63,7 +63,7 @@ test.describe("Item 3: Resetar no cabeçalho da bancada", () => {
     const vao = await page.evaluate(() => {
       const p = document.querySelector('[data-slot="sheet-content"]');
       const cab = p?.firstElementChild;
-      const conversa = p?.querySelector(".bg-msg");
+      const conversa = p?.querySelector('[data-slot="bancada-conversa"]');
       if (!cab || !conversa) return null;
       return Math.round(
         conversa.getBoundingClientRect().top - cab.getBoundingClientRect().bottom
@@ -409,8 +409,8 @@ test.describe("Item 4: guiado em três grupos, colunas no nível do campo", () =
       expect(estilos.length, aba).toBeGreaterThan(1);
       for (const e of estilos) {
         expect(e.caixa, `${aba}: ${e.txt}`).toBe("none");
-        expect(e.fs, `${aba}: ${e.txt}`).toBe("16px");
-        expect(e.peso, `${aba}: ${e.txt}`).toBe("600");
+        expect(e.fs, `${aba}: ${e.txt}`).toBe("14.5px");
+        expect(e.peso, `${aba}: ${e.txt}`).toBe("700");
       }
     }
   });

@@ -39,6 +39,8 @@ Não muda de significado em lugar nenhum:
 
 ## Tinta, em quatro níveis
 
+> Os valores desta tabela são os de antes de 23/12/2026. Os atuais estão em `app/globals.css`, ao lado de cada token.
+
 | token | claro | escuro | uso |
 | --- | --- | --- | --- |
 | `--ink` | `#171717` (15,8:1) | `#f5f5f5` (15,0:1) | texto principal |

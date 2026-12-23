@@ -559,7 +559,7 @@ test.describe("Campanhas, revisão de 30/10/2026 (preview)", () => {
     // Os grupos com título (02/12/2026): Atendimento, Relacionamento, Configuração, no estilo da seção do dono.
     const grupos = page.locator('[data-slot="rail-grupo"]');
     const doGrupo = async (g: string) => (await grupos.and(page.locator(`[data-grupo="${g}"]`)).locator("a").allInnerTexts()).map((t) => t.trim());
-    expect(await grupos.locator("p").allInnerTexts()).toEqual(["ATENDIMENTO", "RELACIONAMENTO", "CONFIGURAÇÃO"]);
+    expect(await grupos.locator("p").allInnerTexts()).toEqual(["Atendimento", "Relacionamento", "Configuração"]);
     expect(await doGrupo("atendimento")).toEqual(expect.arrayContaining(["Painel", "Pedidos", "Conversas"]));
     expect(await doGrupo("relacionamento")).toEqual(["Contatos", "Pipeline"]);
     expect(await doGrupo("configuracao")).toEqual(["Agente", "Equipe"]);

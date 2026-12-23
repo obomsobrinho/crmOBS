@@ -12,6 +12,11 @@ numeral fora de heading, `font-display` precisa ser escrito na classe.
 
 ## Papéis de TEXTO
 
+> **Valores de 23/12/2026** ([ADR](../adr/2026-12-23-new-design-system-base-and-menu.md)), que valem sobre a tabela histórica abaixo:
+> `text-pagina` 17/24 600 (fundiu o antigo `text-titulo`), `text-saudacao` 22/28 600, `text-cartao` 14,5/20 700 em Manrope,
+> `text-corpo` 14/20 500, `text-mensagem` 14/21, `text-rotulo` 12/16 600 em caixa normal, `text-numero` 32/36
+> (fundiu o antigo `text-destaque`). A fonte de título vem com o papel, não com a tag.
+
 Tamanho e entrelinha **travados juntos**, para que o mesmo tamanho nunca apareça com dois ritmos.
 Piso absoluto da interface: **12px**.
 

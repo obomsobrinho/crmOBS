@@ -306,16 +306,14 @@ test.describe("Central: detalhe de um cliente", () => {
     await expect(page.locator('[data-slot="central-detalhe"] [data-slot="admin-alerta"]')).toHaveCount(0);
   });
 
-  test("avatar do cliente leva a cor derivada do id (avatarPair), a mesma dos outros avatares", async ({ page }) => {
+  test("avatar do cliente leva o cinza único do sistema, o mesmo para todo cliente", async ({ page }) => {
     await page.goto("/design/clientes");
     const estilos = await page
       .locator('[data-slot="central-cliente"] [data-slot="avatar"]')
-      .evaluateAll((els) => els.slice(0, 6).map((e) => e.getAttribute("style") ?? ""));
+      .evaluateAll((els) => els.slice(0, 6).map((e) => `${getComputedStyle(e).backgroundColor} ${getComputedStyle(e).color}`));
     expect(estilos.length).toBeGreaterThan(1);
-    // O par de fundo e tinta do tema (--av-N-bg e --av-N-fg), nunca uma cor fixa.
-    for (const e of estilos) expect(e).toMatch(/var\(--av-[1-8]-bg\)/);
-    // Ids diferentes, pares que não são todos o mesmo.
-    expect(new Set(estilos).size).toBeGreaterThan(1);
+    // `--av-bg` e `--av-fg` no claro (23/12/2026): cor na tela é de estado e IA.
+    expect([...new Set(estilos)]).toEqual(["rgb(230, 230, 235) rgb(74, 72, 83)"]);
   });
 
   test("quem nunca criou a instância não tem o que checar", async ({ page }) => {
@@ -627,7 +625,7 @@ test.describe("Central: detalhe de um cliente", () => {
       // A coluna cresce na entrada; espera ela chegar a uma altura de verdade antes de medir.
       await expect.poll(async () => (await barra.boundingBox())?.height ?? 0).toBeGreaterThan(20);
       const marca = modo === "light" ? "rgb(107, 33, 232)" : "rgb(123, 53, 240)";
-      const tinta = modo === "light" ? "rgb(82, 82, 82)" : "rgb(140, 140, 140)"; // --ink-3 claro = #525252 desde 24/11/2026
+      const tinta = modo === "light" ? "rgb(107, 105, 116)" : "rgb(149, 147, 160)"; // --ink-3 desde 23/12/2026
       const cores = await page.evaluate(() => {
         const barra = document.querySelector('[data-slot="central-grafico"] .recharts-rectangle');
         const eixo = document.querySelector('[data-slot="central-grafico"] .recharts-cartesian-axis-tick-value');

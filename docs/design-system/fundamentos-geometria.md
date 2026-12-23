@@ -30,8 +30,8 @@ altura, sempre; o que muda é o peso visual.
 | token | altura | quem usa |
 | --- | --- | --- |
 | `--h-entrada` | 40px | campo e botão das telas de entrada (`TelaDeEntrada` troca `--h-field` por ele) |
-| `--h-field` | 40px | campo de digitar, **o único que pode crescer** |
-| `--h-primary` | 36px | ação principal de um bloco (assumir, convidar) |
+| `--h-field` | 36px | campo de digitar, **o único que pode crescer** |
+| `--h-primary` | 32px | ação principal de um bloco (assumir, convidar) |
 | `--h-control` | 32px | ação secundária, aba, enviar, chip de filtro |
 | `--h-chrome` | 28px | botão só de ícone da moldura (clipe, painel, tema) |
 
@@ -40,14 +40,14 @@ altura, sempre; o que muda é o peso visual.
 
 ## Respiro de cartão
 
-**Cartão respira 24px** (`p-6`). Decisão do dono em 30/08/2026: o painel usava 22 (vindo da prancha)
+**Cartão respira 16 por 18** (`px-[18px] py-4`) desde 23/12/2026 ([ADR](../adr/2026-12-23-new-design-system-base-and-menu.md)). Antes eram 24px (`p-6`). Decisão do dono em 30/08/2026: o painel usava 22 (vindo da prancha)
 e o resto do produto já usava 24, e conviver com os dois é como um respiro vira dois.
 
 Duas exceções, as duas deliberadas:
 
 | onde | padding | por quê |
 | --- | --- | --- |
-| **cartão, o padrão** | **24px** (`p-6`) | a regra |
+| **cartão, o padrão** | **16 por 18** (`px-[18px] py-4`) | a regra |
 | painel: manchete | `28px 32px` | cartão de peso próprio, medida da prancha |
 | bloco DENTRO de um cartão | 16px (`p-4`) | outro nível, não é cartão |
 

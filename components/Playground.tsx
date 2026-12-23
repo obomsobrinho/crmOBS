@@ -131,6 +131,7 @@ export default function Playground({
             que vem depois, não um formulário. Sem modo de nota nem orientação:
             aqui não existe handoff para orientar. */}
         <div
+          data-slot="bancada-conversa"
           className={cn(
             "relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-bloco",
             diagnostico && abaCel !== "conversa" && "max-md:hidden"

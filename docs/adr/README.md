@@ -1,4 +1,4 @@
-# ADR index (docs/adr/, 187 files)
+# ADR index (docs/adr/, 188 files)
 
 | File | Area | Status | Title |
 |---|---|---|---|
@@ -201,3 +201,4 @@
 | 2026-12-04-entry-screens-login-layout-and-flow-width.md | ui | Accepted (branch) | Entry screens (login, cadastro, definir senha) share the login layout (`TelaDeEntrada`) and the password eye (`CampoSenha`); full-screen flows without the menu (montagem) use one width, `max-w-fluxo` (768px), on every step and in the footer |
 | 2026-12-04-grace-7-days-and-pre-due-warning.md | billing | Accepted (branch) | Grace 7 days (Terms say the same, tested); the owner of an active paid account sees the top banner from 3 days before the due date, which comes from `fimDoPeriodoPago` over our own `billing_events`, never from Asaas |
 | 2026-12-23-obs-on-the-core-in-real-mode.md | agent-ai, n8n | Accepted | OBS answers through the agent core (`real`); a price asked with no product named may be answered with which one; the team writing first pauses the AI |
+| 2026-12-23-new-design-system-base-and-menu.md | ui | Accepted (branch) | New design system: neutral base, smaller type, gray avatars, visible menu button |

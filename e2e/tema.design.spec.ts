@@ -37,7 +37,7 @@ test("o botão troca nos dois sentidos e a escolha sobrevive à recarga", async 
   expect(await tema()).toBe("light");
 });
 
-test("a moldura do campo só sobe no claro, onde ela é o único sinal", async ({ page }) => {
+test("a moldura do campo é a linha forte nos dois temas", async ({ page }) => {
   const token = (nome: string) =>
     page.evaluate(
       (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(),
@@ -49,7 +49,9 @@ test("a moldura do campo só sobe no claro, onde ela é o único sinal", async (
 
   await page.context().addCookies([{ name: "theme", value: "dark", url: "http://localhost" }]);
   await page.reload();
-  expect(await token("--input-line")).toBe(await token("--line"));
+  // Desde 23/12/2026 o campo escuro tem a cor do cartão, então a borda é o único sinal lá também.
+  expect(await token("--input-line")).toBe(await token("--line-strong"));
+  expect(await token("--input-line")).not.toBe(await token("--line"));
 });
 
 test("com o sistema em escuro e sem cookie, o app abre no claro (dono, 03/12/2026)", async ({ browser }) => {
