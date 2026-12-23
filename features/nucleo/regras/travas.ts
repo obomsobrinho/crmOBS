@@ -481,7 +481,7 @@ export const jaPerguntouSeCancela = (fala: string, inicio: number, resposta: str
   naoRecusou(resposta) && !demosAEscolha(fala) && fala.includes("?") && !PEDE_PRESENCA.test(limpo(fala)) && /\b(?:cancel|desmarc|desist)\w*/.test(limpo(fala)) && nomeiaOAgendamento(fala, inicio);
 /** The same for a move: the new day and hour are in our question, and no third time is. */
 export const jaPerguntouSeTroca = (fala: string, de: number, para: number, resposta: string[]) =>
-  naoRecusou(resposta) && !demosAEscolha(fala) && fala.includes("?") && !PEDE_PRESENCA.test(limpo(fala)) && /\b(?:troc|remarc|reagend|mud|pass|alter)\w*/.test(limpo(fala)) &&
+  naoRecusou(resposta) && !demosAEscolha(fala) && fala.includes("?") && !PEDE_PRESENCA.test(limpo(fala)) && /\b(?:troc|remarc|reagend|mud|pass|alter)\w*|\b(?:no lugar|em vez) d[aeo]\b/.test(limpo(fala)) &&
   opcoesNaFala(fala, [{ inicio: new Date(para).toISOString() }]).length === 1 && horasCitadas([fala]).every((h) => h === relogio(de) || h === relogio(para));
 
 // ---- C10: the person quoted an offer of ours and picked from it --------------------------------------------

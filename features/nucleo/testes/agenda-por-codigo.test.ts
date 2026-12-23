@@ -4,6 +4,7 @@ import { describe, expect, test, vi } from "vitest";
 import { AGENDA_PADRAO, type AgendamentoDaPessoa, type Intervalo } from "@/lib/agenda";
 import type { BusinessHours } from "@/lib/agent-prompt";
 import type { ContextoDoModelo } from "@/lib/turno-do-nucleo";
+import { jaPerguntouSeTroca } from "../regras/travas";
 import { prepararReserva } from "../server/reserva-por-codigo";
 
 vi.mock("server-only", () => ({}));
@@ -42,6 +43,26 @@ function pedir(texto: string | string[], x: Extra = {}) {
 }
 const opcao = (inicio: string) => ({ servico: "Consulta", inicio: iso(inicio), expiraEm: iso("2027-03-02T10:00") });
 const marca = (tipo: string, a: AgendamentoDaPessoa, inicio = a.inicio) => ({ servico: `${tipo}:${a.id}`, inicio: new Date(inicio).toISOString(), expiraEm: iso("2027-03-02T10:00") });
+
+describe("move asked with no move word (production conversation, 2026-12-23)", () => {
+  const pedido = "ih, quinta tenho que levar o carro na revisão. pode ser sexta no mesmo horário?";
+  test("her day is out and another day at the same hour is asked: asks once, and the yes moves", async () => {
+    const r = await pedir(pedido, { daPessoa: [QUI] });
+    expect(r?.chamada).toEqual({ nome: "remarcar", args: { agendamento: "A1", opcao: null, inicio: iso("2027-03-05T15:00") } });
+    expect(r?.confirmado).toBeUndefined();
+    const historia = [{ role: "user", content: pedido }, { role: "assistant", content: "Posso passar de quinta, 04/03, às 15h, para sexta, 05/03, às 15h?" }];
+    const sim = await pedir("isso, pode trocar", { daPessoa: [QUI], historia, marcas: [marca("remarcar", QUI, em("2027-03-05T15:00"))] });
+    expect(sim).toMatchObject({ chamada: { nome: "remarcar", args: { inicio: iso("2027-03-05T15:00") } }, confirmado: { trocar: 101 } });
+  });
+  test.each(["pode ser sexta no mesmo horário pra minha irmã?", "quero sexta no mesmo horário da de quinta também"])("not a move: %s", async (t) => {
+    expect((await pedir(t, { daPessoa: [QUI] }))?.chamada?.nome).not.toBe("remarcar");
+  });
+  test("our question may say it without a move word", () => {
+    const fala = "Você quis dizer sexta, 05/03, às 15h, no lugar da consulta de quinta?";
+    expect(jaPerguntouSeTroca(fala, QUI.inicio, em("2027-03-05T15:00"), ["isso, pode trocar"])).toBe(true);
+    expect(jaPerguntouSeTroca(fala, QUI.inicio, em("2027-03-05T15:00"), ["não, deixa"])).toBe(false);
+  });
+});
 
 describe("cancel", () => {
   test.each(["cancela minha consulta por favor", "oi, quero desmarcar", "tem como cancelar a de quinta?", "preciso desmarcar a consulta do dia 4"])("one appointment, asked: %s", async (t) => {

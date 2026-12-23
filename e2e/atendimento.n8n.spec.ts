@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import { FONE_TESTE, NOME_TESTE, servico, tenantDeTeste } from "./semente";
+import { listaDeTabelasDoContato, TABELAS_MANTIDAS_DO_CONTATO } from "../lib/apagar-contato";
 import { feriadoDoDia } from "../lib/feriados";
 import { diaIsoSP, FUSO } from "../lib/fuso";
 
@@ -65,10 +66,16 @@ async function limpar() {
   // `agendamentos` (24/11/2026): o cenário de agendamento MARCA de verdade na agenda própria
   // do tenant de teste; sem apagar, a rodada seguinte no mesmo dia encontra o horário ocupado
   // e a IA oferece outro (o cenário falhou assim às 12h de 24/11 depois da rodada das 01h52).
-  for (const t of ["agendamentos", "handoffs", "conversation_qualifications", "agent_turns", "chat_messages", "conversations"]) {
-    await svc.from(t).delete().eq("client_id", clientId).like("phone", `${FONE_TESTE}%`);
-  }
-  await svc.from("dados_cliente").delete().eq("client_id", clientId).like("telefone", `${FONE_TESTE}%`);
+  // A função oficial de apagar um contato leva também a memória e as pendências do núcleo, que
+  // sobravam de um cenário para o outro (23/12/2026).
+  const { error } = await svc.rpc("apagar_contato", {
+    p_client_id: clientId,
+    p_phone: JID,
+    p_lista: listaDeTabelasDoContato(),
+    p_mantidas: [...TABELAS_MANTIDAS_DO_CONTATO],
+  });
+  expect(error, "limpou o contato de teste").toBeNull();
+  await svc.from("agent_turns").delete().eq("client_id", clientId).like("phone", `${FONE_TESTE}%`);
 }
 
 async function enviar(message: Record<string, unknown>, messageType: string, id?: string) {
@@ -105,7 +112,8 @@ async function linhas(): Promise<Linha[]> {
 
 const respostas = (l: Linha[]) =>
   l.filter((x) => x.bot_message?.trim() && Date.parse(x.created_at) >= desde);
-const recebidas = (l: Linha[]) => l.filter((x) => x.user_message?.trim() || x.media_url);
+/** O que a pessoa mandou: a mídia da IA também tem `media_url`, e nunca `user_message`. */
+const recebidas = (l: Linha[]) => l.filter((x) => x.user_message?.trim() && !x.user_message.startsWith("[Reação]"));
 
 /** Espera a primeira resposta da IA e depois mais um tempo, para pegar uma SEGUNDA que não devia existir. */
 async function respostaUnica(folgaMs = 25_000): Promise<Linha[]> {
@@ -215,7 +223,7 @@ test("reação no meio do lote não segura a resposta até o teto", async () => 
   const l = await respostaUnica(15_000);
   const resp = respostas(l)[0];
   expect(Date.parse(resp.created_at) - t0, "resposta antes do teto de espera").toBeLessThan(45_000);
-  // A reação não vira mensagem nem gera resposta.
+  // A reação fica guardada (o núcleo grava "[Reação]") e não gera resposta.
   expect(recebidas(l)).toHaveLength(2);
 });
 

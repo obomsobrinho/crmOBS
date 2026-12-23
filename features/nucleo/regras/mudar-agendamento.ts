@@ -4,7 +4,7 @@
 import { diaDaSaida } from "../../../lib/agenda";
 import { diaIsoSP, inicioDoDiaSP } from "../../../lib/fuso";
 import { emRelogio, falado } from "./falado";
-import { horarioPedido, horasDoTexto, type HorarioPedido, type MensagemEscrita } from "./horario-pedido";
+import { horarioPedido, horasDoTexto, pediuMesmaHora, type HorarioPedido, type MensagemEscrita } from "./horario-pedido";
 import { AINDA_NAO, ALGUM_DIA, alvoDoCancelamento, CANCELAR, citaODia, PERGUNTA_COMO } from "./travas";
 
 type Marcado = { id: number; inicio: number };
@@ -60,14 +60,15 @@ export type Troca<T extends Marcado> = { alvo: T; pedido: HorarioPedido };
 
 /**
  * The appointment the person wants to move and the new time they named. It takes a move word, or the
- * appointment's day being out and another one being asked ("imprevisto quinta, consigo ir sexta?").
+ * appointment's day being out and another one being asked ("imprevisto quinta, consigo ir sexta?", "segunda tenho
+ * que buscar peça, pode ser terça no mesmo horário?").
  */
 export function trocaPedida<T extends Marcado>(mensagens: MensagemEscrita[], agendamentos: T[], agora: number): Troca<T> | null {
   const t = emRelogio(falado(mensagens.map((m) => m.texto).join(". ")));
   if (agendamentos.length === 0 || t.length > TAMANHO_MAXIMO) return null;
   if (NEGOU_TROCAR.test(t) || AINDA_NAO.test(t) || PERGUNTA_COMO.test(t) || MAIS_UMA.test(t)) return null;
   const explicita = TROCAR.test(t);
-  if (!explicita && !IMPEDIDO.test(t)) return null;
+  if (!explicita && !IMPEDIDO.test(t) && !pediuMesmaHora(t)) return null;
   const em = mensagens.at(-1)?.em ?? agora;
   const hoje = diaIsoSP(em);
   const cita = (g: T) => citaODia(t, g.inicio) || semOrigem(t, g.inicio, hoje) !== t;

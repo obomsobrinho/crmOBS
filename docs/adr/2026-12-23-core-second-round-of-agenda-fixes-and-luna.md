@@ -45,3 +45,11 @@ All on the core, code grader; "judge" is Claude Sonnet 5.5, which only advises.
 
 ## Files
 Outside git, in `features/nucleo/testes/bancada/dados-reais/`: `motor-antigo-contra-novo-2026-12-23.xlsx`, `motor-novo-atual-contra-luna-2026-12-23.xlsx`.
+
+## Addendum, same day: a move asked with no move word
+- Production conversation (DDD 00) on the new engine: "lembrei que segunda tenho q buscar peça. pode ser terça no mesmo
+  horario?" was not read as a move, our question said "terça às 14h, no lugar da reunião de segunda?", and the
+  "isso, pode trocar" was asked again. The move only happened one message later.
+- `trocaPedida` now also reads: her own day cited, another day asked, "no mesmo horário". She still confirms first.
+- `jaPerguntouSeTroca` accepts "no lugar de" and "em vez de" in our question. The rule is unchanged: the new day and hour
+  are in it and no third time is.
