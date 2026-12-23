@@ -493,5 +493,6 @@ Proof: `node --import <network logger> scripts/bancada-do-nucleo.mjs --seco --se
 
 ### One engine for everyone, 2026-12-23
 - Every company `real` (migration `20261223210126`), old engine and `/api/agent` removed, test screen on the core in memory, Luna, privacy text published. ADR `2026-12-23-one-engine-for-everyone.md`.
-- Not proven: any real message on this code. The OpenAI balance is out (429 `credit_balance_exhausted`). After the recharge: `npm run test:e2e:n8n`, then `npm run test:e2e:ia`.
-- Waits on the owner: OpenAI credit, a backup AI provider, spending caps, the unused n8n branch and flow.
+- Proven the same evening through production n8n (OBS, DDD 00 phones): the `test:e2e:n8n` battery after fixing 7 defects of the test itself, a 20 message conversation, two book, move and cancel conversations, media resent on request. Four defects found and fixed: ADRs `2026-12-23-promise-about-a-new-question-is-the-answer.md`, `2026-12-23-core-retry-and-owner-alerts.md` and the addendum of `2026-12-23-core-second-round-of-agenda-fixes-and-luna.md`.
+- Not proven: arrival on a real phone, and `npm run test:e2e:ia`.
+- Waits on the owner: a backup AI provider, spending caps, the unused n8n branch and flow.

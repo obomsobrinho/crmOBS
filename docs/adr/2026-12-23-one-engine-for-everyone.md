@@ -22,5 +22,8 @@ The core answered OBS since the early hours of 2026-12-23, Giovanna's company ra
 - Old engine against the core, and `gpt-5.4-mini` against `gpt-6-luna`: `docs/adr/2026-12-23-core-second-round-of-agenda-fixes-and-luna.md`.
 - Free tests only for this change: the turn with a fake model in every failure step, the test conversation going back and forth (`features/nucleo/testes/bancada.test.ts`), the core with the database.
 
+## Proven later the same day
+The OpenAI balance was out at the deploy (429 `credit_balance_exhausted`). After the recharge, production n8n messages on OBS (DDD 00 phones) were answered by this code: battery, a 20 message conversation, booking, moving, cancelling and media.
+
 ## Not proven
-The OpenAI balance was out on 2026-12-23 (429 `credit_balance_exhausted`), so no real message was answered on this code, neither on WhatsApp nor on the test screen.
+Arrival on a real phone (DDD 00 never reaches WhatsApp) and the paid `ia` suite.
