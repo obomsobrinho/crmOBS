@@ -56,6 +56,7 @@ import {
   ofereceAEmpresa,
   pediuContatoDeOutro,
   perguntouAGarantia,
+  perguntouDeQual,
   perguntouOPreco,
   perguntouQuemAtende,
   prometeVerComOTime,
@@ -218,8 +219,10 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
     const alheio = !temAgendamento && lembreteDeOutraEmpresa(falas);
     /** A question with no registered answer may open a request in this round. */
     const podeAbrir = a.temMensagem && !campanha && !semPedido && !alheio && contexto.pedidos.length === 0;
-    /** Asked the price and got the duration or the address: the question was dropped. */
-    const calouOPreco = (saida: AgentOutput) => perguntouOPreco(falas) && !falouDoPreco(saida.messages) && !prometeVerComOTime(saida.messages);
+    const jaPerguntouDeQual = perguntouDeQual(historia.filter((t) => t.role === "assistant").map((t) => t.content));
+    /** Asked the price and got the duration or the address: the question was dropped. Asking which product, once, drops nothing. */
+    const calouOPreco = (saida: AgentOutput) =>
+      perguntouOPreco(falas) && !falouDoPreco(saida.messages) && !prometeVerComOTime(saida.messages) && (jaPerguntouDeQual || !perguntouDeQual(saida.messages));
     /** Asked who the professional is and got the name of whoever writes: the question was dropped. */
     const calouQuemAtende = (saida: AgentOutput) => perguntouQuemAtende(falas) && !falouDeQuemAtende(saida.messages) && !prometeVerComOTime(saida.messages);
     const oferta = podeAbrir && !deRobo && ofereceAEmpresa(falas);

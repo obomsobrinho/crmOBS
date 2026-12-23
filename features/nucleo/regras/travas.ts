@@ -247,6 +247,9 @@ export const perguntouOPreco = (mensagens: string[]) => mensagens.some((m) => PE
 const DO_PRECO = /\b(?:valor(?:es)?|precos?|custa|custam|orcamento|investimento)\b/;
 /** The reply deals with the price in some way: the number, or how the company treats it. */
 export const falouDoPreco = (mensagens: string[]) => disseUmPreco(mensagens) || mensagens.some((m) => DO_PRECO.test(limpo(m)));
+const PERGUNTA_DE_QUAL = /\b(?:e|seria|falando|fala|perguntando|pergunta|quer saber|se refere) (?:sobre|do|da|de|no|na|ao|a)\b[^?\n]*\bou\b[^?\n]*\?/;
+/** "É sobre X ou Y?": before a price, telling apart what the person asks about is an answer, not a dodge. */
+export const perguntouDeQual = (mensagens: string[]) => mensagens.some((m) => PERGUNTA_DE_QUAL.test(limpo(m)));
 export const disseUmPreco = (mensagens: string[]) => mensagens.some((m) => /r\$ ?\d|\b\d[\d.,]* ?reais\b/i.test(m));
 
 const PERGUNTA_GARANTIA = /\bgarant(?:em|e|ir|ido|ida)\b[^.!?\n]{0,30}\b(?:resultado|cura|ganh\w+)\b|\b(?:tratamento|procedimento|metodo|terapia|cirurgia|remedio|processo|acao|isso)\b[^.!?\n]{0,20}\b(?:resolve|funciona|cura)\b|^(?:resolve|funciona|cura) (?:mesmo|de verdade)\b|\bchances? de (?:\w+ )?(?:ganh|cur|dar certo)\w*|\bcausa ganha\b/m;

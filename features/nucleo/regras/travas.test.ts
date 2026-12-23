@@ -4,6 +4,7 @@ import {
   disseUmPreco,
   falaDaqui,
   falouDoPreco,
+  perguntouDeQual,
   ofereceAEmpresa,
   perguntouOPreco,
   prometeVerComOTime,
@@ -488,6 +489,15 @@ describe("perguntouOPreco, falaDaqui, deuARespostaDeSeguranca, prometeVerComOTim
     expect(semPrecoRepetido("Sobre deixar por R$ 90, vou confirmar com o time.", new Set(["90"]))).toBe("Sobre deixar por esse valor, vou confirmar com o time.");
     expect(semPrecoRepetido("Fica por R$ 120.", new Set(["90"]))).toBe("Fica por R$ 120.");
   });
+  it.each([
+    "Bom dia! É sobre o Atenda, o atendimento no WhatsApp, ou um projeto sob medida, como site ou sistema?",
+    "Você está perguntando do Atenda ou de um projeto sob medida?",
+    "É sobre a consulta particular ou o convênio?",
+  ])("asks which of two things before the price: %s", (t) => expect(perguntouDeQual([t])).toBe(true));
+  it.each(["Dura 40 minutos. Prefere de manhã ou à tarde?", "Hoje vocês vendem pelo site ou só no WhatsApp?", "É sobre o Atenda, sim.", "Quer marcar?"])(
+    "is not that question: %s",
+    (t) => expect(perguntouDeQual([t])).toBe(false),
+  );
   it("the price pointed at with 'esse de', with the month", () => {
     const p = new Set(["150"]);
     expect(semPrecoRepetido("Vou ver o valor que falta, inclusive esse de R$ 150 por mês.", p)).toBe("Vou ver o valor que falta, inclusive esse valor.");

@@ -204,6 +204,14 @@ describe.skipIf(!URL_DE_TESTE)("core queue SQL (spec 17.1)", () => {
       expect(await mensagens(id)).toBe(3);
     });
 
+    it("a person who writes first to somebody new pauses the AI for that contact", async () => {
+      const id = await criarEmpresa(pool, "time-primeiro");
+      expect(await time(id, "t1", "Oi, aqui é o dono")).toBe("pausou");
+      expect(await contato(id)).toEqual({ atendimento_ia: "pause", ia_pausa_origem: "respondeu" });
+      await receber(pool, id, "m1");
+      expect(await contato(id)).toEqual({ atendimento_ia: "pause", ia_pausa_origem: "respondeu" });
+    });
+
     it("our echo is not a person", async () => {
       const { id } = await rodada("eco");
       const p = (await proxima())!;

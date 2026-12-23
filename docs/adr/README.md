@@ -1,4 +1,4 @@
-# ADR index (docs/adr/, 186 files)
+# ADR index (docs/adr/, 187 files)
 
 | File | Area | Status | Title |
 |---|---|---|---|
@@ -200,3 +200,4 @@
 | 2026-12-04-security-and-lgpd-batch-before-paid-traffic.md | agent-ai, data, billing | Accepted (branch) | Audit batch of 04/12/2026: guardrail holds ungrounded percentages and concession words (negation in the source does not ground), one `next` check for e-mail links, closed photo name in `/api/fotos`, CSV formula neutralized, closed WhatsApp media list for uploads, renewal line in the checkout, true billing e-mail text, legal links in the Perfil, payer record kept at the payment company |
 | 2026-12-04-entry-screens-login-layout-and-flow-width.md | ui | Accepted (branch) | Entry screens (login, cadastro, definir senha) share the login layout (`TelaDeEntrada`) and the password eye (`CampoSenha`); full-screen flows without the menu (montagem) use one width, `max-w-fluxo` (768px), on every step and in the footer |
 | 2026-12-04-grace-7-days-and-pre-due-warning.md | billing | Accepted (branch) | Grace 7 days (Terms say the same, tested); the owner of an active paid account sees the top banner from 3 days before the due date, which comes from `fimDoPeriodoPago` over our own `billing_events`, never from Asaas |
+| 2026-12-23-obs-on-the-core-in-real-mode.md | agent-ai, n8n | Accepted | OBS answers through the agent core (`real`); a price asked with no product named may be answered with which one; the team writing first pauses the AI |

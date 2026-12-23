@@ -395,3 +395,17 @@ test("C05: the model tries to book from another business's reminder and nothing 
   expect(m.mundo.agendamentos).toHaveLength(0);
   expect(t.mensagens).toEqual(["Acho que esse lembrete veio para o número errado."]);
 });
+
+test("price asked with no product named: the question that tells the two apart goes out once, with no request", async () => {
+  const qual = "É sobre a consulta avulsa ou o acompanhamento mensal?";
+  const { m, pedidos } = abrir([{ messages: [qual] }]);
+  m.cliente("bom dia, qual o valor?");
+  const t = await m.turno("t1", "2026-12-14 10:00");
+  expect(t.mensagens).toEqual([qual]);
+  expect(pedidos).toHaveLength(1);
+  expect(m.mundo.pedidos).toHaveLength(0);
+  // Asked again, the same question is a dodge: the team hears of it.
+  m.cliente("mas qual o valor?");
+  await m.turno("t2", "2026-12-14 10:05");
+  expect(m.mundo.pedidos).toHaveLength(1);
+});

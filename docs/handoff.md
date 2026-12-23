@@ -39,6 +39,14 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 23/12/2026: A OBS RESPONDE PELO NÚCLEO (`nucleo_modo = real`)
+
+- Ligado às 00h48 só na OBS, com o sim do dono. Voltar: `update clients set nucleo_modo = 'observa'` na linha da OBS; vale na mensagem seguinte, sem deploy.
+- Provado pelo n8n de produção com telefones DDD 00: lead de campanha, robô, SAIR, áudio. Falta ver num telefone de verdade e o aviso "Lead da campanha respondeu". ADR `2026-12-23-obs-on-the-core-in-real-mode`.
+- Prompt da OBS (publicação 123): perguntou valor sem dizer de quê, a IA pergunta se é o Atenda ou um projeto sob medida; nunca diz preço.
+- Falta do dono: aprovar o texto de privacidade (rascunho em `2026-12-15-delete-one-contact`), antes de ligar em outra empresa.
+- Sobraram no banco registros de teste (contatos "Cliente de teste (e2e)", telefones 55000000000 21 a 36, e 3 campanhas escondidas "prova do modo real (teste)"): apagar com o sim do dono.
+
 ### 22/12/2026: TESTE DE ATENDIMENTO CORRIGIDO E REPETIDO (em produção desde 22/12/2026, `526a62e`)
 
 - O teste lê uma planilha só (`dados-reais/teste-atendimento.xlsx`, fora do git) e roda clínica e escritório no núcleo: `node scripts/teste-atendimento.mjs --seco` é de graça; a rodada paga de 22/12/2026 (US$ 1,69) aprovou 39 das 83 situações; depois das correções, 77 de 83 (693 de 700 conversas), nas mesmas frases usadas para corrigir. Com 249 frases novas, que não serviram para corrigir nada: 232 certas (93%), 66 de 83 situações; os 17 erros foram corrigidos e repetidos (17 de 17). Regressão completa: 13 dos 17 casos perfeitos de primeira, 3 corrigidos e repetidos (5 de 5), C25 em 3 de 5 só por redação. A migração `20261223021755` (pedido aberto pela IA vira do cliente) já está em produção. O prompt da OBS ficou sem falas de preço (22/12, 23h58) e a regressão inteira rodou com ele: 15 de 17 casos perfeitos, C03 corrigido depois, C25 só por redação. Nada disso atende cliente: o núcleo só observa.
