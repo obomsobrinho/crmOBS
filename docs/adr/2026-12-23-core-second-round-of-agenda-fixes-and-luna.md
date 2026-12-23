@@ -67,3 +67,12 @@ Outside git, in `features/nucleo/testes/bancada/dados-reais/`: `motor-antigo-con
   "uma conversa" as one o'clock. `horaSolta` (`falado.ts`) counts a bare number or word as an hour only when no noun
   follows it, and a day with no hour named by anyone now refuses any booking in that round (`naoMarcar`).
 - After the fix: 0 early offers and 0 ghost bookings in 3 rehearsals of 7 conversations.
+
+## Addendum, same night: the company's own way of answering a price question
+- The core rule sent every unregistered price to the team, even when the company's text says how to answer ("the value
+  comes in the proposal", "the plans are on the page"). The OBS opened a useless request in about half of the rehearsals.
+- The rule in `regras-do-prompt.ts` now says: when the company wrote how to answer it, that is the whole answer; only with
+  nothing written does the team get it. Rehearsed: a made up clinic with no price still called the team 6 of 6.
+- OBS prompt changed with the owner's order: introduces itself in the first reply, asks before inviting, never lists hours in
+  the invitation, sends no media in a custom project conversation. Residual: once in a while the reply is right and a
+  request is opened next to it.
