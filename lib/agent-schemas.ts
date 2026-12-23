@@ -106,7 +106,11 @@ export const corpoDaBancada = corpoJson(
     instruction: campo<string | null>(),
     /** A bancada orientou um pedido de ajuda: a IA responde SEM mensagem nova do cliente. */
     retomada: campo<{ instruction?: string } | null>(),
-    /** Pedidos de ajuda abertos na conversa de teste. */
+    /** O que a conversa de teste guarda entre turnos, como a rota devolveu (`lerConversaDeTeste` confere). */
+    conversa: campo<unknown>(),
+    /** Na retomada: o pedido que o time respondeu (id da `conversa`). */
+    pedidoId: campo<number>(),
+    /** Só para começar sem `conversa` (as suítes pagas): os resumos dos pedidos já abertos. */
     pedidosAbertos: campo<string[]>(),
     /** Configuração em edição: "guiado" usa `config`, "avancado" usa `persona`. */
     mode: campo<string>(),

@@ -12,11 +12,10 @@ import {
 // PÁGINA DE PEDIDOS, contra o banco de verdade (29/09/2026).
 //
 // Prova que a página usa as MESMAS rotas da conversa: Resolvido fecha como
-// `resolvido` e Orientar fecha como `ia`, os dois conferidos na tabela
-// `handoffs`. ⚠️ NADA VAI AO WHATSAPP: sem `N8N_IA_SEND_WEBHOOK_URL` no ambiente
-// local, a rota de orientar cai na orientação pendente antes de chamar o
-// cérebro (é o que a tela diz). Responder pela página NÃO é testado aqui: o
-// `/api/send` manda WhatsApp de verdade pelo n8n.
+// `resolvido` e Orientar fecha como `ia`, os dois conferidos na tabela `handoffs`.
+// ⚠️ Orientar põe a orientação na fila do núcleo e o turno roda de verdade: precisa de
+// crédito no provedor de IA, e o telefone da conversa é impossível (DDD 00). Responder
+// pela página NÃO é testado aqui: o `/api/send` manda WhatsApp de verdade pelo n8n.
 //
 // SERIAL: escreve na conversa de teste, como `atendimento.serial.spec.ts`.
 
@@ -99,7 +98,6 @@ test("Orientar pela página fecha como IA e guarda a orientação", async ({ pag
     .fill("Diga que a entrega leva 3 dias úteis.");
   await page.keyboard.press("Enter");
 
-  // Sem o fluxo de envio no ambiente local, a IA usa na próxima mensagem.
   // 20s: sob a carga da suíte o Supabase Auth fica lento (ver playwright.config).
   await expect(page.locator('[data-slot="pedidos-resultado"]')).toContainText("Orientado.", {
     timeout: 20_000,

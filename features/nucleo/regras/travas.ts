@@ -350,8 +350,14 @@ export const citaODia = (t: string, inicio: number) => {
 export const ALGUM_DIA = /\b(?:domingo|segunda|terca|quarta|quinta|sexta|sabado|hoje|amanha)\b|\bdia \d{1,2}\b|\b\d{1,2}\/\d{1,2}\b/;
 
 /** The request forms only: "desmarcaram a consulta da filha" tells something, it asks nothing. */
-export const CANCELAR = /\b(?:cancel(?:ar|a|e|em|o)|desmarc(?:ar|a|o)|desmarquem?)\b/;
-const NEGOU_CANCELAR = /\bnao\s+(?:(?:quero|queria|preciso|precisa|precisava|vou|e|era|pode|para|pra|mais|vai)\s+){0,3}(?:cancel|desmarc)/;
+const TIRAR = String.raw`(?:(?:tir|retir|risc)(?:ar|a|e|em)|remov(?:er|a|e)|exclu(?:ir|i|a))`;
+const O_HORARIO = String.raw`(?:consulta|horario|reuniao|atendimento|agendamento|sessao|visita|avaliacao)`;
+/** "tira meu nome", "desisto da consulta", "pode dar meu horário pra outra pessoa": a cancel with no "cancelar" in it. */
+const CANCELAR_SEM_DIZER = String.raw`${TIRAR}\s+(?:o )?(?:meu nome|(?:(?:a|o|ess[ea]|aquel[ea]) )?(?:(?:minha|meu) )?${O_HORARIO}|(?:d[ae]|dess[ae]) (?:agenda|lista))\b|(?:pode[mn]?|podem|poderia) (?:me )?${TIRAR}(?= *(?:$|[.,;!?\n]|por favor|por gentileza|pra mim|sim\b|(?:ela|ele|ess[ea])\b|d[ae] (?:agenda|lista)))|desist(?:ir|o|i) d[aeo] (?:(?:minha|meu) )?${O_HORARIO}\b|(?:da|dar|libera|liberar) (?:o )?meu horario (?:pra|para) (?:outr|quem)`;
+export const CANCELAR = new RegExp(String.raw`\b(?:(?:cancel(?:ar|a|e|em|o)|desmarc(?:ar|a|o)|desmarquem?)\b|${CANCELAR_SEM_DIZER})`);
+/** The same as one word of an answer ("é essa sim, pode tirar"). */
+const ACAO_DE_CANCELAR = new RegExp(String.raw`^(?:cancel(?:ar|a|e|em|o)|desmarc(?:ar|a|o)|desmarquem?|${TIRAR})$`);
+const NEGOU_CANCELAR = /\bnao\s+(?:(?:quero|queria|preciso|precisa|precisava|vou|e|era|pode|para|pra|mais|vai)\s+){0,3}(?:cancel|desmarc|(?:re)?tir(?:ar|a|e)\b|remov|desist)/;
 const REMARCAR = /\b(?:remarc|reagend)\w*/;
 /** Still deciding, or only asking how it works: nothing to cancel now. */
 export const AINDA_NAO = /\btalvez\b|\bduvida\b|\b(?:te|eu|depois) (?:te )?(?:aviso|confirmo|falo)\b/;
@@ -384,7 +390,7 @@ export function alvoDoCancelamento<T extends { inicio: number }>(mensagens: stri
 
 const PALAVRA_DE_SIM = /^(?:sim|s|ss|isso|pode|ok|okay|blz|beleza|exato|correto|confirmo|confirmado|fechado|fechou|perfeito|combinado|positivo|certo|ess[ea]|est[ea])$/;
 const PALAVRA_SOLTA =
-  /^(?:mesm[oa]|ai|a|o|as|de|do|da|dia|e|eh|ser|bom|ta|por|favor|pfv|pf|obrigad[oa]|obg|minha|meu|consulta|horario|reuniao|agendamento|atendimento|sessao|ja|la|que|pra|para|mim|entao|feira|claro|com|certeza|tudo|bem|pfvr|sim)$/;
+  /^(?:mesm[oa]|ai|a|o|as|de|do|da|dia|e|eh|ser|bom|ta|por|favor|pfv|pf|obrigad[oa]|obg|minha|meu|consulta|horario|reuniao|agendamento|atendimento|sessao|ja|la|que|pra|para|mim|entao|feira|claro|fazer|com|certeza|tudo|bem|pfvr|sim)$/;
 
 /**
  * A yes that may repeat which appointment it is, and nothing else: "isso, a de quinta às 14h", "sim, essa mesma",
@@ -403,6 +409,19 @@ export function aceitouEste(mensagem: string, inicio: number, acao: RegExp, agor
   if (palavras.length > 14) return false;
   const deAcao = (p: string) => acao.test(p);
   return palavras.every((p) => PALAVRA_DE_SIM.test(p) || PALAVRA_SOLTA.test(p) || deAcao(p)) && palavras.some((p) => PALAVRA_DE_SIM.test(p) || deAcao(p));
+}
+
+/** What turns a yes into something else: a refusal, a doubt, a question, another request, or that she will come after all. */
+const NAO_E_SO_SIM = /\?|\b(?:nao|mas|so que|talvez|antes|depois|pera|espera|ainda|outr[oa]s?|troc\w*|remarc\w*|mud\w*|pass\w*|ir|vou|irei|consig\w*|conseg\w*|mant\w*|deix\w*|confirm\w*|quanto|qual|quais)\b/;
+const COMECA_COM_SIM = /^(?:sim|isso|exato|exatamente|correto|certo|perfeito|positivo|essa|esse|e (?:sim|isso|essa|esse))\b/;
+/** "isso, essa de amanhã, pode liberar": a short yes that names nothing else, whatever the verb after it. */
+function comecouComSim(mensagem: string, inicio: number, agora: number): boolean {
+  const t = semEnfeite(falado(mensagem));
+  if (!COMECA_COM_SIM.test(t) || NAO_E_SO_SIM.test(t) || t.split(/\s+/).length > 9) return false;
+  const passos = Math.round((Date.parse(diaIsoSP(inicio)) - Date.parse(diaIsoSP(agora))) / 86_400_000);
+  const dias = [...t.matchAll(new RegExp(ALGUM_DIA.source, "g"))].map((m) => m[0]);
+  const horas = horasCitadas([t]);
+  return dias.every((d) => citaODia(d, inicio) || (d === "amanha" && passos === 1) || (d === "hoje" && passos === 0)) && horas.every((h) => h === relogio(inicio));
 }
 
 /** The appointment is named with its hour and its day, by weekday or by date. */
@@ -425,18 +444,36 @@ export function cancelamentoConfirmado<T extends { inicio: number }>(
   agora = 0,
 ): T | null {
   const [g] = marcados;
-  if (marcados.length !== 1 || mensagens.length === 0 || !mensagens.every((m) => aceitouEste(m, g.inicio, CANCELAR, agora))) return null;
+  if (marcados.length !== 1 || mensagens.length === 0 || !mensagens.every((m) => aceitouEste(m, g.inicio, ACAO_DE_CANCELAR, agora) || comecouComSim(m, g.inicio, agora))) return null;
   const nossa = historia.at(-1);
   const fala = limpo(nossa?.content ?? "");
   if (nossa?.role !== "assistant" || !fala.includes("?") || /reservad|presenca|respond\w* sim/.test(fala)) return null;
   const delas: string[] = [];
   for (let i = historia.length - 2; i >= 0 && historia[i].role === "user"; i--) delas.push(historia[i].content);
-  if (!/\b(?:cancel|desmarc)\w*/.test(limpo(delas.join("\n")))) return null;
-  // They named it themselves, or our question did.
   const t = falado(mensagens.join("\n"));
-  const elaNomeou = CANCELAR.test(t) || (citaODia(t, g.inicio) && horasCitadas([t]).length === 1);
-  return nomeiaOAgendamento(nossa.content, g.inicio) || (elaNomeou && /\b(?:cancel|desmarc)\w*/.test(fala)) ? g : null;
+  const disseAAcao = t.split(/[^a-z]+/).some((p) => ACAO_DE_CANCELAR.test(p));
+  const falamosEmCancelar = /\b(?:cancel|desmarc)\w*/.test(fala);
+  // "Quer cancelar ou trocar?": a plain yes does not say which of the two.
+  if (demosAEscolha(fala) && !disseAAcao) return null;
+  const pediuAntes = /\b(?:cancel|desmarc)\w*/.test(limpo(delas.join("\n"))) || pediuCancelar(delas);
+  // Our own question may be what names the cancel, when her words for it are not known here.
+  if (!pediuAntes && !(falamosEmCancelar && (disseAAcao || nomeiaOAgendamento(nossa.content, g.inicio)))) return null;
+  // They named it themselves, or our question did.
+  const elaNomeou = disseAAcao || (citaODia(t, g.inicio) && horasCitadas([t]).length === 1);
+  return nomeiaOAgendamento(nossa.content, g.inicio) || (elaNomeou && falamosEmCancelar) ? g : null;
 }
+
+const PEDE_PRESENCA = /reservad|presenca|respond\w* sim/;
+/** "não", "melhor não", "deixa como está": whatever we asked, this is not a yes to it. */
+const RECUSOU = /\bnao\b|\bdeixa? (?:como|do jeito|assim|quiet|pra la)\b|\bmante[rmn]\w*|\bmantenh\w*/;
+const naoRecusou = (mensagens: string[]) => mensagens.length > 0 && !RECUSOU.test(falado(mensagens.join("\n")));
+/** Our last line already asked whether to cancel THIS appointment, day and hour named, and the answer is no refusal. */
+export const jaPerguntouSeCancela = (fala: string, inicio: number, resposta: string[]) =>
+  naoRecusou(resposta) && !demosAEscolha(fala) && fala.includes("?") && !PEDE_PRESENCA.test(limpo(fala)) && /\b(?:cancel|desmarc|desist)\w*/.test(limpo(fala)) && nomeiaOAgendamento(fala, inicio);
+/** The same for a move: the new day and hour are in our question, and no third time is. */
+export const jaPerguntouSeTroca = (fala: string, de: number, para: number, resposta: string[]) =>
+  naoRecusou(resposta) && !demosAEscolha(fala) && fala.includes("?") && !PEDE_PRESENCA.test(limpo(fala)) && /\b(?:troc|remarc|reagend|mud|pass|alter)\w*/.test(limpo(fala)) &&
+  opcoesNaFala(fala, [{ inicio: new Date(para).toISOString() }]).length === 1 && horasCitadas([fala]).every((h) => h === relogio(de) || h === relogio(para));
 
 // ---- C10: the person quoted an offer of ours and picked from it --------------------------------------------
 
@@ -506,7 +543,30 @@ export function horasCitadas(mensagens: string[]): string[] {
 
 const ACEITE =
   /^\W*(?:sim|pode|pode ser|pode sim|sim pode|ok|okay|blz|beleza|isso|isso ai|isso mesmo|fechado|fechou|combinado|perfeito|(?:pode ser )?(?:ess[ea]|est[ea])(?: ai)?(?: mesm[oa])?|serve|ta bom|esta bom)\W*(?:por favor|pfv|obrigad[oa])?\W*$/;
-export const soAceitou = (mensagens: string[]) => mensagens.length > 0 && mensagens.every((m) => ACEITE.test(falado(m)) || ACEITE.test(semEnfeite(falado(m))));
+/** Our line asked "quer cancelar ou trocar?". */
+const demosAEscolha = (fala: string) => {
+  const f = limpo(fala);
+  return f.includes("?") && /\b(?:cancel|desmarc)\w*/.test(f) && /\bou\b/.test(f) && /\b(?:troc|remarc|reagend|mud|pass)\w*|\boutr[oa] (?:dia|data|horario)\b/.test(f);
+};
+/** A plain "sim" to "quer cancelar ou trocar?": it says neither, and a cancel cannot be guessed. */
+export const simSemDizerOQue = (mensagens: string[], fala: string) => demosAEscolha(fala) && soAceitou(mensagens);
+
+/** "pode sim, fechado": more than one yes in a row is still only a yes. */
+const soSim = (t: string) => ACEITE.test(t) || t.split(/[,.;!\n]+/).map((p) => p.trim()).filter(Boolean).every((p) => ACEITE.test(p));
+export const soAceitou = (mensagens: string[]) => mensagens.length > 0 && mensagens.every((m) => soSim(falado(m)) || (semEnfeite(falado(m)) !== "" && soSim(semEnfeite(falado(m)))));
+
+/** Anything that can tell one offered time from another: an hour, a place in the list, a part of the day, a day. */
+const DIZ_QUAL = /\d|\b(?:primeir|segund|terceir|ultim|ced|tard|manha|noite|mei[oa]|antes|depois|comec|inicio|fim|final|qualquer|tanto|melhor|prefer|escolh|ness|noss)\w*|\b(?:um|uma|duas|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte)\b|\b(?:domingo|terca|quarta|quinta|sexta|sabado|hoje|amanha)\b/;
+/**
+ * Whatever the words of the yes, nothing in them picks one of the times our line offered: booking one would be a
+ * guess. Read when the MODEL tries to book, so it does not depend on knowing every way to say yes.
+ */
+export const naoDisseQual = <T extends { inicio: string }>(mensagens: string[], fala: string, opcoes: T[], agora?: number) =>
+  mensagens.length > 0 && !DIZ_QUAL.test(falado(mensagens.join("\n"))) && new Set(opcoesNaFala(fala, opcoes, agora).map((o) => Date.parse(o.inicio))).size > 1;
+
+const RECLAMOU = /\bdescaso\b|\bfalta de (?:respeito|consideracao|educacao)\b|\bme ignor\w+|\b(?:sendo|fui|to|estou) ignorad[oa]\b|\b(?:pessim[oa]|horrivel|ridicul[oa]|vergonh\w+|absurd[oa]|decepcion\w+|palhacada)\b|\bninguem (?:me )?(?:responde\w*|atende\w*|retorn\w+|da retorno)\b|\b(?:quero|vou) (?:fazer (?:uma )?)?reclam\w+/;
+/** Angry with how they were attended: a person of the team has to know, whatever else the reply says. */
+export const reclamouDoAtendimento = (mensagens: string[]) => RECLAMOU.test(limpo(mensagens.join("\n")));
 
 const DATA_ESCRITA = /\bdia \d{1,2}\b|(?<!\d)\d{1,2}\/\d{1,2}(?!\d)/;
 

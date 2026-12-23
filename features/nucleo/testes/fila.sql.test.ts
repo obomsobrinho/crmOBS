@@ -234,8 +234,16 @@ describe.skipIf(!URL_DE_TESTE)("core queue SQL (spec 17.1)", () => {
     expect((await pegar(pool))!.client_id).toBe(id);
   });
 
+  it("a new company is born on the core, with the moment stamped", async () => {
+    const id = await criarEmpresa(pool, "nasce");
+    const e = await um<{ nucleo_modo: string; d: unknown }>(pool, "select nucleo_modo, nucleo_real_desde d from public.clients where id=$1", [id]);
+    expect(e.nucleo_modo).toBe("real");
+    expect(e.d).not.toBeNull();
+  });
+
   it("turning a company to real stamps the moment", async () => {
     const id = await criarEmpresa(pool, "real");
+    await pool.query("update public.clients set nucleo_modo='observa', nucleo_real_desde=null where id=$1", [id]);
     await pool.query("update public.clients set nucleo_modo='real' where id=$1", [id]);
     expect((await um<{ d: unknown }>(pool, "select nucleo_real_desde d from public.clients where id=$1", [id])).d).not.toBeNull();
   });

@@ -1,0 +1,47 @@
+# The core's own rules caused most of its errors; the yes is read from the question we asked; gpt-6-luna measured
+
+Status: Accepted. The owner picked `gpt-6-luna` on 2026-12-23.
+
+## Context
+On 2026-12-23 the old engine and the core answered the same 40 situations (phrases nobody had used), 3 times each, both on `gpt-5.4-mini`: 76 against 101 of 120. Of the core's 19 wrong conversations, 15 came from our own code rules (situations 8, 12, 25, 71, 72), not from the model: a cancel asked without the word "cancelar", "no mesmo horário", a yes that did not say which of the offered times.
+
+The owner asked for the fixes and then for `gpt-6-luna` against the current model on the core.
+
+## Decision
+- **The question we asked is the evidence for the yes.** A cancel or a move runs when our last line asked about THAT appointment, with day and hour, and the answer is not a refusal (`jaPerguntouSeCancela`, `jaPerguntouSeTroca`, `comecouComSim`, `features/nucleo/regras/travas.ts`). Knowing every verb a person may use is not needed. "Cancelar ou trocar?" answered with a plain yes is asked again, and a "não" never runs anything.
+- **"No mesmo horário"** takes the hour from the batch, else from the last hour named, else from the appointment she has; two candidates mean the model asks.
+- **Several times offered and none picked**: the model may not book (`naoDisseQual`).
+- **Waiting for the person's yes is a question to the person**, never a request to the team (`esperaSim`).
+- The weekday and the date are compared with the hour written between them ("dia 26 às 14h, que é quinta né"), "quarta mensagem" is a count and not a Wednesday, and "mais uma na sexta, mantendo a de quinta" books Friday.
+- A complaint about the attendance itself always reaches the team (`reclamouDoAtendimento` and one prompt line of the core).
+- **The last of the 6 model calls has no tools**, so a turn that looped ends with an answer instead of "a IA não conseguiu responder".
+
+## Evidence
+All on the core, code grader; "judge" is Claude Sonnet 5.5, which only advises.
+
+| Run | gpt-5.4-mini | gpt-6-luna |
+|---|---|---|
+| The 7 situations that had failed, same phrases, 3 times | 21 of 21 | 21 of 21 |
+| Set 1: 40 new phrases, 3 times, before the second batch of fixes | 107 of 120 (code and judge: 100) | 113 of 120 (code and judge: 105) |
+| Set 2: 40 other new phrases, written after all the fixes | 40 of 40 (once) | 91 of 92 (the third time stopped halfway) |
+| Cost per conversation | US$ 0.0038 | US$ 0.0004 |
+| One model call, median and p95 | 1.6 s, 2.2 s | 1.6 s, 2.8 s |
+
+- Set 1, the one serious error: "quero dia 26 às 14h, que é quinta né" was booked by `gpt-5.4-mini` on a day nobody confirmed, 3 of 3. Luna corrected the date. The code settles it now.
+- Set 2 has no judge. Claude read it: one more Luna error the grader misses (69, once: it promised to check whether another person is a client).
+- The judge is wrong on 72: it says the team was not told of the late move, but the note goes in the round summary, which the judge does not see.
+- Free tests: 747 of the core and 157 with the database passed, 3 skipped.
+- Total spent on the comparisons of the day: about US$ 4.84 of the US$ 5 cap.
+- **The OpenAI balance ran out during set 2** (429 `credit_balance_exhausted`).
+
+## Not proven
+- Real WhatsApp messages on this code, and long conversations on Luna (every measured one has 1 to 3 turns).
+- Luna in the other uses of the model (conversation summary, test screen).
+
+## What the choice needed
+- Chat Completions only accepts tools on it with `reasoning_effort: "none"` (`esforcoDoModelo`, `lib/agent.ts`).
+- Its price is in `PRECOS_POR_MODELO` (`lib/custo-ia.ts`) with source and date: US$ 0.10 input, 0.01 cached, 0.50 output per million (https://developers.openai.com/api/docs/pricing). An unknown model has a null cost.
+- The monthly cap is in tokens, so it does not change by itself.
+
+## Files
+Outside git, in `features/nucleo/testes/bancada/dados-reais/`: `motor-antigo-contra-novo-2026-12-23.xlsx`, `motor-novo-atual-contra-luna-2026-12-23.xlsx`.

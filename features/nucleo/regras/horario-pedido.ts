@@ -71,11 +71,14 @@ const SEMANA = "(domingo|segunda|terca|quarta|quinta|sexta|sabado)(?:-feira)?";
 const DATA = String.raw`(dia \d{1,2}|\d{1,2}\/\d{1,2})(?!\d)`;
 /** What may stand between the two: "quinta, no dia 26", "dia 26 que é quinta". */
 const LIGA = String.raw`[\s,(]*(?:(?:no|na|numa|agora|mesmo|ne|que vem|que (?:e|eh|cai)(?: (?:no|na|numa))?)[\s,]+)*`;
-const SEMANA_E_DATA = new RegExp(String.raw`(?<![a-z])${SEMANA}${LIGA}${DATA}`);
-const DATA_E_SEMANA = new RegExp(String.raw`(?<![a-z\d])${DATA}${LIGA}${SEMANA}(?![a-z])`);
+/** The hour may be said between the two: "dia 26 às 14h, que é quinta né". */
+const HORA_NO_MEIO = String.raw`(?:[\s,]*(?:as\s+)?\d{1,2}(?::\d{2}|\s*(?:h|hs|hrs?|horas?)(?![a-z])\s*(?:\d{2})?))?`;
+const SEMANA_E_DATA = new RegExp(String.raw`(?<![a-z])${SEMANA}${HORA_NO_MEIO}${LIGA}${DATA}`);
+const DATA_E_SEMANA = new RegExp(String.raw`(?<![a-z\d])${DATA}${HORA_NO_MEIO}${LIGA}${SEMANA}(?![a-z])`);
 
 /** "qui 26/02" when the 26th is a Friday: the person made a mistake somewhere, only they know where. */
 function semanaNaoBate(t: string, em: number): HorarioPedido | null {
+  t = emRelogio(t);
   const m = t.match(SEMANA_E_DATA);
   const inverso = m ? null : t.match(DATA_E_SEMANA);
   const [semana, escrita] = m ? [m[1], m[2]] : inverso ? [inverso[2], inverso[1]] : [];
@@ -93,7 +96,9 @@ const SIM_ANTES = /^(?:(?:fechad[oa]|fechou|beleza|blz|ok|isso|sim|bora|show|top
 /** One short message that is only a choice of hour ("pode ser 9:30 então"), in minutes of the day; else null. */
 export function horaSozinha(mensagens: MensagemEscrita[]): number | null {
   if (mensagens.length !== 1) return null;
-  const t = semEnfeite(semEnfeite(falado(mensagens[0].texto)).replace(SIM_ANTES, ""));
+  const dita = semEnfeite(semEnfeite(falado(mensagens[0].texto)).replace(SIM_ANTES, ""));
+  // Only with the period said: "as duas" alone may be both of the times offered.
+  const t = /\bd[ae] (?:manha|tarde|noite)\b/.test(dita) ? emRelogio(dita) : dita;
   // Without the accent, "as duas" may be both of the times we offered.
   if (/\bas (?:duas|tres)$/.test(t) && !/às (?:duas|tr[êe]s)/i.test(mensagens[0].texto)) return null;
   const horas = horasDoTexto(t);
@@ -112,11 +117,19 @@ function semImpedimento(t: string): { texto: string; cortou: boolean } {
   return ficam.length > 0 && ficam.length < partes.length ? { texto: ficam.join(" "), cortou: true } : { texto: t, cortou: false };
 }
 
-/** What the batch asks for, read from the newest message that names a day. `agora` is used only for a message with no written time. */
-export function horarioPedido(mensagens: MensagemEscrita[], agora: number): HorarioPedido {
+/** "quinta no mesmo horário": the hour was said before, never "no mesmo horário que a minha irmã". */
+const MESMA_HORA = /\bmesm[oa] (?:horario|hora|horinha)\b(?!\s+(?:que|d[aeo]s? (?:minhas?|meus?|outr[oa]|el[ea]s?))\b)/;
+export const pediuMesmaHora = (texto: string) => MESMA_HORA.test(falado(texto));
+
+/**
+ * What the batch asks for, read from the newest message that names a day. `agora` is used only for a message with
+ * no written time. `mesmaHora` (minutes of the day) is what "no mesmo horário" means when the batch itself does
+ * not say: the hour of the appointment being moved, or the one named earlier; null = unknown and the model asks.
+ */
+export function horarioPedido(mensagens: MensagemEscrita[], agora: number, mesmaHora: number | null = null): HorarioPedido {
   const lidas = mensagens.map((m) => {
     const t = falado(m.texto);
-    return t.length > TAMANHO_MAXIMO || NAO_E_PEDIDO.test(t) ? null : { ...semImpedimento(t), em: m.em };
+    return t.length > TAMANHO_MAXIMO || NAO_E_PEDIDO.test(t) ? null : { ...semImpedimento(t), inteiro: t, em: m.em };
   });
   for (let i = lidas.length - 1; i >= 0; i--) {
     const m = lidas[i];
@@ -134,6 +147,11 @@ export function horarioPedido(mensagens: MensagemEscrita[], agora: number): Hora
     const horas = horasDoTexto(m.texto);
     if (NEGACAO.test(m.texto) || AINDA_VAI_VER.test(m.texto) || horas.tipo === "faixa" || horas.tipo === "ambigua") return NENHUM;
     if (horas.tipo === "uma") return { tipo: "dia_e_hora", dia: d.dia, inicio: inicioDoDiaSP(d.dia) + horas.minutos * 60_000 };
+    if (horas.tipo === "nenhuma" && MESMA_HORA.test(m.texto)) {
+      const ditas = lidas.slice(0, i + 1).flatMap((x) => (x ? [horasDoTexto(x.inteiro)] : [])).findLast((h) => h.tipo !== "nenhuma");
+      const minutos = !ditas ? mesmaHora : ditas.tipo === "uma" ? ditas.minutos : null;
+      return minutos === null ? NENHUM : { tipo: "dia_e_hora", dia: d.dia, inicio: inicioDoDiaSP(d.dia) + minutos * 60_000 };
+    }
     // A later message that names a time makes the day-only reading wrong: the model reads both.
     const depois = lidas.slice(i + 1).some((x) => x && horasDoTexto(x.texto).tipo !== "nenhuma");
     return depois ? NENHUM : { tipo: "so_dia", dia: d.dia, ...(d.periodo ? { periodo: d.periodo } : {}) };

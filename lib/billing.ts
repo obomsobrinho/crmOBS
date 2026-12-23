@@ -362,7 +362,7 @@ function livre(kind: AccessKind, message: string): AccessState {
 
 /**
  * Decide se o tenant tem acesso ao app. Chamada no gate do servidor (layout
- * autenticado, /api/agent, /api/send) e também na UI para o aviso.
+ * autenticado, o turno do agente, /api/send) e também na UI para o aviso.
  *
  * ⚠️ Esta regra tem um gêmeo em SQL, que a repete sem ler linhas para a central
  * do dono: o filtro de situação de `admin_empresas_pagina` (a mesma

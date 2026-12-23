@@ -270,7 +270,7 @@ export default function ConversationView({
   );
 
   // Orienta a IA e reativa: ela consome a orientação na PRÓXIMA mensagem do
-  // cliente (consumo único em /api/agent) e segue sozinha.
+  // cliente (consumo único no turno) e segue sozinha.
   const instruct = useCallback(
     async (text: string) => {
       // A orientação entra no prompt como texto confiável do time, então o

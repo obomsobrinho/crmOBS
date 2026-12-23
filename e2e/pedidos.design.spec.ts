@@ -12,7 +12,7 @@ import {
   recorteDurante,
   type LinhaHistoria,
 } from "../features/pedidos/historia";
-import { atualizacaoDoPedido, entraNaFila, mesmoAssunto } from "../lib/fila-de-pedidos";
+import { mesmoAssunto } from "../lib/fila-de-pedidos";
 import {
   casaBuscaPedido,
   encaixarAbertosDaConversa,
@@ -437,97 +437,8 @@ test.describe("Seções do pedido (features/pedidos/historia.ts)", () => {
   });
 });
 
-test.describe("Pedido em aberto atualizado pelo cliente (lib/fila-de-pedidos.ts)", () => {
-  const prazo = { id: 1, summary: "Cliente quer saber o prazo de entrega do pedido", motivo: null };
-  const garantia = { id: 2, summary: "Cliente pediu a garantia da armação", motivo: "pessoa" };
-  // O modelo diz qual pedido (`pedido_aberto`, o número na lista) e se é novidade.
-  const base = {
-    retomada: false,
-    action: "pausar",
-    guardrailBarrou: false,
-    entraNaFila: false,
-    summary: "Cliente quer saber o prazo de entrega e precisa até sexta",
-    motivo: "falta_info",
-    pedidoAberto: 1,
-    informacaoNova: true,
-    abertos: [prazo],
-  };
-
-  test("informação nova num pedido aberto: reescreve o resumo e preenche o motivo que faltava", () => {
-    expect(atualizacaoDoPedido(base)).toEqual({
-      tipo: "atualizar",
-      id: 1,
-      summary: "Cliente quer saber o prazo de entrega e precisa até sexta",
-      motivo: "falta_info",
-    });
-  });
-
-  test("motivo que o pedido já tinha não muda", () => {
-    const r = atualizacaoDoPedido({ ...base, abertos: [{ ...prazo, motivo: "preco" }] });
-    expect(r).toMatchObject({ tipo: "atualizar", motivo: null });
-  });
-
-  test("o alvo é o número que o modelo deu, na ordem da lista", () => {
-    expect(atualizacaoDoPedido({ ...base, abertos: [garantia, prazo], pedidoAberto: 2 })).toMatchObject({
-      tipo: "atualizar",
-      id: 1,
-    });
-    expect(atualizacaoDoPedido({ ...base, abertos: [garantia, prazo], pedidoAberto: 1 })).toMatchObject({
-      tipo: "atualizar",
-      id: 2,
-    });
-  });
-
-  test("não atualiza: sem informação nova, número fora da lista, retomada, ação, guardrail, fila, nada novo", () => {
-    const nenhuma = { tipo: "nenhuma" };
-    // Agradecer, insistir ou repetir: o modelo diz informacao_nova = false.
-    expect(atualizacaoDoPedido({ ...base, informacaoNova: false })).toEqual(nenhuma);
-    expect(atualizacaoDoPedido({ ...base, pedidoAberto: 0 })).toEqual(nenhuma);
-    expect(atualizacaoDoPedido({ ...base, pedidoAberto: 2 })).toEqual(nenhuma);
-    expect(atualizacaoDoPedido({ ...base, pedidoAberto: 1.5 })).toEqual(nenhuma);
-    expect(atualizacaoDoPedido({ ...base, retomada: true })).toEqual(nenhuma);
-    expect(atualizacaoDoPedido({ ...base, action: "none" })).toEqual(nenhuma);
-    expect(atualizacaoDoPedido({ ...base, action: "agendar" })).toEqual(nenhuma);
-    expect(atualizacaoDoPedido({ ...base, guardrailBarrou: true })).toEqual(nenhuma);
-    expect(atualizacaoDoPedido({ ...base, entraNaFila: true })).toEqual(nenhuma);
-    expect(atualizacaoDoPedido({ ...base, abertos: [] })).toEqual(nenhuma);
-    expect(atualizacaoDoPedido({ ...base, summary: "  " })).toEqual(nenhuma);
-    expect(atualizacaoDoPedido({ ...base, summary: "cliente quer saber o PRAZO de entrega do pedido " })).toEqual(nenhuma);
-  });
-
-  test("fila: o pedido apontado pelo modelo com informação nova é atualização, mesmo sem palavra em comum", () => {
-    const fila = {
-      retomada: false,
-      action: "pausar",
-      guardrailBarrou: false,
-      semPedido: false,
-      pedidoNovo: false,
-      // Reescrito sem nenhuma palavra de assunto do pedido velho: a rede sozinha abriria pedido novo.
-      summary: "Precisa até sexta",
-      abertos: [prazo],
-      pedidoAberto: 1,
-      informacaoNova: true,
-      listaDoModelo: [prazo],
-    };
-    expect(mesmoAssunto(fila.summary, prazo.summary)).toBe(false);
-    expect(entraNaFila(fila)).toBe(false);
-    expect(atualizacaoDoPedido({ ...base, summary: fila.summary, entraNaFila: entraNaFila(fila) })).toMatchObject({
-      tipo: "atualizar",
-      id: 1,
-    });
-    // Fora da exceção, a rede é a de sempre.
-    expect(entraNaFila({ ...fila, informacaoNova: false })).toBe(true);
-    expect(entraNaFila({ ...fila, pedidoAberto: 0 })).toBe(true);
-    expect(entraNaFila({ ...fila, pedidoAberto: 2 })).toBe(true);
-    expect(entraNaFila({ ...fila, pedidoNovo: true })).toBe(true);
-    expect(entraNaFila({ ...fila, informacaoNova: false, summary: "Prazo de entrega até sexta" })).toBe(false);
-    expect(entraNaFila({ ...fila, informacaoNova: false, guardrailBarrou: true })).toBe(false);
-    expect(entraNaFila({ ...fila, semPedido: true })).toBe(true);
-    expect(entraNaFila({ ...fila, retomada: true, semPedido: true })).toBe(false);
-    expect(entraNaFila({ ...fila, action: "agendar", semPedido: true })).toBe(false);
-  });
-
-  test("a rede mesmoAssunto continua a mesma (só decide a fila)", () => {
+test.describe("Mesmo assunto (lib/fila-de-pedidos.ts)", () => {
+  test("uma palavra de assunto em comum basta; resumo sem assunto não é pedido novo", () => {
     expect(mesmoAssunto("Cliente quer o prazo de entrega", "prazo para entregar")).toBe(true);
     expect(mesmoAssunto("Cliente quer orçamento do site", "Nota fiscal em aberto")).toBe(false);
     expect(mesmoAssunto("Cliente quer falar com alguém", "qualquer assunto")).toBe(true);

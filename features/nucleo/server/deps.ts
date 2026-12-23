@@ -1,5 +1,5 @@
 // The production ports: service client, today's brain (`processTurn`), Evolution and OpenAI.
-import { AGENT_MODEL, runAgent } from "@/lib/agent";
+import { AGENT_MODEL, esforcoDoModelo, runAgent } from "@/lib/agent";
 import { custoEstimadoUsd } from "@/lib/custo-ia";
 import { z } from "zod";
 import { executarConsolidacao } from "./consolidar";
@@ -17,14 +17,13 @@ import { descreverImagem, transcreverAudio } from "@/lib/openai-midia";
 import { SOLUCAO_DA_PORTA } from "@/lib/solucoes";
 import { createServiceClient } from "@/lib/supabase/service";
 import { paraOModelo } from "../regras/entrada";
-import { buscarConhecimento, lerConhecimento } from "./conhecimento";
+import { lerConhecimento } from "./conhecimento";
+import { BUSCA_TIMEOUT_MS, criarBuscaDoAgente, criarEmbutir, MODELO_TIMEOUT_MS } from "./conhecimento-do-agente";
 import { criarDados, ErroDeDados, type Rpc } from "./dados";
 import { criarModeloDoNucleo, lerContextoDaMemoria, type Colhido } from "./modelo-do-nucleo";
 import type { LeituraDaMidia, Portas } from "./portas";
 import { soGrava } from "./so-grava";
 
-const MODELO_TIMEOUT_MS = 25_000;
-const BUSCA_TIMEOUT_MS = 5_000;
 const MIDIA_TIMEOUT_MS = 25_000;
 const EXTENSAO: Record<string, string> = { "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/wav": "wav", "audio/webm": "webm" };
 
@@ -75,16 +74,8 @@ export function portasDeProducao(): Portas {
       const chave = chaveDaOpenAI();
       const leitura = gravador?.svc ?? svc;
       const rpcDaLeitura = rpcDoSupabase(leitura);
-      const embutir = (ms: number) => async (texto: string) => {
-        try {
-          const [vetor] = await embedTexts(chave, [texto], undefined, ms);
-          return toVector(vetor);
-        } catch {
-          return null;
-        }
-      };
-      const embedTexto = embutir(3_000);
-      const embutirAPergunta = embutir(BUSCA_TIMEOUT_MS);
+      const embedTexto = criarEmbutir(chave, 3_000);
+      const embutirAPergunta = criarEmbutir(chave, BUSCA_TIMEOUT_MS);
       // Phase 3 (TD10, TD6): read once per turn, before the turn, so the history
       // window can follow the summary watermark.
       const ctxMemoria = await lerContextoDaMemoria(d, escopo, p.mensagem || null, embedTexto);
@@ -108,19 +99,7 @@ export function portasDeProducao(): Portas {
                 abrir: dominio ? `https://${dominio}/pedidos?abrir={id}` : null,
               })
             : null,
-        async buscar(pergunta, agenteId, novo) {
-          if (novo) return (await buscarConhecimento(rpcDaLeitura, embutirAPergunta, { clientId: p.clientId, agenteId, pergunta })).textos;
-          const [vetor] = await embedTexts(chave, [pergunta], undefined, BUSCA_TIMEOUT_MS);
-          // Knowledge of the company the agent may use (lib/acesso-do-agente.ts, same rule in SQL).
-          const { data, error } = await leitura.rpc("match_knowledge_chunks_do_agente", {
-            p_client_id: p.clientId,
-            p_query_embedding: toVector(vetor),
-            p_match_count: 5,
-            p_agente_id: agenteId ?? undefined,
-          });
-          if (error) throw error;
-          return (data ?? []).map((m) => m.content).filter((t) => t.trim() !== "");
-        },
+        buscar: criarBuscaDoAgente({ svc: leitura, rpc: rpcDaLeitura, apiKey: chave, clientId: p.clientId }),
         ocupados: (dia) => ocupadosDoDia(leitura, p.clientId, dia),
         modelo: runAgent,
         agora: () => Date.now(),
@@ -261,6 +240,7 @@ export function portasDeProducao(): Portas {
               headers: { "Content-Type": "application/json", Authorization: `Bearer ${chave}` },
               body: JSON.stringify({
                 model: AGENT_MODEL,
+                ...esforcoDoModelo(AGENT_MODEL),
                 messages: [
                   { role: "system", content: instrucao },
                   { role: "user", content: entrada },

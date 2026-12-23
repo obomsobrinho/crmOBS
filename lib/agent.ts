@@ -49,7 +49,7 @@ export interface AgentOutput {
   informacao_nova: boolean;
   /**
    * AGENDA PRÓPRIA (28/10/2026): o que o modelo quer marcar, remarcar ou
-   * cancelar, por código. Só o `processTurn` lê (`decidirAgenda`); o n8n ignora.
+   * cancelar, por código. Com o núcleo sai sempre vazio: quem marca são as ferramentas.
    */
   agenda: SaidaDaAgenda;
   /**
@@ -83,8 +83,12 @@ export interface ChatTurn {
 export const DEIXA_RETOMADA =
   "Nota interna do sistema: o cliente NÃO mandou mensagem nova. O time acabou de responder ao pedido de ajuda que você abriu nesta conversa (veja a ORIENTAÇÃO DO OPERADOR). Retome a conversa agora, por iniciativa sua, e dê ao cliente o retorno que você prometeu, seguindo a orientação. Não cumprimente de novo como se fosse o começo da conversa.";
 
-// Modelo usado hoje no nó "OpenAI Chat Model" do n8n. Configurável por env.
-export const AGENT_MODEL = envDoServidor("OPENAI_AGENT_MODEL") || "gpt-5.4-mini";
+// Owner's choice of 2026-12-23 (docs/adr/2026-12-23-core-second-round-of-agenda-fixes-and-luna.md). Env can replace it.
+export const AGENT_MODEL = envDoServidor("OPENAI_AGENT_MODEL") || "gpt-6-luna";
+
+/** The GPT-6 family only calls tools in Chat Completions with the reasoning off, which is also how it was measured. */
+export const esforcoDoModelo = (model: string): { reasoning_effort?: "none" } =>
+  /^gpt-6/.test(model) ? { reasoning_effort: "none" } : {};
 
 // Bloco AGORA, igual ao que o nó Atendente anexa ao systemMessage hoje
 // (Luxon: "cccc, dd 'de' LLLL 'de' yyyy, HH:mm", fuso de São Paulo). Assim o
@@ -194,8 +198,8 @@ const OUTPUT_SCHEMA = {
         "true SOMENTE quando o cliente trouxe informação nova para o pedido de pedido_aberto (prazo, detalhe, preferência, dado que faltava). Insistir, cobrar, agradecer, confirmar ou repetir o que já está no pedido é false. Com pedido_aberto = 0, false.",
     },
     // AGENDA PRÓPRIA (28/10/2026, lib/agenda.ts): só vale quando o turno traz
-    // `### AGENDA`. Sem a seção, todos os campos vazios. Quem consulta e marca é
-    // o processTurn (`decidirAgenda`); o n8n ignora.
+    // `### AGENDA`. Sem a seção, todos os campos vazios. Quem consulta e marca são
+    // as ferramentas do núcleo; aqui o campo sai vazio.
     agenda: {
       type: "object",
       properties: {
@@ -463,6 +467,7 @@ export async function runAgent(params: {
       },
       body: JSON.stringify({
         model,
+        ...esforcoDoModelo(model),
         messages,
         response_format: {
           type: "json_schema",
@@ -600,7 +605,7 @@ export function pedidosResolvidosBlock(linhas: string[]): string {
 // só insistiu num que já está com o time (`pedido_novo`). Desde 08/10/2026 também
 // diz o que fazer quando o cliente ACRESCENTA algo a um deles: `pausar`, não novo,
 // o número do pedido e `informacao_nova`, com o resumo completo, que o processTurn
-// grava no pedido (`atualizacaoDoPedido`). As regras dos campos moram no schema.
+// grava no pedido (ferramenta `chamar_pessoa`). As regras dos campos moram no schema.
 export function pedidosAbertosBlock(resumos: string[]): string {
   return [
     "### PEDIDOS DE AJUDA EM ABERTO",

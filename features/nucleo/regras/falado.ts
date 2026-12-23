@@ -26,6 +26,8 @@ const ABREVIACOES: [RegExp, string][] = [
   [/\bprimeira (?=opcao|alternativa|hora\b)/g, "1a "],
   [/\bsegunda (?=opcao|alternativa|hora\b)/g, "2a "],
   [/\bterceira (?=opcao|alternativa|hora\b)/g, "3a "],
+  // "já é a quarta mensagem", "pela segunda vez": a count, never a weekday.
+  [/\b(segunda|terceira|quarta|quinta|sexta) (?=(?:mensagem|vez|tentativa|ligacao|via|parcela|pessoa|semana|sessao)\b)/g, "outra "],
   // "amanhã cedo" is the morning; "o mais cedo" is not a period.
   [/(?<!\bmais |\bmuito |\btao )\bced(?:o|inho)\b/g, "de manha"],
 ];

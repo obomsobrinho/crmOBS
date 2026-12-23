@@ -5,6 +5,9 @@ import { compilarDoTenant, LIMITS } from "@/lib/agent-prompt";
 import { agendaDoTurno } from "@/lib/agenda-servidor";
 import { horarioCadastrado } from "@/lib/horarios";
 import { processTurn } from "@/lib/agent-turn";
+import { lerConversaDeTeste } from "@/features/nucleo/regras/conversa-de-teste";
+import { nucleoDaBancada } from "@/features/nucleo/server/bancada";
+import { rpcDoSupabase } from "@/features/nucleo/server/deps";
 import { blocoDeOrigem, textoParaLead, VARIANTES_SUGERIDAS, type OrigemDaCampanha } from "@/features/campanhas/regras";
 import { AGENT_MODEL, type ChatTurn } from "@/lib/agent";
 import { escritasBarradas } from "./servico-somente-leitura";
@@ -148,7 +151,8 @@ export async function ensaiar(args: string[]): Promise<void> {
       const history: ChatTurn[] = origem ? [{ role: "assistant", content: origem.texto }] : [];
       // O turno já pediu uma pessoa a um robô nesta conversa de teste (em produção: agent_turns.robo).
       let pediuPessoa = false;
-      const pedidosAbertos: string[] = [];
+      // O que o núcleo marcou, ofereceu e pediu nesta conversa de teste (em memória).
+      let conversa = lerConversaDeTeste(null);
       // Mídias já enviadas nesta conversa de teste (uma vez por conversa, lib/midias.ts).
       const midiasEnviadas: string[] = [];
       const acoes: string[] = [];
@@ -160,7 +164,18 @@ export async function ensaiar(args: string[]): Promise<void> {
           fim = `a pessoa parou de responder (${FIM}) depois de ${turno} mensagens`;
           break;
         }
+        const bancada = nucleoDaBancada({
+          svc,
+          rpc: rpcDoSupabase(svc),
+          apiKey,
+          clientId: cliente.id,
+          phone: TELEFONE_DE_TESTE,
+          conversa,
+          retomada: null,
+          mensagem,
+        });
         const { output, diagnostics: d } = await processTurn({
+          nucleo: bancada.nucleo,
           clientId: cliente.id,
           phone: TELEFONE_DE_TESTE,
           message: mensagem,
@@ -173,17 +188,16 @@ export async function ensaiar(args: string[]): Promise<void> {
           intervaloDaRespostaMs: c.segundos?.[turno] !== undefined ? c.segundos[turno] * 1000 : undefined,
           roboJaPediuPessoa: pediuPessoa,
           catalogoOverride,
-          pedidosAbertos,
           midiasEnviadas,
         });
+        conversa = bancada.conversa();
         saida.push(`**Lead:** ${mensagem}`, "");
         for (const m of output.messages) saida.push(`> ${m}`);
         const linha = [`action: ${output.action}`];
         if (output.motivo) linha.push(`motivo: ${output.motivo}`);
         if (output.summary) linha.push(`summary: ${output.summary}`);
-        const a = output.agenda;
-        if (a.acao) linha.push(`agenda: ${a.acao}${a.dia ? ` dia=${a.dia}` : ""}${a.periodo ? ` periodo=${a.periodo}` : ""}${a.hora ? ` hora=${a.hora}` : ""}`);
-        if (d.agenda) linha.push(`decisão da agenda: ${d.agenda.decisao}`);
+        if (d.ferramentas?.length) linha.push(`ferramentas: ${d.ferramentas.map((f) => `${f.nome} (${f.estado})`).join(", ")}`);
+        if (d.pedidoNaFila) linha.push(`pedido aberto: ${conversa.pedidos.at(-1)?.resumo ?? ""}`);
         if (d.midia) linha.push(`midia: ${d.midia.enviada ?? "nenhuma"}${d.midia.pedida && d.midia.pedida !== d.midia.enviada ? ` (pediu ${d.midia.pedida}, recusada)` : ""}`);
         if (d.guardrail.blocked) linha.push(`guardrail barrou: ${d.guardrail.reason ?? ""}`);
         if (d.limiteIa) linha.push("TURNO SILENCIADO: teto mensal de IA da empresa");
@@ -206,7 +220,6 @@ export async function ensaiar(args: string[]): Promise<void> {
           history.push({ role: "assistant", content: marcaDeMidiaEnviada(catalogoDasLinhas(cliente.id, catalogoOverride ?? []).find((m) => m.chave === output.midia) ?? null) });
           saida.push(`> [mídia: ${output.midia}]`, "");
         }
-        if (output.action === "pausar" && d.pedidoNaFila && output.summary) pedidosAbertos.push(output.summary);
         acoes.push(output.action);
       }
       saida.push(`_Fim: ${fim}. Ações do agente: ${acoes.join(", ") || "nenhuma"}._`);

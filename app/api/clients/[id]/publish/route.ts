@@ -27,7 +27,7 @@ async function estadoDaInstancia(instancia: string): Promise<string | null> {
 }
 
 // Liga e desliga o agente do tenant logado. É o interruptor real: desligado, o
-// /api/agent responde em silêncio e nenhum cliente recebe mensagem da IA (as
+// o turno responde em silêncio e nenhum cliente recebe mensagem da IA (as
 // mensagens continuam sendo gravadas para a equipe responder na mão).
 //
 // DUAS COLUNAS, DOIS PAPÉIS:

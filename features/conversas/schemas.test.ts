@@ -1,37 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { corpoDaMidiaRecebida, corpoDoAgente, corpoDoEnvioManual, parametroDaInstancia } from "./schemas";
+import { corpoDaMidiaRecebida, corpoDoEnvioManual, parametroDaInstancia } from "./schemas";
 
 // Os esquemas em sombra dos webhooks do n8n: o que a rota já aceita hoje tem de bater
 // (senão o log enche de falso alarme), e o que ela recusa hoje tem de aparecer.
-
-describe("corpo do /api/agent", () => {
-  it("aceita o corpo mínimo e o completo", () => {
-    expect(corpoDoAgente.safeParse({ client_id: "c", phone: "5500000000001@s.whatsapp.net", message: "oi" }).success).toBe(true);
-    expect(
-      corpoDoAgente.safeParse({
-        client_id: "c",
-        phone: "p",
-        message: "oi",
-        instance: "i",
-        nomewpp: null,
-        dryRun: true,
-        history: [{ role: "user", content: "oi" }],
-        currentStage: null,
-        stageSource: "ia",
-      }).success,
-    ).toBe(true);
-  });
-
-  it("acusa o que a rota recusa: sem empresa, sem telefone, mensagem vazia", () => {
-    expect(corpoDoAgente.safeParse({ phone: "p", message: "oi" }).success).toBe(false);
-    expect(corpoDoAgente.safeParse({ client_id: "c", message: "oi" }).success).toBe(false);
-    expect(corpoDoAgente.safeParse({ client_id: "c", phone: "p", message: "   " }).success).toBe(false);
-  });
-
-  it("um campo a mais não é diferença (o n8n pode mandar o que a rota ignora)", () => {
-    expect(corpoDoAgente.safeParse({ client_id: "c", phone: "p", message: "oi", extra: 1 }).success).toBe(true);
-  });
-});
 
 describe("corpo do /api/inbound-media", () => {
   it("aceita assinar e aceita base64", () => {

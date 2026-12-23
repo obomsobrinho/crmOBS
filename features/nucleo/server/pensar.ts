@@ -28,6 +28,8 @@ export type ResultadoDaFerramenta = {
   fontes?: string[];
   /** A fixed reply that ends the turn (D19). */
   resposta?: string;
+  /** Nothing was done because the person still has to confirm (cancel or move). */
+  esperaSim?: boolean;
   /** The fixed team return sentence goes out by code after the model reply (C02). */
   avisaVolta?: boolean;
   /** Fields of the final reply decided by the tool. */
@@ -188,7 +190,8 @@ export async function pensar(p: {
       // The model's own timeout applies per call, never past what is left of the message's budget.
       timeoutMs: Math.min(p.chamada.timeoutMs ?? LIMITE_DE_TEMPO_MS, LIMITE_DE_TEMPO_MS - gasto),
       nucleo: { regras: p.regras },
-      ferramentas: { definicoes },
+      // The last call has to answer: another tool there would end the turn with nothing said to the person.
+      ferramentas: { definicoes, ...(chamadas === LIMITE_DE_CHAMADAS - 1 ? { escolha: "none" as const } : {}) },
       extras: [...extras],
     };
     let r: AgentRun;

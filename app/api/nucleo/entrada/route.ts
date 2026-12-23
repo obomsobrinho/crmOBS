@@ -1,4 +1,4 @@
-// Where n8n hands the message over (spec 4.4). Machine caller: `x-lookup-secret`, like /api/agent.
+// Where n8n hands the message over (spec 4.4). Machine caller: `x-lookup-secret`.
 // Answers at once; the worker is woken after the response and waits for the grouping time.
 import { after, NextResponse, type NextRequest } from "next/server";
 import { envDoServidor } from "@/lib/env";

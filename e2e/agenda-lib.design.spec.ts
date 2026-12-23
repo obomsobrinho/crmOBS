@@ -5,15 +5,8 @@ import {
   acoesDoTurno,
   diaDaSaida,
   pedidoDeHorario,
-  consultaDeSeguranca,
-  consultaBarradaNaAbertura,
-  falaEmMarcar,
-  saidaComODiaDaPessoa,
-  textoPedeDia,
   travaSemAgenda,
-  blocoDaAgenda,
   consultarPeriodo,
-  decidirAgenda,
   hhmm,
   horariosDoTime,
   iniciosDoDia,
@@ -27,14 +20,12 @@ import {
   periodosDoDia,
   resumoDosPeriodos,
   quandoFalado,
-  textoDaConsulta,
   textoDoLembrete,
   validarHorario,
   minutoParaCentralizar,
   trechosAbertosDoDia,
   trechosFechadosDoDia,
   type AgendaConfig,
-  type SaidaDaAgenda,
 } from "../lib/agenda";
 import { EMPTY_CONFIG, GOALS, compilePersona, validateConfig, type BusinessHours } from "../lib/agent-prompt";
 import { inicioDoDiaSP } from "../lib/fuso";
@@ -59,7 +50,6 @@ const HORAS: BusinessHours = {
 };
 const CFG: AgendaConfig = { ...AGENDA_PADRAO, ativa: true, antecedenciaMin: 120, intervaloMin: 0, inicio: "meia" };
 const lista = (ts: number[]) => ts.map(hhmm);
-const VAZIA: SaidaDaAgenda = { acao: "", servico: "", dia: "", periodo: "", hora: "", agendamento: "" };
 
 test.describe("lib/agenda: como os horários começam", () => {
   const base = { dia: "2026-10-29", hours: HORAS, duracaoMin: 30 };
@@ -93,80 +83,20 @@ test.describe("lib/agenda: oferta por dia e período", () => {
     const r = consultarPeriodo({ ...base, agora: em("2026-10-28", "16:30"), dia: "2026-10-28", periodo: "tarde" });
     expect(r.tipo).toBe("antecedencia");
   });
-  test("dia fechado: diz que não tem horário naquele dia e pergunta outro dia", () => {
+  test("dia fechado: a consulta diz que é fechado", () => {
     const r = consultarPeriodo({ ...base, dia: "2026-11-01", periodo: "manha" });
     expect(r.tipo).toBe("fechado");
-    expect(textoDaConsulta({ dia: "2026-11-01", periodo: "manha", resultado: r, agora: AGORA, antecedenciaMin: 120 })).toContain("não temos horário. Prefere outro dia?");
-  });
-  test("o texto da oferta diz o dia, o período e até 3 horas", () => {
-    const r = consultarPeriodo({ ...base, dia: "2026-10-29", periodo: "tarde" });
-    expect(textoDaConsulta({ dia: "2026-10-29", periodo: "tarde", resultado: r, agora: AGORA, antecedenciaMin: 120 })).toBe(
-      "Amanhã, quinta, 29/10, à tarde, tenho 12h, 12h30 ou 13h. Qual fica melhor?"
-    );
   });
 });
 
-test.describe("lib/agenda: validar e decidir", () => {
+test.describe("lib/agenda: validar", () => {
   const ctx = { agora: AGORA, hours: HORAS, ocupados: [{ inicio: em("2026-10-29", "10:00"), fim: em("2026-10-29", "10:30") }], config: CFG };
-  const servicos = [{ id: 7, nome: "Avaliação", duracaoMin: 30 }];
   test("validarHorario", () => {
     expect(validarHorario({ ...ctx, inicio: em("2026-10-29", "11:00"), duracaoMin: 30 })).toBe("ok");
     expect(validarHorario({ ...ctx, inicio: em("2026-10-29", "10:00"), duracaoMin: 30 })).toBe("ocupado");
     expect(validarHorario({ ...ctx, inicio: em("2026-10-29", "11:10"), duracaoMin: 30 })).toBe("fora");
     expect(validarHorario({ ...ctx, inicio: em("2026-10-28", "09:00"), duracaoMin: 30 })).toBe("antecedencia");
     expect(validarHorario({ ...ctx, inicio: em("2026-10-28", "07:00"), duracaoMin: 30 })).toBe("passou");
-  });
-  test("decidirAgenda: consultar, marcar, escalar, indisponível, inválido, cancelar", () => {
-    const d = (action: string, saida: Partial<SaidaDaAgenda>, daPessoa = [] as never[]) =>
-      decidirAgenda({ ...ctx, action, saida: { ...VAZIA, ...saida }, servicos, daPessoa });
-    expect(d("none", {}).tipo).toBe("nada");
-    expect(d("none", { acao: "consultar", dia: "2026-10-29", periodo: "manha" }).tipo).toBe("consultar");
-    // Sem período e o dia tem manhã e tarde: pergunta entre os dois (nunca "inválido").
-    expect(d("none", { acao: "consultar", dia: "2026-10-29" })).toEqual({ tipo: "pedePeriodo", dia: "2026-10-29", periodos: ["manha", "tarde"] });
-    expect(d("none", { acao: "consultar" }).tipo).toBe("pedeDia");
-    expect(d("agendar", { acao: "marcar", dia: "2026-10-29", hora: "11:00" }).tipo).toBe("marcar");
-    expect(d("agendar", { acao: "marcar", dia: "2026-10-28", hora: "09:00" }).tipo).toBe("escalar");
-    // Caso das 13h (11/12/2026): na retomada o time já autorizou, então marca
-    // dentro da antecedência; ocupado, fora da grade e a consulta não mudam.
-    const t = (action: string, saida: Partial<SaidaDaAgenda>) =>
-      decidirAgenda({ ...ctx, action, saida: { ...VAZIA, ...saida }, servicos, daPessoa: [], liberadoPeloTime: true });
-    expect(t("agendar", { acao: "marcar", dia: "2026-10-28", hora: "09:00" })).toEqual({
-      tipo: "marcar", servico: servicos[0], inicio: em("2026-10-28", "09:00"), fim: em("2026-10-28", "09:30"),
-    });
-    expect(t("agendar", { acao: "marcar", dia: "2026-10-29", hora: "10:00" }).tipo).toBe("indisponivel");
-    expect(t("agendar", { acao: "marcar", dia: "2026-10-29", hora: "11:10" }).tipo).toBe("indisponivel");
-    expect(t("agendar", { acao: "marcar", dia: "2026-10-28", hora: "07:00" }).tipo).toBe("indisponivel");
-    const consulta = { acao: "consultar", dia: "2026-10-28", periodo: "manha" } as const;
-    expect(t("none", consulta)).toEqual(d("none", consulta));
-    expect(d("agendar", { acao: "marcar", dia: "2026-10-29", hora: "10:00" }).tipo).toBe("indisponivel");
-    expect(d("agendar", {}).tipo).toBe("pedeDia");
-    // Quis marcar com o dia e sem hora: vira consulta do dia.
-    expect(d("agendar", { acao: "marcar", dia: "2026-10-29", periodo: "tarde" }).tipo).toBe("consultar");
-    const g = { codigo: "A1", id: 9, servicoId: 7, servicoNome: "Avaliação", inicio: em("2026-10-30", "09:00"), fim: em("2026-10-30", "09:30") };
-    expect(decidirAgenda({ ...ctx, action: "none", saida: { ...VAZIA, acao: "cancelar", agendamento: "A1" }, servicos, daPessoa: [g] }).tipo).toBe("cancelar");
-    const rem = decidirAgenda({ ...ctx, action: "agendar", saida: { ...VAZIA, acao: "remarcar", dia: "2026-10-30", hora: "14:00", agendamento: "a1" }, servicos, daPessoa: [g] });
-    expect(rem.tipo === "remarcar" && rem.agendamento.id).toBe(9);
-  });
-  test("o caso da OBS (29/10): agenda só à tarde, \"amanhã\" sem período já oferece a tarde", () => {
-    const tarde = { open: true, from: "13:00", to: "18:00" };
-    const obs: BusinessHours = { seg: tarde, ter: tarde, qua: tarde, qui: tarde, sex: tarde, sab: { ...tarde, open: false }, dom: { ...tarde, open: false } };
-    const agora = em("2026-10-29", "11:15");
-    const cfg = { ...CFG, inicio: "hora" as const, intervaloMin: 15 };
-    const r = decidirAgenda({ agora, hours: obs, ocupados: [], config: cfg, action: "none", saida: { ...VAZIA, acao: "consultar", dia: "amanhã" }, servicos, daPessoa: [] });
-    expect(r.tipo).toBe("consultar");
-    if (r.tipo !== "consultar") return;
-    expect(r.dia).toBe("2026-10-30");
-    expect(r.periodo).toBe("tarde");
-    expect(textoDaConsulta({ dia: r.dia, periodo: r.periodo, resultado: r.resultado, agora, antecedenciaMin: 120 })).toBe(
-      "Amanhã, sexta, 30/10, à tarde, tenho 13h, 14h ou 15h. Qual fica melhor?"
-    );
-    // A lista do prompt traz a data completa e o período do dia; nada de "manhã".
-    const b = blocoDaAgenda({ agora, daPessoa: [], servicos, config: cfg, hours: obs });
-    expect(b).toContain("- amanhã, sexta, 30/10 = 2026-10-30: tarde (13h às 18h)");
-    expect(b).toContain("- sábado, 31/10 = 2026-10-31: sem horário");
-    expect(b).toContain("Períodos em que a agenda atende: segunda a sexta: tarde");
-    // Falta o dia: pergunta só o dia, dizendo o período que existe.
-    expect(textoPedeDia(obs)).toBe("Qual dia fica melhor pra você? A agenda atende segunda a sexta: tarde.");
   });
   test("o dia como a pessoa fala: amanhã, segunda, dia 05, 5 de novembro, 30/10", () => {
     const agora = em("2026-10-29", "11:15"); // quinta
@@ -196,7 +126,7 @@ test.describe("lib/agenda: validar e decidir", () => {
     ];
     for (const [dito, esperado] of casos) expect(diaDaSaida(dito, agora), dito).toBe(esperado);
   });
-  test("a rede do código: a pessoa disse o dia e o modelo não consultou", () => {
+  test("o dia e o período que a pessoa disse na mensagem", () => {
     const agora = em("2026-10-29", "11:15"); // quinta
     expect(pedidoDeHorario("sim, vamos marcar para amanhã", agora)).toEqual({ dia: "2026-10-30", periodo: "" });
     expect(pedidoDeHorario("pode marcar 30/10 de manhã", agora)).toEqual({ dia: "2026-10-30", periodo: "manha" });
@@ -206,48 +136,15 @@ test.describe("lib/agenda: validar e decidir", () => {
     expect(pedidoDeHorario("Boa tarde, pode ser segunda-feira?", agora)).toEqual({ dia: "2026-11-02", periodo: "" });
     expect(pedidoDeHorario("amanhã", agora)?.periodo).toBe("");
     expect(pedidoDeHorario("quero melhorar meu atendimento", agora)).toBeNull();
-    const base = { agora, motivo: "", acao: "" };
-    // Perguntou "manhã ou tarde?" sem consultar: o código consulta.
-    expect(consultaDeSeguranca({ ...base, mensagem: "sim, vamos marcar para amanhã", resposta: "Prefere manhã ou tarde?", action: "none" })).toEqual({ dia: "2026-10-30", periodo: "" });
-    // Passou para o time "para ver os horários": o código consulta.
-    expect(consultaDeSeguranca({ ...base, mensagem: "terça que vem, à tarde", resposta: "Vou ver os horários disponíveis e já te confirmo.", action: "pausar", motivo: "fechar" })).toEqual({ dia: "2026-11-03", periodo: "tarde" });
-    // Pedido de ajuda de outro motivo, ou o modelo já consultou: não mexe.
-    expect(consultaDeSeguranca({ ...base, mensagem: "quero falar com alguém amanhã sobre o horário", resposta: "Vou chamar alguém.", action: "pausar", motivo: "pessoa" })).toBeNull();
-    expect(consultaDeSeguranca({ ...base, mensagem: "amanhã à tarde", resposta: "", action: "none", acao: "consultar" })).toBeNull();
-    // Dia sem conversa de horário: não mexe ("chego amanhã na loja").
-    expect(consultaDeSeguranca({ ...base, mensagem: "chego amanhã na loja", resposta: "Combinado, te espero!", action: "none" })).toBeNull();
-    // Retomada (sem mensagem nova): não mexe.
-    expect(consultaDeSeguranca({ ...base, mensagem: null, resposta: "horário", action: "none" })).toBeNull();
-    // Passou para o time marcando "falta de informação" para ver horário: o código consulta.
-    expect(consultaDeSeguranca({ ...base, mensagem: "dia 05 de manhã", resposta: "Vou ver os horários e te passo.", action: "pausar", motivo: "falta_info" })).toEqual({ dia: "2026-11-05", periodo: "manha" });
-    // Consultou E pediu ajuda junto: a consulta vale (com o dia da conversa, se a mensagem não traz).
-    expect(consultaDeSeguranca({ ...base, mensagem: "pode ser à tarde", resposta: "Vou verificar os horários.", action: "pausar", motivo: "falta_info", acao: "consultar", dia: "2026-11-04", periodo: "tarde" })).toEqual({ dia: "2026-11-04", periodo: "tarde" });
-    expect(consultaDeSeguranca({ ...base, mensagem: "quero cancelar amanhã", resposta: "Vou ver o horário.", action: "pausar", motivo: "fechar", acao: "cancelar" })).toBeNull();
     // Dois dias na mesma frase: ambíguo, o código não escolhe.
     expect(pedidoDeHorario("não posso amanhã, pode ser segunda?", agora)).toBeNull();
     expect(pedidoDeHorario("depois de amanhã à tarde", agora)).toEqual({ dia: "2026-10-31", periodo: "tarde" });
-    // O dia dito pela pessoa vale mais que a conta do modelo ("segunda" é Finados; o modelo pôs terça).
-    const s = saidaComODiaDaPessoa({ ...VAZIA, acao: "consultar", dia: "2026-11-03", periodo: "tarde" }, "pode ser segunda-feira à tarde", agora);
-    expect(s.dia).toBe("2026-11-02");
-    expect(saidaComODiaDaPessoa({ ...VAZIA, acao: "marcar", dia: "2026-11-03", hora: "14:00" }, "pode ser às 14h", agora).dia).toBe("2026-11-03");
-  });
-  test("com mais de um serviço, sem código válido é inválido", () => {
-    const dois = [...servicos, { id: 8, nome: "Retorno", duracaoMin: 15 }];
-    expect(decidirAgenda({ ...ctx, action: "agendar", saida: { ...VAZIA, acao: "marcar", dia: "2026-10-29", hora: "11:00" }, servicos: dois, daPessoa: [] }).tipo).toBe("invalido");
-    expect(decidirAgenda({ ...ctx, action: "agendar", saida: { ...VAZIA, acao: "marcar", servico: "V2", dia: "2026-10-29", hora: "11:00" }, servicos: dois, daPessoa: [] }).tipo).toBe("marcar");
   });
   test("o time marca fora do expediente", () => {
     const dentro = horariosDoTime({ ...ctx, dia: "2026-11-01", duracaoMin: 30 });
     const fora = horariosDoTime({ ...ctx, dia: "2026-11-01", duracaoMin: 30, foraDoExpediente: true });
     expect(dentro).toEqual([]);
     expect(fora.length).toBeGreaterThan(40);
-  });
-  test("bloco do prompt: sem horários, com o contrato e sem travessão", () => {
-    const b = blocoDaAgenda({ agora: AGORA, daPessoa: [], servicos, config: CFG, hours: HORAS });
-    expect(b).toContain("### AGENDA");
-    expect(b).toContain("Só há um serviço");
-    expect(b).not.toMatch(/\d{1,2}h\d{0,2}, /);
-    expect(b).not.toMatch(/[–—]/);
   });
 });
 
@@ -317,7 +214,6 @@ test.describe("lib/feriados e lib/agenda: feriados nacionais", () => {
     // 02/11/2026 é segunda (Finados).
     const r = consultarPeriodo({ ...base, config: CFG, dia: "2026-11-02" });
     expect(r).toEqual({ tipo: "fechado", feriado: "Finados" });
-    expect(textoDaConsulta({ dia: "2026-11-02", periodo: "manha", resultado: r, agora: AGORA, antecedenciaMin: 120 })).toContain("é feriado (Finados)");
     expect(consultarPeriodo({ ...base, config: { ...CFG, feriadosLiberados: ["2026-11-02"] }, dia: "2026-11-02" }).tipo).toBe("ofertas");
     expect(validarHorario({ ...base, config: CFG, inicio: em("2026-11-02", "09:00") })).toBe("fora");
     // Ponto facultativo só aparece marcado: não bloqueia.
@@ -332,9 +228,6 @@ test.describe("lib/agenda: períodos pelo horário da agenda", () => {
     expect(periodosDoDia("2026-10-28", HORAS)).toEqual(["manha", "tarde"]);
     const r = consultarPeriodo({ agora: AGORA, hours: tarde, ocupados: [], config: CFG, duracaoMin: 30, dia: "2026-10-29", periodo: "manha" });
     expect(r).toEqual({ tipo: "semPeriodo", periodos: ["tarde"] });
-    expect(textoDaConsulta({ dia: "2026-10-29", periodo: "manha", resultado: r, agora: AGORA, antecedenciaMin: 120 })).toBe(
-      "Amanhã, quinta, 29/10 só temos horário à tarde. Pode ser?"
-    );
   });
   test("o bloco do prompt resume os períodos da semana", () => {
     expect(resumoDosPeriodos(HORAS)).toBe("segunda a sexta: manhã e tarde; sábado: manhã");
@@ -365,7 +258,7 @@ test.describe("Prompt do agente: a agenda ligada substitui o objetivo Agendar", 
     expect(acoesDoTurno(true)).toEqual(["none", "agendar", "pausar"]);
     const escapou = { action: "agendar", pedido_novo: false, summary: "quer amanhã às 18h" };
     expect(travaSemAgenda(escapou, false)).toEqual({ action: "pausar", pedido_novo: true, summary: "quer amanhã às 18h" });
-    // Com a agenda ligada a trava não mexe (quem decide é decidirAgenda).
+    // Com a agenda ligada a trava não mexe (quem marca são as ferramentas do núcleo).
     expect(travaSemAgenda(escapou, true)).toBe(escapou);
     const nada = { action: "none", pedido_novo: false };
     expect(travaSemAgenda(nada, false)).toBe(nada);
@@ -380,27 +273,6 @@ test.describe("Prompt do agente: a agenda ligada substitui o objetivo Agendar", 
     expect(GOALS.map((g) => g.value)).toEqual(["duvidas", "qualificar"]);
     const v = validateConfig(cfg);
     expect(v.ok && v.value.goals).toEqual(["duvidas"]);
-  });
-});
-
-test.describe("lib/agenda: confirmação de presença depois do lembrete", () => {
-  const servicos = [{ id: 7, nome: "Avaliação", duracaoMin: 30 }];
-  const base = { codigo: "A1", id: 9, servicoId: 7, servicoNome: "Avaliação", inicio: em("2026-10-29", "10:30"), fim: em("2026-10-29", "11:00") };
-  test("o bloco diz o estado de cada horário e só pede confirmação quando há lembrete aguardando", () => {
-    const aguardando = blocoDaAgenda({ agora: AGORA, servicos, config: CFG, hours: HORAS, daPessoa: [{ ...base, lembreteEnviadoEm: AGORA - 1, confirmadoEm: null }] });
-    expect(aguardando).toContain("[A1] Avaliação, amanhã, quinta, 29/10, às 10h30 (lembrete enviado, aguardando confirmação)");
-    expect(aguardando).toContain('agenda.acao "confirmar"');
-    const confirmado = blocoDaAgenda({ agora: AGORA, servicos, config: CFG, hours: HORAS, daPessoa: [{ ...base, lembreteEnviadoEm: AGORA - 2, confirmadoEm: AGORA - 1 }] });
-    expect(confirmado).toContain("(confirmado pelo contato)");
-    expect(confirmado).not.toContain('agenda.acao "confirmar"');
-    const semLembrete = blocoDaAgenda({ agora: AGORA, servicos, config: CFG, hours: HORAS, daPessoa: [base] });
-    expect(semLembrete).not.toContain("aguardando confirmação");
-  });
-  test("decidirAgenda: confirmar com código válido grava; sem código, nada", () => {
-    const ctx = { agora: AGORA, hours: HORAS, ocupados: [], config: CFG, servicos, daPessoa: [base] };
-    const ok = decidirAgenda({ ...ctx, action: "none", saida: { ...VAZIA, acao: "confirmar", agendamento: "a1" } });
-    expect(ok.tipo === "confirmar" && ok.agendamento.id).toBe(9);
-    expect(decidirAgenda({ ...ctx, action: "none", saida: { ...VAZIA, acao: "confirmar", agendamento: "A7" } }).tipo).toBe("nada");
   });
 });
 
@@ -493,82 +365,8 @@ test.describe("Grade semanal: trechos abertos e fechados do dia (redesenho de 31
   });
 });
 
-test.describe("lib/agenda: ensaio com lead simulado (04/11/2026)", () => {
-  const agora = em("2026-11-05", "10:30"); // quinta
-  const base = { agora, motivo: "", acao: "" };
-
-  test("a resposta do próprio modelo não basta para a rede consultar", () => {
-    // Antes: "posso agendar" na resposta + "hoje" na mensagem = lista de horários.
-    expect(consultaDeSeguranca({ ...base, mensagem: "hoje to sem tempo, me explica", resposta: "Posso agendar uma demonstração rápida.", action: "none" })).toBeNull();
-    expect(consultaDeSeguranca({ ...base, mensagem: "amanhã eu vejo", resposta: "Quer agendar um horário?", action: "none" })).toBeNull();
-    // A mensagem da pessoa continua valendo sozinha.
-    expect(consultaDeSeguranca({ ...base, mensagem: "quero marcar uma consulta amanhã", resposta: "Claro!", action: "none" })).toEqual({ dia: "2026-11-06", periodo: "" });
-    // Pedido de ajuda para ver horário (o caso de 29/10): a resposta ainda conta.
-    expect(consultaDeSeguranca({ ...base, mensagem: "terça que vem, à tarde", resposta: "Vou ver os horários e já te confirmo.", action: "pausar", motivo: "fechar" })).toEqual({ dia: "2026-11-10", periodo: "tarde" });
-  });
-
-  test("primeira resposta a lead de campanha: sem consulta, a menos que ele fale em marcar ou num dia", () => {
-    const abertura = { agora, daCampanha: true, respostasAntes: 0 };
-    expect(consultaBarradaNaAbertura({ ...abertura, mensagem: "Bom dia. Pode me explicar por aqui mesmo? nao tenho tempo pra ligação." })).toBe(true);
-    expect(consultaBarradaNaAbertura({ ...abertura, mensagem: "quero entender melhor" })).toBe(true);
-    expect(consultaBarradaNaAbertura({ ...abertura, mensagem: "quanto custa?" })).toBe(true);
-    // Pediu para marcar, falou em horário ou trouxe um dia: a consulta segue.
-    expect(consultaBarradaNaAbertura({ ...abertura, mensagem: "quero marcar uma consulta amanhã" })).toBe(false);
-    expect(consultaBarradaNaAbertura({ ...abertura, mensagem: "tem horário essa semana?" })).toBe(false);
-    expect(consultaBarradaNaAbertura({ ...abertura, mensagem: "pode ser segunda à tarde" })).toBe(false);
-    // Fora da abertura de campanha a trava não existe.
-    expect(consultaBarradaNaAbertura({ ...abertura, daCampanha: false, mensagem: "Bom dia, me explica por aqui" })).toBe(false);
-    expect(consultaBarradaNaAbertura({ ...abertura, respostasAntes: 1, mensagem: "Bom dia, me explica por aqui" })).toBe(false);
-    expect(consultaBarradaNaAbertura({ ...abertura, mensagem: null })).toBe(false);
-    // Dia com hora, em qualquer grafia (a regra é `horariosCitados`), libera; número que não é hora, não.
-    expect(consultaBarradaNaAbertura({ ...abertura, mensagem: "pode ser amanhã às 16h30" })).toBe(false);
-    expect(consultaBarradaNaAbertura({ ...abertura, mensagem: "amanhã 10hrs" })).toBe(false);
-    expect(consultaBarradaNaAbertura({ ...abertura, mensagem: "hoje às 5 reais de diferença" })).toBe(true);
-  });
-  test("o modelo perguntou manhã ou tarde depois de a pessoa dizer o dia: consulta (29/10)", () => {
-    expect(consultaDeSeguranca({ ...base, mensagem: "segunda", resposta: "Prefere manhã ou tarde?", action: "none" })).toEqual({ dia: "2026-11-09", periodo: "" });
-    // Só a resposta oferecendo agendar continua não contando.
-    expect(consultaDeSeguranca({ ...base, mensagem: "segunda", resposta: "Posso agendar uma demonstração?", action: "none" })).toBeNull();
-    expect(falaEmMarcar("acha horário bom pra isso")).toBe(false);
-  });
-  test("saudação e palavra de tempo no meio do assunto não são pedido de horário", () => {
-    const abertura = { agora, daCampanha: true, respostasAntes: 0 };
-    const semCampanha = { ...abertura, daCampanha: false };
-    // "Bom dia" sozinho: nem dia, nem consulta, com ou sem campanha.
-    expect(pedidoDeHorario("Bom dia", agora)).toBeNull();
-    expect(pedidoDeHorario("boa noite!", agora)).toBeNull();
-    expect(consultaBarradaNaAbertura({ ...abertura, mensagem: "Bom dia" })).toBe(true);
-    expect(consultaDeSeguranca({ ...base, mensagem: "Bom dia", resposta: "", action: "none" })).toBeNull();
-    expect(consultaDeSeguranca({ ...base, mensagem: "Bom dia", resposta: "Posso agendar?", action: "none" })).toBeNull();
-    // A resposta natural à pergunta da campanha (round 4 do ensaio).
-    const resposta = "Bom dia\n\nhoje depende da recepção mesmo\n\nfora do horario normalmente fica pra responder depois";
-    expect(consultaBarradaNaAbertura({ ...abertura, mensagem: resposta })).toBe(true);
-    expect(consultaBarradaNaAbertura({ ...abertura, mensagem: "Pode me explicar por aqui mesmo? Hoje às vezes demora sim, depende do horário" })).toBe(true);
-    expect(consultaDeSeguranca({ ...base, mensagem: resposta, resposta: "", action: "none" })).toBeNull();
-    // Pergunta do horário de funcionamento não é lista de horários (vale sem campanha, em produção).
-    expect(falaEmMarcar("vocês abrem hoje? qual o horário?")).toBe(false);
-    expect(consultaDeSeguranca({ ...base, mensagem: "vocês abrem hoje? qual o horário?", resposta: "", action: "none" })).toBeNull();
-    // Saudação junto de um pedido de verdade: consulta.
-    expect(consultaBarradaNaAbertura({ ...abertura, mensagem: "Bom dia, quero marcar amanhã" })).toBe(false);
-    expect(consultaDeSeguranca({ ...base, mensagem: "Bom dia, quero marcar amanhã", resposta: "", action: "none" })).toEqual({ dia: "2026-11-06", periodo: "" });
-    expect(consultaBarradaNaAbertura({ ...abertura, mensagem: "boa tarde, tem horário hoje?" })).toBe(false);
-    expect(consultaDeSeguranca({ ...base, mensagem: "boa tarde, tem horário hoje?", resposta: "", action: "none" })).toEqual({ dia: "2026-11-05", periodo: "" });
-    expect(consultaBarradaNaAbertura({ ...semCampanha, mensagem: "Bom dia" })).toBe(false);
-    // Dia com hora ou período na abertura ainda consulta ("posso te mostrar?" "pode ser amanhã às 10").
-    expect(consultaBarradaNaAbertura({ ...abertura, mensagem: "pode ser amanhã às 10" })).toBe(false);
-  });
-
-  test("agendamento como assunto do produto não é pedido de horário (rodada 6 do ensaio)", () => {
-    const p14 = "Hoje ele faz mais menu mesmo\n\nOrçamento e agendamento nao faz redondo nao\n\nMas sinceramente eu nao quero trocar agora nao";
-    const p02 = "Entendi. Na prática ele marca sozinho mesmo ou precisa aprovar antes?\n\nHoje aqui chega mais pedido de agendamento.";
-    expect(falaEmMarcar(p14)).toBe(false);
-    expect(falaEmMarcar(p02)).toBe(false);
-    expect(consultaDeSeguranca({ ...base, mensagem: p14, resposta: "", action: "none" })).toBeNull();
-    expect(consultaDeSeguranca({ ...base, mensagem: p02, resposta: "", action: "none" })).toBeNull();
-    // O verbo continua valendo.
-    expect(falaEmMarcar("quero agendar pra amanhã")).toBe(true);
-    expect(falaEmMarcar("agenda pra mim segunda")).toBe(true);
-    expect(falaEmMarcar("pode agendar?")).toBe(true);
-    expect(consultaDeSeguranca({ ...base, mensagem: "quero agendar pra amanhã", resposta: "", action: "none" })).toEqual({ dia: "2026-11-06", periodo: "" });
-  });
+test("saudação não é pedido de horário (ensaio com lead simulado, 04/11/2026)", () => {
+  const agora = em("2026-11-05", "10:30");
+  expect(pedidoDeHorario("Bom dia", agora)).toBeNull();
+  expect(pedidoDeHorario("boa noite!", agora)).toBeNull();
 });

@@ -68,6 +68,7 @@ describe.skipIf(!URL_DE_TESTE)("alerts on the database", () => {
 
   it("counts only companies in real, real phones and what is still waiting", async () => {
     const outra = await criarEmpresa(pool, "alertas-observa");
+    await pool.query("update public.clients set nucleo_modo = 'observa' where id = $1", [outra]);
     await espera(outra, FONE, 30);
     await espera(real, "5500000000001@s.whatsapp.net", 30);
     await espera(real, FONE, 30, true);

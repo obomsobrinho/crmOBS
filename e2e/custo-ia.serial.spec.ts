@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { FONE_TESTE, segredoDoAgente, servico, tenantDeTeste } from "./semente";
+import { servico, tenantDeTeste } from "./semente";
 import { mesSP } from "../lib/custo-ia";
 
 // TETO DE IA DO MÊS contra o banco de verdade (P1 item 6, docs/plano-custo-ia.md).
@@ -234,9 +234,8 @@ test("turno de bancada no teto nunca marca nem manda aviso de uso (só turno rea
       .update({ ia_limite_tokens: uso.tokens_entrada + uso.tokens_saida, notify_group_jid: null })
       .eq("id", clientId);
     // Telefone da bancada (NÃO é DDD 00): só o `dryRun` impede o aviso.
-    const res = await request.post("/api/agent", {
-      headers: { "x-lookup-secret": segredoDoAgente() },
-      data: { client_id: clientId, phone: "playground:e2e-custo-ia", message: "Oi", dryRun: true },
+    const res = await request.post("/api/playground", {
+      data: { message: "Oi" },
       timeout: 60_000,
     });
     expect(res.status(), await res.text()).toBe(200);
@@ -258,7 +257,7 @@ test("turno de bancada no teto nunca marca nem manda aviso de uso (só turno rea
   }
 });
 
-test("no teto a IA fica muda antes do modelo (WhatsApp e bancada), a faixa aparece, e subir o teto a tira", async ({
+test("no teto a IA fica muda antes do modelo (bancada; o WhatsApp em falhas-do-turno), a faixa aparece, e subir o teto a tira", async ({
   page,
   request,
 }) => {
@@ -284,29 +283,23 @@ test("no teto a IA fica muda antes do modelo (WhatsApp e bancada), a faixa apare
     // O teto vira o próprio uso: 100%, parada.
     await svc.from("clients").update({ ia_limite_tokens: usados }).eq("id", clientId);
 
-    for (const dryRun of [false, true]) {
-      const res = await request.post("/api/agent", {
-        headers: { "x-lookup-secret": segredoDoAgente() },
-        data: { client_id: clientId, phone: FONE_TESTE, message: "Oi, tudo bem?", dryRun },
-        timeout: 60_000,
-      });
-      expect(res.status(), await res.text()).toBe(200);
-      const corpo = (await res.json()) as {
-        output: { messages: string[]; action: string };
-        diagnostics: { limiteIa?: boolean; personaOrigem: string };
-      };
-      expect(corpo.diagnostics.limiteIa).toBe(true);
-      expect(corpo.diagnostics.personaOrigem).toBe("nenhuma");
-      expect(corpo.output.messages).toEqual([]);
-      expect(corpo.output.action).toBe("none");
-    }
+    const res = await request.post("/api/playground", { data: { message: "Oi, tudo bem?" }, timeout: 60_000 });
+    expect(res.status(), await res.text()).toBe(200);
+    const corpo = (await res.json()) as {
+      output: { messages: string[]; action: string };
+      diagnostics: { limiteIa?: boolean; personaOrigem: string };
+    };
+    expect(corpo.diagnostics.limiteIa).toBe(true);
+    expect(corpo.diagnostics.personaOrigem).toBe("nenhuma");
+    expect(corpo.output.messages).toEqual([]);
+    expect(corpo.output.action).toBe("none");
 
     // O turno registrado diz por que ficou mudo, e não somou nada (sem modelo).
     const { data: turno } = await svc
       .from("agent_turns")
       .select("silenced, input_tokens")
       .eq("client_id", clientId)
-      .eq("phone", FONE_TESTE)
+      .like("phone", "playground:%")
       .order("created_at", { ascending: false })
       .limit(1)
       .single();
@@ -315,7 +308,7 @@ test("no teto a IA fica muda antes do modelo (WhatsApp e bancada), a faixa apare
     const agora = await lerMes(mes);
     expect(agora.tokens_entrada + agora.tokens_saida).toBe(usados);
 
-    // O telefone de teste nunca marca aviso (nem gasta o aviso do mês).
+    // A bancada nunca marca aviso (nem gasta o aviso do mês).
     await page.waitForTimeout(1500);
     const { data: avisosDepois } = await svc
     .from("consumo_ia_mensal")

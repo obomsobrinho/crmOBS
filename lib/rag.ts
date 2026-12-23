@@ -2,7 +2,7 @@ import "server-only";
 
 // Núcleo do RAG (base de conhecimento). Só de servidor. Extrai texto de arquivos,
 // e gera embeddings via OpenAI. Usado pela rota de
-// upload (ingestão) e por /api/agent (retrieval).
+// upload (ingestão) e pelo turno do agente (retrieval).
 //
 // Parsers carregados sob demanda (dynamic import): unpdf (PDF), mammoth (.docx),
 // exceljs (.xlsx). CSV/TXT/MD são decodificados direto, sem lib.

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { TurnDiagnostics } from "@/lib/agent-diagnostics";
+import type { ConversaDeTeste } from "@/features/nucleo/regras/conversa-de-teste";
 import type { Handoff } from "../HandoffCard";
 import { SOLUCAO_DA_PORTA, type Solucao } from "@/lib/solucoes";
 import { TEXTO_LIMITE_ATINGIDO, TEXTO_LIMITE_ATINGIDO_DETALHE } from "@/lib/custo-ia";
@@ -33,6 +34,9 @@ export function useConversaDeTeste({
   // atendimento de verdade, e a pessoa orienta e vê a IA responder. Fila do mais
   // antigo para o mais novo, igual à caixa de escrita da tela de Conversas.
   const [pedidos, setPedidos] = useState<Handoff[]>(initialPedidos);
+  // O que o agente marcou, ofereceu e pediu nesta conversa: a rota não guarda nada, então
+  // vai e volta em cada turno. Fechar um pedido aqui fecha lá (`fecharPedido`).
+  const conversa = useRef<ConversaDeTeste | null>(null);
   const fila = pedidos.filter((p) => !p.closedAt);
   const pedidoAtual = fila[0] ?? null;
   // Respondeu como time: a IA pausa, como no atendimento (quem responde assume).
@@ -57,6 +61,7 @@ export function useConversaDeTeste({
     message: string;
     history: { role: string; content: string }[];
     retomada?: { instruction: string } | null;
+    pedidoId?: number;
     pedidosAbertos?: string[];
   }): Promise<ApiResult> {
     const res = await fetch("/api/playground", {
@@ -64,6 +69,7 @@ export function useConversaDeTeste({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...payload,
+        conversa: conversa.current ?? undefined,
         currentStage: simStage,
         stageSource: simStageSource,
         // Espalhado por último e só quando existe: sem configuração em edição o
@@ -85,6 +91,7 @@ export function useConversaDeTeste({
           : data.error || "falha ao falar com o agente"
       );
     }
+    if (data.conversa) conversa.current = data.conversa;
     return data;
   }
 
@@ -104,7 +111,7 @@ export function useConversaDeTeste({
   async function responder(
     message: string,
     history: { role: string; content: string }[],
-    retomada: { instruction: string } | null = null,
+    retomada: { instruction: string; pedidoId: number } | null = null,
     abertos: Handoff[] = fila
   ) {
     setPensando(true);
@@ -114,7 +121,8 @@ export function useConversaDeTeste({
       res = await callApi({
         message,
         history,
-        retomada,
+        retomada: retomada && { instruction: retomada.instruction },
+        pedidoId: retomada?.pedidoId,
         pedidosAbertos: abertos.map((p) => p.summary ?? "").filter(Boolean),
       });
     } finally {
@@ -127,14 +135,18 @@ export function useConversaDeTeste({
     if (diagnostics.limiteIa) {
       throw new Error(`${TEXTO_LIMITE_ATINGIDO}. ${TEXTO_LIMITE_ATINGIDO_DETALHE}`);
     }
+    // Um pedido que ganhou informação nova mostra o resumo novo.
+    const resumos = new Map(res.conversa?.pedidos.map((p) => [p.id, p.resumo]));
+    setPedidos((prev) => prev.map((p) => (p.closedAt ? p : { ...p, summary: resumos.get(p.id) ?? p.summary })));
     // O servidor decide pela MESMA regra do atendimento (`pedidoNaFila`).
     if (diagnostics.pedidoNaFila) {
+      const novo = res.conversa?.pedidos.at(-1);
       setPedidos((prev) => [
         ...prev,
         {
-          id: Date.now(),
+          id: novo?.id ?? Date.now(),
           openedAt: new Date().toISOString(),
-          summary: output.summary || diagnostics.summary || null,
+          summary: novo?.resumo || output.summary || diagnostics.summary || null,
           instruction: null,
           closedAt: null,
           solucao: null,
@@ -232,6 +244,12 @@ export function useConversaDeTeste({
       solucao,
     };
     setPedidos((prev) => prev.map((x) => (x.id === p.id ? fechado : x)));
+    if (conversa.current) {
+      conversa.current = {
+        ...conversa.current,
+        pedidos: conversa.current.pedidos.map((x) => (x.id === p.id ? { ...x, fechado: true, fechadoEm: Date.now() } : x)),
+      };
+    }
     setTurns((prev) => [...prev, { role: "marco", content: "", pedido: fechado }]);
     scrollDown();
   }
@@ -246,7 +264,7 @@ export function useConversaDeTeste({
     const restantes = fila.slice(1);
     fecharPedido(pedidoAtual, SOLUCAO_DA_PORTA.orientar, texto.trim());
     try {
-      await responder("", history, { instruction: texto.trim() }, restantes);
+      await responder("", history, { instruction: texto.trim(), pedidoId: pedidoAtual.id }, restantes);
     } catch (e) {
       setError(e instanceof Error ? e.message : "erro inesperado");
     } finally {

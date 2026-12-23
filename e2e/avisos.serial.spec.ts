@@ -3,7 +3,6 @@ import { test, expect } from "@playwright/test";
 import {
   FONE_TESTE,
   NOME_TESTE,
-  segredoDoAgente,
   semearConversa,
   servico,
   tenantDeTeste,
@@ -126,10 +125,8 @@ test("a lista de grupos vem do WhatsApp, com nome", async ({ page }) => {
   }
 });
 
-test("o número de avisos nunca é atendido e some da lista de conversas", async ({
-  page,
-  request,
-}) => {
+// Que o cérebro fica mudo com ele é provado em `falhas-do-turno.design.spec.ts`.
+test("o número de avisos some da lista de conversas", async ({ page }) => {
   const svc = servico();
   await semearConversa(svc, clientId);
   const { data: t } = await svc
@@ -146,22 +143,7 @@ test("o número de avisos nunca é atendido e some da lista de conversas", async
       .update({ notify_group_jid: `${FONE_TESTE}@s.whatsapp.net` })
       .eq("id", clientId);
 
-    // 1. O cérebro fica mudo ANTES do modelo (nada de token, nada de pedido).
-    const res = await request.post("/api/agent", {
-      headers: { "x-lookup-secret": segredoDoAgente() },
-      data: { client_id: clientId, phone: FONE_TESTE, message: "Oi, preciso falar com alguém" },
-      timeout: 60_000,
-    });
-    expect(res.status(), await res.text()).toBe(200);
-    const corpo = (await res.json()) as {
-      output: { messages: string[]; action: string };
-      diagnostics: { numeroDeAvisos?: boolean };
-    };
-    expect(corpo.diagnostics.numeroDeAvisos).toBe(true);
-    expect(corpo.output.messages).toEqual([]);
-    expect(corpo.output.action).toBe("none");
-
-    // 2. E a conversa não aparece na lista, nem em "Tudo".
+    // A conversa não aparece na lista, nem em "Tudo".
     await page.goto("/inbox");
     await page
       .locator('[data-slot="inbox-periodo-opcao"]', { hasText: "Tudo" })

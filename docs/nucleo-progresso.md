@@ -485,3 +485,13 @@ Proof: `node --import <network logger> scripts/bancada-do-nucleo.mjs --seco --se
 - R4: migration `20261223051918` applied; new ingestion for every new upload; new reading behind `clients.nucleo_conhecimento_novo`, off for every company. Measured on the 32 OBS questions with a document: full answer in the first chunk from 24 to 31, among the 5 it was and stays 32, with 62 percent less text. ADR `2026-12-23-knowledge-by-subject-and-whole-small-base.md`.
 - Not proven: what the model answers with the new reading (paid), a big base (no company has one), an upload through the screen in production.
 - Waits on the owner: section 6 of `docs/plano-nucleo-restante.md`.
+
+### Old engine against the core, second batch of fixes and Luna, 2026-12-23 (paid, about US$ 4.84 of US$ 5)
+- Old engine 76 of 120, core 101 of 120 (code and judge, same model). Most errors of the core came from our own rules and were fixed. ADR `2026-12-23-core-second-round-of-agenda-fixes-and-luna.md`.
+- New phrases after the fixes: `gpt-5.4-mini` 40 of 40, `gpt-6-luna` 91 of 92, at about a ninth of the cost.
+- The owner picked `gpt-6-luna` and ordered one single deploy.
+
+### One engine for everyone, 2026-12-23
+- Every company `real` (migration `20261223210126`), old engine and `/api/agent` removed, test screen on the core in memory, Luna, privacy text published. ADR `2026-12-23-one-engine-for-everyone.md`.
+- Not proven: any real message on this code. The OpenAI balance is out (429 `credit_balance_exhausted`). After the recharge: `npm run test:e2e:n8n`, then `npm run test:e2e:ia`.
+- Waits on the owner: OpenAI credit, a backup AI provider, spending caps, the unused n8n branch and flow.

@@ -33,13 +33,13 @@ for (const { metodo, url } of ROTAS_DE_SESSAO) {
 }
 
 test("rotas protegidas por segredo recusam sem o header", async ({ request }) => {
-  const agente = await request.post("/api/agent", { data: {} });
+  const agente = await request.post("/api/nucleo/entrada", { data: {} });
   expect(agente.status()).toBe(401);
   const media = await request.post("/api/inbound-media", { data: {} });
   expect(media.status()).toBe(401);
   const instancia = await request.get("/api/clients/by-instance/qualquer");
   expect(instancia.status()).toBe(401);
-  const errado = await request.post("/api/agent", {
+  const errado = await request.post("/api/nucleo/entrada", {
     data: {},
     headers: { "x-lookup-secret": "segredo-errado" },
   });

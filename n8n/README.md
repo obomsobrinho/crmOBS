@@ -6,9 +6,9 @@ workflow que alguém quebrou). Não são fonte de verdade: quem atende é o work
 
 | Arquivo | Workflow | ID no n8n | Nós |
 |---|---|---|---|
-| `obs-atendimento.json` | OBS Atendimento (o cano do WhatsApp até `POST /api/agent`) | `sWzQUqqrTLcf6F45` | 93 |
+| `obs-atendimento.json` | OBS Atendimento (o cano do WhatsApp até `POST /api/nucleo/entrada`) | `sWzQUqqrTLcf6F45` | 93 |
 | `crm-envio-manual.json` | CRM Envio Manual (envio manual disparado pelo CRM) | `MkDoUMLyZZzZBrjQ` | 11 |
-| `crm-envio-ia.json` | CRM Envio IA (resposta da IA quando o time orienta um pedido de ajuda; 27/09/2026) | `QbWUBuzXjvIEnQZN` | 4 |
+| `crm-envio-ia.json` | CRM Envio IA (sem uso desde 23/12/2026: a resposta sai pelo núcleo) | `QbWUBuzXjvIEnQZN` | 4 |
 
 ## O que foi tirado antes de gravar
 

@@ -96,7 +96,7 @@ export function stageColor(color: string): string {
   return fillDoRotulo(color);
 }
 
-// ---- Movimento automático do card pela IA (/api/agent) ----
+// ---- Movimento automático do card pela IA (lib/agent-turn.ts) ----
 // Estágio canônico que uma decisão da IA indica. null = não move o card.
 // action=agendar/pausar => a conversa precisa de um humano. Horário MARCADO na
 // agenda própria (`agendou`) => "agendado", quando a etapa existe (só com a

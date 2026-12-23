@@ -22,7 +22,7 @@ import type { ContextoDoModelo } from "@/lib/turno-do-nucleo";
 import { confirmaDireto, confirmaOpcao, expiraOpcaoEm, type RecusaDaOpcao } from "../regras/confirmacao";
 import { limparConsulta, montarTrechos, textoDoResultadoDaBusca } from "../regras/busca-antiga";
 import { emRelogio, falado, horaPorExtenso } from "../regras/falado";
-import { horasCitadas } from "../regras/travas";
+import { horasCitadas, jaPerguntouSeCancela, jaPerguntouSeTroca } from "../regras/travas";
 import { pertoDaHora, type Argumentos, type NomeDaFerramenta } from "../regras/ferramentas";
 import { textoDoHorarioAgendado } from "../regras/textos";
 import type { Dados, Escopo, Escrita } from "./dados";
@@ -56,6 +56,8 @@ export type AmbienteDasFerramentas = {
   falas?: string[];
   /** What was said before this round, both sides: a direct booking needs a time somebody said. */
   conversa?: string[];
+  /** Our last line before this round: a question already asked there, naming the appointment, is not asked again. */
+  ultimaFala?: string;
   /** The appointment the person already confirmed to cancel or asked to move, read from the conversation by code. */
   confirmado?: { cancelar?: number; trocar?: number };
   /** Why this round opens no help request (C04, C25); the model reads it. A call made by the code still opens one. */
@@ -64,6 +66,8 @@ export type AmbienteDasFerramentas = {
 
 const lido = (texto: string, fontes?: string[]): ResultadoDaFerramenta => ({ estado: "lido", texto, fontes: fontes ?? [texto] });
 const recusada = (texto: string): ResultadoDaFerramenta => ({ estado: "recusada", texto });
+/** Refused only because the person has not said yes yet: the next step is a question to them, never the team. */
+const espera = (texto: string): ResultadoDaFerramenta => ({ estado: "recusada", texto, esperaSim: true });
 
 const RECUSA_DA_OPCAO: Record<RecusaDaOpcao, string> = {
   sem_proposta: "Não há oferta aberta. Consulte os horários de novo com ver_horarios.",
@@ -273,15 +277,16 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     const s = agenda!.servicos.find((x) => x.id === g.servicoId) ?? servico(g.servicoNome);
     if (!s || Number.isNaN(inicio)) return { ok: false as const, texto: "Informe a opção escolhida, ou o início exato." };
     if (!a.temMensagem && !a.ordem) return { ok: false as const, texto: RECUSA_DO_HORARIO.sem_mensagem_do_cliente };
-    if (ninguemDisse(inicio)) return { ok: false as const, texto: "A pessoa não disse esse horário. Ofereça os horários livres e espere ela escolher." };
+    // Another day at the hour she already has ("no mesmo horário") needs nobody to write the hour.
+    if (horaDoRelogio(inicio) !== horaDoRelogio(g.inicio) && ninguemDisse(inicio)) return { ok: false as const, texto: "A pessoa não disse esse horário. Ofereça os horários livres e espere ela escolher." };
     const problema = await problemaDoHorario(inicio, s);
     if (problema) return { ok: false as const, texto: RECUSA_DO_HORARIO[problema] };
     const marca = `remarcar:${g.id}`;
     if (!a.ordem && a.confirmado?.trocar !== g.id) {
       const pedida = marcaAntiga(await d.lerProposta(e), marca, inicio);
-      if (!respondida(pedida)) {
+      if (!respondida(pedida) && !(a.temMensagem && jaPerguntouSeTroca(a.ultimaFala ?? "", g.inicio, inicio, a.falas ?? []))) {
         if (a.modo === "real" && !pedida) await marcar24h(marca, inicio);
-        return { ok: false as const, texto: `Nada foi trocado ainda. Pergunte se pode trocar: ${dito(g)} passa para ${quandoFalado(inicio, agora)}. Troque só depois do sim dela.` };
+        return { ok: false as const, esperaSim: true, texto: `Nada foi trocado ainda. Pergunte se pode trocar: ${dito(g)} passa para ${quandoFalado(inicio, agora)}. Troque só depois do sim dela.` };
       }
     }
     return { ok: true as const, servico: s, inicio, propostaId: null };
@@ -292,7 +297,7 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     const g = agendamento(args.agendamento);
     if (!g) return recusada(RECUSA_DO_HORARIO.alvo);
     const c = args.opcao !== null ? await escolher(args.opcao) : await trocaDireta(g, args.inicio ?? "");
-    if (!c.ok) return recusada(c.texto);
+    if (!c.ok) return "esperaSim" in c && c.esperaSim ? espera(c.texto) : recusada(c.texto);
     const problema = await problemaDoHorario(c.inicio, c.servico);
     if (problema) return recusada(RECUSA_DO_HORARIO[problema]);
     const texto = `Remarcado: ${dito(g)} passou para ${quandoFalado(c.inicio, agora)}.`;
@@ -311,9 +316,9 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     // D35: the first ask only names the appointment; the customer's next message confirms it.
     const marca = `cancelar:${g.id}`;
     const pedida = marcaAntiga(await d.lerProposta(e), marca);
-    if (a.confirmado?.cancelar !== g.id && !respondida(pedida)) {
+    if (a.confirmado?.cancelar !== g.id && !respondida(pedida) && !(a.temMensagem && jaPerguntouSeCancela(a.ultimaFala ?? "", g.inicio, a.falas ?? []))) {
       if (a.modo === "real" && !pedida) await marcar24h(marca, g.inicio);
-      return recusada(`Antes de cancelar, confirme com a pessoa qual é: ${dito(g)}. Cancele só depois do sim dela.`);
+      return espera(`Antes de cancelar, confirme com a pessoa qual é: ${dito(g)}. Cancele só depois do sim dela.`);
     }
     // T2-26: after a cancel the next step is asking for the new day.
     const texto = `Cancelado: ${dito(g)}. Diga que cancelou e pergunte para que dia a pessoa quer remarcar.`;
@@ -345,8 +350,8 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     const mesmo = contexto.pedidos.find((p) => mesmoAssunto(args.resumo, p.summary ?? ""));
     const s = args.horario ? servico(args.horario.servico) : null;
     const inicio = args.horario ? Date.parse(args.horario.inicio) : NaN;
-    // D11: only a slot that is really free is held.
-    const segurar = !!s && !Number.isNaN(inicio) && inicio > agora;
+    // D11: only a slot that is really free is held, and only one that somebody named.
+    const segurar = !!s && !Number.isNaN(inicio) && inicio > agora && !ninguemDisse(inicio);
     const saida = { action: "pausar" as const, summary: args.resumo };
     const texto = `Pedido de ajuda aberto para o time: ${args.resumo}.${segurar ? " O horário pedido fica reservado até a resposta." : ""} Diga à pessoa que vai verificar, sem prometer resultado.${segurar || args.cliente_pediu ? "" : " Se as informações da empresa respondem uma parte da pergunta dela, diga só essa parte antes, sem acrescentar o que ela não perguntou."}${mesmo ? " Esse assunto já estava com o time e o pedido foi atualizado. Não repita que vai verificar; responda só ao que a pessoa trouxe de novo." : a.voltaDoTime ? " A frase de quando a equipe volta já vai junto da sua resposta: não escreva o dia nem a hora da volta." : ""}`;
     // The summary is the model's own text, often with a price only the customer named: never a source of the reply (C03).

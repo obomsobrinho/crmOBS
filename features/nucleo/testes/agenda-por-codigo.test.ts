@@ -117,12 +117,88 @@ describe("move", () => {
   });
 });
 
+// Engine duel of 2026-12-23: the same requests in words the code did not know.
+describe("cancel without the word cancel", () => {
+  test.each(["tira meu nome da quinta, por gentileza", "pode retirar minha consulta", "desisti da consulta", "quinta não rola, pode tirar", "pode dar meu horário pra outra pessoa"])("asks which one first: %s", async (t) => {
+    const r = await pedir(t, { daPessoa: [QUI] });
+    expect(r?.chamada).toEqual({ nome: "cancelar", args: { agendamento: "A1" } });
+    expect(r?.confirmado).toBeUndefined();
+  });
+  test.each(["pode me tirar uma dúvida?", "posso tirar foto aí na consulta?", "preciso tirar um exame antes?", "não tira meu nome não", "tirando o preço, tudo certo pra quinta"])("not a cancel: %s", async (t) => {
+    expect((await pedir(t, { daPessoa: [QUI] }))?.chamada?.nome).not.toBe("cancelar");
+  });
+  const OU = "Você quer cancelar a de quinta, 04/03, às 15h, ou prefere trocar para outro dia?";
+  const historia = [{ role: "user", content: "quinta não vou poder ir" }, { role: "assistant", content: OU }];
+  test("cancel or move, answered with the action: cancels", async () => {
+    for (const t of ["essa mesma, pode tirar", "pode cancelar sim", "cancela"]) {
+      expect((await pedir(t, { daPessoa: [QUI], historia, marcas: [marca("cancelar", QUI)] }))?.confirmado, t).toEqual({ cancelar: 101 });
+    }
+  });
+  test("cancel or move, answered with a plain yes: neither", async () => {
+    for (const t of ["sim", "isso", "pode ser"]) expect((await pedir(t, { daPessoa: [QUI], historia, marcas: [marca("cancelar", QUI)] }))?.confirmado, t).toBeUndefined();
+  });
+});
+
+describe("second reading of the duel phrases", () => {
+  test("the weekday and the date apart, with the hour between them", async () => {
+    for (const t of ["dia 5 às 10h, que é quinta né", "quinta às 10h, dia 5"]) {
+      const r = await pedir(t);
+      expect(r?.chamada, t).toBeUndefined();
+      expect(r?.naoMarcar, t).toContain("dia da semana e a data");
+    }
+    expect((await pedir("dia 4 às 10h, que é quinta né"))?.chamada?.args).toMatchObject({ inicio: iso("2027-03-04T10:00") });
+  });
+  test("a count is not a weekday", async () => {
+    for (const t of ["já é a quarta mensagem que mando", "pela segunda vez pergunto", "é a quinta tentativa"]) expect(await pedir(t), t).toBeNull();
+  });
+  test("one more, naming the one she keeps", async () => {
+    const r = await pedir("marca mais uma sessão na sexta às 11h, sem mexer na de quinta", { daPessoa: [QUI] });
+    expect(r?.chamada).toMatchObject({ nome: "marcar", args: { inicio: iso("2027-03-05T11:00") } });
+  });
+  test("a short yes with an unknown verb cancels only what our question named", async () => {
+    const historia = [{ role: "user", content: "quinta complicou, melhor largar esse horário" }, { role: "assistant", content: "Você quer cancelar a consulta de quinta, 04/03, às 15h?" }];
+    for (const t of ["isso, essa de quinta, pode soltar", "sim, libera ela"]) expect((await pedir(t, { daPessoa: [QUI], historia }))?.confirmado, t).toEqual({ cancelar: 101 });
+    for (const t of ["sim, vou conseguir ir", "isso, a de terça", "sim, mas antes me diz o preço", "isso, deixa como está", "essa eu mantenho"]) expect((await pedir(t, { daPessoa: [QUI], historia }))?.confirmado, t).toBeUndefined();
+  });
+  test("the hour in words, with a comment after it", async () => {
+    const r = await pedir("dez da manhã tá ótimo", { ultima: "Na quinta, 04/03, tenho 9h, 10h ou 11h. Qual fica melhor?", marcas: ["09:00", "10:00", "11:00"].map((h) => opcao(`2027-03-04T${h}`)) });
+    expect(r?.chamada?.args).toMatchObject({ inicio: iso("2027-03-04T10:00") });
+  });
+});
+
+describe("the same hour", () => {
+  test.each(["joga minha consulta de quinta pra sexta no mesmo horário?", "passa a de quinta pra sexta na mesma hora", "quinta não consigo, dá sexta no mesmo horário?"])("a move takes the hour she has, and asks first: %s", async (t) => {
+    const r = await pedir(t, { daPessoa: [QUI] });
+    expect(r?.chamada).toEqual({ nome: "remarcar", args: { agendamento: "A1", opcao: null, inicio: iso("2027-03-05T15:00") } });
+    expect(r?.confirmado).toBeUndefined();
+  });
+  test("a new booking takes the hour said before: in the batch, in the same message, in the conversation", async () => {
+    const quinta = { nome: "marcar", args: { opcao: null, servico: "Consulta", inicio: iso("2027-03-04T10:00") } };
+    expect((await pedir(["quarta às 10h", "ih, quarta não posso", "quinta no mesmo horário então"]))?.chamada).toEqual(quinta);
+    expect((await pedir("quarta às 10h não posso, quinta no mesmo horário"))?.chamada).toEqual(quinta);
+    const historia = [{ role: "user", content: "tem quarta às 10h?" }, { role: "assistant", content: "Quarta não tem horário livre." }];
+    expect((await pedir("e quinta no mesmo horário?", { historia }))?.chamada).toEqual(quinta);
+  });
+  test("two hours in play, or somebody else's hour: never guessed", async () => {
+    const historia = [{ role: "user", content: "tem quarta às 10h?" }, { role: "assistant", content: "Quarta às 10h não, mas tenho às 11h." }];
+    expect((await pedir("e quinta no mesmo horário?", { historia }))?.chamada?.nome).not.toBe("marcar");
+    expect((await pedir("quinta no mesmo horário"))?.chamada?.nome).not.toBe("marcar");
+    expect((await pedir("quinta no mesmo horário que a minha irmã", { historia: historia.slice(0, 1) }))?.chamada?.nome).not.toBe("marcar");
+  });
+  test("moving something else is not a move of the appointment", async () => {
+    for (const t of ["vou colocar o pagamento na sexta", "bota fé, até quinta"]) expect((await pedir(t, { daPessoa: [QUI] }))?.chamada?.nome, t).not.toBe("remarcar");
+  });
+});
+
 describe("the person says she will not come", () => {
   test.each(["na quinta não vou poder ir", "acho que não consigo ir na minha consulta", "não vou conseguir ir dia quatro às quinze horas", "n vou poder ir quinta"])("asks cancel or another day, does neither: %s", async (t) => {
     const r = await pedir(t, { daPessoa: [QUI] });
-    expect(r?.chamada).toBeUndefined();
+    // The first `cancelar` only marks which one was asked about; with the mark there it is never called by code.
+    expect(r?.chamada).toEqual({ nome: "cancelar", args: { agendamento: "A1" } });
+    expect(r?.confirmado).toBeUndefined();
     expect(r?.naoMarcar).toBeTruthy();
     expect(r?.sistema).toContain("cancelar ou passar para outro dia");
+    expect((await pedir(t, { daPessoa: [QUI], marcas: [marca("cancelar", QUI)] }))?.chamada).toBeUndefined();
   });
   test.each(["talvez quinta eu não consiga ir", "não vou conseguir ir quinta, te aviso", "não posso ir sexta no banco", "não vou conseguir ir de carro, tem estacionamento?"])("not that: %s", async (t) => {
     expect((await pedir(t, { daPessoa: [QUI] }))?.naoMarcar).toBeUndefined();
@@ -159,7 +235,7 @@ describe("the hour picked from an offer that names only the weekday", () => {
 describe("an acceptance that does not say which", () => {
   const ultima = "Na quinta, 04/03, tenho 9h, 10h ou 11h. Qual fica melhor?";
   const marcas = [opcao("2027-03-04T09:00"), opcao("2027-03-04T10:00"), opcao("2027-03-04T11:00")];
-  test.each(["Boa tarde, obrigada pela atenção. Esse está ótimo, por favor.", "pode marcar esse pra mim", "tipo pode ser esse né", "isso, pode agendar"])("asks which one: %s", async (t) => {
+  test.each(["Boa tarde, obrigada pela atenção. Esse está ótimo, por favor.", "pode marcar esse pra mim", "tipo pode ser esse né", "isso, pode agendar", "sim, fechado", "beleza, pode sim!"])("asks which one: %s", async (t) => {
     const r = await pedir(t, { ultima, marcas });
     expect(r?.chamada).toBeUndefined();
     expect(r?.naoMarcar).toContain("qual");
