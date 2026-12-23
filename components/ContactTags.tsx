@@ -13,38 +13,13 @@ import {
 } from "@/lib/crm";
 import { coresDoRotulo } from "@/lib/rotulos";
 
-/**
- * Geometria do chip de tag, medida no desenho aprovado: 23px de altura, 8px de
- * respiro lateral, raio pequeno (o desenho traz 7px, a escala da casa tem 8), e
- * o papel `legenda` em 600.
- *
- * ⚠️ Está em UMA constante porque são DOIS chips com a mesma caixa: a tag
- * aplicada e o "+ tag". Eram a mesma sopa de classe duas vezes, que é
- * exatamente o caso em que a regra da camada base manda extrair.
- * 23px não sai da escala de controle (28/32/36/40) de propósito: aquela escala
- * é de CONTROLE (botão, aba, campo), e isto é um rótulo, que no desenho é
- * deliberadamente menor que qualquer botão da tela.
- */
-// `max-w-full` junto com `shrink-0`: o chip não encolhe para caber ao lado de
-// outro (ele quebra para a linha de baixo), mas também nunca passa da largura da
-// coluna. Sem isso, uma tag de nome longo estoura os 292px e a lateral inteira
-// ganha barra de rolagem horizontal.
-const CHIP =
-  "flex h-[23px] max-w-full shrink-0 items-center rounded-md px-2 text-legenda font-semibold";
+// A caixa do chip, igual na etiqueta aplicada, na disponível e no convite. `max-w-full`: um
+// nome longo corta em vez de estourar a coluna.
+const CHIP = "flex h-6 max-w-full shrink-0 items-center rounded-[6px] px-2 text-legenda font-semibold max-md:h-8";
 
 // Tags da conversa: aplica/remove rótulos do tenant e cria novos. Escrita direta
 // (RLS por tenant). conversationId null (conversa sem linha em conversations)
 // desabilita a seção.
-//
-// ⚠️ MUDOU DE LUGAR EM 18/09/2026: as tags moravam numa SEGUNDA FAIXA do
-// cabeçalho da conversa, com um rótulo "TAGS" e um botão "Adicionar" ao lado. No
-// desenho aprovado o cabeçalho tem uma linha só e as tags são chips na coluna do
-// cliente, logo abaixo dos dois números de contexto, sem rótulo nenhum: chip
-// colorido com o nome dentro já diz o que é, e o rótulo só gastava largura numa
-// coluna de 292px. A faixa do cabeçalho foi apagada junto, então este componente
-// tem UM lugar só e não precisa mais de variante: enquanto ela existiu, o padrão
-// dela era "não desenhar nada", que é o tipo de armadilha que faz alguém montar o
-// componente e jurar que ele está quebrado.
 export default function ContactTags({
   conversationId,
   clientId,
@@ -125,47 +100,26 @@ export default function ContactTags({
     <div className="flex min-w-0 flex-col gap-2">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         {appliedTags.map((t) => (
-          /* Chip na superfície e na tinta da cor da tag (`surface`/`ink`, nunca
-             `fill` como tinta). Até 24/11/2026 era o roxo da marca para todas.
-             ⚠️ O PONTO COLORIDO ficou, e o desenho não tem. O desenho pinta
-             todos os chips de roxo porque não modelou cor de tag; aqui a cor é
-             DADO: a pessoa escolheu uma para cada rótulo quando criou. Jogar
-             isso fora para ganhar fidelidade seria apagar uma escolha do
-             usuário. */
           <span
             key={t.id}
             data-slot="painel-tag"
             className={cn(CHIP, "group gap-1.5")}
-            // Na cor da própria tag (24/11/2026, decisão do dono): todas em roxo
-            // escondiam a cor que a pessoa escolheu e somavam mais roxo à tela.
+            // Na cor que a pessoa escolheu (24/11/2026, decisão do dono).
             style={{ background: coresDoRotulo(t.color).surface, color: coresDoRotulo(t.color).ink }}
           >
-            <span
-              className="h-1.5 w-1.5 shrink-0 rounded-full"
-              style={{ background: tagColor(t.color) }}
-              aria-hidden
-            />
             <span className="truncate">{t.name}</span>
-            {/* O X nasce invisível e aparece no hover, MAS o espaço dele é
-                reservado sempre (`w-3`, dentro do fluxo): revelar um botão que
-                ocupa largura faria o chip crescer sob o ponteiro e empurrar os
-                vizinhos de linha. */}
             <Button
-              variant="ghost"
+              variant="nu"
               size="none"
               onClick={() => unapply(t.id)}
-              aria-label={`Remover tag ${t.name}`}
-              className="w-3 justify-center rounded-sm text-brand-ink opacity-0 transition-opacity hover:bg-transparent hover:text-danger-ink focus-visible:opacity-100 group-hover:opacity-100"
+              aria-label={`Remover etiqueta ${t.name}`}
+              className="opacity-55 hover:opacity-100 focus-visible:opacity-100"
             >
-              <X size={11} />
+              <X size={12} />
             </Button>
           </span>
         ))}
 
-        {/* "+ tag": chip tracejado, o mesmo tamanho dos outros. É o convite a
-            preencher que a casa já usa em `Badge variant="tracejado"`, mas com a
-            geometria retangular deste bloco. Era um botão "Adicionar" com ícone,
-            ao lado de um rótulo "TAGS". */}
         <Button
           variant="ghost"
           size="none"
@@ -173,10 +127,10 @@ export default function ContactTags({
           aria-expanded={open}
           className={cn(
             CHIP,
-            "border border-dashed border-line-strong text-ink-3 hover:bg-[var(--active-bg)] hover:text-ink-2",
+            "border border-dashed border-line-strong text-ink-2 hover:border-ink hover:bg-transparent hover:text-ink",
           )}
         >
-          + tag
+          + etiqueta
         </Button>
       </div>
 
@@ -239,8 +193,8 @@ export default function ContactTags({
                   void createAndApply();
                 }
               }}
-              placeholder="Nova tag"
-              aria-label="Nome da nova tag"
+              placeholder="Nova etiqueta"
+              aria-label="Nome da nova etiqueta"
               className="w-auto flex-1 rounded-lg border border-[var(--input-line)] bg-[var(--input-bg)] px-2.5 py-1.5 text-legenda transition-colors"
             />
             <Button

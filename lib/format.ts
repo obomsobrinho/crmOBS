@@ -60,6 +60,17 @@ export function formatEspera(iso: string, agora: number = Date.now()): string {
   return `${Math.floor(h / 24)} d`;
 }
 
+/** A mesma espera por extenso, para uma frase: "há 12 min", "há 6 h", "há 1 dia". */
+export function haQuantoTempo(iso: string, agora: number = Date.now()): string {
+  const min = Math.floor((agora - new Date(iso).getTime()) / 60000);
+  if (!Number.isFinite(min) || min < 1) return "agora há pouco";
+  if (min < 60) return `há ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `há ${h} h`;
+  const d = Math.floor(h / 24);
+  return `há ${d} ${plural(d, "dia", "dias")}`;
+}
+
 // Só os dígitos do JID (para links wa.me e afins). Ex.: "553584774753".
 export function phoneDigits(jid: string): string {
   return jid.split("@")[0].replace(/\D/g, "");

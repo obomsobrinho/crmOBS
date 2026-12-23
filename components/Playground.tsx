@@ -4,7 +4,6 @@ import { useState } from "react";
 import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Handoff } from "./HandoffCard";
-import FundoRede from "./FundoRede";
 import { cn } from "@/lib/utils";
 import {
   ClassificationPanel,
@@ -124,20 +123,15 @@ export default function Playground({
       <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
         {/* ESQUERDA: Conversa. `bg-bloco` é a superfície de área de mensagens, a
             mesma da tela de atendimento: aqui também é onde os balões moram. */}
-        {/* ⚠️ VESTIDA COMO A TELA DE CONVERSAS (26/09/2026, pedido do dono): o
-            mesmo fundo de rede, as mesmas peles de balão (`PELE` do Thread) e a
-            mesma moldura da caixa de escrita. A bancada é onde a pessoa vê o
-            agente pela primeira vez, e ela tem que parecer a conversa de verdade
-            que vem depois, não um formulário. Sem modo de nota nem orientação:
-            aqui não existe handoff para orientar. */}
+        {/* Vestida como a tela de Conversas (26/09/2026, pedido do dono): os mesmos balões
+            e a mesma caixa de escrita, sobre a superfície lisa do cartão. */}
         <div
           data-slot="bancada-conversa"
           className={cn(
-            "relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-bloco",
+            "relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-raised",
             diagnostico && abaCel !== "conversa" && "max-md:hidden"
           )}
         >
-          <FundoRede />
           <TurnosDaBancada turns={turns} pensando={pensando} scrollRef={scrollRef} />
           <RodapeDaBancada
             pedidoAtual={pedidoAtual}

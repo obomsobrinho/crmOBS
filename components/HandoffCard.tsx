@@ -1,4 +1,3 @@
-import { CheckCheck } from "lucide-react";
 import { formatTime } from "@/lib/format";
 import { rotuloDaSolucao, type Solucao } from "@/lib/solucoes";
 
@@ -28,16 +27,14 @@ export default function HandoffCard({ h }: { h: Handoff }) {
   if (!h.closedAt) return null;
   const desfecho = rotuloDaSolucao(h.solucao);
   return (
-    <div data-slot="handoff-cartao" data-estado="fechado" className="mb-3 flex justify-center">
-      <div className="max-w-[620px] rounded-xl border border-line-soft bg-[var(--marcador-surface)] px-3.5 py-2 text-center">
-        <p className="text-legenda text-ink-2" suppressHydrationWarning>
-          <CheckCheck size={13} className="mr-1 inline align-[-2px] text-team-ink" aria-hidden />
-          Pedido de ajuda{h.summary ? `: ${h.summary}` : ""} · {desfecho ? `${desfecho} · ` : ""}
+    <div data-slot="handoff-cartao" data-estado="fechado" className="mb-1 mt-3.5 flex justify-center">
+      <div className="max-w-[460px] rounded-lg bg-bloco px-3.5 py-2 text-center text-legenda text-ink-2" style={{ textWrap: "balance" }}>
+        <p suppressHydrationWarning>
+          <b className="font-bold text-ink">Pedido de ajuda{h.summary ? ":" : ""}</b>
+          {h.summary ? ` ${h.summary}` : ""} · {desfecho ? `${desfecho} · ` : ""}
           {formatTime(h.closedAt)}
         </p>
-        {h.solucao === "orientou_ia" && h.instruction && (
-          <p className="mt-0.5 text-legenda text-ink-3">Orientação: “{h.instruction}”</p>
-        )}
+        {h.solucao === "orientou_ia" && h.instruction && <p className="mt-0.5">Orientação: “{h.instruction}”</p>}
       </div>
     </div>
   );

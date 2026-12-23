@@ -43,7 +43,7 @@ function Switch({
 }
 
 /**
- * O trilho. 16x28px com borda de 1px, como a chave da IA sempre teve.
+ * O trilho. 16x28px. Desligada é cinza cheio com a bola branca (23/12/2026), nunca só contorno.
  *
  * O estado chega por PROP e vira um `data-state` próprio, em vez de o trilho
  * ler o do Root pelo grupo. Motivo achado na prática: envolver a chave num
@@ -55,7 +55,7 @@ function Switch({
 const trilhoVariants = cva(
   [
     "relative flex h-4 w-7 shrink-0 items-center rounded-full border transition-colors",
-    "data-[state=unchecked]:border-line-strong data-[state=unchecked]:bg-campo",
+    "data-[state=unchecked]:border-transparent data-[state=unchecked]:bg-[var(--chave-desligada)]",
     "data-[state=checked]:border-transparent",
   ].join(" "),
   {
@@ -103,7 +103,7 @@ function SwitchTrack({
 const bolaClasses = (className?: string) =>
   cn(
     "pointer-events-none block h-3 w-3 rounded-full transition-transform duration-[var(--dur-fast)] ease-[var(--ease-out)]",
-    "data-[state=unchecked]:translate-x-[1px] data-[state=unchecked]:bg-[var(--ink-3)]",
+    "data-[state=unchecked]:translate-x-[1px] data-[state=unchecked]:bg-white",
     "data-[state=checked]:translate-x-[13px] data-[state=checked]:bg-white",
     className,
   );
@@ -123,26 +123,4 @@ function SwitchThumb({
   );
 }
 
-/**
- * A MESMA bola, sem o Root do Radix em volta (02/10/2026). O `SwitchThumb` lê o
- * contexto do `Switch` e quebra fora dele; onde o alvo é outra coisa (o item do
- * menu "IA nesta conversa", que é um `DropdownMenuItem`), a bola precisa ser um
- * span comum. Antes ela era copiada à mão, e um ajuste na geometria da chave
- * não chegaria lá. As duas leem a mesma lista de classes.
- */
-function SwitchBola({
-  className,
-  checked,
-  ...props
-}: React.ComponentProps<"span"> & { checked: boolean }) {
-  return (
-    <span
-      data-slot="switch-thumb"
-      data-state={checked ? "checked" : "unchecked"}
-      className={bolaClasses(className)}
-      {...props}
-    />
-  );
-}
-
-export { Switch, SwitchTrack, SwitchThumb, SwitchBola };
+export { Switch, SwitchTrack, SwitchThumb };

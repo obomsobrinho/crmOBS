@@ -92,7 +92,7 @@ test("handoff: entra em Esperando, a caixa vira a fila, e Resolvido fecha um de 
       (r) => r.url().includes("/api/conversations/resolve") && r.request().method() === "POST"
     );
   let resposta = resolver();
-  await caixa.getByRole("button", { name: "Resolvido" }).click();
+  await caixa.getByRole("button", { name: "Marcar resolvido" }).click();
   expect((await resposta).status()).toBe(200);
   // Vem o próximo da fila, e a espera passa a contar dele.
   await expect(caixa).toContainText("Quer saber se dá para parcelar", { timeout: 15_000 });
@@ -104,7 +104,7 @@ test("handoff: entra em Esperando, a caixa vira a fila, e Resolvido fecha um de 
   expect(Date.now() - Date.parse(meio.handoffAt!)).toBeLessThan(2 * 3600_000);
 
   resposta = resolver();
-  await caixa.getByRole("button", { name: "Resolvido" }).click();
+  await caixa.getByRole("button", { name: "Marcar resolvido" }).click();
   expect((await resposta).status()).toBe(200);
   // Fila vazia: a caixa volta ao normal.
   await expect(caixa).toHaveCount(0, { timeout: 15_000 });
@@ -145,8 +145,7 @@ test("orientar a IA: grava, religa a IA, larga o responsável e dá para cancela
     .eq("phone", FONE_TESTE);
 
   await abrirConversa(page);
-  await page.locator('[data-slot="composer-modo"]').click();
-  await page.getByRole("menuitem", { name: /Orientar a IA/ }).click();
+  await page.getByRole("tab", { name: "Orientar a IA" }).click();
   const orientacao = "Pode dizer que a revisão custa R$ 150 e oferecer um horário.";
   await page.getByRole("textbox", { name: /IA/ }).fill(orientacao);
   await page.keyboard.press("Enter");
@@ -198,8 +197,7 @@ async function turnoDoAgente(
 /** Orienta a IA pela caixa de escrita, como o time faz. */
 async function orientarPelaTela(page: import("@playwright/test").Page, texto: string) {
   await abrirConversa(page);
-  await page.locator('[data-slot="composer-modo"]').click();
-  await page.getByRole("menuitem", { name: /Orientar a IA/ }).click();
+  await page.getByRole("tab", { name: "Orientar a IA" }).click();
   await page.getByRole("textbox", { name: /IA/ }).fill(texto);
   await page.keyboard.press("Enter");
   await expect(page.getByText("Orientação pendente")).toBeVisible();
@@ -247,7 +245,7 @@ test.describe("jornadas com o cérebro real", () => {
         "O valor do serviço é R$ 497 por mês. Pode informar ao cliente e dizer que o time liga se ele quiser detalhes."
       );
     const resposta = page.waitForResponse((r) => r.url().includes("/api/conversations/orientar"));
-    await caixa.getByRole("button", { name: "Enviar orientação" }).click();
+    await caixa.getByRole("button", { name: "Orientar", exact: true }).click();
 
     // 3. ORIENTAR É RESOLVER (27/09/2026, decisão do dono): o pedido fecha NA HORA,
     //    sem esperar o cliente. Com o fluxo "CRM Envio IA" configurado a IA também

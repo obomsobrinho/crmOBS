@@ -5,7 +5,6 @@ import { Sparkles, Clock } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { foneDoEvento, useCanalTenant } from "@/lib/use-canal-ao-vivo";
 import { qualReasonLabel, type Qualification, type QualAction } from "@/lib/crm";
-import { cn } from "@/lib/utils";
 
 // "Entendimento": o que a IA entendeu desta conversa. Lê a qualificação mais
 // recente (conversation_qualifications, gravada por /api/agent). Só leitura.
@@ -162,59 +161,20 @@ export default function AiSummary({
     // por falta de resumo tiraria da tela o único jeito de fechar a pendência.
     if (!resumo && !pedido && !handoffAt) return null;
     return (
-      // ⚠️ A FAIXA INTEIRA NÃO MUDA MAIS DE COR com o handoff aberto. Ela ficava
-      // âmbar de ponta a ponta, e o desenho aprovado mantém a superfície do
-      // cartão SEMPRE: quem muda de cor é o selo, o rótulo e o chip de espera.
-      // O motivo é hierarquia de alarme: pintar 1400px de largura de âmbar logo
-      // abaixo do nome do contato faz a faixa gritar mais alto que a própria
-      // conversa, e ela é uma LINHA DE CONTEXTO, não um alerta. O que precisa
-      // gritar é o chip "esperando há 6h", e ele grita melhor sobre superfície
-      // neutra do que sobre âmbar.
+      // Uma linha de contexto (36px, 23/12/2026), nunca um alerta: com pedido aberto quem
+      // chama é a caixa de escrita. O texto inteiro fica no `title`.
       <div
         data-slot="conversa-entendimento"
-        className="flex shrink-0 items-center gap-3 border-b border-line bg-raised px-[22px] py-[11px]"
+        className="flex min-h-9 shrink-0 items-center gap-2 border-b border-line-soft bg-[var(--faixa-quer)] px-4 text-apoio min-[1381px]:px-5 max-md:min-h-10 max-md:px-3.5"
       >
-        {/* O SELO: quadrado de 26px na superfície tingida, com um bloco de 8px
-            dentro na tinta do tom. É o desenho, e ele serve de âncora de cor à
-            esquerda da faixa: roxo quando é a IA entendendo, âmbar quando a
-            conversa está esperando alguém. O ícone de faísca vinha antes do
-            rótulo, com 13px, e desaparecia contra o texto em caixa alta. */}
-        <span
-          className={cn(
-            "flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-md",
-            handoffAt ? "bg-warn-surface" : "bg-brand-surface"
-          )}
-          aria-hidden
-        >
-          <Sparkles
-            size={14}
-            className={cn(
-              "shrink-0",
-              handoffAt ? "text-warn-ink" : "text-brand-ink"
-            )}
-          />
-        </span>
-        <span
-          className={cn(
-            "shrink-0 text-rotulo uppercase",
-            handoffAt ? "text-warn-ink" : "text-brand-ink"
-          )}
-        >
-          O cliente quer
-        </span>
-        {/* Uma linha só e sem quebrar o layout: o resumo pode ser longo, e a
-            faixa não pode empurrar a conversa para baixo a cada turno da IA.
-            ⚠️ 13px em peso 600, e não os 15px do desenho (pedido do dono em
-            21/09/2026: "pode ter uma fonte menor um pouco"). O argumento antigo
-            para os 15 era que em 13 NORMAL a frase pesava menos que o telefone
-            do cabeçalho; o peso 600 resolve isso sem gastar altura, e esta faixa
-            é linha de CONTEXTO, não o conteúdo da tela. */}
-        <span className="min-w-0 flex-1 truncate text-apoio font-semibold text-ink">
+        <Sparkles size={14} className="shrink-0 text-brand-ink" aria-hidden />
+        <span className="shrink-0 text-ink-3">O cliente quer</span>
+        <span className="min-w-0 flex-1 truncate font-semibold text-ink" title={resumo || pedido || undefined}>
           {resumo || pedido}
         </span>
         {horario && (
-          <span className="hidden shrink-0 items-center gap-1 text-legenda text-ink-2 lg:flex">
-            <Clock size={13} className="shrink-0 text-ink-3" />
+          <span className="hidden shrink-0 items-center gap-1.5 text-ink-3 lg:flex" title="Horário que o cliente prefere">
+            <Clock size={14} className="shrink-0" />
             {horario}
           </span>
         )}
@@ -228,7 +188,7 @@ export default function AiSummary({
 
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-3">
-      <span className="flex items-center gap-1.5 text-rotulo uppercase text-brand-ink">
+      <span className="flex items-center gap-1.5 text-rotulo text-brand-ink">
         <Sparkles size={13} className="shrink-0" />
         Entendimento
       </span>

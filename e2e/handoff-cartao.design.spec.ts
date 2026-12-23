@@ -13,11 +13,13 @@ test("aberto: a caixa vira o pedido, abre em orientar, com a fila e o Resolvido"
   await expect(caixa).toContainText("valor do plano anual");
   await expect(caixa.locator('[data-slot="pedido-posicao"]')).toContainText("1 de 2");
   await expect(caixa.getByRole("textbox", { name: "Orientação para a IA" })).toBeVisible();
-  await expect(caixa.locator('[data-slot="composer-modo"]')).toContainText("Orientar a IA");
-  await expect(caixa.getByRole("button", { name: "Resolvido" })).toBeVisible();
-  await expect(caixa.getByRole("button", { name: "Enviar orientação" })).toHaveAttribute(
+  await expect(caixa.getByRole("tab", { name: "Orientar a IA" })).toHaveAttribute("data-state", "active");
+  // O próximo da fila aparece embaixo, sem precisar resolver este para saber (23/12/2026).
+  await expect(caixa.locator('[data-slot="pedido-proximo"]')).toBeVisible();
+  await expect(caixa.getByRole("button", { name: "Marcar resolvido" })).toBeVisible();
+  await expect(caixa.getByRole("button", { name: "Orientar", exact: true })).toHaveAttribute(
     "data-variant",
-    "warn"
+    "brand"
   );
   // A conversa não tem cartão aberto, e a faixa do topo não resolve nada.
   await expect(page.locator('[data-slot="handoff-cartao"]')).toHaveCount(0);
@@ -32,14 +34,13 @@ test("o seletor troca para Responder sem perder o pedido, e não oferece nota", 
   await page.goto("/design?handoff=aberto");
   await page.waitForTimeout(600);
   const caixa = page.locator('[data-slot="pedido-caixa"]');
-  await caixa.locator('[data-slot="composer-modo"]').click();
-  await expect(page.getByRole("menuitem", { name: /Nota interna/ })).toHaveCount(0);
-  await page.getByRole("menuitem", { name: /Responder/ }).click();
+  await expect(caixa.getByRole("tab", { name: "Nota interna" })).toHaveCount(0);
+  await caixa.getByRole("tab", { name: "Responder" }).click();
   // Uma visão só: o pedido continua em cima, e o Resolvido ao lado.
   await expect(caixa).toContainText("valor do plano anual");
-  await expect(caixa.locator('[data-slot="composer-modo"]')).toContainText("Responder");
+  await expect(caixa.getByRole("tab", { name: "Responder" })).toHaveAttribute("data-state", "active");
   await expect(caixa.getByRole("textbox", { name: "Escreva uma mensagem" })).toBeVisible();
-  await expect(caixa.getByRole("button", { name: "Resolvido" })).toBeVisible();
+  await expect(caixa.getByRole("button", { name: "Marcar resolvido" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Voltar ao pedido|Eu respondo/ })).toHaveCount(0);
 });
 

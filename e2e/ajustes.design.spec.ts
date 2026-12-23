@@ -781,12 +781,12 @@ test.describe("Item 7: quem está atendendo, no avatar", () => {
     ).toHaveCount(0);
   });
 
-  test("pausada sem responsável vira alerta de sem atendimento", async ({
-    page,
-  }) => {
+  test("pausada sem responsável vira alerta de sem atendimento", async ({ page }) => {
+    // ⚠️ 23/12/2026: o alerta é um grupo próprio, logo abaixo de quem espera.
     await page.goto("/design");
-    const alerta = page.locator(".bg-danger-surface");
-    await expect(alerta.first()).toBeVisible();
+    const grupo = page.locator('[data-slot="inbox-grupo"]').nth(1);
+    await expect(grupo).toContainText("Ninguém atendendo");
+    await expect(page.locator('.linha-de-grupo[data-grupo="ninguem"]')).toHaveCount(1);
   });
 
   test("âmbar na lista passou a ser handoff, e não pausa", async ({ page }) => {
@@ -799,7 +799,7 @@ test.describe("Item 7: quem está atendendo, no avatar", () => {
     // dizer: o âmbar da lista fala de handoff, não de pausa.
     await expect(
       page.locator('[data-slot="inbox-estado"]').first()
-    ).toContainText(/esperando/);
+    ).toContainText(/^(agora há pouco|há \d+ ?(min|h|dias?)): /i);
   });
 });
 

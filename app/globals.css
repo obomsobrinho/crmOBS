@@ -338,19 +338,6 @@
      como escolha aleatória, não como hierarquia. */
   --s-bloco: #f5f5f7;
 
-  /* ── Marcador no meio da conversa (separador de dia, marco neutro) ──
-     Nasceu em 18/09/2026, ao aplicar o desenho da conversa, e conserta um
-     defeito que a própria faxina acima introduziu sem perceber: o separador de
-     dia foi migrado para `bg-bloco`, e no tema CLARO `--s-bloco` e `--s-msg`
-     têm o MESMO valor (#f4f4f4). Ou seja, a pílula era desenhada com borda,
-     raio e respiro, e ficava invisível sobre a conversa: na tela sobrava o
-     texto solto "27 DE JULHO DE 2026" no meio do nada. O comentário da faxina
-     diz "nenhum pixel mudou", e era verdade, só que o pixel já estava errado.
-     Valor medido no desenho aprovado (`--sep-bg`). É PAPEL, não cor: quem
-     flutua sobre a área de mensagens usa este token; bloco dentro de cartão
-     continua em `--s-bloco`. */
-  --marcador-surface: #e9e7ee;
-
   /* Campo BRANCO sobre o bloco cinza, que é o que `--s-campo` já declarava logo
      acima. É o que devolve a escada de três degraus no claro: cartão branco,
      bloco cinza, campo branco com borda. Com bloco e campo em lavanda quase
@@ -403,13 +390,12 @@
   --ok-ink: #10714a; /* 5,0:1 sobre superfície */
   --ok-surface: rgba(47, 184, 114, 0.12);
   --ok-line: rgba(16, 113, 74, 0.3);
-  /* O time tem os próprios nomes desde a fase 0 do design novo (23/12/2026), ainda com o
-     mesmo verde: o grafite entra com os balões, na fase 2. */
-  --team-fill: #2fb872; /* 6,8:1 com tinta escura */
-  --team-on: #06251b;
-  --team-ink: #10714a; /* 5,0:1 sobre superfície */
-  --team-surface: rgba(47, 184, 114, 0.12);
-  --team-line: rgba(16, 113, 74, 0.3);
+  /* O TIME é grafite (23/12/2026): quem respondeu foi gente. Verde é só "está certo". */
+  --team-fill: #2a2831;
+  --team-on: #ffffff;
+  --team-ink: #2a2831;
+  --team-surface: #f1f1f4;
+  --team-line: #d8d8de;
   /* Aliases legados. ⚠️ Mantidos nos valores antigos de propósito: os
      componentes ainda usam `--ia` como COR DE TEXTO (`text-ia`), e o fill novo
      é mais claro, o que pioraria o contraste. Quem for texto migra para
@@ -417,15 +403,6 @@
   --ia: #16a34a;
   --ia-bg: rgba(22, 163, 74, 0.1);
   --ia-border: rgba(22, 163, 74, 0.28);
-  --send: #2f9e6a;
-
-  /* Botão de enviar. A tinta é BRANCA no claro, e por isso o verde aqui é um
-     degrau mais escuro que `--ok-fill`: branco sobre #2fb872 dá 2,45:1 e
-     sobre #2f9e6a dá 2,9:1, os dois abaixo do mínimo de 3:1 para elemento
-     gráfico. Sobre #1a8f52 dá 4,1:1. O verde claro segue valendo para ponto de
-     estado e superfície tingida, onde não carrega tinta branca. */
-  --send-fill: #1a8f52;
-  --send-on: #ffffff;
 
   /* ── Precisa de você ── */
   --warn-fill: #d98a12;
@@ -462,25 +439,35 @@
   --panel-shadow: 0 1px 2px rgba(20, 18, 30, 0.04);
   --bubble-shadow: none;
 
-  /* ── Balões: recebido branco, você verde claro, IA roxo claro ──
-     A tinta já é escura nos três, então os três passam AA.
-     ⚠️ Os dois FUNDOS foram trocados pelos valores medidos no desenho aprovado
-     (18/09/2026): `you` era #d9fdd3, o verde do WhatsApp, que puxa para o
-     amarelo e não é o verde deste produto; `ia` era #e6dcfd, meio tom mais
-     saturado que o roxo da marca diluído. Tinta e hora ficaram como estavam de
-     propósito: são os valores com contraste conferido contra a paleta NEUTRA
-     desta casa, e o desenho traz uma paleta levemente violeta (o `--ink` dele é
-     #17151c, o nosso é #171717). Trocar a tinta junto arrastaria a tela inteira
-     para outra família de cinza por causa de um balão. */
-  --bubble-in-bg: #ffffff;
-  --bubble-in-fg: #171717;
-  --bubble-in-hora: #6e6e6e;
-  --bubble-you-bg: #d7f6e2;
-  --bubble-you-fg: #06251b;
-  --bubble-you-hora: #2c6b4f;
-  --bubble-ia-bg: #ece3fd;
-  --bubble-ia-fg: #4310a8;
-  --bubble-ia-hora: #6236c0;
+  /* ── Balões (23/12/2026): cliente cinza, IA lilás, time grafite. Sem borda. ── */
+  --bubble-in-bg: #f1f1f4;
+  --bubble-in-fg: #1b1a20;
+  --bubble-in-hora: #6b6974;
+  --bubble-you-bg: #2a2831;
+  --bubble-you-fg: #ffffff;
+  --bubble-you-hora: #c4c2ce;
+  --bubble-ia-bg: #f1ebfe;
+  --bubble-ia-fg: #25143f;
+  --bubble-ia-hora: #655489;
+
+  /* ── Conversas: a linha lateral de cada grupo e a caixa de escrita por modo ── */
+  --grupo-espera: #eab04a;
+  --grupo-espera-icone: #b36a00;
+  --grupo-ninguem: #b3b1bc;
+  --grupo-time: #8b8994;
+  --grupo-ia: #b796f5;
+  --faixa-quer: #fcfcfd;
+  --chave-desligada: #b5b3be;
+  --nota-bg: #fffaec;
+  --nota-line: #ecdcae;
+  --nota-aba-bg: #f8e9bd;
+  --nota-aba-fg: #5d3f00;
+  --nota-apoio: #75673f;
+  --orientar-bg: #fbf9ff;
+  --orientar-aba-bg: #e9defd;
+  --orientar-aba-fg: #5b17d4;
+  --avatar-aberto-bg: #ffffff;
+  --avatar-aberto-fg: #5b17d4;
 
   /* ── Nav rail ── */
   --rail-bg: #ffffff;
@@ -689,10 +676,6 @@
   --b-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   --s-bloco: #1f1e24;
 
-  /* O par do marcador no escuro. Aqui o defeito do claro não existia (bloco e
-     conversa têm valores diferentes), mas o token tem que existir nos dois
-     temas, senão a pílula some ao trocar de tema. Valor medido no desenho. */
-  --marcador-surface: #17171c;
 
   --input-bg: #17161b;
   /* Precisa existir aqui: o `var()` do `:root` resolve no mesmo <html> e daria
@@ -726,20 +709,15 @@
   --ok-ink: #4ade80; /* 8,9:1 sobre superfície */
   --ok-surface: rgba(34, 197, 94, 0.16);
   --ok-line: rgba(74, 222, 128, 0.4);
-  --team-fill: #22c55e; /* 7,6:1 com tinta escura */
-  --team-on: #06251b;
-  --team-ink: #4ade80; /* 8,9:1 sobre superfície */
-  --team-surface: rgba(34, 197, 94, 0.16);
-  --team-line: rgba(74, 222, 128, 0.4);
+  /* No escuro o time inverte para claro: o grafite sumiria sobre o cartão. */
+  --team-fill: #e4e2ea;
+  --team-on: #1b1a20;
+  --team-ink: #e4e2ea;
+  --team-surface: #24232a;
+  --team-line: #3a3943;
   --ia: #22c55e;
   --ia-bg: rgba(34, 197, 94, 0.14);
   --ia-border: rgba(34, 197, 94, 0.3);
-  --send: #2f9e6a;
-
-  /* No escuro a conta se inverte: branco sobre #22c55e dá 1,99:1, enquanto a
-     tinta escura dá 7,6:1. Aqui o verde fica claro e a tinta escura. */
-  --send-fill: #22c55e;
-  --send-on: #06251b;
 
   --warn-fill: #eaa33a;
   --warn-on: #241403;
@@ -769,16 +747,33 @@
   --panel-shadow: none;
   --bubble-shadow: none;
 
-  /* Mesma troca do claro, com os valores escuros do desenho aprovado. */
-  --bubble-in-bg: #212530;
-  --bubble-in-fg: #e7e8ee;
-  --bubble-in-hora: #8b8ea6;
-  --bubble-you-bg: #103a2a;
-  --bubble-you-fg: #c9ffe6;
-  --bubble-you-hora: #7fd4a8;
-  --bubble-ia-bg: #2e2258;
-  --bubble-ia-fg: #e7ddff;
-  --bubble-ia-hora: #c3a1ff;
+  --bubble-in-bg: #24232a;
+  --bubble-in-fg: #f3f2f6;
+  --bubble-in-hora: #9593a0;
+  --bubble-you-bg: #e4e2ea;
+  --bubble-you-fg: #1b1a20;
+  --bubble-you-hora: #5b5965;
+  --bubble-ia-bg: #2c1f4d;
+  --bubble-ia-fg: #ece4ff;
+  --bubble-ia-hora: #b9a6e6;
+
+  --grupo-espera: #c98a2c;
+  --grupo-espera-icone: #eaa33a;
+  --grupo-ninguem: #55535f;
+  --grupo-time: #77757f;
+  --grupo-ia: #6b4bb0;
+  --faixa-quer: #1a191f;
+  --chave-desligada: #55535f;
+  --nota-bg: #221c10;
+  --nota-line: #4d3f1e;
+  --nota-aba-bg: #4a3a17;
+  --nota-aba-fg: #f7d592;
+  --nota-apoio: #c9b27c;
+  --orientar-bg: #1d1730;
+  --orientar-aba-bg: #38275f;
+  --orientar-aba-fg: #d9c6ff;
+  --avatar-aberto-bg: #3a2a63;
+  --avatar-aberto-fg: #d9c6ff;
 
   /* Carvão da marca: o mesmo #242424 do bloco da logo. Lê como degrau acima
      do rail sem virar o azul quase preto que reprovou. */
@@ -867,11 +862,6 @@ body {
     font-size: 16px;
   }
 }
-
-/* `.btn-send` morava aqui. Virou a variante `send` de
-   `components/ui/button.tsx` e não tem mais nenhum uso, então saiu. O par
-   `--send-fill`/`--send-on` continua nos tokens: são eles que se invertem por
-   tema para o contraste fechar nos dois. */
 
 /* Gradiente da marca. Únicos lugares autorizados a usar o azul. */
 .brand-grad {
@@ -1077,48 +1067,6 @@ select:focus-visible,
    A regra que sobra, e vale para qualquer borda de área rolável desta casa:
    **um sinal por fato.** Se a dissolução já diz que há conteúdo escondido, uma
    sombra em cima dela é ruído, e foi assim que ela foi parar em dois prints. */
-/* Fundo de rede neural da conversa (19/09/2026), ver components/FundoRede.tsx.
-   A cor é a da MARCA e a força é um token por tema: no escuro ele fica mais
-   apagado ainda, por pedido do dono, porque sobre superfície escura o mesmo
-   valor lê mais forte. Nada aqui chega perto de texto: todo balão tem fundo
-   opaco, então o padrão só pinta o vão entre balões. */
-:root {
-  --rede-forca: 0.075;
-}
-[data-theme="dark"] {
-  --rede-forca: 0.05;
-}
-/* ⚠️ A TEXTURA DISSOLVE NAS QUATRO BORDAS, e isso não é enfeite (19/09/2026,
-   segunda rodada). Na primeira versão ela ia de ponta a ponta e ACABAVA em corte
-   seco onde a caixa de escrita começa: como a conversa e o composer têm a MESMA
-   superfície, a única coisa que mudava naquela linha era a textura ligar e
-   desligar, e o resultado era uma faixa cinza atravessando o cartão inteiro, que
-   foi o segundo print do dono. Provado escondendo o SVG: a borda fica limpa.
-   Com a máscara, o padrão some antes de chegar na borda e não existe linha para
-   ver. Os dois degradês se cruzam por `mask-composite`. */
-.fundo-rede {
-  color: var(--brand-ink);
-  opacity: var(--rede-forca);
-  --rede-fade-y: linear-gradient(
-    to bottom,
-    transparent 0,
-    #000 40px,
-    #000 calc(100% - 72px),
-    transparent 100%
-  );
-  --rede-fade-x: linear-gradient(
-    to right,
-    transparent 0,
-    #000 120px,
-    #000 calc(100% - 120px),
-    transparent 100%
-  );
-  -webkit-mask-image: var(--rede-fade-y), var(--rede-fade-x);
-  mask-image: var(--rede-fade-y), var(--rede-fade-x);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-}
-
 /* ⚠️ NÃO EXISTE MAIS `[data-borda="fundo"]` (19/09/2026, terceira rodada). A
    sombra de baixo saiu inteira: quem diz "tem mais conversa aqui embaixo" é a
    dissolução do ScrollArea (80px na conversa), que já só aparece quando há
@@ -1690,5 +1638,184 @@ select:focus-visible,
     content: "";
     position: absolute;
     inset: -20px 0 -8px;
+  }
+}
+
+/* ── CONVERSAS (23/12/2026, docs/adr/2026-12-23-conversas-one-card-and-four-groups.md) ──
+   A aparência que seria classe longa em componente mora aqui: a camada base e as telas
+   entram no JS de toda rota, o CSS não. */
+
+/* A linha de 2px que junta as conversas do mesmo grupo. Cada item desenha o seu trecho e,
+   colados, eles viram uma linha só, que cresce com a rolagem sem medir nada. */
+.linha-de-grupo {
+  position: relative;
+  padding-left: 24px;
+}
+.linha-de-grupo::before {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--grupo-cor);
+}
+[data-grupo="espera"] {
+  --grupo-cor: var(--grupo-espera);
+  --grupo-icone: var(--grupo-espera-icone);
+}
+[data-grupo="ninguem"] {
+  --grupo-cor: var(--grupo-ninguem);
+  --grupo-icone: var(--ink-2);
+}
+[data-grupo="time"] {
+  --grupo-cor: var(--grupo-time);
+  --grupo-icone: var(--ink);
+}
+[data-grupo="ia"] {
+  --grupo-cor: var(--grupo-ia);
+  --grupo-icone: var(--brand-ink);
+}
+.linha-de-grupo[data-grupo="ninguem"]::before {
+  background: repeating-linear-gradient(var(--grupo-cor) 0 4px, transparent 4px 8px);
+}
+
+/* Uma linha da lista. */
+.conversa-linha {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  column-gap: 10px;
+  padding: 8px;
+  border-radius: 8px;
+  transition: background-color 0.12s;
+}
+.conversa-linha:hover {
+  background: var(--active-bg);
+}
+.conversa-linha[aria-current] {
+  background: var(--sel-bg);
+}
+.conversa-linha > [data-slot="avatar"] {
+  grid-row: 1 / 3;
+  align-self: center;
+}
+.conversa-linha[aria-current] > [data-slot="avatar"] {
+  background: var(--avatar-aberto-bg);
+  color: var(--avatar-aberto-fg);
+}
+
+/* Balões: sem borda; o canto de 4px marca o fim da sequência de quem falou. */
+.balao {
+  max-width: min(76%, 540px);
+  padding: 9px 13px 7px;
+  border-radius: 12px;
+  line-height: 21px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.balao[data-fim="sim"][data-lado="in"] {
+  border-bottom-left-radius: 4px;
+}
+.balao[data-fim="sim"][data-lado="out"] {
+  border-bottom-right-radius: 4px;
+}
+.balao-cliente {
+  background: var(--bubble-in-bg);
+  color: var(--bubble-in-fg);
+  --balao-hora: var(--bubble-in-hora);
+}
+.balao-ia {
+  background: var(--bubble-ia-bg);
+  color: var(--bubble-ia-fg);
+  --balao-hora: var(--bubble-ia-hora);
+}
+.balao-time {
+  background: var(--bubble-you-bg);
+  color: var(--bubble-you-fg);
+  --balao-hora: var(--bubble-you-hora);
+}
+.balao-falha {
+  background: var(--danger-surface);
+  color: var(--danger-ink);
+  --balao-hora: var(--danger-ink);
+}
+
+/* A caixa de escrita: a cor do modo mora na caixa inteira e na aba ativa. */
+.caixa-escrita {
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--raised);
+  transition:
+    border-color 0.15s,
+    background-color 0.2s,
+    box-shadow 0.15s;
+}
+.caixa-escrita:focus-within {
+  border-color: var(--ink-3);
+  box-shadow: 0 0 0 3px var(--active-bg);
+}
+.caixa-escrita[data-modo="nota"] {
+  background: var(--nota-bg);
+  border-color: var(--nota-line);
+}
+.caixa-escrita[data-modo="orientar"] {
+  background: var(--orientar-bg);
+  border-color: var(--brand-line);
+}
+.caixa-escrita[data-pedido] {
+  border-color: var(--warn-line);
+}
+.caixa-escrita[data-modo="nota"] [role="tab"][data-state="active"] {
+  background: var(--nota-aba-bg);
+  color: var(--nota-aba-fg);
+}
+.caixa-escrita[data-modo="orientar"] [role="tab"][data-state="active"] {
+  background: var(--orientar-aba-bg);
+  color: var(--orientar-aba-fg);
+}
+
+/* A ficha: campo sem moldura, que se acende ao passar e ao digitar. */
+.campo-da-ficha {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-radius: 7px;
+  transition:
+    background-color 0.12s,
+    box-shadow 0.12s;
+}
+.campo-da-ficha:hover {
+  background: var(--s-bloco);
+}
+.campo-da-ficha:focus-within {
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--brand-ink);
+}
+.campo-da-ficha input:focus-visible {
+  outline: none;
+}
+
+@media (max-width: 767px) {
+  .balao {
+    max-width: 86%;
+    font-size: 15px;
+    line-height: 22px;
+  }
+  .conversa-linha {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    padding: 10px 8px;
+  }
+  .conversa-linha > [data-slot="avatar"] {
+    width: 40px;
+    height: 40px;
+  }
+  .caixa-escrita [role="tab"] {
+    height: 40px;
+    padding: 0 4px;
+    flex: 1;
+    justify-content: center;
   }
 }

@@ -112,7 +112,7 @@ test.describe("Bloco Arquivos na ficha da conversa (/design)", () => {
       await page.goto("/design");
       if (largura < 768) {
         await page.getByRole("button", { name: "Mais ações da conversa" }).click();
-        await page.getByRole("menuitem", { name: "Dados do contato" }).click();
+        await page.getByRole("button", { name: "Dados do contato" }).click();
       }
       for (const tipo of ["image", "video", "document"]) {
         await aba(page, tipo).click();
@@ -185,7 +185,7 @@ test.describe("Bloco Arquivos na ficha da conversa (/design)", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/design");
     await page.getByRole("button", { name: "Mais ações da conversa" }).click();
-    await page.getByRole("menuitem", { name: "Dados do contato" }).click();
+    await page.getByRole("button", { name: "Dados do contato" }).click();
     await expect(aba(page, "document")).toBeVisible();
     const largura = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(largura).toBeLessThanOrEqual(390);

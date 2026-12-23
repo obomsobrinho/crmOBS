@@ -1,4 +1,5 @@
 import NavRail from "@/components/NavRail";
+import { VazioDaConversa } from "@/features/conversas/components/SemConversaAberta";
 import ContactSidebar from "@/features/conversas/components/ContactSidebar";
 import { Card } from "@/components/ui/card";
 import ConversationView from "@/features/conversas/components/ConversationView";
@@ -128,14 +129,16 @@ const ARQUIVOS_PREVIEW: ArquivoDoContato[] = [
 export default async function DesignPreview({
   searchParams,
 }: {
-  searchParams: Promise<{ entendimento?: string; lista?: string; handoff?: string; mensagens?: string; paginada?: string; arquivos?: string }>;
+  searchParams: Promise<{ entendimento?: string; lista?: string; handoff?: string; mensagens?: string; paginada?: string; arquivos?: string; atende?: string }>;
 }) {
   // ⚠️ DOIS ESTADOS DA FAIXA "O cliente quer", e o preview mostra os dois
   // (21/09/2026). Desde que ela some quando a IA ainda não entendeu nada, o
   // estado ausente é tão parte do desenho quanto o presente, e sem uma porta
   // para ele não há como conferir nenhum dos dois: o preview não tem banco.
   // `?entendimento=nao` abre a conversa sem qualificação nenhuma.
-  const { entendimento, lista, handoff, mensagens, paginada, arquivos } = await searchParams;
+  const { entendimento, lista, handoff, mensagens, paginada, arquivos, atende } = await searchParams;
+  // `?atende=ninguem` (23/12/2026): IA pausada e ninguém assumiu, a faixa com as duas saídas.
+  const ninguem = atende === "ninguem";
   // `?arquivos=nenhum` (27/10/2026): a ficha sem imagem nem documento.
   const arquivosPreview = arquivos === "nenhum" ? [] : ARQUIVOS_PREVIEW;
   // `?mensagens=N` (05/10/2026): conversa longa, para medir a rolagem (a barra
@@ -217,8 +220,9 @@ export default async function DesignPreview({
         role="dono"
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="flex min-h-0 flex-1 md:gap-3">
+        <Card variant="pagina" data-tela="conversas" className="flex min-h-0 flex-1 overflow-hidden">
           <ContactSidebar
+            previewEquipe={MEMBERS}
             inicial={{
               itens: paginaPreview,
               contagens: contagensPreview,
@@ -229,16 +233,9 @@ export default async function DesignPreview({
             activePhone={soLista ? undefined : "553584774753@s.whatsapp.net"}
             myUserId={ME}
           />
-          <Card
-            asChild
-            variant="pagina"
-            className="flex min-w-0 flex-1 overflow-hidden max-md:has-[[data-inbox-vazio]]:hidden"
-          >
-            <main>
+          <main className="flex min-w-0 flex-1 overflow-hidden max-md:has-[[data-inbox-vazio]]:hidden">
             {soLista ? (
-              <div data-inbox-vazio className="flex flex-1 items-center justify-center text-apoio text-ink-3">
-                Selecione uma conversa
-              </div>
+              <VazioDaConversa itens={todos} esperando={contagensPreview.esperando} />
             ) : (
             <ConversationView
               phone="553584774753@s.whatsapp.net"
@@ -255,7 +252,7 @@ export default async function DesignPreview({
               temAntigas={!!paginada && extras > 30}
               firstMessageAt={T(9, 0, 20)}
               messageCount={68}
-              assignedUserId={ME}
+              assignedUserId={ninguem ? null : ME}
               members={MEMBERS}
               myUserId={ME}
               conversationId={1}
@@ -283,9 +280,8 @@ export default async function DesignPreview({
                 }
               />
             )}
-            </main>
-          </Card>
-        </div>
+          </main>
+        </Card>
       </div>
     </div>
     </ProvedorDeDados>

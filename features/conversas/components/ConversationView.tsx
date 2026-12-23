@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { X } from "lucide-react";
 import Thread from "./Thread";
 import type { Handoff } from "@/components/HandoffCard";
 import FichaContato from "@/components/FichaContato";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { DISSOLVER_LISTA } from "@/components/ui/dissolver-rolagem";
 import { clienteDoNavegador as createClient } from "@/features/conversas/api/navegador";
 import { foneDoEvento, useCanalTenant } from "@/lib/use-canal-ao-vivo";
@@ -382,12 +384,20 @@ export default function ConversationView({
       <Sheet open={contatoFolha} onOpenChange={setContatoFolha}>
         <SheetContent
           lado="baixo"
+          tamanho="cheia"
           aria-describedby={undefined}
           // Sem foco automático: no celular focar um campo sobe o teclado por
           // cima da folha que a pessoa só queria LER.
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
-          <SheetTitle className="sr-only">Dados do contato</SheetTitle>
+          <div className="flex h-[58px] shrink-0 items-center justify-between border-b border-line-soft pl-4 pr-1.5">
+            <SheetTitle className="text-corpo font-bold">Contato</SheetTitle>
+            <SheetClose asChild>
+              <Button variant="ghost" size="none" aria-label="Fechar" className="size-11 justify-center rounded-md">
+                <X size={20} />
+              </Button>
+            </SheetClose>
+          </div>
           <ScrollArea fade={DISSOLVER_LISTA} className="min-h-0 flex-1">
             {painelContato}
           </ScrollArea>
@@ -396,11 +406,11 @@ export default function ConversationView({
       {/* Conversa e contato dividem o cartão com a lista. Cartão dentro de
           cartão não é hierarquia, é sujeira: o que separa as colunas é uma
           linha de 1px, e só a área de mensagens tem superfície própria. */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-msg">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <Thread
           phone={phone}
           name={nomeExibido}
-      fotoPath={fotoPath}
+          fotoPath={fotoPath}
           iaState={iaState}
           onToggleIa={toggleIa}
           initialRows={initialRows}
@@ -426,8 +436,22 @@ export default function ConversationView({
         />
       </div>
       {showContext && (
-        <aside className="hidden w-[296px] shrink-0 border-l border-line bg-raised lg:block">
-          <ScrollArea fade={DISSOLVER_LISTA} className="h-full">
+        <aside
+          aria-label="Dados do contato"
+          className="hidden w-[256px] shrink-0 flex-col border-l border-line-soft min-[1381px]:w-[288px] lg:flex"
+        >
+          <div className="flex h-[60px] shrink-0 items-center justify-between border-b border-line-soft pl-4 pr-3">
+            <h2 className="text-corpo font-bold">Contato</h2>
+            <Button
+              variant="ghost"
+              size="icon-chrome"
+              onClick={() => setShowContext(false)}
+              aria-label="Fechar os dados do contato"
+            >
+              <X size={16} />
+            </Button>
+          </div>
+          <ScrollArea fade={DISSOLVER_LISTA} className="min-h-0 flex-1">
             {painelContato}
           </ScrollArea>
         </aside>

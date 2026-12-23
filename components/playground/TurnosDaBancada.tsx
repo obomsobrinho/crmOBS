@@ -36,17 +36,14 @@ export function TurnosDaBancada({
                   return <HandoffCard key={i} h={t.pedido} />;
                 }
                 if (t.role === "marco") {
-                  // O mesmo selo "passagem de bastão" da tela de Conversas.
+                  // O mesmo marco da tela de Conversas.
                   return (
-                    <div key={i} className="flex items-center gap-3 py-1" data-slot="conversa-marco">
-                      <span className="h-px flex-1 bg-team-line" aria-hidden />
-                      <span className="inline-flex h-[26px] shrink-0 items-center gap-2 rounded-md border border-team-line bg-team-surface px-2.5">
-                        <span className="h-1.5 w-1.5 rounded-full bg-team" aria-hidden />
-                        <span className="whitespace-nowrap text-rotulo uppercase text-team-ink">
-                          {t.rotulo}
-                        </span>
-                      </span>
-                      <span className="h-px flex-1 bg-team-line" aria-hidden />
+                    <div
+                      key={i}
+                      data-slot="conversa-marco"
+                      className="flex items-center gap-3 before:h-px before:flex-1 before:bg-line-soft after:h-px after:flex-1 after:bg-line-soft"
+                    >
+                      <span className="text-legenda font-semibold text-ink-2">{t.rotulo}</span>
                     </div>
                   );
                 }
@@ -54,10 +51,9 @@ export function TurnosDaBancada({
                   return (
                     <div key={i} className="flex flex-col items-start gap-1.5">
                       <div
-                        className={cn(
-                          "msg-in max-w-[80%] whitespace-pre-wrap break-words rounded-[4px_16px_16px_16px] border px-3 py-2 text-corpo",
-                          PELE_TIME
-                        )}
+                        data-lado="in"
+                        data-fim="sim"
+                        className={cn("msg-in text-mensagem", PELE_TIME)}
                       >
                         {t.content}
                       </div>
@@ -104,17 +100,12 @@ export function TurnosDaBancada({
                     )}
                   >
                     {baloes.map((texto, j) => (
-                      // As peles do Thread: quem testa é o CLIENTE (balão
-                      // recebido, branco com relevo) e o agente é a IA (roxo
-                      // claro). O canto recortado aponta para quem falou.
+                      // As peles do Thread: quem testa é o CLIENTE e o agente é a IA.
                       <div
                         key={j}
-                        className={cn(
-                          "msg-in max-w-[80%] whitespace-pre-wrap break-words border px-3 py-2 text-corpo",
-                          t.role === "user"
-                            ? cn("rounded-[16px_4px_16px_16px]", PELE_CLIENTE)
-                            : cn("rounded-[4px_16px_16px_16px]", PELE_IA)
-                        )}
+                        data-lado={t.role === "user" ? "out" : "in"}
+                        data-fim={j === baloes.length - 1 ? "sim" : undefined}
+                        className={cn("msg-in text-mensagem", t.role === "user" ? PELE_CLIENTE : PELE_IA)}
                       >
                         {texto}
                       </div>
@@ -130,7 +121,7 @@ export function TurnosDaBancada({
                   role="status"
                   aria-label="Digitando"
                   className={cn(
-                    "digitando msg-in flex items-center gap-1 rounded-[4px_16px_16px_16px] border px-3.5 py-3",
+                    "digitando msg-in flex items-center gap-1 py-3",
                     PELE_IA
                   )}
                 >

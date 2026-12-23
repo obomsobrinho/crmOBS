@@ -95,6 +95,22 @@ export function diaMesCurtoSP(iso: string): string {
   });
 }
 
+/** "20 jul": o dia e o mês curtos sem a preposição e o ponto do pt-BR. */
+export function diaMesLimpoSP(iso: string): string {
+  return new Date(iso)
+    .toLocaleDateString("pt-BR", { day: "numeric", month: "short", timeZone: FUSO })
+    .replace(" de ", " ")
+    .replace(".", "");
+}
+
+/** Quando foi, em poucas letras: a hora se é de hoje, "ontem", senão "20 jul". */
+export function quandoCurtoSP(iso: string, agora: number = Date.now()): string {
+  const dia = diaIsoSP(new Date(iso));
+  const hoje = diaIsoSP(agora);
+  if (dia === hoje) return formatTime(iso);
+  return dia === somarDias(hoje, -1) ? "ontem" : diaMesLimpoSP(iso);
+}
+
 /** "20/07, 14:05" (dia/mês e hora). Aceita ISO ou milissegundos. */
 export function diaMesHoraSP(instante: string | number): string {
   return new Date(instante).toLocaleString("pt-BR", {

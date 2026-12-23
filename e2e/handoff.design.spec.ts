@@ -19,10 +19,11 @@ test.describe("Handoff na lista de conversas (/design)", () => {
     // handoff de ontem a espera vira "13h" de manhã e "1 d" de madrugada, então
     // a asserção passou a ser a FORMA do tempo, que é o que o teste sempre quis
     // dizer: a lista mostra há quanto tempo aquilo espera.
+    // ⚠️ 23/12/2026: a frase agora é "Há 1 dia: o que a pessoa quer".
     // A espera vem do PRIMEIRO handoff em aberto, que é a espera de verdade.
     await expect(
       page.locator('[data-slot="inbox-estado"]').first()
-    ).toContainText(/^(agora|\d+ ?(min|h|d)) esperando/);
+    ).toContainText(/^(agora há pouco|há \d+ ?(min|h|dias?)): /i);
     // ⚠️ A FRASE ENCURTOU em 18/09/2026, ao aplicar o desenho do atendimento: a
     // espera saiu da linha da prévia (onde escrevia "6h · esperando você" NO
     // LUGAR da última mensagem) e virou um chip próprio embaixo, com "6h
@@ -34,7 +35,7 @@ test.describe("Handoff na lista de conversas (/design)", () => {
     // de estado é o dele. Os outros dizem quem assumiu.
     await expect(
       page.locator('[data-slot="inbox-estado"]').first()
-    ).toContainText(/esperando/);
+    ).toContainText(/: .+/);
   });
 
   test("IA pausada NÃO conta como precisa de você", async ({ page }) => {
@@ -45,7 +46,7 @@ test.describe("Handoff na lista de conversas (/design)", () => {
     // encurtou de "Precisa de você" para "Esperando", que é como o cabeçalho de
     // grupo da lista já chamava a mesma coisa. O dado por trás é o mesmo:
     // handoff em aberto.
-    const urgente = page.getByRole("button", { name: /Esperando/ });
+    const urgente = page.getByRole("tab", { name: /Esperando/ });
     await expect(urgente).toContainText("1");
     await urgente.click();
     await expect(page.getByRole("link", { name: /Franck/ })).toHaveCount(0);
@@ -53,7 +54,7 @@ test.describe("Handoff na lista de conversas (/design)", () => {
     // esperando", sem o "você" que o cabeçalho de grupo já carrega.
     await expect(
       page.locator('[data-slot="inbox-estado"]').first()
-    ).toContainText(/esperando/);
+    ).toContainText(/: .+/);
   });
 
   test("aviso de handoff é um campo do construtor", async ({ page }) => {

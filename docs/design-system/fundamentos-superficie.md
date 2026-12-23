@@ -32,8 +32,8 @@ branco com borda (`--input-bg` `#ffffff`).
 
 ## Cartão dentro de cartão: não
 
-O atendimento tem **três** cartões (menu, lista de conversas, conversa com os detalhes do
-contato). **Dentro de um cartão a separação é linha de 1px, nunca outro cartão.** É por isso que
+O atendimento tem **dois** cartões desde 23/12/2026: o menu e a tela (lista, conversa e ficha do
+contato são colunas do mesmo cartão). **Dentro de um cartão a separação é linha de 1px, nunca outro cartão.** É por isso que
 `components/ui/card.tsx` não tem `CardHeader` nem `CardFooter`: eles empilhariam moldura dentro de
 moldura.
 
@@ -55,36 +55,8 @@ Três coisas saíram, e nenhuma mudou um pixel (o retrato numérico de 12 telas 
 
 ## Textura
 
-**Fundo de rede neural** (`components/FundoRede.tsx`, classe `.fundo-rede`, token `--rede-forca`).
-Uma rede de nós ligados por fios, com ícones do domínio dentro de alguns nós, atrás da ÁREA DE
-MENSAGENS e de mais nada: não entra em cabeçalho, lista nem coluna do cliente. Força 7,5% no claro e
-5% no escuro, na cor da marca.
-
-É o único lugar do sistema com textura, e ele obedece a seis regras. As duas últimas nasceram de um
-segundo retorno do dono no mesmo dia, e as duas são a MESMA ideia dita de dois jeitos: **fundo é o
-que passa por trás do conteúdo, e nunca deve ser visto sozinho.**
-
-1. **SVG em `currentColor`, nunca imagem rasterizada.** Um raster não vira com o tema e ainda pesa
-   no bundle para servir de textura de 7%.
-2. **`<pattern>`, e não `background-image` com data URI.** Data URI não lê variável de CSS, então a
-   alternativa seria repetir o SVG inteiro no `globals.css`, uma vez por tema.
-3. **Não rola.** É absoluto no contêiner da conversa, irmão do ScrollArea, e o conteúdo passa por
-   cima. Padrão que anda com a rolagem chama atenção, e a decisão é discrição.
-4. **O balão vence o fundo, por construção.** Todo balão tem superfície OPACA, então o padrão só
-   pinta o vão entre balões e nunca fica atrás de texto. Há teste travando isso.
-5. **Dissolve nas quatro bordas** (`mask-image` com dois degradês cruzados por `mask-composite`).
-   ⚠️ Na primeira versão ela ia de ponta a ponta e ACABAVA em corte seco onde a caixa de escrita
-   começa. Como a conversa e o composer têm a MESMA superfície, a única coisa que mudava naquela
-   linha era a textura ligar e desligar, e o resultado era uma faixa cinza atravessando o cartão,
-   que o dono leu como sombra quebrada. Provado escondendo o SVG: a borda fica limpa.
-6. **Tem a largura da COLUNA DE LEITURA** (960px, centrada), e não a do cartão. Em tela larga com as
-   colunas laterais fechadas sobram centenas de pixels de superfície vazia dos dois lados, e lá a
-   textura não fica atrás de nada: fica sozinha. Onde não há conteúdo, textura é sujeira.
-
-**A regra que sai de (6) e vale além da textura: a sombra tem a largura de quem a projeta.** A de
-cima é de ponta a ponta porque o cabeçalho é; a de baixo acompanha os 960px porque quem a projeta é a
-caixa de escrita, branca e centrada. Na largura toda, ela atravessava as laterais vazias, onde acima
-e abaixo existe a mesma superfície e nada que projete coisa nenhuma.
+Não existe mais. O fundo de rede neural atrás das mensagens saiu em 23/12/2026 com a tela nova de
+Conversas: o fundo é o cartão liso ([ADR](../adr/2026-12-23-conversas-one-card-and-four-groups.md)).
 
 ## Sombra
 

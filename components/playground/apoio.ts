@@ -24,11 +24,8 @@ export function mmss(s: number): string {
 /** Teto da gravação. Dois minutos de opus ficam longe do limite de corpo. */
 export const GRAVACAO_MAX_S = 120;
 
-// As mesmas peles do balão da tela de Conversas (`PELE` em Thread.tsx): o
-// cliente é o balão recebido, o agente é o da IA.
-export const PELE_CLIENTE =
-  "border-line-soft bg-[var(--bubble-in-bg)] text-[var(--bubble-in-fg)] shadow-[var(--bubble-shadow)]";
-export const PELE_IA = "border-brand-line bg-[var(--bubble-ia-bg)] text-[var(--bubble-ia-fg)]";
+// As mesmas peles do balão da tela de Conversas (`.balao-*`, app/globals.css).
+export const PELE_CLIENTE = "balao balao-cliente";
+export const PELE_IA = "balao balao-ia";
 // O time respondendo (`voce` no Thread): do lado do atendimento, junto da IA.
-export const PELE_TIME =
-  "border-team-line bg-[var(--bubble-you-bg)] text-[var(--bubble-you-fg)]";
+export const PELE_TIME = "balao balao-time";

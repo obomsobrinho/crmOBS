@@ -27,7 +27,7 @@ test.describe("Inbox (/design)", () => {
     // atende virou um chip no cabeçalho da conversa, e ter os dois era a mesma
     // decisão em dois lugares. O que ficou é o chip, que abre o seletor.
     await expect(
-      page.getByRole("button", { name: /Você|Ninguém assumiu ainda/ }).first()
+      page.getByRole("button", { name: /Você|Assumir/ }).first()
     ).toBeVisible();
     // ⚠️ ATUALIZADO EM 18/09/2026, ao aplicar o desenho da coluna do cliente.
     // Este teste exigia um rótulo "Tags" visível, que era a segunda faixa do
@@ -36,20 +36,20 @@ test.describe("Inbox (/design)", () => {
     // é, e o rótulo gastava largura numa coluna de 292px. O que prova que a
     // seção continua existindo é o convite a preencher.
     await expect(
-      page.getByRole("button", { name: "+ tag" })
+      page.getByRole("button", { name: "+ etiqueta" })
     ).toBeVisible();
     // "Notas internas" virou só "Notas" no painel, e escrever nota passou a ser
     // uma aba do campo de escrita, em vez de um formulário próprio.
     await expect(page.getByText("Notas", { exact: true })).toBeVisible();
-    // Desde 23/09/2026 o modo "Nota interna" mora na pílula do modo, e não numa aba.
-    await expect(page.locator('[data-slot="composer-modo"]')).toBeVisible();
+    // Desde 23/12/2026 o modo é uma aba visível da caixa.
+    await expect(page.getByRole("tab", { name: "Nota interna" })).toBeVisible();
     // Os filtros viraram CHIPS em 18/09/2026, no lugar do menu suspenso: o menu
     // escondia a contagem, e dava para ter três conversas esperando por você sem
     // nada na tela dizendo isso. "Precisa de você" virou "Esperando", o mesmo
     // nome do grupo da lista.
-    await expect(page.getByRole("button", { name: /Todas/ })).toBeVisible();
+    await expect(page.getByRole("tab", { name: /Todas/ })).toBeVisible();
     await expect(
-      page.getByRole("button", { name: /Esperando/ })
+      page.getByRole("tab", { name: /Esperando/ })
     ).toBeVisible();
   });
 
@@ -95,62 +95,30 @@ test.describe("Coluna do cliente (/design)", () => {
   const coluna = (page: import("@playwright/test").Page) =>
     page.locator("aside").last();
 
-  test("os dois números de contexto são cartões, e não uma linha de rodapé", async ({
-    page,
-  }) => {
+  test("os números de contexto são uma linha só, no topo", async ({ page }) => {
+    // ⚠️ REESCRITO EM 23/12/2026: os dois cartões viraram uma linha sob o nome.
     await page.goto("/design");
-    const cartoes = coluna(page).locator('[data-slot="painel-metrica"]');
-    await expect(cartoes).toHaveCount(2);
-    await expect(cartoes.first()).toContainText("Cliente desde");
-    await expect(cartoes.nth(1)).toContainText("Mensagens");
-    // O valor fica ACIMA do rótulo, e é ele que tem o peso. Sem esta asserção o
-    // teste passaria com os dois na mesma linha, que é o formato antigo.
-    const ordem = await cartoes.first().evaluate((el) => {
-      const [valor, rotulo] = [...el.children] as HTMLElement[];
-      return {
-        valorEmCima:
-          valor.getBoundingClientRect().top < rotulo.getBoundingClientRect().top,
-        pesoValor: getComputedStyle(valor).fontWeight,
-        pesoRotulo: getComputedStyle(rotulo).fontWeight,
-      };
-    });
-    expect(ordem.valorEmCima).toBe(true);
-    expect(Number(ordem.pesoValor)).toBeGreaterThan(Number(ordem.pesoRotulo));
-
-    // ⚠️ E A LINHA DE RODAPÉ NÃO PODE VOLTAR. Ela dizia exatamente o mesmo
-    // ("Cliente desde 20 jul · 68 mensagens") no pé da coluna, e ter as duas
-    // seria o mesmo número duas vezes na mesma tela. O desenho ainda traz essa
-    // linha, mas com `margin-top:auto` dentro de um `overflow:hidden`: medida no
-    // navegador, ela cai fora da altura da coluna e nunca aparece.
-    await expect(
-      coluna(page).getByText(/Cliente desde .* · \d+ mensage/)
-    ).toHaveCount(0);
+    const linha = coluna(page).locator('[data-slot="painel-metrica"]');
+    await expect(linha).toHaveCount(1);
+    await expect(linha).toHaveText(/^Cliente desde .+ · 68 mensagens$/);
+    const acimaDosDados = await page.evaluate(
+      () =>
+        document.querySelector('[data-slot="painel-metrica"]')!.getBoundingClientRect().bottom <
+        document.querySelector('[data-slot="painel-dado"]')!.getBoundingClientRect().top
+    );
+    expect(acimaDosDados).toBe(true);
   });
 
-  test("o cadastro é uma tabela de pares, com o valor alinhado à direita", async ({
-    page,
-  }) => {
-    await page.goto("/design");
-    const linhas = coluna(page).locator('[data-slot="painel-dado"]');
-    await expect(linhas.first()).toBeVisible();
-
-    const medida = await linhas.first().evaluate((el) => {
-      const rotulo = el.querySelector("span") as HTMLElement;
-      const valor = el.querySelector("input") as HTMLInputElement;
-      return {
-        larguraRotulo: Math.round(rotulo.getBoundingClientRect().width),
-        alinhamento: getComputedStyle(valor).textAlign,
-        // O fio que fecha a linha é o que faz o bloco ler como cadastro.
-        fio: getComputedStyle(el).borderBottomWidth,
-      };
-    });
-    // 86px, medido no desenho. É a coluna fixa que alinha todos os rótulos.
-    expect(medida.larguraRotulo).toBe(86);
-    // ⚠️ O alinhamento à direita é o ponto do bloco: os valores formam uma
-    // segunda margem, e dá para comparar um com o outro sem atravessar o
-    // rótulo. Antes eles nasciam colados no rótulo, cada um começando num lugar.
-    expect(medida.alinhamento).toBe("right");
-    expect(medida.fio).not.toBe("0px");
+  test("o cadastro é uma tabela de pares, com o rótulo em coluna fixa", async ({ page }) => {
+    // ⚠️ REESCRITO EM 23/12/2026: rótulo de 88px (76 até 1380), valor à esquerda, sem fio.
+    for (const [largura, rotulo] of [[1440, 88], [1280, 76]]) {
+      await page.setViewportSize({ width: largura, height: 900 });
+      await page.goto("/design");
+      const linha = coluna(page).locator('[data-slot="painel-dado"]').first();
+      await expect(linha).toBeVisible();
+      await expect(linha.locator("span").first()).toHaveCSS("width", `${rotulo}px`);
+      await expect(linha).toHaveCSS("border-bottom-width", "0px");
+    }
   });
 
   test("as tags saíram do cabeçalho da conversa e moram na coluna do cliente", async ({
@@ -158,12 +126,12 @@ test.describe("Coluna do cliente (/design)", () => {
   }) => {
     await page.goto("/design");
     // O convite a preencher existe, e existe DENTRO da coluna.
-    const maisTag = coluna(page).getByRole("button", { name: "+ tag" });
+    const maisTag = coluna(page).getByRole("button", { name: "+ etiqueta" });
     await expect(maisTag).toBeVisible();
     // ⚠️ E não existe em mais lugar nenhum da tela. O cabeçalho da conversa
     // tinha uma segunda faixa só para hospedar as tags, com um rótulo "TAGS" e
     // um botão "Adicionar"; o desenho aprovado tem cabeçalho de uma linha só.
-    await expect(page.getByRole("button", { name: "+ tag" })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "+ etiqueta" })).toHaveCount(1);
     await expect(page.getByText("Tags", { exact: true })).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Adicionar", exact: true })
@@ -171,70 +139,44 @@ test.describe("Coluna do cliente (/design)", () => {
 
     // O chip abre o seletor no lugar, sem tirar a pessoa da conversa.
     await maisTag.click();
-    await expect(coluna(page).getByPlaceholder("Nova tag")).toBeVisible();
+    await expect(coluna(page).getByPlaceholder("Nova etiqueta")).toBeVisible();
   });
 
-  test("cada bloco abre com rótulo em caixa alta e um filete até a borda", async ({
-    page,
-  }) => {
+  test("cada bloco abre com um fio e o título em caixa normal", async ({ page }) => {
+    // ⚠️ REESCRITO EM 23/12/2026: saíram a caixa alta e o filete ao lado do rótulo.
     await page.goto("/design");
-    // É o filete que separa um bloco do outro agora que a coluna deixou de ter
-    // uma borda entre seções. Sem ele o rótulo fica boiando sobre a lista.
     for (const nome of ["Dados", "Notas"]) {
       const rotulo = coluna(page).getByText(nome, { exact: true });
       await expect(rotulo).toBeVisible();
-      const estilo = await rotulo.evaluate((el) => {
-        const c = getComputedStyle(el);
-        const fio = el.nextElementSibling as HTMLElement;
-        // O que vem depois do filete na mesma linha (a contagem "1 de 3
-        // preenchidos" do bloco Dados, desde 30/09/2026) não conta como sobra.
-        const depois = fio.nextElementSibling as HTMLElement | null;
-        const linha = el.parentElement!.getBoundingClientRect();
-        const f = fio.getBoundingClientRect();
-        return {
-          caixaAlta: c.textTransform,
-          tamanho: c.fontSize,
-          fioLargura: Math.round(f.width),
-          fioAltura: Math.round(f.height),
-          sobra: Math.round(linha.right - f.right - (depois ? depois.getBoundingClientRect().width : 0)),
-        };
+      await expect(rotulo).toHaveCSS("text-transform", "none");
+      await expect(rotulo).toHaveCSS("font-size", "13px");
+      await expect(rotulo).toHaveCSS("font-weight", "700");
+      const fio = await rotulo.evaluate((el) => {
+        let e: HTMLElement | null = el as HTMLElement;
+        while (e && getComputedStyle(e).borderTopWidth === "0px") e = e.parentElement;
+        return e ? Math.round(el.getBoundingClientRect().top - e.getBoundingClientRect().top) : null;
       });
-      expect(estilo.caixaAlta).toBe("uppercase");
-      // Piso da interface, e o papel `rotulo` da casa.
-      expect(estilo.tamanho).toBe("12px");
-      expect(estilo.fioAltura).toBe(1);
-      // Ocupa o resto da linha, e não um traço decorativo de 20px.
-      expect(estilo.fioLargura).toBeGreaterThan(60);
-      expect(estilo.sobra).toBeLessThanOrEqual(8);
+      expect(fio, nome).not.toBeNull();
+      expect(fio!, nome).toBeLessThan(40);
     }
   });
 
-  test("o telefone é o endereço de WhatsApp: ponto e tinta verdes, e leva ao wa.me", async ({
-    page,
-  }) => {
+  test("o telefone leva ao wa.me, em cinza e com o ícone de sair", async ({ page }) => {
+    // ⚠️ REESCRITO EM 23/12/2026: verde agora só quer dizer "está certo". Quem diz que o
+    // telefone abre outra tela é o ícone.
     await page.goto("/design");
     const tel = coluna(page).locator('[data-slot="painel-telefone"]');
     await expect(tel).toHaveAttribute("href", /wa\.me\//);
-    // `team-ink` (o papel de TINTA), nunca `team-fill`. Era cinza de
-    // rodapé, do mesmo peso da hora da última mensagem.
-    const cor = await tel.evaluate((el) => getComputedStyle(el).color);
-    const verde = await page.evaluate(() =>
-      getComputedStyle(document.documentElement)
-        .getPropertyValue("--team-ink")
-        .trim()
-    );
-    // Compara pelo token, e não por um hex escrito no teste: assim o teste não
-    // vira um segundo lugar onde a cor está declarada.
-    const paraRgb = async (hex: string) =>
-      page.evaluate((h) => {
-        const d = document.createElement("div");
-        d.style.color = h;
-        document.body.append(d);
-        const c = getComputedStyle(d).color;
-        d.remove();
-        return c;
-      }, hex);
-    expect(cor).toBe(await paraRgb(verde));
+    await expect(tel.locator("svg")).toHaveCount(1);
+    const [cor, tinta] = await tel.evaluate((el) => {
+      const d = document.createElement("div");
+      d.style.color = "var(--ink-2)";
+      document.body.append(d);
+      const c = getComputedStyle(d).color;
+      d.remove();
+      return [getComputedStyle(el).color, c];
+    });
+    expect(cor).toBe(tinta);
   });
 
   test("não usa travessão em texto visível", async ({ page }) => {
@@ -299,15 +241,15 @@ test.describe("Bancada de teste (/design/playground)", () => {
     const pedido = page.locator('[data-slot="pedido-caixa"]');
     await expect(pedido).toContainText("A IA pediu sua ajuda");
     await expect(pedido).toContainText("emergência");
-    await expect(pedido.locator('[data-slot="composer-modo"]')).toContainText("Orientar a IA");
-    await expect(pedido.getByRole("button", { name: "Resolvido" })).toBeVisible();
+    await expect(pedido.getByRole("tab", { name: "Orientar a IA" })).toHaveAttribute("data-state", "active");
+    await expect(pedido.getByRole("button", { name: "Marcar resolvido" })).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Mensagem de teste" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Orientar e responder" })).toHaveCount(0);
     await expect(page.getByText("Aguardando atendimento")).toBeVisible();
     // Trecho recuperado do RAG aparece no painel de classificação.
     await expect(page.getByText(/Encaixes de urgência/)).toBeVisible();
-    // Resolvido devolve a caixa do cliente (o campo que fala direto com a IA).
-    await pedido.getByRole("button", { name: "Resolvido" }).click();
+    // Marcar resolvido devolve a caixa do cliente (o campo que fala direto com a IA).
+    await pedido.getByRole("button", { name: "Marcar resolvido" }).click();
     await expect(
       page.getByRole("textbox", { name: "Mensagem de teste" })
     ).toBeVisible();
@@ -333,8 +275,11 @@ test.describe("Lista de conversas redesenhada", () => {
     //    flag o teste falharia por causa da caixa, que é justamente o que o
     //    papel `text-rotulo` existe para impor.
     expect(textos).toMatch(/Esperando você/i);
-    expect(textos).toMatch(/Assumidas pelo time/i);
-    expect(textos).toMatch(/IA atendendo/i);
+    expect(textos).toMatch(/Esperando você[\s\S]*Ninguém atendendo[\s\S]*Assumidas pelo time/i);
+    // A IA atendendo aparece em "Tudo": hoje, no exemplo, ninguém está só com ela.
+    await page.locator('[data-slot="inbox-periodo-opcao"]', { hasText: "Tudo" }).click();
+    await expect(grupos.filter({ hasText: "IA atendendo" })).toBeVisible();
+    await expect(grupos.last()).toContainText("IA atendendo");
   });
 
   // ── O que a fidelidade ao desenho travou (18/09/2026) ────────────────
@@ -343,92 +288,83 @@ test.describe("Lista de conversas redesenhada", () => {
   // checava nada antes, porque o esqueleto (agrupar, chip, contar) já passava
   // com a cor errada.
 
-  test("cada grupo tem a SUA cor, e as três são diferentes", async ({ page }) => {
+  test("cada grupo tem a SUA cor na linha do lado, e a de ninguém é tracejada", async ({ page }) => {
+    // ⚠️ REESCRITO EM 23/12/2026: a cor saiu do título e foi para a linha de 2px que junta as
+    // conversas do grupo. São quatro grupos.
     await page.goto("/design");
-    const grupos = page.locator('[data-slot="inbox-grupo"]');
-    await expect(grupos.first()).toBeVisible();
-    const cores = await grupos.evaluateAll((els) =>
-      els.map((e) => getComputedStyle(e).color)
+    await page.locator('[data-slot="inbox-periodo-opcao"]', { hasText: "Tudo" }).click();
+    await expect(page.locator('[data-slot="inbox-grupo"]')).toHaveCount(4);
+    const linhas = await page.locator(".linha-de-grupo").evaluateAll((els) =>
+      els.map((e) => {
+        const c = getComputedStyle(e, "::before");
+        return { grupo: e.getAttribute("data-grupo")!, largura: c.width, cor: getComputedStyle(e).getPropertyValue("--grupo-cor").trim(), desenho: c.backgroundImage };
+      })
     );
-    expect(cores.length).toBeGreaterThanOrEqual(3);
-    // Eram três cabeçalhos cinza com um ponto âmbar no primeiro, e a lista lia
-    // como "uma seção que importa e duas sobras". Cada estado tem dono: âmbar é
-    // pendência, verde é humano, roxo é a IA.
-    expect(new Set(cores).size).toBe(cores.length);
+    const porGrupo = new Map(linhas.map((l) => [l.grupo, l]));
+    expect([...porGrupo.keys()].sort()).toEqual(["espera", "ia", "ninguem", "time"]);
+    expect(new Set([...porGrupo.values()].map((l) => l.cor)).size).toBe(4);
+    for (const l of linhas) {
+      expect(l.largura).toBe("2px");
+      if (l.grupo === "ninguem") expect(l.desenho).toContain("repeating-linear-gradient");
+      else expect(l.desenho).toBe("none");
+    }
   });
 
-  test("a conversa aberta tem barra da marca e fundo PRÓPRIO, não o do hover", async ({
-    page,
-  }) => {
+  test("a conversa aberta tem fundo PRÓPRIO, não o do hover", async ({ page }) => {
+    // ⚠️ ATUALIZADO EM 23/12/2026: a barra saiu (quem marca a lateral é o grupo); o fundo
+    // lilás continua diferente do cinza de passar o ponteiro.
     await page.goto("/design");
     const aberta = page.locator('[data-slot="inbox-item"][aria-current="page"]');
     await expect(aberta).toBeVisible();
     const medida = await aberta.evaluate((el) => {
-      const raiz = getComputedStyle(document.documentElement);
-      const barra = el.querySelector('[data-slot="inbox-barra"]') as HTMLElement;
-      const pinta = (v: string) => {
-        // Resolve o token para o mesmo formato que o getComputedStyle devolve.
+      const resolve = (v: string) => {
         const s = document.createElement("span");
-        s.style.color = v.trim();
+        s.style.color = `var(${v})`;
         document.body.appendChild(s);
         const cor = getComputedStyle(s).color;
         s.remove();
         return cor;
       };
-      return {
-        fundo: getComputedStyle(el).backgroundColor,
-        barra: getComputedStyle(barra).backgroundColor,
-        selBg: pinta(raiz.getPropertyValue("--sel-bg")),
-        selBar: pinta(raiz.getPropertyValue("--sel-bar")),
-        activeBg: pinta(raiz.getPropertyValue("--active-bg")),
-      };
+      return { fundo: getComputedStyle(el).backgroundColor, selBg: resolve("--sel-bg"), activeBg: resolve("--active-bg") };
     });
-    // A barra é o roxo da marca, e a largura dela (3px) é o que o desenho pede.
-    expect(medida.barra).toBe(medida.selBar);
-    // ⚠️ E o fundo NÃO é `--active-bg`. Seleção e hover usavam a mesma cor, e
-    // por isso passar o ponteiro em outra linha apagava o "você está aqui".
     expect(medida.fundo).toBe(medida.selBg);
     expect(medida.fundo).not.toBe(medida.activeBg);
   });
 
-  test("quem espera por você tem barra âmbar mesmo com a conversa fechada", async ({
-    page,
-  }) => {
+  test("quem espera por você diz há quanto tempo e o quê, em âmbar, e só ele", async ({ page }) => {
+    // ⚠️ REESCRITO EM 23/12/2026: a barra âmbar da linha virou a frase do pedido.
     await page.goto("/design");
-    const barras = page.locator(
-      '[data-slot="inbox-item"]:not([aria-current]) [data-slot="inbox-barra"]'
-    );
-    await expect(barras.first()).toBeVisible();
-    const cores = await barras.evaluateAll((els) =>
-      els.map((e) => getComputedStyle(e).backgroundColor)
-    );
-    const pintadas = cores.filter((c) => !c.includes("rgba(0, 0, 0, 0)"));
-    // Exatamente uma no mock: a conversa com handoff aberto há 6h. Se TODAS
-    // tivessem barra, ela não diria nada; se nenhuma tivesse, a fila só
-    // apareceria depois de alguém filtrar.
-    expect(pintadas).toHaveLength(1);
-    expect(cores.length).toBeGreaterThan(1);
+    const estados = page.locator('[data-slot="inbox-estado"]');
+    await expect(estados).toHaveCount(1);
+    await expect(estados).toHaveText(/^(agora há pouco|há .+): .+/i);
+    const [cor, ambar] = await estados.evaluate((el) => {
+      const s = document.createElement("span");
+      s.style.color = "var(--warn-ink)";
+      document.body.appendChild(s);
+      const c = getComputedStyle(s).color;
+      s.remove();
+      return [getComputedStyle(el).color, c];
+    });
+    expect(cor).toBe(ambar);
   });
 
-  test("o chip de filtro ativo se distingue por COR, não só por peso", async ({
-    page,
-  }) => {
+  test("o filtro ativo se distingue por cor e pela linha embaixo", async ({ page }) => {
+    // ⚠️ REESCRITO EM 23/12/2026: os chips viraram filtros em texto, com a linha no ativo.
     await page.goto("/design");
     const chips = page.locator('[data-slot="inbox-chip"]');
     await expect(chips.first()).toBeVisible();
-    const fundos = await chips.evaluateAll((els) =>
-      els.map((e) => ({
-        ativo: e.getAttribute("data-ativo") === "sim",
-        fundo: getComputedStyle(e).backgroundColor,
-        tinta: getComputedStyle(e).color,
-      }))
+    const vistos = await chips.evaluateAll((els) =>
+      els.map((e) => {
+        const l = getComputedStyle(e, "::after");
+        return { ativo: e.getAttribute("data-ativo") === "sim", tinta: getComputedStyle(e).color, linha: l.content !== "none" && l.backgroundColor !== "rgba(0, 0, 0, 0)" };
+      })
     );
-    const ativo = fundos.find((f) => f.ativo);
-    expect(ativo).toBeTruthy();
-    // O ativo inverte: fundo na tinta, rótulo na superfície. Antes ele mudava só
-    // `font-weight` e a borda um degrau, o que não se lê a um metro da tela.
-    for (const outro of fundos.filter((f) => !f.ativo)) {
-      expect(ativo!.fundo).not.toBe(outro.fundo);
+    const ativos = vistos.filter((f) => f.ativo);
+    expect(ativos).toHaveLength(1);
+    expect(ativos[0].linha).toBe(true);
+    for (const outro of vistos.filter((f) => !f.ativo)) {
+      expect(outro.linha).toBe(false);
+      expect(outro.tinta).not.toBe(ativos[0].tinta);
     }
   });
 
@@ -473,9 +409,9 @@ test.describe("Conversa redesenhada", () => {
     // numa pílula, e o que diz a consequência de enviar é UMA frase.
     const contexto = page.locator('[data-slot="composer-contexto"]');
     await expect(contexto).toHaveText(/Vai para o WhatsApp do cliente/);
-    await expect(page.locator("main form").getByRole("tab")).toHaveCount(0);
-    await page.locator('[data-slot="composer-modo"]').click();
-    await page.getByRole("menuitem", { name: /Nota interna/ }).click();
+    // Em 23/12/2026 o modo voltou a ser aba, dentro da caixa; a frase continua uma só.
+    await expect(page.locator("main form").getByRole("tab")).toHaveCount(3);
+    await page.getByRole("tab", { name: "Nota interna" }).click();
     await expect(contexto).toHaveText("Só o time vê. O cliente não recebe.");
   });
 
@@ -523,109 +459,98 @@ test.describe("Conversa redesenhada: fidelidade ao desenho", () => {
     // um nome, então ela não distingue nada e ainda tira do nome a autoridade de
     // ser o texto mais forte da faixa.
     expect(medido.cor).not.toBe(medido.corDoAvatar);
-    // Tipografia de título da casa, na família de display (medida no desenho).
-    expect(medido.fonte).toMatch(/Space Grotesk/);
-    expect(medido.tamanho).toBe("17px");
-    expect(medido.peso).toBe("600");
+    // Desde 23/12/2026 o nome é título de bloco (Manrope 14,5/700), não título de página.
+    expect(medido.fonte).toMatch(/Manrope/);
+    expect(medido.tamanho).toBe("14.5px");
+    expect(medido.peso).toBe("700");
   });
 
-  test("o telefone é o endereço de WhatsApp, e não uma nota de rodapé", async ({
-    page,
-  }) => {
+  test("embaixo do nome fica o telefone, ou o aviso de que ninguém atende", async ({ page }) => {
+    // ⚠️ REESCRITO EM 23/12/2026: saíram o ponto verde e a hora da última mensagem.
     await page.goto("/design");
     const tel = page.locator('[data-slot="conversa-telefone"]');
-    const ultima = page.locator('[data-slot="conversa-ultima"]');
-    await expect(tel).toBeVisible();
-    await expect(ultima).toBeVisible();
-    const corTel = await tel.evaluate((el) => getComputedStyle(el).color);
-    const corUltima = await ultima.evaluate((el) => getComputedStyle(el).color);
-    // Os dois eram a MESMA linha cinza de 12px, coladas por um ponto médio, e
-    // as duas liam como sobra. Agora o telefone tem tratamento próprio (tinta
-    // verde, o humano no WhatsApp) e a hora fica em tinta de apoio.
-    expect(corTel).not.toBe(corUltima);
-    // E o ponto ao lado dele, que é o que faz a cor significar "WhatsApp" em vez
-    // de "link".
-    await expect(tel.locator("span[aria-hidden]")).toHaveCount(1);
+    await expect(tel).toHaveText(/^\+55 \(\d{2}\) [\d-]+$/);
+    const cor = await tel.evaluate((el) => getComputedStyle(el).color);
+    await page.goto("/design?atende=ninguem");
+    await expect(tel).toHaveText("Ninguém atendendo");
+    expect(await tel.evaluate((el) => getComputedStyle(el).color)).not.toBe(cor);
+    // E a dívida vem com as duas saídas, em cima da caixa de escrita.
+    const faixa = page.locator('[data-slot="conversa-sem-dono"]');
+    await expect(faixa).toContainText("Ninguém está atendendo.");
+    await expect(faixa.getByRole("button", { name: "Ligar a IA" })).toBeVisible();
+    await expect(faixa.getByRole("button", { name: "Assumir" })).toHaveAttribute("data-variant", "team");
   });
 
-  test("cada modo tem a sua cor na pílula e no enviar", async ({ page }) => {
+  test("cada modo tem a sua cor na caixa inteira e na aba", async ({ page }) => {
+    // ⚠️ REESCRITO EM 23/12/2026: a cor do modo mora na caixa, o que impede escrever nota
+    // achando que é resposta ao cliente.
     await page.goto("/design");
     await page.waitForLoadState("networkidle");
-    // ⚠️ REESCRITO EM 23/09/2026 (a caixa do celular foi para o desktop). Antes
-    // media três abas; agora a cor do modo mora na pílula, e é ela, junto da
-    // moldura, que impede escrever nota achando que é resposta ao cliente.
-    const pilula = page.locator('[data-slot="composer-modo"]');
-    const cor = () => pilula.evaluate((el) => getComputedStyle(el).color);
-    const cores = [await cor()];
-    for (const nome of [/Nota interna/, /Orientar a IA/]) {
-      // Espera o menu anterior terminar de fechar: tocar na pílula durante a
-      // animação de saída não abre de novo.
-      await expect(page.getByRole("menu")).toHaveCount(0);
-      await expect(async () => {
-        await pilula.click();
-        await expect(page.getByRole("menuitem", { name: nome })).toBeVisible({ timeout: 1500 });
-      }).toPass();
-      await page.getByRole("menuitem", { name: nome }).click();
-      const antes = cores[cores.length - 1];
-      await expect.poll(cor).not.toBe(antes);
-      cores.push(await cor());
+    const caixa = page.locator("main .caixa-escrita");
+    const cores: string[] = [];
+    for (const [nome, modo] of [["Responder", "responder"], ["Nota interna", "nota"], ["Orientar a IA", "orientar"]]) {
+      const aba = page.getByRole("tab", { name: nome });
+      await aba.click();
+      await expect(caixa).toHaveAttribute("data-modo", modo);
+      // A cor do fundo faz transição de 0,2 s.
+      await page.waitForTimeout(300);
+      const fundo = await caixa.evaluate((el) => getComputedStyle(el).backgroundColor);
+      const daAba = await aba.evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(daAba).not.toBe(fundo);
+      cores.push(fundo);
     }
     expect(new Set(cores).size).toBe(3);
   });
 
-  test("o modo mora numa pílula, e não em três botões", async ({ page }) => {
+  test("os três modos ficam à vista, numa faixa só", async ({ page }) => {
+    // ⚠️ REESCRITO EM 23/12/2026: a pílula escondia o modo num menu.
     await page.goto("/design");
-    // ⚠️ REESCRITO EM 23/09/2026. Este teste media os três botões de modo (28px,
-    // pedido de 22/09); eles saíram com a caixa nova. Fica a garantia de que o
-    // controle do modo é um só e cabe na linha dos botões.
-    await expect(page.locator('[data-slot="composer-modo"]')).toHaveCount(1);
-    const h = await page
-      .locator('[data-slot="composer-modo"]')
-      .evaluate((el) => el.getBoundingClientRect().height);
-    expect(h).toBeLessThanOrEqual(40);
+    const faixa = page.locator('[data-slot="composer-modos"]');
+    await expect(faixa).toHaveCount(1);
+    await expect(faixa.getByRole("tab")).toHaveText(["Responder", "Nota interna", "Orientar a IA"]);
+    expect(await faixa.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(40);
   });
 
-  test("o separador de dia é VISÍVEL sobre a conversa", async ({ page }) => {
+  test("o separador de dia se lê sobre a conversa", async ({ page }) => {
+    // ⚠️ REESCRITO EM 23/12/2026: era uma pílula; virou texto centrado, sem caixa.
     await page.goto("/design");
-    const dia = page.locator('[data-slot="conversa-dia"] [data-slot="badge"]');
-    await expect(dia.first()).toBeVisible();
-    // ⚠️ O defeito que este teste tranca: a pílula usava `bg-bloco`, e no tema
-    // claro `--s-bloco` e `--s-msg` têm o MESMO valor. A pílula era desenhada
-    // com borda, raio e respiro, e ficava invisível: na tela sobrava o texto
-    // solto "27 DE JULHO DE 2026" no meio do nada. Testar a existência do
-    // elemento nunca pegaria isso, porque ele sempre existiu.
-    const cores = await dia.first().evaluate((el) => {
-      const fundo = el.closest('[data-slot="scroll-area"]') ?? el.parentElement!;
-      return {
-        pilula: getComputedStyle(el).backgroundColor,
-        conversa: getComputedStyle(fundo as HTMLElement).backgroundColor,
-      };
-    });
-    expect(cores.pilula).not.toBe(cores.conversa);
+    const dia = page.locator('[data-slot="conversa-dia"]').first();
+    await expect(dia).toBeVisible();
+    await expect(dia).toHaveCSS("text-align", "center");
+    await expect(dia).toHaveCSS("font-size", "12px");
+    await expect(dia.locator('[data-slot="badge"]')).toHaveCount(0);
   });
 
-  test("o balão aponta para quem falou, e não cresce com a janela", async ({
-    page,
-  }) => {
+  test("o canto e o avatar marcam o FIM da sequência de quem falou", async ({ page }) => {
+    // ⚠️ REESCRITO EM 23/12/2026: o canto de 4px foi para baixo e só no último balão da
+    // sequência, junto do avatar; balão sem borda, com no máximo 540px.
     await page.goto("/design");
-    const recebido = page
-      .locator('[data-slot="conversa-balao"][data-autor="cliente"]')
-      .first();
-    const daIa = page
-      .locator('[data-slot="conversa-balao"][data-autor="ia"]')
-      .first();
-    await expect(recebido).toBeVisible();
-    await expect(daIa).toBeVisible();
-    // O canto recortado (4px) é do AUTOR: em cima à esquerda no recebido, em
-    // cima à direita no enviado. Era embaixo, e só no último balão de cada
-    // sequência, o que dava geometrias diferentes para balões que dizem a mesma
-    // coisa sobre quem falou.
-    await expect(recebido).toHaveCSS("border-top-left-radius", "4px");
-    await expect(daIa).toHaveCSS("border-top-right-radius", "4px");
-    // Largura ABSOLUTA, medida no desenho. Era `min(74%, 560px)`, ou seja, o
-    // balão encolhia justamente na tela estreita, onde ele precisa de mais
-    // espaço, e a linha de texto crescia sem limite útil na tela larga.
-    await expect(recebido).toHaveCSS("max-width", "620px");
+    const baloes = page.locator('[data-slot="conversa-balao"]');
+    await expect(baloes.first()).toBeVisible();
+    const vistos = await baloes.evaluateAll((els) =>
+      els.map((e) => {
+        const c = getComputedStyle(e);
+        return {
+          lado: e.getAttribute("data-lado"),
+          fim: e.getAttribute("data-fim") === "sim",
+          esq: c.borderBottomLeftRadius,
+          dir: c.borderBottomRightRadius,
+          borda: c.borderTopWidth,
+          largura: e.getBoundingClientRect().width,
+        };
+      })
+    );
+    expect(vistos.some((b) => b.lado === "in" && b.fim)).toBe(true);
+    expect(vistos.some((b) => b.lado === "out" && b.fim)).toBe(true);
+    for (const b of vistos) {
+      expect(b.borda).toBe("0px");
+      expect(b.largura).toBeLessThanOrEqual(540);
+      expect(b.esq).toBe(b.fim && b.lado === "in" ? "4px" : "12px");
+      expect(b.dir).toBe(b.fim && b.lado === "out" ? "4px" : "12px");
+    }
+    await expect(page.locator('[data-slot="conversa-balao-autor"]:not(:empty)')).toHaveCount(
+      vistos.filter((b) => b.fim && b.lado === "out").length
+    );
   });
 
   test("a marca de que o time assumiu não inventa quem assumiu", async ({
@@ -634,7 +559,7 @@ test.describe("Conversa redesenhada: fidelidade ao desenho", () => {
     await page.goto("/design");
     const marco = page.locator('[data-slot="conversa-marco"]').first();
     await expect(marco).toBeVisible();
-    await expect(marco).toContainText(/O time assumiu a conversa · \d{2}:\d{2}/i);
+    await expect(marco).toContainText(/O time assumiu a conversa às \d{2}:\d{2}/);
     // ⚠️ O desenho escreve "Bruna assumiu a conversa · 12:03", e o produto NÃO
     // pode: `chat_messages` não tem coluna de autor, então quem mandou pelo CRM
     // não fica gravado. Pôr aqui o responsável ATUAL da conversa (que o mock

@@ -133,7 +133,7 @@ export default function ContactArquivos({
   const aba = escolhida ?? abaInicial(contagem);
 
   return (
-    <div data-slot="painel-arquivos" className="flex flex-col gap-2.5 px-4 pt-4">
+    <div data-slot="painel-arquivos" className="mx-4 mt-[18px] flex flex-col gap-2 border-t border-line-soft pt-4">
       <CabecalhoBloco rotulo="Arquivos" />
 
       <Tabs
@@ -145,7 +145,7 @@ export default function ContactArquivos({
         <TabsList
           variant="painel"
           aria-label="Tipo de arquivo"
-          className="w-full"
+          className="-ml-1"
         >
           {TIPOS_DE_ARQUIVO.map((t) => (
             <TabsTrigger
@@ -153,13 +153,7 @@ export default function ContactArquivos({
               value={t}
               variant="painel"
               data-arquivo-aba={t}
-              // ⚠️ Era `grid-cols-3` (três células iguais) numa coluna de ~260px:
-              // "Documentos 2" pedia 85px numa célula de 84, e a pílula ativa
-              // vazava pela borda da trilha (achado do dono, 27/10/2026); cortar o
-              // rótulo ("Documen…") foi pior. Agora `flex-auto`: cada aba ocupa o
-              // próprio texto mais a MESMA sobra, então o respiro em volta do
-              // rótulo é igual nas três e a pílula ativa nunca encosta na borda.
-              className="flex-auto justify-center gap-1 whitespace-nowrap px-1 py-1 text-legenda"
+              className="gap-1 whitespace-nowrap px-[7px] text-legenda max-[1380px]:px-[5px]"
             >
               <span>{ABAS_DE_ARQUIVO[t].rotulo}</span>
               <span className="shrink-0 tabular-nums text-ink-3" data-arquivo-contagem>

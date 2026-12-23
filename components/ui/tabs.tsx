@@ -67,6 +67,9 @@ const listaVariants = cva("flex items-center gap-1", {
        */
       painel:
         "group/lista w-fit gap-[2px]",
+      /** `filtro`: a fila de recortes da lista, sem moldura; no celular rola de lado. */
+      filtro:
+        "justify-between gap-1.5 max-md:justify-start max-md:gap-5 max-md:overflow-x-auto max-md:[scrollbar-width:none]",
       /**
        * `faixa`: a faixa de chips do CELULAR (os estágios do pipeline), que
        * rola de lado e tem a borda de baixo. Quem usa esconde no desktop
@@ -128,50 +131,13 @@ const gatilhoVariants = cva(
           "data-[state=active]:bg-[var(--chip-ativo-bg)] data-[state=active]:text-[var(--chip-ativo-fg)]",
         ],
         /**
-         * `acao`: a aba desenhada como BOTÃO (composer, 18/09/2026). Existe
-         * porque ali trocar de aba não troca a vista do mesmo conteúdo, troca
-         * PARA ONDE o texto vai, e sublinhado não carrega essa consequência.
-         *
-         * A cor do modo ativo chega por `data-cor` e não por className solta:
-         * são três modos com três cores de estado já nomeadas no sistema
-         * (team, warn, brand), e escrever a tríade à mão em cada gatilho é como
-         * a quarta nasce com a cor errada.
-         *
-         * ⚠️ SÃO DOIS DEGRAUS DE COR, e não um (corrigido em 18/09/2026 contra o
-         * desenho aprovado; foi o terceiro item da lista do dono, "as tabs estão
-         * diferentes"). O modo INATIVO já carrega o próprio matiz, na superfície
-         * tingida; o ATIVO vai para o fundo CHEIO, com a tinta `on` por cima.
-         * A versão anterior deixava os inativos cinzas e dava ao ativo a
-         * superfície tingida, o que produzia dois defeitos: o botão ativo ficava
-         * com o mesmo peso visual de um chip qualquer da tela (é por isso que
-         * "não dava para saber qual estava ativo"), e a cor de cada destino, que
-         * é o que ensina para onde o texto vai ANTES de a pessoa ler o rótulo,
-         * só aparecia depois de já ter clicado nele.
-         *
-         * ⚠️ O verde ATIVO usa `--send-fill`/`--send-on`, e não
-         * `--team-fill`/`--team-on`. Tinta branca sobre `--team-fill` dá
-         * 2,45:1 no claro; o par `send` existe exatamente para o caso de fundo
-         * verde cheio com rótulo em cima, e é o mesmo verde que o botão de
-         * enviar usa dois centímetros abaixo.
+         * `filtro`: texto com o número ao lado; a ativa é a tinta cheia com um traço de
+         * 2px que encosta na borda de baixo do cabeçalho (Conversas, 23/12/2026).
          */
-        acao: [
-          // `brightness` no hover é o mesmo recurso que os botões de fundo
-          // cheio usam (components/ui/button.tsx): funciona sobre o fill e
-          // sobre a superfície tingida, nos dois temas, sem inventar uma quarta
-          // cor por matiz só para o ponteiro passar por cima.
-          // ⚠️ 28px de altura, e não 34 (22/09/2026, pedido do dono: "as tabs do
-          // chat estão meio exageradas"). O degrau mexe em ALTURA, RESPIRO e
-          // TAMANHO DO ÍCONE, nunca na cor: os dois degraus de cor descritos
-          // acima são decisão de 18/09 com teste próprio. O rótulo fica nos
-          // 13px de `text-apoio` porque 12 é o piso do sistema e estes são
-          // botões de ação, não legenda.
-          "h-[28px] items-center gap-1.5 rounded-lg border px-2.5 text-apoio font-semibold hover:brightness-[1.06]",
-          "data-[cor=team]:border-[var(--team-line)] data-[cor=team]:bg-[var(--team-surface)] data-[cor=team]:text-team-ink",
-          "data-[cor=warn]:border-warn-line data-[cor=warn]:bg-warn-surface data-[cor=warn]:text-warn-ink",
-          "data-[cor=brand]:border-brand-line data-[cor=brand]:bg-brand-surface data-[cor=brand]:text-brand-ink",
-          "data-[cor=team]:data-[state=active]:border-[var(--send-fill)] data-[cor=team]:data-[state=active]:bg-[var(--send-fill)] data-[cor=team]:data-[state=active]:text-[var(--send-on)]",
-          "data-[cor=warn]:data-[state=active]:border-[var(--warn-fill)] data-[cor=warn]:data-[state=active]:bg-[var(--warn-fill)] data-[cor=warn]:data-[state=active]:text-[var(--warn-on)]",
-          "data-[cor=brand]:data-[state=active]:border-[var(--brand-fill)] data-[cor=brand]:data-[state=active]:bg-[var(--brand-fill)] data-[cor=brand]:data-[state=active]:text-[var(--brand-on)]",
+        filtro: [
+          "relative shrink-0 gap-1 whitespace-nowrap pb-2.5 pt-[9px] text-legenda leading-[18px] font-semibold max-md:py-[13px]",
+          "text-ink-2 hover:text-ink data-[state=active]:font-bold data-[state=active]:text-ink",
+          "after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-t-sm data-[state=active]:after:bg-ink",
         ],
       },
     },

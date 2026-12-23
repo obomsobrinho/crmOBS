@@ -53,7 +53,7 @@ export function RodapeDaBancada({
               decisão do dono: "mostrar de um jeito na montagem e de outro quando
               funcionar não é bom"). É o PRÓPRIO `MessageComposer` com a prop
               `pedido`, e não uma cópia: abre em Orientar a IA, troca para
-              Responder, e tem o Resolvido ao lado. Enquanto o pedido espera, o
+              Responder, e tem o Marcar resolvido ao lado. Enquanto o pedido espera, o
               cliente de teste não escreve, exatamente como a caixa do time não
               escreve pelo cliente. */}
           {pedidoAtual ? (
@@ -67,6 +67,7 @@ export function RodapeDaBancada({
                   handoff: pedidoAtual,
                   posicao: 1,
                   total: fila.length,
+                  proximo: fila[1]?.summary ?? null,
                   onOrientar: orientarPedido,
                   onResolvido: () => fecharPedido(pedidoAtual, SOLUCAO_DA_PORTA.resolver, null),
                 }}
@@ -101,12 +102,10 @@ export function RodapeDaBancada({
             </div>
           )}
           {/* A caixa de escrita no molde da tela de Conversas (`MessageComposer`):
-              moldura de 16px com relevo sobre o fundo da conversa, campo limpo
-              que cresce com o texto e o botão redondo à direita. Aqui não há os
-              modos de nota e orientação, só o de responder, então a moldura é
-              da cor da marca e não muda. */}
+              a mesma `.caixa-escrita`, campo limpo que cresce com o texto e o
+              botão à direita. Aqui não há os modos de nota e orientação. */}
           <div className="relative shrink-0 px-3 pb-3 pt-2">
-            <div className="rounded-[16px] border border-brand-line bg-raised shadow-[var(--panel-shadow)]">
+            <div className="caixa-escrita">
               {gravando ? (
                 // Gravando: o campo dá lugar à barra do WhatsApp, com o tempo
                 // correndo, descartar à esquerda e enviar à direita.

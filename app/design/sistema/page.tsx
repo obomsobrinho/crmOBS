@@ -294,8 +294,6 @@ const TOKENS = [
   "--team-surface",
   "--ok-line",
   "--team-line",
-  "--send-fill",
-  "--send-on",
   "--warn-fill",
   "--warn-on",
   "--warn-ink",
@@ -439,25 +437,6 @@ export default function DesignSistemaPage() {
                 </div>
               </Bloco>
             ))}
-
-            <Bloco
-              titulo="Enviar"
-              nota="Par separado, e ele INVERTE por tema: no claro a tinta é branca, então o verde precisa ser um degrau mais escuro; no escuro o verde clareia e a tinta escurece. Branco sobre o verde claro daria 1,99:1."
-            >
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-                <Amostra
-                  token="--send-fill"
-                  rotulo="send-fill"
-                  tinta="--send-on"
-                  valor={v["--send-fill"]}
-                />
-                <Amostra
-                  token="--send-on"
-                  rotulo="send-on"
-                  valor={v["--send-on"]}
-                />
-              </div>
-            </Bloco>
 
             <Bloco
               titulo="Tinta, em quatro níveis"
@@ -917,9 +896,9 @@ export default function DesignSistemaPage() {
             >
               <div className="flex flex-wrap items-center gap-3">
                 <Button variant="brand">brand</Button>
-                <Button variant="send">
+                <Button variant="team">
                   <Send size={14} />
-                  send
+                  team
                 </Button>
                 <Button variant="warn">warn</Button>
                 <Button variant="danger">
@@ -973,7 +952,6 @@ export default function DesignSistemaPage() {
                 <Badge variant="tracejado">Em breve</Badge>
                 <Badge variant="contagem">12</Badge>
                 <Badge variant="nao-lidas">3</Badge>
-                <Badge variant="dia">ontem</Badge>
                 <Badge variant="tag">tag</Badge>
                 <Badge variant="delta-bom">+17%</Badge>
                 <Badge variant="delta-ruim">8s mais lento</Badge>

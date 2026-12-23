@@ -37,14 +37,14 @@ aparecer duas vezes, ela virou variante.**
 ## Os componentes
 
 ### `button`
-8 variantes: `brand` (padrão), `send`, `warn`, `danger`, `outline`, `ghost`, `rail`,
+8 variantes: `brand` (padrão), `team`, `warn`, `danger`, `outline`, `ghost`, `rail`,
 `brand-ghost`.
 7 tamanhos: `field` (40), `primary` (36), `control` (32, padrão), `chrome` (28), `icon-control`
 (32 quadrado), `icon-chrome` (28 quadrado), `none`.
 Tem `asChild`, então um `<Link>` com aparência de botão não precisa ser escrito à mão.
 
 ### `badge`
-`contorno` (padrão), `tracejado`, `contagem`, `nao-lidas`, `dia`, `tag`, `delta-bom`,
+`contorno` (padrão), `tracejado`, `contagem`, `nao-lidas`, `tag`, `delta-bom`,
 `delta-ruim`, `delta-neutro`, `estado-bom`, `estado-aviso`, `estado-perigo`, `estado-neutro`.
 Os quatro `estado-*` são o selo de SITUAÇÃO e de ALERTA de um cliente na central do dono
 (`/clientes`); o tom vem de `lib/admin-alertas.ts` e o chip não decide nada.

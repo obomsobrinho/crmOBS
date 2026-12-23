@@ -14,26 +14,16 @@ export default function InboxLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col md:gap-3">
-      {/* TRÊS seções: o menu, a lista de conversas e a conversa com os detalhes
-          do contato. Cada uma é um cartão, separada por espaço de verdade. A
-          conversa e os detalhes dividem o mesmo cartão de propósito: quem está
-          respondendo olha para os dois ao mesmo tempo. */}
-      {/* No CELULAR (abaixo de `md`) é uma tela por vez: em /inbox só a lista,
-          em /inbox/[id] só a conversa. A lista se esconde sozinha quando há
-          conversa aberta; a conversa se esconde aqui quando a página é o vazio
-          "Selecione uma conversa" (`data-inbox-vazio`), por `:has`, porque o
-          layout é Server Component e não sabe a rota. */}
-      <div className="flex min-h-0 flex-1 md:gap-3">
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* UM CARTÃO SÓ (23/12/2026): a lista, a conversa e a ficha são colunas dele,
+          separadas por uma linha. Quem responde olha para as três ao mesmo tempo.
+          No CELULAR é uma tela por vez: a lista se esconde sozinha com conversa aberta,
+          e a conversa se esconde aqui quando a página é o vazio (`data-inbox-vazio`),
+          por `:has`, porque o layout é Server Component e não sabe a rota. */}
+      <Card variant="pagina" data-tela="conversas" className="flex min-h-0 flex-1 overflow-hidden">
         <ListaDaSessao />
-        <Card
-          asChild
-          variant="pagina"
-          className="flex min-w-0 flex-1 overflow-hidden max-md:has-[[data-inbox-vazio]]:hidden"
-        >
-          <main>{children}</main>
-        </Card>
-      </div>
+        <main className="flex min-w-0 flex-1 overflow-hidden max-md:has-[[data-inbox-vazio]]:hidden">{children}</main>
+      </Card>
     </div>
   );
 }

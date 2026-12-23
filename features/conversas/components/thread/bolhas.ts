@@ -105,14 +105,14 @@ export function ordemDasLinhas(a: ChatRow, b: ChatRow): number {
 export type ItemDaConversa =
   | { kind: "day"; label: string; key: string }
   | { kind: "marco"; label: string; key: string }
-  | { kind: "bubble"; bubble: Bubble; showLabel: boolean }
+  /** `inicio`/`fim`: primeiro e último balão de uma sequência do mesmo autor. */
+  | { kind: "bubble"; bubble: Bubble; inicio: boolean; fim: boolean }
   | { kind: "handoff"; handoff: Handoff; key: string };
 
 /**
  * A linha do tempo da conversa: separadores de dia, o marco "o time assumiu", os
  * balões e os pedidos de ajuda já fechados. Separadores de dia + flag de rótulo
- * (mostra "IA"/"Você" só quando o autor muda em relação ao balão anterior,
- * agrupa sequências, estilo WhatsApp).
+ * (o começo e o fim de cada sequência do mesmo autor: o canto e o avatar moram no fim).
  */
 export function montarItens(bubbles: Bubble[], handoffs: Handoff[]): ItemDaConversa[] {
   const result: ItemDaConversa[] = [];
@@ -160,24 +160,21 @@ export function montarItens(bubbles: Bubble[], handoffs: Handoff[]): ItemDaConve
         lastAuthor = "";
         result.push({
           kind: "marco",
-          label: `O time assumiu a conversa · ${formatTime(b.created_at)}`,
+          label: `O time assumiu a conversa às ${formatTime(b.created_at)}`,
           key: `m-${b.key}`,
         });
       }
       if (b.author === "voce" || b.author === "ia") ultimaResposta = b.author;
+      const anterior = result[result.length - 1];
+      if (b.author === lastAuthor && anterior?.kind === "bubble") anterior.fim = false;
       result.push({
         kind: "bubble",
         bubble: b,
-        showLabel: b.author !== lastAuthor,
+        inicio: b.author !== lastAuthor,
+        fim: true,
       });
       lastAuthor = b.author;
     }
     soltarAte(Infinity);
-    // ⚠️ `lastOfGroup` SAIU. Ele existia para pôr o canto serrado só no último
-    // balão de uma sequência, à moda do WhatsApp. No desenho aprovado o canto
-    // recortado é do AUTOR, não da posição: todo balão recebido tem o recorte
-    // em cima à esquerda e todo enviado em cima à direita, sempre. Com a regra
-    // antiga, um balão sozinho e um balão no meio de uma sequência tinham
-    // geometrias diferentes sem que isso significasse nada para quem lê.
     return result;
 }

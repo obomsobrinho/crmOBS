@@ -45,8 +45,6 @@ const badgeVariants = cva(
           "flex h-[18px] min-w-5 shrink-0 items-center justify-center rounded-full bg-[var(--chip-bg)] px-1.5 text-legenda font-bold tabular-nums text-ink",
         pedidos:
           "flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[var(--espera-bg)] px-1.5 text-legenda font-bold tabular-nums text-[var(--espera-fg)]",
-        /** Separador de dia no meio da conversa. */
-        dia: "rounded-full bg-bloco px-3 py-1 text-legenda font-semibold text-ink-2",
         /**
          * Motivo do pedido de ajuda (06/10/2026, lib/motivos.ts). Neutro de
          * propósito: motivo não é bom nem ruim, então nada de verde, âmbar ou

@@ -93,7 +93,7 @@ export default function ContactAgendamentos({
   if (itens.length === 0) return null;
   const agora = agoraMs();
   return (
-    <div data-slot="painel-agendamentos" className="flex flex-col gap-2.5 px-4 pt-4">
+    <div data-slot="painel-agendamentos" className="mx-4 mt-[18px] flex flex-col gap-2 border-t border-line-soft pt-4">
       <CabecalhoBloco rotulo="Horários marcados" />
       <ul className="flex flex-col gap-2">
         {itens.map((a) => {

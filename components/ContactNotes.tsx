@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
-import { diaMesCurtoSP } from "@/lib/fuso";
+import { diaMesLimpoSP } from "@/lib/fuso";
 import { useCanalTenant } from "@/lib/use-canal-ao-vivo";
 import { aplicarEventoDeNota } from "@/lib/notas-ao-vivo";
 import { memberName, type Member } from "@/lib/team";
@@ -21,19 +21,7 @@ const VISIVEIS = 3;
 // O realtime existe justamente por isso: a nota escrita no rodapé aparece aqui
 // sem recarregar a página.
 //
-// ⚠️ APARÊNCIA REFEITA EM 18/09/2026 pelo desenho aprovado. Duas mudanças:
-// 1. O cabeçalho virou o mesmo do bloco "Dados" (rótulo mais filete, por
-//    `CabecalhoBloco`), e a CONTAGEM à direita saiu. Ela dizia "nenhuma" ou um
-//    número ao lado de uma lista que já mostra as notas e já tem um estado vazio
-//    escrito por extenso: era o mesmo fato duas vezes na mesma linha.
-// 2. ⚠️ O desenho põe um "+ nova" em âmbar na ponta direita deste cabeçalho, e
-//    ele NÃO foi feito. Escrever nota é a aba "Nota interna" do campo de escrita
-//    (decisão registrada acima), e esta coluna não tem como acionar o campo de
-//    escrita sem passar por `Thread` e `MessageComposer`, que esta rodada não
-//    pode tocar. O próprio desenho mantém a frase "Use a aba Nota interna no
-//    campo de escrita" no estado vazio, ou seja, o caminho de verdade continua
-//    sendo o de baixo. Um "+ nova" que abrisse uma SEGUNDA caixa de texto aqui
-//    desfaria a decisão de propósito.
+// Cada nota é um cartão amarelo (23/12/2026), a mesma cor da aba "Nota interna".
 export default function ContactNotes({
   clientId,
   conversationId,
@@ -116,48 +104,31 @@ export default function ContactNotes({
   const restantes = notes.length - mostradas.length;
 
   return (
-    <div className="flex flex-col gap-2.5 px-4 pt-4">
+    <div className="mx-4 mt-[18px] flex flex-col gap-1.5 border-t border-line-soft pt-4">
       <CabecalhoBloco rotulo="Notas" />
 
       {mostradas.map((n) => (
-        <div key={n.id} data-slot="painel-nota" className="group flex gap-2">
-          {/* Ponto âmbar: nota é assunto interno do time, e âmbar é a cor que já
-              marca isso na caixa de escrita.
-              ⚠️ O FIO que ligava um ponto ao outro SAIU (desenho de 18/09/2026).
-              Ele desenhava uma linha do tempo, e nota interna não é uma: as duas
-              notas de uma conversa não são etapas de nada, e o fio ainda obrigava
-              cada item a carregar um `padding-bottom` só para o traço ter onde
-              terminar. No desenho o que separa as notas é o respiro. */}
-          <span
-            aria-hidden
-            className="mt-1.5 h-[7px] w-[7px] shrink-0 rounded-full bg-warn"
-          />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span
-              className="whitespace-pre-wrap break-words text-apoio text-ink-2"
-              style={{ textWrap: "pretty" }}
+        <div
+          key={n.id}
+          data-slot="painel-nota"
+          className="group rounded-md border border-[var(--nota-line)] bg-[var(--nota-bg)] px-2.5 py-2 text-apoio text-ink"
+        >
+          <p className="whitespace-pre-wrap break-words" style={{ textWrap: "pretty" }}>
+            {n.body}
+          </p>
+          <span className="mt-0.5 flex items-center justify-between text-legenda text-[var(--nota-apoio)]">
+            <span suppressHydrationWarning>
+              {authorLabel(n.authorUserId)} · {diaMesLimpoSP(n.createdAt)}
+            </span>
+            <Button
+              variant="nu"
+              size="none"
+              onClick={() => remove(n.id)}
+              aria-label="Remover nota"
+              className="opacity-0 hover:text-danger-ink focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100"
             >
-              {n.body}
-            </span>
-            {/* Autor e data em 12px na tinta de apoio, e o peso do corpo da nota
-                caiu de 600 para o normal: no desenho o que se lê primeiro é o
-                texto da nota, não quem escreveu. Com os dois em 600 o bloco
-                inteiro tinha o mesmo peso. */}
-            <span className="mt-0.5 flex items-center gap-1.5 text-legenda font-normal text-ink-3">
-              <span suppressHydrationWarning>
-                {authorLabel(n.authorUserId)} ·{" "}
-                {diaMesCurtoSP(n.createdAt)}
-              </span>
-              <Button
-                variant="ghost"
-                size="none"
-                onClick={() => remove(n.id)}
-                aria-label="Remover nota"
-                className="rounded-sm p-0.5 text-ink-3 opacity-0 transition-opacity hover:bg-transparent hover:text-danger-ink focus-visible:opacity-100 group-hover:opacity-100"
-              >
-                <Trash2 size={12} />
-              </Button>
-            </span>
+              <Trash2 size={13} />
+            </Button>
           </span>
         </div>
       ))}
@@ -166,7 +137,7 @@ export default function ContactNotes({
         <span className="text-apoio text-ink-3" style={{ textWrap: "pretty" }}>
           {foraDaConversa
             ? "Nenhuma nota ainda. Notas se escrevem na conversa, pela aba Nota interna."
-            : "Nenhuma nota ainda. Use a aba Nota interna no campo de escrita."}
+            : "Nenhuma nota ainda. Use Nota interna na caixa de escrita."}
         </span>
       )}
 

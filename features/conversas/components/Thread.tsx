@@ -1,17 +1,17 @@
 "use client";
 
 import { useMemo, useRef } from "react";
+import { CircleDashed } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { DISSOLVER_BALAO } from "@/components/ui/dissolver-rolagem";
 import AiSummary from "@/components/AiSummary";
-import FundoRede from "@/components/FundoRede";
 import { quemAtende, type Qualification } from "@/lib/crm";
 import { prettyPhone } from "@/lib/format";
 import type { ChatRow } from "@/lib/types";
 import HandoffCard, { type Handoff } from "@/components/HandoffCard";
 import MessageComposer from "./MessageComposer";
-import { memberName, type Member } from "@/lib/team";
+import { memberInitials, memberName, type Member } from "@/lib/team";
 import { montarItens } from "./thread/bolhas";
 import { BubbleView } from "./thread/BubbleView";
 import { ThreadHeader } from "./thread/ThreadHeader";
@@ -122,10 +122,6 @@ export default function Thread({
   const items = useMemo(() => montarItens(bubbles, handoffs), [bubbles, handoffs]);
 
   const displayName = name || prettyPhone(phone);
-  // Hora da última mensagem publicada, para o subcabeçalho. Vem dos balões (e
-  // não de `rows`) porque uma linha pode render dois balões e o que interessa
-  // é o que a pessoa realmente viu por último.
-  const lastAt = bubbles.length ? bubbles[bubbles.length - 1].created_at : null;
   const attendant =
     assignedUserId && members
       ? (members.find((m) => m.userId === assignedUserId) ?? null)
@@ -141,11 +137,16 @@ export default function Thread({
     quem === "ia"
       ? "IA atendendo"
       : quem === "ninguem"
-        ? "IA pausada · ninguém atende"
+        ? "Ninguém atendendo"
         : attendant && attendant.userId !== myUserId
           ? `${memberName(attendant.email)} está atendendo`
           : "Você está atendendo";
 
+
+  // A letra do avatar do time. O banco não guarda quem mandou cada mensagem: a letra é a
+  // de quem está logado, como o "Você" escrito ao lado da hora.
+  const eu = members?.find((m) => m.userId === myUserId);
+  const inicial = eu ? memberInitials(eu.email).slice(0, 1) : "V";
 
   return (
     <>
@@ -154,7 +155,6 @@ export default function Thread({
         name={name}
         fotoPath={fotoPath}
         displayName={displayName}
-        lastAt={lastAt}
         quem={quem}
         estadoLinha={estadoLinha}
         iaState={iaState}
@@ -186,34 +186,17 @@ export default function Thread({
         />
       )}
 
-      {/* A moldura existe só para as duas sombras terem a que se ancorar: elas
-          são absolutas DENTRO da área que rola, e é isso que as impede de
-          invadir o cabeçalho, a faixa do entendimento ou a caixa de escrita.
-          Quem desenha a borda continua sendo o vizinho (`border-b` no
-          cabeçalho); a sombra só diz que há conversa escondida atrás dela. */}
-      <div className="relative flex min-h-0 flex-1 flex-col bg-msg">
-        {/* O fundo de rede neural, SÓ ATRÁS DAS MENSAGENS (pedido do dono). Ele
-            mora aqui, e não dentro do ScrollArea, porque assim não rola junto
-            com a conversa. ⚠️ A superfície `bg-msg` SUBIU do ScrollArea para
-            este contêiner: opaca lá dentro, ela cobriria o fundo. */}
-        <FundoRede />
-        {/* ⚠️ Aqui a conversa GANHA largura, por decisão registrada: a barra
-            nativa reservava 10px de layout e a do Radix é sobreposta. É a única
-            mudança de pixel assumida nesta rodada. */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
         <ScrollArea
           className="min-h-0 flex-1"
-          viewportClassName="py-3"
+          viewportClassName="pb-1.5 pt-4"
           viewportRef={viewportRef}
           fade={DISSOLVER_BALAO}
           seta
           setaRotulo="Ver as mensagens mais recentes"
         >
-          {/* COLUNA DE LEITURA de 960px, centrada (medida do desenho). A conversa
-              ocupava a largura inteira do cartão, e em 1920 isso dá uma linha de
-              texto que atravessa meia tela: o olho perde o começo da linha
-              seguinte. Os 20px de respiro lateral ficam aqui dentro para que a
-              coluna encoste na moldura só quando a tela é estreita. */}
-          <div className="mx-auto w-full max-w-[960px] px-5 max-md:px-3">
+          {/* Coluna de leitura de 860px, centrada: linha mais longa que isso cansa. */}
+          <div className="mx-auto w-full max-w-[860px] pl-4 pr-3 min-[1381px]:pl-5 max-md:px-3">
             {temAntigas && (
               <div ref={topoRef} data-slot="conversa-antigas" className="flex justify-center pb-2">
                 {carregandoAntigas && (
@@ -225,43 +208,20 @@ export default function Thread({
               item.kind === "day" ? (
                 <div
                   key={item.key}
-                  className="flex justify-center pb-3 pt-1"
+                  className="mb-1 mt-3.5 text-center text-legenda text-ink-3"
                   data-slot="conversa-dia"
                 >
-                  {/* `bg-[var(--marcador-surface)]`, e não `bg-bloco`: no tema
-                      claro bloco e conversa são a MESMA cor, e esta pílula era
-                      desenhada invisível. Ver o token no globals.css. */}
-                  <Badge
-                    variant="dia"
-                    className="inline-flex h-6 items-center rounded-md border border-line-soft bg-[var(--marcador-surface)] px-3 py-0"
-                  >
-                    {item.label}
-                  </Badge>
+                  {item.label}
                 </div>
               ) : item.kind === "marco" ? (
-                // MARCO: linha fina atravessando a conversa com um selo no meio.
-                // É o desenho da "passagem de bastão", e ela precisa cortar a
-                // coluna inteira: um chip solto no meio dos balões seria lido
-                // como mais uma mensagem.
                 <div
                   key={item.key}
-                  className="flex items-center gap-3 pb-3.5 pt-1.5"
+                  className="mb-1 mt-3.5 flex items-center gap-3 before:h-px before:flex-1 before:bg-line-soft after:h-px after:flex-1 after:bg-line-soft"
                   data-slot="conversa-marco"
                 >
-                  <span className="h-px flex-1 bg-team-line" aria-hidden />
-                  <span className="inline-flex h-[26px] shrink-0 items-center gap-2 rounded-md border border-team-line bg-team-surface px-2.5">
-                    <span
-                      className="h-1.5 w-1.5 rounded-full bg-team"
-                      aria-hidden
-                    />
-                    <span
-                      className="whitespace-nowrap text-rotulo uppercase text-team-ink"
-                      suppressHydrationWarning
-                    >
-                      {item.label}
-                    </span>
+                  <span className="text-legenda font-semibold text-ink-2" suppressHydrationWarning>
+                    {item.label}
                   </span>
-                  <span className="h-px flex-1 bg-team-line" aria-hidden />
                 </div>
               ) : item.kind === "handoff" ? (
                 <HandoffCard key={item.key} h={item.handoff} />
@@ -269,25 +229,41 @@ export default function Thread({
                 <BubbleView
                   key={item.bubble.key}
                   b={item.bubble}
-                  showLabel={item.showLabel}
+                  inicio={item.inicio}
+                  fim={item.fim}
+                  inicial={inicial}
                 />
               )
             )}
           </div>
           <div ref={bottomRef} />
         </ScrollArea>
-        {/* ⚠️ NÃO EXISTE SOMBRA DE ROLAGEM EM BORDA NENHUMA, e as duas saíram em
-            19/09/2026, a de baixo primeiro e a de cima logo depois, a pedido do
-            dono ("aplique o mesmo no header"). Quem diz "tem mais conversa deste
-            lado" é a DISSOLUÇÃO (`DISSOLVER_BALAO`), que já só aparece
-            quando há conteúdo escondido daquele lado. Empilhar uma sombra de 8px
-            em cima de 80px de degradê é um segundo sinal para o mesmo fato, no
-            mesmo lugar, e é isso que lia como sujeira na borda.
-            O que separa o cabeçalho da conversa é a `border-b` dele, que já
-            estava lá; a conversa passa por baixo dissolvendo. */}
       </div>
 
       <div className="relative z-10 shrink-0">
+        {/* NINGUÉM ATENDENDO (23/12/2026): a dívida vira duas saídas, no lugar onde a
+            pessoa está olhando. São os mesmos gestos do cabeçalho. */}
+        {quem === "ninguem" && !pedidoAtual && !readOnly && (
+          <div className="px-3 pl-4 min-[1381px]:px-4 min-[1381px]:pl-5 max-md:px-3">
+            <div
+              data-slot="conversa-sem-dono"
+              className="mx-auto flex max-w-[834px] items-center gap-2 pb-0.5 pt-2 text-apoio text-ink-2 max-md:flex-wrap"
+            >
+              <CircleDashed size={16} className="shrink-0 text-ink-3" aria-hidden />
+              <span className="min-w-0 flex-1 max-md:basis-[80%]">
+                <b className="font-bold text-ink">Ninguém está atendendo.</b> A IA está pausada.
+              </span>
+              <Button variant="outline" onClick={onToggleIa} className="max-md:h-11 max-md:flex-1 max-md:justify-center">
+                Ligar a IA
+              </Button>
+              {onAssign && myUserId && (
+                <Button variant="team" onClick={() => onAssign(myUserId)} className="max-md:h-11 max-md:flex-1 max-md:justify-center">
+                  Assumir
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
         <MessageComposer
           // Trocar de pedido remonta a caixa, e ela volta a abrir em orientar.
           key={pedidoAtual ? `pedido-${pedidoAtual.id}` : "normal"}
@@ -298,6 +274,7 @@ export default function Thread({
                   handoff: pedidoAtual,
                   posicao: 1,
                   total: fila.length,
+                  proximo: fila[1]?.summary ?? null,
                   onOrientar: async (t: string) => {
                     if (handoffsPreview || !onOrientarPedido) return;
                     const aviso = await onOrientarPedido(t, pedidoAtual.id);

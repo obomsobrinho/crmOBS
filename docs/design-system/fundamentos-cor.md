@@ -61,19 +61,17 @@ Cada uma existe nos quatro papéis. Os valores de contraste estão anotados no p
 | --- | --- | --- |
 | marca | `#6b21e8` / `#7b35f0` | `#5b17d4` / `#b98cff` |
 | está certo (`ok`) | `#2fb872` / `#22c55e` | `#10714a` / `#4ade80` |
-| time (`team`) | igual a `ok` até a fase 2 | igual a `ok` até a fase 2 |
+| time (`team`) | `#2a2831` / `#e4e2ea` | `#2a2831` / `#e4e2ea` |
 | aviso | `#b45309` / `#f9a63a` | `#8f4308` / `#fbbf5c` |
 | bloqueio | `#c81e1e` / `#cc2b2b` | `#b91c1c` / `#ff9b9b` |
 
-**O par de enviar é separado de propósito** (`--send-fill` / `--send-on`), e ele **inverte por
-tema**: no claro a tinta é branca, então o verde precisa ser um degrau mais escuro (`#1a8f52`,
-4,1:1); no escuro o verde fica claro (`#22c55e`) e a tinta escura (7,6:1). Branco sobre o verde
-claro daria 1,99:1.
+**Enviar é roxo** (`brand`) desde a fase 2 de 23/12/2026; o par `--send-*` saiu. O time é grafite e, no
+escuro, **inverte para claro**: um balão grafite sumiria sobre o cartão escuro.
 
 ## `ok` e `team` (23/12/2026)
 
 O antigo `human` queria dizer duas coisas, "está tudo certo" e "foi o time". São dois nomes desde a
-fase 0 do design novo, ainda com o mesmo verde. Na dúvida: se a frase for "conectado", "ativo",
+fase 0 do design novo, e duas cores desde a fase 2: `ok` é verde, `team` é grafite. Na dúvida: se a frase for "conectado", "ativo",
 "salvo" ou "melhorou", é `ok`; se for "você" ou alguém do time na conversa, é `team`. O nome `human`
 não volta.
 

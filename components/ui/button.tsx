@@ -47,8 +47,8 @@ const buttonVariants = cva(
       variant: {
         /** Ação principal. É o antigo `.btn-primary`. */
         brand: "bg-primary text-primary-foreground hover:brightness-[1.08]",
-        /** Enviar mensagem: a única ação verde do produto. Antigo `.btn-send`. */
-        send: "bg-[var(--send-fill)] text-[var(--send-on)] hover:brightness-[1.08]",
+        /** O time agindo: "Assumir" na conversa. Grafite, a cor de quem é gente (23/12/2026). */
+        team: "bg-team text-[var(--team-on)] hover:brightness-125 dark:hover:brightness-90",
         /** Nota interna. O âmbar aqui é estado, não decoração. */
         warn: "bg-[var(--warn-fill)] text-[var(--warn-on)] hover:brightness-110",
         /** Ação destrutiva com fundo cheio. */
@@ -81,13 +81,6 @@ const buttonVariants = cva(
          */
         chip:
           "border border-line bg-[var(--chip-bg)] text-ink-2 not-aria-pressed:hover:text-ink aria-pressed:border-[var(--chip-ativo-bg)] aria-pressed:bg-[var(--chip-ativo-bg)] aria-pressed:text-[var(--chip-ativo-fg)]",
-        /**
-         * O chip do recorte URGENTE ("Esperando"): âmbar é ESTADO, e o ativo
-         * inverte dentro do próprio matiz (par `fill`/`on`), para o recorte não
-         * perder a cor justo quando está ligado.
-         */
-        "chip-alerta":
-          "border border-warn-line bg-warn-surface text-warn-ink aria-pressed:border-[var(--warn-fill)] aria-pressed:bg-[var(--warn-fill)] aria-pressed:text-[var(--warn-on)]",
         /**
          * Sem moldura, com realce de fundo no hover. É o ghost da ÁREA DE
          * CONTEÚDO (conversa, painel do contato).

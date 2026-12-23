@@ -221,7 +221,7 @@ test.describe("Item 2: a lista abre em Hoje", () => {
     // o produto existe para não deixar esquecer.
     await expect(periodo(page, "Hoje")).toHaveAttribute("data-ativo", "sim");
     const espera = page.locator('[data-slot="inbox-estado"]').first();
-    await expect(espera).toContainText(/esperando/);
+    await expect(espera).toContainText(/^(agora|há \d+)/i);
     // E o grupo dela continua na tela, com a contagem.
     await expect(
       page.locator('[data-slot="inbox-grupo"]').first()
@@ -293,183 +293,90 @@ test.describe("Item 2: a lista abre em Hoje", () => {
 // linha) continua igual.
 // ─────────────────────────────────────────────────────────────────────
 test.describe("Item 3: os dados do contato parecem editáveis", () => {
-  test("o campo tem moldura e altura de controle ANTES de qualquer clique", async ({
-    page,
-  }) => {
+  test("o campo convida, tem altura de controle e se acende ao passar e ao digitar", async ({ page }) => {
+    // ⚠️ REESCRITO EM 23/12/2026 (Conversas v3, aprovada pelo dono): o campo perdeu a
+    // moldura. O que diz "dá para escrever" é o convite, a linha que se acende ao passar
+    // e o contorno da marca ao digitar.
     await page.goto("/design");
     const linhas = page.locator('[data-slot="painel-dado"]');
     await expect(linhas.first()).toBeVisible();
-
-    const campos = await linhas
-      .locator("input")
-      .evaluateAll((els) =>
-        els.map((e) => {
-          const c = getComputedStyle(e);
-          return {
-            rotulo: e.getAttribute("aria-label"),
-            altura: Math.round(e.getBoundingClientRect().height),
-            larguraDaBorda: c.borderTopWidth,
-            corDaBorda: c.borderTopColor,
-            cursor: c.cursor,
-            marcador: (e as HTMLInputElement).placeholder,
-          };
-        })
-      );
+    const campos = await linhas.locator("input").evaluateAll((els) =>
+      els.map((e) => ({
+        rotulo: e.getAttribute("aria-label")!,
+        altura: Math.round(e.getBoundingClientRect().height),
+        cursor: getComputedStyle(e).cursor,
+        marcador: (e as HTMLInputElement).placeholder,
+      }))
+    );
     expect(campos.length).toBeGreaterThan(0);
     for (const campo of campos) {
-      // ⚠️ Nada aqui foi tocado, nem focado. É esse o ponto: o defeito era o
-      // campo só existir DEPOIS do clique, então medir com foco provaria o
-      // contrário do que o teste diz.
-      expect(campo.larguraDaBorda, campo.rotulo!).toBe("1px");
-      // Borda transparente é o mesmo que borda nenhuma, e foi assim que a
-      // primeira tentativa deste ajuste passou sem resolver nada: no tema claro
-      // a coluna, `--input-bg` e `--s-campo` são todos brancos, então só a cor
-      // da borda distingue o campo do texto.
-      expect(campo.corDaBorda, campo.rotulo!).not.toMatch(/, 0\)$|transparent/);
-      // Altura de controle (32px), e não a linha de texto de antes.
-      expect(campo.altura, campo.rotulo!).toBe(32);
-      expect(campo.cursor, campo.rotulo!).toBe("text");
-      // E o marcador CONVIDA, em vez de descrever ("Não informado" era laudo).
-      expect(campo.marcador, campo.rotulo!).toMatch(/Adicionar|Nome do campo/);
+      expect(campo.altura, campo.rotulo).toBe(32);
+      expect(campo.cursor, campo.rotulo).toBe("text");
+      expect(campo.marcador, campo.rotulo).toMatch(/Adicionar|Nome do campo/);
     }
+    const linha = linhas.first();
+    await expect(linha).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await linha.hover();
+    await expect(linha).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await linha.locator("input").last().focus();
+    await expect(linha).toHaveCSS("box-shadow", /inset/);
   });
 
-  test("criar campo é um controle, e não um texto de rodapé", async ({
-    page,
-  }) => {
+  test("criar campo é um botão que cria a linha", async ({ page }) => {
+    // ⚠️ REESCRITO EM 23/12/2026: saiu o tracejado, entrou o botão de texto com o sinal de mais.
     await page.goto("/design");
-    const botao = page.getByRole("button", { name: "+ Adicionar campo" });
+    const botao = page.getByRole("button", { name: "Adicionar campo" });
     await expect(botao).toBeVisible();
-    const medido = await botao.evaluate((e) => {
-      const c = getComputedStyle(e);
-      return {
-        altura: Math.round(e.getBoundingClientRect().height),
-        estilo: c.borderTopStyle,
-        largura: c.borderTopWidth,
-      };
-    });
-    // Tracejado porque a linha ainda NÃO existe, no mesmo vocabulário do chip
-    // "Ninguém assumiu ainda" do cabeçalho.
-    expect(medido.estilo).toBe("dashed");
-    expect(medido.largura).toBe("1px");
-    expect(medido.altura).toBe(32);
+    await expect(botao.locator("svg")).toHaveCount(1);
+    const altura = await botao.evaluate((e) => e.getBoundingClientRect().height);
+    expect(altura).toBeGreaterThanOrEqual(24);
 
-    // E ele cria a linha de verdade, com os dois campos prontos para digitar.
     const antes = await page.locator('[data-slot="painel-dado"]').count();
     await botao.click();
-    await expect(page.locator('[data-slot="painel-dado"]')).toHaveCount(
-      antes + 1
-    );
-    await expect(
-      page.getByPlaceholder("Nome do campo").last()
-    ).toBeVisible();
+    await expect(page.locator('[data-slot="painel-dado"]')).toHaveCount(antes + 1);
+    await expect(page.getByPlaceholder("Nome do campo").last()).toBeVisible();
   });
 
-  test("a tabela de pares continua de pé", async ({ page }) => {
+  test("os valores começam todos na mesma margem", async ({ page }) => {
+    // ⚠️ REESCRITO EM 23/12/2026: o valor passou para a esquerda, ao lado do rótulo, e o fio
+    // por linha saiu. O que segura a leitura é a coluna fixa do rótulo.
     await page.goto("/design");
-    // ⚠️ O ajuste é de affordance e NÃO pode desfazer o desenho de 18/09: é o
-    // alinhamento à direita que faz os valores formarem uma segunda margem, e
-    // sem o fio por linha a coluna volta a ler como texto corrido.
-    const linha = page.locator('[data-slot="painel-dado"]').first();
-    await expect(linha).toHaveCSS("border-bottom-width", "1px");
-    await expect(linha.locator("input").last()).toHaveCSS("text-align", "right");
-    await expect(linha.locator("> span").first()).toHaveCSS("width", "86px");
+    const valores = page.locator('[data-slot="painel-dado"] input:last-of-type');
+    await expect(valores.first()).toBeVisible();
+    const x = await valores.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+    expect(new Set(x).size).toBe(1);
+    await expect(valores.first()).toHaveCSS("text-align", /left|start/);
   });
 });
 
 // ─────────────────────────────────────────────────────────────────────
-// Item 4: fundo de rede neural atrás das mensagens
+// Item 4: atrás das mensagens não há desenho nenhum
 //
-// Decisão do dono: só atrás das mensagens, bem discreto, nos dois temas (no
-// escuro mais apagado ainda). Não entra em cabeçalho, lista nem painel do
-// cliente.
+// ⚠️ REESCRITO EM 23/12/2026. O fundo de rede neural de 19/09 saiu com a tela v3 aprovada:
+// a conversa é o cartão liso. Ficam as duas garantias que valem sem ele: o respiro da caixa
+// de escrita e o balão opaco.
 // ─────────────────────────────────────────────────────────────────────
-test.describe("Item 4: o fundo de rede fica só atrás das mensagens", () => {
-  test("existe atrás da conversa, e em nenhuma outra superfície", async ({
-    page,
-  }) => {
-    await page.goto("/design");
-    const fundo = page.locator('[data-slot="fundo-rede"]');
-    await expect(fundo).toHaveCount(1);
-
-    const onde = await page.evaluate(() => {
-      const f = document.querySelector('[data-slot="fundo-rede"]')!;
-      const area = document
-        .querySelector('main [data-slot="scroll-area"]')!
-        .getBoundingClientRect();
-      const r = f.getBoundingClientRect();
-      return {
-        dentroDoCabecalho: !!f.closest("header"),
-        // A lista de conversas e a coluna do cliente são <aside>.
-        dentroDeAside: !!f.closest("aside"),
-        // ⚠️ ATUALIZADO NA SEGUNDA RODADA DE 19/09: este teste exigia que a
-        // textura tivesse a LARGURA DA ÁREA. Ela passou a ter a largura da
-        // COLUNA DE LEITURA (no máximo 960px, centrada), porque em tela larga
-        // sobrava superfície vazia dos dois lados e lá a textura não fica atrás
-        // de nada, fica sozinha na tela. O que o teste sempre quis dizer é que
-        // ela cobre a conversa e nada além dela, e isso agora é "contida na
-        // área", medido junto com o confinamento no teste próprio abaixo.
-        colada: Math.abs(r.top - area.top) < 2,
-        contida: r.left >= area.left - 1 && r.right <= area.right + 1,
-      };
-    });
-    expect(onde.dentroDoCabecalho).toBe(false);
-    expect(onde.dentroDeAside).toBe(false);
-    expect(onde.colada).toBe(true);
-    expect(onde.contida).toBe(true);
-  });
-
-  test("dissolve nas bordas, em vez de acabar em corte seco", async ({
-    page,
-  }) => {
-    await page.goto("/design");
-    // ⚠️ O DEFEITO QUE ESTE TESTE TRANCA, e ele chegou até o dono: a conversa e a
-    // caixa de escrita têm a MESMA superfície, então na linha onde uma acaba e a
-    // outra começa a única coisa que mudava era a textura ligar e desligar. O
-    // resultado era uma faixa cinza atravessando o cartão inteiro, que ele leu
-    // como sombra quebrada. Com a máscara o padrão some antes da borda e não
-    // existe linha para ver.
-    const mascara = await page
-      .locator('[data-slot="fundo-rede"]')
-      .evaluate((e) => {
-        const c = getComputedStyle(e);
-        return { imagem: c.maskImage, composicao: c.maskComposite };
+test.describe("Item 4: a conversa é o cartão liso", () => {
+  for (const tema of ["light", "dark"]) {
+    test(`nenhuma textura atrás das mensagens (${tema})`, async ({ page, context, baseURL }) => {
+      await context.addCookies([{ name: "theme", value: tema, url: baseURL! }]);
+      await page.goto("/design");
+      await expect(page.locator('[data-slot="conversa-balao"]').first()).toBeVisible();
+      await expect(page.locator('[data-slot="fundo-rede"], main pattern')).toHaveCount(0);
+      // Lista, conversa e ficha são colunas do MESMO cartão: nenhuma tem fundo próprio.
+      const fundos = await page.evaluate(() => {
+        const cartao = document.querySelector('[data-tela="conversas"]')!;
+        const cor = (e: Element) => getComputedStyle(e).backgroundColor;
+        const vazia = "rgba(0, 0, 0, 0)";
+        return {
+          cartao: cor(cartao),
+          colunas: [...cartao.querySelectorAll("aside, main")].map(cor).filter((c) => c !== vazia),
+        };
       });
-    // Dois degradês, um por eixo, cruzados: fade em cima, embaixo e nos dois
-    // lados. Um eixo só deixaria a borda do outro em pé.
-    expect(mascara.imagem.match(/linear-gradient/g) ?? []).toHaveLength(2);
-    expect(mascara.imagem).toMatch(/to right/);
-    expect(mascara.composicao).toMatch(/intersect/);
-  });
-
-  test("em tela larga a textura fica na coluna de leitura, não nas calhas", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1600, height: 950 });
-    await page.goto("/design");
-    // Com a coluna do cliente fechada a conversa passa dos 960px, que é o caso
-    // em que o dono viu o problema: "as laterais estão ruins". Fundo é o que
-    // passa por TRÁS do conteúdo; onde não há conteúdo, é só sujeira.
-    await page.getByRole("button", { name: "Ocultar cliente" }).click();
-    const medido = await page.evaluate(() => {
-      const f = document
-        .querySelector('[data-slot="fundo-rede"]')!
-        .getBoundingClientRect();
-      const area = document
-        .querySelector('main [data-slot="scroll-area"]')!
-        .getBoundingClientRect();
-      return {
-        textura: Math.round(f.width),
-        area: Math.round(area.width),
-        // Centrada: a calha que sobra é igual dos dois lados.
-        folgaEsquerda: Math.round(f.left - area.left),
-        folgaDireita: Math.round(area.right - f.right),
-      };
+      expect(fundos.cartao).not.toBe("rgba(0, 0, 0, 0)");
+      for (const cor of fundos.colunas) expect(cor).toBe(fundos.cartao);
     });
-    expect(medido.area).toBeGreaterThan(960);
-    expect(medido.textura).toBe(960);
-    expect(Math.abs(medido.folgaEsquerda - medido.folgaDireita)).toBeLessThan(2);
-  });
+  }
 
   test("a caixa de escrita não nasce colada na linha de corte", async ({
     page,
@@ -499,16 +406,10 @@ test.describe("Item 4: o fundo de rede fica só atrás das mensagens", () => {
     expect(medido.colaNaConversa).toBeGreaterThanOrEqual(8);
   });
 
-  test("é discreto, e o balão continua vencendo o fundo", async ({ page }) => {
+  test("todo balão é opaco", async ({ page }) => {
     await page.goto("/design");
-    const opacidade = await page
-      .locator('[data-slot="fundo-rede"]')
-      .evaluate((e) => Number(getComputedStyle(e).opacity));
-    expect(opacidade).toBeGreaterThan(0);
-    expect(opacidade).toBeLessThanOrEqual(0.12);
-
     // ⚠️ O contraste do texto é garantido por CONSTRUÇÃO, não por calibragem:
-    // todo balão tem fundo OPACO, então o padrão nunca fica atrás de letra. O
+    // todo balão tem fundo OPACO. O
     // dia em que alguém puser um balão translúcido, este teste avisa.
     const fundos = await page
       .locator('[data-slot="conversa-balao"]')
@@ -520,24 +421,6 @@ test.describe("Item 4: o fundo de rede fica só atrás das mensagens", () => {
       const alfa = cor.startsWith("rgba") ? Number(cor.split(",")[3]) : 1;
       expect(alfa, cor).toBe(1);
     }
-  });
-
-  test("não anda com a rolagem", async ({ page }) => {
-    await page.goto("/design");
-    const fundo = page.locator('[data-slot="fundo-rede"]');
-    const antes = await fundo.evaluate((e) => e.getBoundingClientRect().top);
-    // Ele é irmão do ScrollArea e não filho do viewport: o conteúdo passa por
-    // cima dele. Um padrão que anda junto com a rolagem chama atenção, e a
-    // decisão do dono é discrição.
-    await page
-      .locator('main [data-slot="scroll-area-viewport"]')
-      .first()
-      .evaluate((el) => {
-        el.scrollTop = 0;
-      });
-    await expect
-      .poll(() => fundo.evaluate((e) => e.getBoundingClientRect().top))
-      .toBe(antes);
   });
 });
 
@@ -568,7 +451,7 @@ test.describe("Item 5: IA e pessoa não atendem a mesma conversa", () => {
     // E o responsável SAIU. Era o estado contraditório: a IA volta a responder e
     // a conversa continua marcada como de uma pessoa.
     await expect(
-      cabecalho.getByRole("button", { name: "Ninguém assumiu ainda" })
+      cabecalho.getByRole("button", { name: "Assumir" })
     ).toBeVisible();
     await expect(cabecalho.getByRole("button", { name: "Você" })).toHaveCount(0);
 
@@ -600,7 +483,7 @@ test.describe("Item 5: IA e pessoa não atendem a mesma conversa", () => {
 
     // Transferir para um COLEGA, e não assumir para si: é o caso que surpreende,
     // e a regra é a mesma (a conversa passou a ser de uma pessoa).
-    await cabecalho.getByRole("button", { name: "Ninguém assumiu ainda" }).click();
+    await cabecalho.getByRole("button", { name: "Assumir" }).click();
     await page.getByRole("menuitem", { name: "carlos" }).click();
 
     await expect(cabecalho.getByRole("button", { name: "carlos" })).toBeVisible();
@@ -626,7 +509,7 @@ test.describe("Item 5: IA e pessoa não atendem a mesma conversa", () => {
     await page.getByRole("menuitem", { name: "Soltar a conversa" }).click();
 
     await expect(
-      cabecalho.getByRole("button", { name: "Ninguém assumiu ainda" })
+      cabecalho.getByRole("button", { name: "Assumir" })
     ).toBeVisible();
     await expect(cabecalho.getByRole("switch")).toContainText("IA pausada");
     await esperarEscritas(escritas, 1);
@@ -696,7 +579,8 @@ test.describe("21/09: a conversa ganhou altura", () => {
     const vazio = await campo.evaluate((e) =>
       Math.round(e.getBoundingClientRect().height)
     );
-    expect(vazio).toBeLessThan(48);
+    // 52px desde 23/12/2026: uma linha com o respiro da caixa nova.
+    expect(vazio).toBeLessThanOrEqual(52);
 
     await campo.fill("uma\nduas\ntrês\nquatro\ncinco");
     await expect
@@ -749,7 +633,7 @@ test.describe("23/09: a caixa de escrita no estilo da do Claude", () => {
       const r = (el: Element) => el.getBoundingClientRect();
       const campo = r(form.querySelector("textarea")!);
       const botoes = [...form.querySelectorAll("button")]
-        .filter((b) => /Anexar|Enviar/.test(b.getAttribute("aria-label") ?? ""))
+        .filter((b) => /Anexar|Enviar/.test(b.getAttribute("aria-label") ?? b.textContent ?? ""))
         .map((b) => r(b));
       return { campoBaixo: campo.bottom, topos: botoes.map((b) => b.top) };
     });
@@ -757,24 +641,21 @@ test.describe("23/09: a caixa de escrita no estilo da do Claude", () => {
     for (const t of medido.topos) expect(t).toBeGreaterThanOrEqual(medido.campoBaixo - 1);
   });
 
-  test("o botão de enviar é só ícone, mas continua tendo nome", async ({
-    page,
-  }) => {
+  test("o botão de enviar é roxo e diz o que faz em cada modo", async ({ page }) => {
+    // ⚠️ REESCRITO EM 23/12/2026: era só ícone. A tela v3 escreve a ação, e o texto muda com
+    // o modo, porque "Enviar" numa nota interna mentiria.
     await page.goto("/design");
-    const enviar = page.getByRole("button", { name: "Enviar mensagem" });
-    await expect(enviar).toBeVisible();
-
-    // ⚠️ Sem rótulo, o nome acessível passa a vir do `aria-label`. Se ele cair,
-    // o botão fica sem nome para leitor de tela E o próprio `getByRole` acima
-    // para de encontrá-lo, que é o teste se protegendo sozinho.
-    await expect(enviar).toHaveText("");
-    const medido = await enviar.evaluate((e) => {
-      const r = e.getBoundingClientRect();
-      return { l: Math.round(r.width), a: Math.round(r.height) };
-    });
-    // Quadrado de 36px: um degrau acima do clipe de 32, porque sem rótulo é o
-    // TAMANHO que carrega sozinho a hierarquia da ação principal.
-    expect(medido).toEqual({ l: 36, a: 36 });
+    await page.waitForLoadState("networkidle");
+    const form = page.locator("main form");
+    for (const [aba, acao] of [["Responder", "Enviar"], ["Nota interna", "Salvar nota"], ["Orientar a IA", "Orientar"]]) {
+      await form.getByRole("tab", { name: aba }).click();
+      const botao = form.getByRole("button", { name: acao, exact: true });
+      await expect(botao).toBeDisabled();
+      await form.locator("textarea").fill("texto");
+      await expect(botao).toBeEnabled();
+      await expect(botao).toHaveAttribute("data-variant", "brand");
+      await form.locator("textarea").fill("");
+    }
   });
 });
 

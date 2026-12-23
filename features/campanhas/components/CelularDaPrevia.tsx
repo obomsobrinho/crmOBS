@@ -67,7 +67,7 @@ export default function CelularDaPrevia({ lead, partes, em }: { lead: string; pa
                 key={i}
                 data-slot="previa-balao"
                 data-tipo={p.tipo}
-                className="max-w-[85%] self-end rounded-[16px_4px_16px_16px] border border-team-line bg-[var(--bubble-you-bg)] px-2.5 pb-1 pt-2 text-apoio text-[var(--bubble-you-fg)]"
+                className="max-w-[85%] self-end rounded-xl rounded-br-[4px] bg-[var(--bubble-you-bg)] px-2.5 pb-1 pt-2 text-apoio text-[var(--bubble-you-fg)]"
               >
                 {p.tipo === "texto" ? (
                   <p className="whitespace-pre-wrap break-words">{p.texto.trim() ? p.texto : <span className="italic opacity-70">(texto vazio)</span>}</p>
@@ -90,7 +90,7 @@ export default function CelularDaPrevia({ lead, partes, em }: { lead: string; pa
           <span className="flex-1 truncate text-legenda">Mensagem</span>
           <Paperclip size={15} />
         </div>
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--send-fill)] text-[var(--send-on)]">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <Mic size={16} />
         </div>
       </div>
