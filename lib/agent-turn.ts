@@ -1,5 +1,6 @@
 import "server-only";
 import type { NucleoDoTurno } from "@/lib/turno-do-nucleo";
+import type { Conhecimento } from "@/features/nucleo/regras/conhecimento";
 import { createServiceClient } from "@/lib/supabase/service";
 import { type BusinessHours } from "@/lib/agent-prompt";
 import {
@@ -340,7 +341,7 @@ export async function processTurn(
     svc
       .from("clients")
       .select(
-        "persona, agent_config, agenda_config, prompt_mode, regras_salvas, name, subscription_status, trial_ends_at, grace_until, agent_published_at, agent_enabled, notify_group_jid, evolution_instance, ia_limite_tokens, billing_plan, vitalicio_desde, bloqueado_em, desativada_em"
+        "persona, agent_config, agenda_config, prompt_mode, regras_salvas, name, subscription_status, trial_ends_at, grace_until, agent_published_at, agent_enabled, notify_group_jid, evolution_instance, ia_limite_tokens, billing_plan, vitalicio_desde, bloqueado_em, desativada_em, nucleo_conhecimento_novo"
       )
       .eq("id", clientId)
       .maybeSingle(),
@@ -894,41 +895,50 @@ export async function processTurn(
   let ragSearched = false;
   let ragMatches: RagMatchDiag[] = [];
   let knowledge: string[] = [];
+  let conhecimento: Conhecimento | null = null;
+  // Na retomada não há mensagem do cliente: o que diz o assunto é a orientação.
+  const consulta = (retomada ? retomada.instruction : message).slice(0, MAX_TURN_CHARS);
   try {
-    // QUEM PODE USAR CADA DOCUMENTO (01/12/2026, lib/acesso-do-agente.ts): a contagem dos
-    // documentos restritos corre JUNTO com a dos trechos (nenhuma ida e volta a mais). Sem
-    // nenhum restrito na empresa, o caminho é o de sempre (`match_knowledge_chunks`); com
-    // algum, a busca do agente do turno. Sem saber se há restrito, nenhum trecho: um
-    // documento de outro agente nunca vaza.
-    const [{ count, error: contErr }, { count: restritos, error: restErr }] = await Promise.all([
-      svc.from("knowledge_chunks").select("id", { count: "exact", head: true }).eq("client_id", clientId),
-      svc
-        .from("knowledge_documents")
-        .select("id", { count: "exact", head: true })
-        .eq("client_id", clientId)
-        .eq("todos_os_agentes", false),
-    ]);
-    if (contErr) throw contErr;
-    if (restErr) throw restErr;
-    if ((count ?? 0) > 0) {
-      ragSearched = true;
-      // Na retomada não há mensagem do cliente: o que diz o assunto é a orientação.
-      const consulta = retomada ? retomada.instruction : message;
-      const [queryVec] = await embedTexts(apiKey, [consulta.slice(0, MAX_TURN_CHARS)], undefined, nucleo?.buscaTimeoutMs);
-      const busca = { p_client_id: clientId, p_query_embedding: toVector(queryVec), p_match_count: 5 };
-      const { data: matches, error: matchErr } =
-        (restritos ?? 0) > 0
-          ? await svc.rpc("match_knowledge_chunks_do_agente", { ...busca, p_agente_id: agenteDoTurno.id ?? undefined })
-          : await svc.rpc("match_knowledge_chunks", busca);
-      if (matchErr) throw matchErr;
-      const rows = (matches ?? []).filter(
-        (m) => typeof m.content === "string" && m.content.trim() !== ""
-      );
-      knowledge = rows.map((m) => m.content);
-      ragMatches = rows.map((m) => ({
-        similarity: typeof m.similarity === "number" ? m.similarity : 0,
-        preview: m.content.trim().slice(0, RAG_PREVIEW_CHARS),
-      }));
+    if (nucleo?.lerConhecimento && client.nucleo_conhecimento_novo) {
+      conhecimento = await nucleo.lerConhecimento(consulta, agenteDoTurno.id);
+      knowledge = conhecimento.textos;
+      // A base inteira no prompt não é busca: a medição do turno só conta trecho buscado.
+      ragSearched = conhecimento.modo === "busca";
+      ragMatches = conhecimento.similaridades.map((similarity, i) => ({ similarity, preview: knowledge[i].slice(0, RAG_PREVIEW_CHARS) }));
+    } else {
+      // QUEM PODE USAR CADA DOCUMENTO (01/12/2026, lib/acesso-do-agente.ts): a contagem dos
+      // documentos restritos corre JUNTO com a dos trechos (nenhuma ida e volta a mais). Sem
+      // nenhum restrito na empresa, o caminho é o de sempre (`match_knowledge_chunks`); com
+      // algum, a busca do agente do turno. Sem saber se há restrito, nenhum trecho: um
+      // documento de outro agente nunca vaza.
+      const [{ count, error: contErr }, { count: restritos, error: restErr }] = await Promise.all([
+        svc.from("knowledge_chunks").select("id", { count: "exact", head: true }).eq("client_id", clientId),
+        svc
+          .from("knowledge_documents")
+          .select("id", { count: "exact", head: true })
+          .eq("client_id", clientId)
+          .eq("todos_os_agentes", false),
+      ]);
+      if (contErr) throw contErr;
+      if (restErr) throw restErr;
+      if ((count ?? 0) > 0) {
+        ragSearched = true;
+        const [queryVec] = await embedTexts(apiKey, [consulta], undefined, nucleo?.buscaTimeoutMs);
+        const busca = { p_client_id: clientId, p_query_embedding: toVector(queryVec), p_match_count: 5 };
+        const { data: matches, error: matchErr } =
+          (restritos ?? 0) > 0
+            ? await svc.rpc("match_knowledge_chunks_do_agente", { ...busca, p_agente_id: agenteDoTurno.id ?? undefined })
+            : await svc.rpc("match_knowledge_chunks", busca);
+        if (matchErr) throw matchErr;
+        const rows = (matches ?? []).filter(
+          (m) => typeof m.content === "string" && m.content.trim() !== ""
+        );
+        knowledge = rows.map((m) => m.content);
+        ragMatches = rows.map((m) => ({
+          similarity: typeof m.similarity === "number" ? m.similarity : 0,
+          preview: m.content.trim().slice(0, RAG_PREVIEW_CHARS),
+        }));
+      }
     }
   } catch (e) {
     // Sem os trechos o modelo responde só com o prompt (a regra de honestidade vale).
@@ -955,6 +965,7 @@ export async function processTurn(
     timeoutMs: nucleo?.modeloTimeoutMs,
     apiKey,
     knowledge,
+    blocoDoConhecimento: conhecimento?.bloco,
     operatorInstruction: instruction,
     pedidosResolvidos: resolvidos,
     pedidosAbertos: listaDoModelo.map((p) => (p.summary ?? "").trim()),
@@ -976,6 +987,7 @@ export async function processTurn(
         midias: disponiveis,
         agoraMs: agoraMsAgenda,
         agenteId: agenteDoTurno.id,
+        conhecimento,
       })
     : null;
   const run = doNucleo ?? (await runAgent(chamada));

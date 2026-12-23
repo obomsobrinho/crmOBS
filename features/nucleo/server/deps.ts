@@ -17,6 +17,7 @@ import { descreverImagem, transcreverAudio } from "@/lib/openai-midia";
 import { SOLUCAO_DA_PORTA } from "@/lib/solucoes";
 import { createServiceClient } from "@/lib/supabase/service";
 import { paraOModelo } from "../regras/entrada";
+import { buscarConhecimento, lerConhecimento } from "./conhecimento";
 import { criarDados, ErroDeDados, type Rpc } from "./dados";
 import { criarModeloDoNucleo, lerContextoDaMemoria, type Colhido } from "./modelo-do-nucleo";
 import type { LeituraDaMidia, Portas } from "./portas";
@@ -73,14 +74,17 @@ export function portasDeProducao(): Portas {
       const escopo = { clientId: p.clientId, phone: p.phone };
       const chave = chaveDaOpenAI();
       const leitura = gravador?.svc ?? svc;
-      const embedTexto = async (texto: string) => {
+      const rpcDaLeitura = rpcDoSupabase(leitura);
+      const embutir = (ms: number) => async (texto: string) => {
         try {
-          const [vetor] = await embedTexts(chave, [texto], undefined, 3_000);
+          const [vetor] = await embedTexts(chave, [texto], undefined, ms);
           return toVector(vetor);
         } catch {
           return null;
         }
       };
+      const embedTexto = embutir(3_000);
+      const embutirAPergunta = embutir(BUSCA_TIMEOUT_MS);
       // Phase 3 (TD10, TD6): read once per turn, before the turn, so the history
       // window can follow the summary watermark.
       const ctxMemoria = await lerContextoDaMemoria(d, escopo, p.mensagem || null, embedTexto);
@@ -104,7 +108,8 @@ export function portasDeProducao(): Portas {
                 abrir: dominio ? `https://${dominio}/pedidos?abrir={id}` : null,
               })
             : null,
-        async buscar(pergunta, agenteId) {
+        async buscar(pergunta, agenteId, novo) {
+          if (novo) return (await buscarConhecimento(rpcDaLeitura, embutirAPergunta, { clientId: p.clientId, agenteId, pergunta })).textos;
           const [vetor] = await embedTexts(chave, [pergunta], undefined, BUSCA_TIMEOUT_MS);
           // Knowledge of the company the agent may use (lib/acesso-do-agente.ts, same rule in SQL).
           const { data, error } = await leitura.rpc("match_knowledge_chunks_do_agente", {
@@ -135,6 +140,7 @@ export function portasDeProducao(): Portas {
           buscaTimeoutMs: BUSCA_TIMEOUT_MS,
           prepararTexto: paraOModelo,
           modelo: modeloDoNucleo,
+          lerConhecimento: (pergunta, agenteId) => lerConhecimento(rpcDaLeitura, embutirAPergunta, { clientId: p.clientId, agenteId, pergunta }),
           ...(ctxMemoria
             ? {
                 janelaDoHistorico: ctxMemoria.resumo

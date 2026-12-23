@@ -357,6 +357,8 @@ export async function runAgent(params: {
   apiKey: string;
   /** Trechos recuperados da base de conhecimento (RAG), se houver. */
   knowledge?: string[];
+  /** Agent core only: the knowledge block already written (`features/nucleo/regras/conhecimento.ts`), in place of `knowledgeBlock`. */
+  blocoDoConhecimento?: string | null;
   /** Orientação do operador para este turno (handoff coach), se houver. */
   operatorInstruction?: string | null;
   /** Resumos dos pedidos de ajuda ainda abertos (produção). */
@@ -404,7 +406,9 @@ export async function runAgent(params: {
 
   const parts = [persona];
   if (params.nucleo) parts.push(params.nucleo.regras);
-  if (params.knowledge && params.knowledge.length > 0) {
+  if (params.blocoDoConhecimento) {
+    parts.push(params.blocoDoConhecimento);
+  } else if (params.knowledge && params.knowledge.length > 0) {
     parts.push(knowledgeBlock(params.knowledge));
   }
   parts.push(agoraBlock(params.now));

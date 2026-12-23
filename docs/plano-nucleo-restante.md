@@ -1,6 +1,6 @@
 # Agent core: what was left of the spec, and how it lands
 
-Status: in execution, 2026-12-23. The owner asked for this spec and for its execution overnight, production included.
+Status: executed on 2026-12-23; section 6 waits on the owner. The owner asked for this spec and for its execution overnight, production included.
 Parent: `docs/plano-core-agente-v6.md` (sections 13, 15, 19). State: `docs/nucleo-progresso.md`.
 
 ## 1. What this round delivers

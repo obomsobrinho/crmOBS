@@ -1,7 +1,7 @@
 import "server-only";
 
 // Núcleo do RAG (base de conhecimento). Só de servidor. Extrai texto de arquivos,
-// quebra em trechos (chunks) e gera embeddings via OpenAI. Usado pela rota de
+// e gera embeddings via OpenAI. Usado pela rota de
 // upload (ingestão) e por /api/agent (retrieval).
 //
 // Parsers carregados sob demanda (dynamic import): unpdf (PDF), mammoth (.docx),
@@ -86,6 +86,8 @@ export async function extractText(
   }
 }
 
+// O CORTE ANTIGO, por tamanho. A ingestão usa `dividirPorAssunto` (lib/trechos.ts) desde 23/12/2026; este
+// ficou só para os bancos de teste pagos do núcleo, para as rodadas novas se compararem com as antigas.
 // Quebra o texto em trechos com sobreposição, tentando cortar em limites
 // naturais (quebra de linha ou espaço) para não picar frases no meio.
 export function chunkText(

@@ -39,6 +39,12 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 23/12/2026: O QUE FALTAVA DO NÚCLEO (`docs/plano-nucleo-restante.md`)
+
+- Em produção: horário conferido é obrigatório para ativar pela primeira vez; chaves do n8n por empresa; quando a OpenAI cai, uma nova tentativa na hora e depois a fila insiste por 30 minutos (antes desistia em menos de 3); três alertas ao dono (fila parada, falhas, envios sem resposta).
+- Base de conhecimento: documento novo é dividido por assunto e trocado de uma vez só. A leitura nova existe e está **desligada em todas as empresas** (`clients.nucleo_conhecimento_novo`): na busca ela acerta mais, mas falta a regressão paga para saber o que a IA responde com ela.
+- Espera o dono: a seção 6 do plano (texto de privacidade, fornecedor reserva, tetos de gasto, Giovanna, motor antigo).
+
 ### 23/12/2026: A OBS RESPONDE PELO NÚCLEO (`nucleo_modo = real`)
 
 - Ligado às 00h48 só na OBS, com o sim do dono. Voltar: `update clients set nucleo_modo = 'observa'` na linha da OBS; vale na mensagem seguinte, sem deploy.

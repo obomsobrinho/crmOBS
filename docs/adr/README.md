@@ -204,3 +204,4 @@
 | 2026-12-23-business-hours-required-first-activation.md | onboarding | Accepted | Checked business hours are mandatory for the first activation (H5, D18) |
 | 2026-12-23-redis-keys-carry-the-instance.md | n8n | Accepted | Every Redis key of the attendance flow carries the instance, so two companies talking to the same person never mix (H2) |
 | 2026-12-23-core-retry-and-owner-alerts.md | agent-ai | Accepted | One retry of a failed model call inside the turn, the 30 minute insistence fixed for real outages, and three alerts to the owner |
+| 2026-12-23-knowledge-by-subject-and-whole-small-base.md | agent-ai, data | Accepted | Documents are split by subject and replaced in one transaction; the core reads a small base whole and searches a big one by meaning and word, switched off per company until the paid regression |

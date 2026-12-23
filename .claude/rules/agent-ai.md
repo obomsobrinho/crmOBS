@@ -8,6 +8,7 @@ paths:
   - "lib/avisos.ts"
   - "lib/horarios.ts"
   - "lib/rag.ts"
+  - "lib/trechos.ts"
   - "features/pedidos/regras.ts"
   - "lib/solucoes.ts"
   - "features/pedidos/historia.ts"
@@ -128,6 +129,8 @@ paths:
 - A meant change of behavior in `processTurn` or in the prompt base re-records the golden trace of the current engine (`GRAVAR_TRACO=1` on `features/nucleo/testes/motor-antigo.test.ts`) in the same commit, after reading the diff; a refactor never re-records.  (why: docs/nucleo-plano-fase-1.md)
 - A model failure is judged by `AgentError.passageira` and `name` (`falhaPassageira`, `classeDaFalha`): one retry inside the turn, then the queue. A test of a failure throws the real `AgentError`, never a look-alike.  (why: docs/adr/2026-12-23-core-retry-and-owner-alerts.md)
 - Alerts to the owner: limits in `features/nucleo/regras/alertas.ts`, counts in `nucleo_medir_alertas`, at most one per hour each through `nucleo_reivindicar_alerta`.  (why: docs/adr/2026-12-23-core-retry-and-owner-alerts.md)
+- A knowledge document becomes chunks ONLY through `dividirPorAssunto` (`lib/trechos.ts`) and is written ONLY by `trocar_trechos_do_documento` (one transaction); a document over `MAX_TRECHOS` is refused, never cut in silence.  (why: docs/adr/2026-12-23-knowledge-by-subject-and-whole-small-base.md)
+- The core's new reading of the base (`features/nucleo/regras/conhecimento.ts`: small base whole in the prefix and no search tool, big base by meaning and word) runs only with `clients.nucleo_conhecimento_novo`. Never turn it on for a company before the paid regression passes. The current engine keeps `match_knowledge_chunks`.  (why: docs/adr/2026-12-23-knowledge-by-subject-and-whole-small-base.md)
 - Changing the worker, the sender or a `nucleo_*` function closes with `npx vitest run features/nucleo` (local Postgres, `PGTESTE_URL`), peak and bumps included.  (why: docs/adr/2026-12-12-agent-core-queue-and-outbox-in-postgres.md)
 - Summary, pending and memory are data, never a source of price or rule: read them ONLY through `nucleo_contexto_da_memoria` (`features/nucleo/server/modelo-do-nucleo.ts`), keep them out of the guardrail `knowledge` and `fontes` lists, and never let them outrank the base or a team order (spec 8.3). An old-search excerpt is likewise never a guardrail source.  (why: docs/adr/2026-12-15-summary-pending-and-memory-kept-apart.md, docs/adr/2026-12-15-old-conversation-search-full-text-on-the-fly.md)
 - The consolidation job is a watermark (`nucleo_conversas.consolidada_ate`), not a queue: it runs last in the worker, at most 3 per call, and a failure records `nucleo_consolidacoes` without moving the watermark. Never enqueue it, never let it delay a reply.  (why: docs/adr/2026-12-15-consolidation-watermark-not-a-queue.md)

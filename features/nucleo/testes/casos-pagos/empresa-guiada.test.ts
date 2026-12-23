@@ -33,7 +33,7 @@ describe("the guided company", () => {
     expect(await empresaGuiada(null).buscar("quanto custa um corte?")).toEqual([]);
   });
 
-  test("the document is invented and chunked as production chunks it", () => {
+  test("the document is invented and big enough to be searched", () => {
     const chunks = chunkText(CONHECIMENTO_DA_GUIADA);
     expect(chunks.length).toBeGreaterThanOrEqual(6);
     expect(CONHECIMENTO_DA_GUIADA).not.toMatch(/OBS|Atenda|Giovanna/);

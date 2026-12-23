@@ -154,7 +154,8 @@ const ESCRITAS_DA_AGENDA = new Set<string>(["marcar", "remarcar", "responder_hor
 const MUDANCAS_DA_AGENDA = new Set<string>([...ESCRITAS_DA_AGENDA, "cancelar"]);
 
 const nomesDoTurno = (c: ContextoDoModelo, comOrdem: boolean, temAntigas = false): NomeDaFerramenta[] => [
-  "buscar_conhecimento",
+  // The whole base is already in the prompt: there is nothing to search.
+  ...(c.conhecimento?.modo === "inteiro" ? [] : (["buscar_conhecimento"] as const)),
   // TD12: offered only when the contact has messages older than the window or a summary.
   ...(temAntigas ? (["buscar_conversa_antiga"] as const) : []),
   ...(c.agenda ? (["ver_horarios", "marcar"] as const) : []),

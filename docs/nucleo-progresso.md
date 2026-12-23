@@ -479,3 +479,9 @@ Proof: `node --import <network logger> scripts/bancada-do-nucleo.mjs --seco --se
 - Waits on the owner: a cap and new phrases for the next honest measure; the cap for the judge; "pode apagar os 88" for the old files of `dados-reais`.
 - **OBS prompt without price talk published on 2026-12-22, 23h58** (owner: only remove it). Full regression run on it: C03 4 of 5 (fixed, then 5 of 5), C25 3 of 5 by wording, the other 15 perfect. Same ADR.
 - **`real` on OBS since 2026-12-23, 00h48**, with the owner's yes. Two slips found by the proof and fixed the same night (price asked with no product named; the team writing first to somebody new). ADR `2026-12-23-obs-on-the-core-in-real-mode.md`.
+
+### What was left of the spec, 2026-12-23 (`docs/plano-nucleo-restante.md`), no paid call
+- R1, R2 and R3 in production (`3075b8a`, migration `20261223044812`): business hours mandatory for the first activation, n8n keys with the instance, one retry inside the turn and three alerts to the owner.
+- R4: migration `20261223051918` applied; new ingestion for every new upload; new reading behind `clients.nucleo_conhecimento_novo`, off for every company. Measured on the 32 OBS questions with a document: full answer in the first chunk from 24 to 31, among the 5 it was and stays 32, with 62 percent less text. ADR `2026-12-23-knowledge-by-subject-and-whole-small-base.md`.
+- Not proven: what the model answers with the new reading (paid), a big base (no company has one), an upload through the screen in production.
+- Waits on the owner: section 6 of `docs/plano-nucleo-restante.md`.

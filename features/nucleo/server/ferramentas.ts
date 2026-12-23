@@ -44,7 +44,8 @@ export type AmbienteDasFerramentas = {
   voltaDoTime?: string | null;
   /** Notice text for a request; null = nobody to tell. `{id}` stands for the request's number. */
   aviso: (resumo: string, atualizacao: boolean) => string | null;
-  buscar: (pergunta: string, agenteId: string | null) => Promise<string[]>;
+  /** `novo`: the new reading of the base (`clients.nucleo_conhecimento_novo`). */
+  buscar: (pergunta: string, agenteId: string | null, novo?: boolean) => Promise<string[]>;
   /** T3-14: the old-search window of this turn; absent, the tool is not offered. */
   buscaAntiga?: { antesDe: number | null; numeroDeAvisos: string | null };
   /** Phase 3: embed the customer message (3 s budget in production); null on any failure. */
@@ -397,7 +398,7 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
         return { estado: "lido", texto: textoDoResultadoDaBusca(trechos), fontes: [] } as ResultadoDaFerramenta;
       }
       case "buscar_conhecimento": {
-        const trechos = await a.buscar((args as { pergunta: string }).pergunta, contexto.agenteId);
+        const trechos = await a.buscar((args as { pergunta: string }).pergunta, contexto.agenteId, !!contexto.conhecimento);
         return trechos.length ? lido(trechos.join("\n---\n"), trechos) : lido("Nada na base de conhecimento sobre isso.", []);
       }
       case "ver_horarios":
