@@ -43,6 +43,18 @@ describe("locks in the turn", () => {
     expect(pedidos).toHaveLength(2);
   });
 
+  test("C03: the request the AI wrote is not a source: a price it copied there from the customer stays out of the reply", async () => {
+    const { m, pedidos } = abrir([
+      chamar("Diz que a moça fez R$ 90 pra ela e quer confirmar"),
+      { messages: ["Como ficou combinado R$ 90, vou ver isso com a equipe."], action: "pausar" },
+      { messages: ["Vou ver com a equipe o que ficou combinado."], action: "pausar" },
+    ]);
+    m.cliente("a moça me falou que fazia 90 pra mim");
+    const t = await m.turno("t1", "2026-12-14 10:00");
+    expect(t.mensagens).toEqual(["Vou ver com a equipe o que ficou combinado."]);
+    expect(pedidos).toHaveLength(3);
+  });
+
   test("C03: a price the company itself said may be repeated", async () => {
     const { m } = abrir([{ messages: ["Isso, o valor de 90 está certo."] }]);
     m.ia("A consulta fica R$ 90.");

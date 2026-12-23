@@ -348,7 +348,8 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     const segurar = !!s && !Number.isNaN(inicio) && inicio > agora;
     const saida = { action: "pausar" as const, summary: args.resumo };
     const texto = `Pedido de ajuda aberto para o time: ${args.resumo}.${segurar ? " O horário pedido fica reservado até a resposta." : ""} Diga à pessoa que vai verificar, sem prometer resultado.${segurar || args.cliente_pediu ? "" : " Se as informações da empresa respondem uma parte da pergunta dela, diga só essa parte antes, sem acrescentar o que ela não perguntou."}${mesmo ? " Esse assunto já estava com o time e o pedido foi atualizado. Não repita que vai verificar; responda só ao que a pessoa trouxe de novo." : a.voltaDoTime ? " A frase de quando a equipe volta já vai junto da sua resposta: não escreva o dia nem a hora da volta." : ""}`;
-    const extra = { saida, ...(mesmo ? {} : { avisaVolta: true }) };
+    // The summary is the model's own text, often with a price only the customer named: never a source of the reply (C03).
+    const extra = { saida, fontes: [], ...(mesmo ? {} : { avisaVolta: true }) };
     if (a.modo === "observa") return simulada(texto, extra);
     const w = await d.chamarPessoa(e, a.rodadaId, chave("pessoa", mesmo?.id ?? args.resumo), {
       resumo: args.resumo,

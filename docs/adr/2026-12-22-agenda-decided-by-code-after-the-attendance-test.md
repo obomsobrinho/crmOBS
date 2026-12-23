@@ -85,6 +85,21 @@ and after), phrases that drifted from the situation replaced BEFORE the run.
   code now reads the old one before the fake model.
 - Cost US$ 1.37 of the US$ 1.50 cap. Files: `dados-reais/regressao-2026-12-22-final*.json`, `replay-2026-12-22-final.json`.
 
+## OBS prompt without price, and the full regression on it, same night
+- Owner: only take the price talk out of the OBS prompt, no new rule about it. Five excerpts left (the fixed value per
+  project, "sem falar de preço", "perguntou preço logo de cara", the price line of the proposal, and the price in the shop
+  example). Published at 23h58 by one SQL update of `clients.persona` plus an `agent_publications` row (id 122,
+  `published_by` null). The knowledge documents and the extra agent were not touched.
+- **Full regression on the pushed code (`526a62e`) with that prompt, before publishing it: 15 of 17 cases 5 of 5, C03 4 of 5,
+  C25 3 of 5** (the same wording as before). No reply stated a price of ours.
+- C03 failed 1 of 5 and the cause was code: the result of `chamar_pessoa` carries the summary the model wrote, and it
+  counted as a source. A price only the customer named, copied into that summary, was then accepted in the reply. The
+  summary is no longer a source (`fontes: []`, `server/ferramentas.ts`). Test red before, green after; C03 5 of 5 and C17
+  3 of 3 on the prompt that is live.
+- The same prompt was tried on today's engine (dryRun, 12 conversations asking the price): no number stated. "Qual o
+  valor?" alone is answered as bespoke work, not as Atenda; it was already so with the old prompt.
+- Cost about US$ 1.00 of the US$ 1.20 cap. Files: `dados-reais/regressao-2026-12-22-final5-*.json` and `final6-*.json`.
+
 ## Evidence
 | | first run | after the fixes |
 |---|---|---|
