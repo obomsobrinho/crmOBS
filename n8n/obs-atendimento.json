@@ -9,13 +9,13 @@
         "path": "{{N8N_WEBHOOK_PATH_ATENDIMENTO}}",
         "options": {}
       },
-      "id": "4eb7ab57-2cf1-4954-b51c-13ecc21552b5",
+      "id": "95ea292c-6bb3-4170-8ec9-2785ee37ee04",
       "name": "Webhook EVO",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        2400,
-        -32
+        4048,
+        544
       ],
       "webhookId": "{{N8N_WEBHOOK_ID_ATENDIMENTO}}"
     },
@@ -111,13 +111,13 @@
         },
         "options": {}
       },
-      "id": "20b4c6f3-8839-4fb7-bd07-352e529364f8",
+      "id": "8b8d04b4-d781-4b49-b86c-dee4e7a36345",
       "name": "Dados",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2608,
-        -32
+        4256,
+        544
       ]
     },
     {
@@ -127,10 +127,10 @@
             {
               "conditions": {
                 "options": {
-                  "version": 2,
-                  "leftValue": "",
                   "caseSensitive": true,
-                  "typeValidation": "strict"
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
                 },
                 "conditions": [
                   {
@@ -162,13 +162,13 @@
         },
         "options": {}
       },
-      "id": "5c836227-1443-43dd-828b-d0ee35739084",
+      "id": "d354d76e-eafa-4596-a8a3-1aa263d742ee",
       "name": "Rotas",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        2800,
-        -32
+        4448,
+        544
       ]
     },
     {
@@ -188,13 +188,13 @@
           ]
         }
       },
-      "id": "2bb0e6f8-4439-4805-9b51-9977527e1531",
+      "id": "bdeb6191-dfac-4c04-9edb-32c1985b0bc6",
       "name": "Get Lead",
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        3008,
-        -32
+        4656,
+        544
       ],
       "alwaysOutputData": true,
       "credentials": {
@@ -230,13 +230,13 @@
         },
         "options": {}
       },
-      "id": "752e0cf7-1a23-466b-889e-c955176b5354",
+      "id": "b98342d9-82a0-4c66-ab58-76f0b3c9047a",
       "name": "Lead existe?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        3200,
-        -32
+        4848,
+        544
       ]
     },
     {
@@ -263,13 +263,13 @@
           ]
         }
       },
-      "id": "30df99f5-0bb0-40f9-8fd4-a927e810383a",
+      "id": "8445d081-8dd1-48d5-8584-ec7f633dbdfd",
       "name": "Cria Lead",
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        3408,
-        128
+        5056,
+        704
       ],
       "credentials": {
         "supabaseApi": {
@@ -336,13 +336,13 @@
         },
         "options": {}
       },
-      "id": "0c26fb87-1415-4700-95ec-9e007b2b3883",
+      "id": "ee15a0f2-be3d-40cd-81ed-abec51001884",
       "name": "Direção",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        3600,
-        -32
+        5248,
+        544
       ]
     },
     {
@@ -369,13 +369,13 @@
         },
         "options": {}
       },
-      "id": "71ac6201-9eda-45fa-9091-5969a0869cae",
+      "id": "1c696d94-f0c4-4dba-9835-46ee05969cf6",
       "name": "Finalizado?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        3808,
-        -240
+        5456,
+        336
       ]
     },
     {
@@ -405,13 +405,13 @@
           ]
         }
       },
-      "id": "e1ddfd95-2640-43ff-8cc9-64cfc85d9dbf",
+      "id": "b69a443e-12fd-4f8e-b35c-ba1f24ae52ee",
       "name": "Reativar IA",
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        4000,
-        -336
+        5648,
+        240
       ],
       "credentials": {
         "supabaseApi": {
@@ -447,13 +447,13 @@
           ]
         }
       },
-      "id": "27f70c15-e964-47ad-b3e0-3723b66f3311",
+      "id": "ebc31861-7443-40a4-8d78-1e78d8525246",
       "name": "Pausar IA (Franck digitou)",
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        4000,
-        -128
+        5648,
+        448
       ],
       "credentials": {
         "supabaseApi": {
@@ -516,13 +516,13 @@
         },
         "options": {}
       },
-      "id": "ed5fd889-9807-48ac-9263-cfd771c431f4",
+      "id": "e2c994e5-f4cf-47ea-ab8f-239a23a5c0fb",
       "name": "Salva no Histórico (AI)",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        4208,
-        -240
+        5856,
+        336
       ],
       "credentials": {
         "postgres": {
@@ -555,13 +555,13 @@
         },
         "options": {}
       },
-      "id": "3794e0e4-d82b-4584-8ccf-ff84fad271bf",
+      "id": "56d3c33b-5094-45d2-850e-4918de426e63",
       "name": "IA pausada?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        3808,
-        128
+        5456,
+        704
       ]
     },
     {
@@ -618,13 +618,13 @@
         },
         "options": {}
       },
-      "id": "416f9fe6-a67e-49f9-9a18-6a3d9f7e972d",
+      "id": "5ee0b6d1-70c0-4944-b8ad-431e20c44bdc",
       "name": "Salva user (IA off)",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        4000,
-        272
+        5648,
+        848
       ],
       "credentials": {
         "postgres": {
@@ -640,10 +640,10 @@
             {
               "conditions": {
                 "options": {
-                  "version": 2,
-                  "leftValue": "",
                   "caseSensitive": true,
-                  "typeValidation": "strict"
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
                 },
                 "conditions": [
                   {
@@ -664,10 +664,10 @@
             {
               "conditions": {
                 "options": {
-                  "version": 2,
-                  "leftValue": "",
                   "caseSensitive": true,
-                  "typeValidation": "strict"
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
                 },
                 "conditions": [
                   {
@@ -688,10 +688,10 @@
             {
               "conditions": {
                 "options": {
-                  "version": 2,
-                  "leftValue": "",
                   "caseSensitive": true,
-                  "typeValidation": "strict"
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
                 },
                 "conditions": [
                   {
@@ -712,10 +712,10 @@
             {
               "conditions": {
                 "options": {
-                  "version": 2,
-                  "leftValue": "",
                   "caseSensitive": true,
-                  "typeValidation": "strict"
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
                 },
                 "conditions": [
                   {
@@ -736,10 +736,10 @@
             {
               "conditions": {
                 "options": {
-                  "version": 2,
-                  "leftValue": "",
                   "caseSensitive": true,
-                  "typeValidation": "strict"
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
                 },
                 "conditions": [
                   {
@@ -763,13 +763,13 @@
           "fallbackOutput": "extra"
         }
       },
-      "id": "b730650d-a54c-4a67-be87-bfa4bdb7ccab",
+      "id": "baf67c51-4d05-499a-b715-b5a63a020b07",
       "name": "Tipo de mensagem",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        4000,
-        128
+        5648,
+        704
       ]
     },
     {
@@ -786,13 +786,13 @@
         },
         "options": {}
       },
-      "id": "bd3a17fd-01ea-4b06-8e84-3398a43ba4d1",
+      "id": "16978fc6-6f07-451c-8660-18f5a651acc3",
       "name": "Texto",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4208,
-        -32
+        5856,
+        544
       ]
     },
     {
@@ -804,13 +804,13 @@
           "mimeType": "application/ogg"
         }
       },
-      "id": "18bab9f9-0081-4e0c-9ab0-a0b7b57021b6",
+      "id": "c56fdf1d-894e-40ac-9820-a19eaa2d0c89",
       "name": "Audio → Binary",
       "type": "n8n-nodes-base.convertToFile",
       "typeVersion": 1.1,
       "position": [
-        4208,
-        128
+        5856,
+        704
       ],
       "onError": "continueErrorOutput"
     },
@@ -820,13 +820,13 @@
         "operation": "transcribe",
         "options": {}
       },
-      "id": "98e52660-05e1-480c-b021-2bf4712483bd",
+      "id": "0e2ae60b-f9fb-4303-8c03-3deca492641d",
       "name": "Whisper",
       "type": "@n8n/n8n-nodes-langchain.openAi",
       "typeVersion": 1.6,
       "position": [
-        4400,
-        128
+        6048,
+        704
       ],
       "credentials": {
         "openAiApi": {
@@ -850,13 +850,13 @@
         },
         "options": {}
       },
-      "id": "806da1ef-ad6b-43e4-802b-c67a81557d25",
+      "id": "d7cfa3bb-c043-42bd-887c-93db06d500a4",
       "name": "Audio → texto",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4608,
-        128
+        6256,
+        704
       ]
     },
     {
@@ -873,13 +873,13 @@
         },
         "options": {}
       },
-      "id": "acf3238a-150e-4dc9-ae5a-81755838c434",
+      "id": "81fc4976-00d0-48b6-84f8-0fb323f844ef",
       "name": "Image base64",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4208,
-        272
+        5856,
+        848
       ]
     },
     {
@@ -891,13 +891,13 @@
           "mimeType": "image/png"
         }
       },
-      "id": "28e7b260-0c7b-440e-89af-9fd0d30d4e08",
+      "id": "8314fe50-f558-49a7-919d-aab3323f8b44",
       "name": "Image → Binary",
       "type": "n8n-nodes-base.convertToFile",
       "typeVersion": 1.1,
       "position": [
-        4400,
-        272
+        6048,
+        848
       ],
       "onError": "continueErrorOutput"
     },
@@ -915,13 +915,13 @@
         "inputType": "base64",
         "options": {}
       },
-      "id": "87459aa3-fc55-40df-882a-abdd68523e83",
+      "id": "4d89c6c5-c88f-47a9-a2d0-c539463ac690",
       "name": "Vision",
       "type": "@n8n/n8n-nodes-langchain.openAi",
       "typeVersion": 1.6,
       "position": [
-        4608,
-        272
+        6256,
+        848
       ],
       "credentials": {
         "openAiApi": {
@@ -945,29 +945,29 @@
         },
         "options": {}
       },
-      "id": "64b8c21b-0627-4ece-90c4-a2e1990005fa",
+      "id": "ed02a260-1b51-4bf4-979e-94c3b7c2b76f",
       "name": "Image → texto",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4800,
-        272
+        6448,
+        848
       ]
     },
     {
       "parameters": {
         "operation": "push",
-        "list": "=msgs:{{ $('Dados').item.json.Telefone }}",
+        "list": "=msgs:{{ $('Dados').item.json.instance }}:{{ $('Dados').item.json.Telefone }}",
         "messageData": "={{ $json.content }}",
         "tail": true
       },
-      "id": "a92b35d9-0d6c-4389-86b2-86728b2865d8",
+      "id": "7ab76c39-30c8-47ed-8e13-2fd8ffeac598",
       "name": "Push msg (Redis)",
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        5008,
-        128
+        6656,
+        704
       ],
       "credentials": {
         "redis": {
@@ -979,17 +979,17 @@
     {
       "parameters": {
         "operation": "incr",
-        "key": "=lockcount:{{ $('Dados').item.json.Telefone }}",
+        "key": "=lockcount:{{ $('Dados').item.json.instance }}:{{ $('Dados').item.json.Telefone }}",
         "expire": true,
         "ttl": 120
       },
-      "id": "b45e67ee-c2c6-430d-aec2-f5d544a8a1be",
+      "id": "9203e21f-ca63-4782-84b6-513d8ea7ceac",
       "name": "Lock counter",
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        5200,
-        128
+        6848,
+        704
       ],
       "credentials": {
         "redis": {
@@ -1022,26 +1022,26 @@
         },
         "options": {}
       },
-      "id": "7afeb857-51d9-4098-bca1-105758dce81c",
+      "id": "f09d1e2d-b272-4ea4-ba42-d4efd289b20f",
       "name": "Sou o 1º?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        5392,
-        224
+        7040,
+        800
       ]
     },
     {
       "parameters": {
         "amount": 15
       },
-      "id": "4dbae663-6af8-48e6-ae24-3fbc2542ec78",
+      "id": "dc876c2a-ccb0-4b51-834c-5d8630ec6c15",
       "name": "Espera 15s",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        5600,
-        128
+        7248,
+        704
       ],
       "webhookId": "debounce-wait"
     },
@@ -1049,17 +1049,17 @@
       "parameters": {
         "operation": "get",
         "propertyName": "lista",
-        "key": "=msgs:{{ $('Dados').item.json.Telefone }}",
+        "key": "=msgs:{{ $('Dados').item.json.instance }}:{{ $('Dados').item.json.Telefone }}",
         "keyType": "list",
         "options": {}
       },
-      "id": "66dca090-bf86-4bde-97d3-30a4af87618f",
+      "id": "0c67c156-57e3-4411-86b0-62c93a2a9126",
       "name": "Get lista",
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        5808,
-        128
+        7456,
+        704
       ],
       "credentials": {
         "redis": {
@@ -1071,15 +1071,15 @@
     {
       "parameters": {
         "operation": "delete",
-        "key": "=msgs:{{ $('Dados').item.json.Telefone }}"
+        "key": "=msgs:{{ $('Dados').item.json.instance }}:{{ $('Dados').item.json.Telefone }}"
       },
-      "id": "db79c266-7ce0-4aaa-a803-52fb020f779d",
+      "id": "39af1447-bc2a-4aff-a5e4-66275c2dcc06",
       "name": "Limpa lista",
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        6000,
-        128
+        7648,
+        704
       ],
       "credentials": {
         "redis": {
@@ -1091,15 +1091,15 @@
     {
       "parameters": {
         "operation": "delete",
-        "key": "=lockcount:{{ $('Dados').item.json.Telefone }}"
+        "key": "=lockcount:{{ $('Dados').item.json.instance }}:{{ $('Dados').item.json.Telefone }}"
       },
-      "id": "15150e69-fe65-4737-acac-da76f7b83d00",
+      "id": "138d6e27-3ae0-4bf0-b8a0-323ba84caee6",
       "name": "Libera lock",
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        6208,
-        128
+        7856,
+        704
       ],
       "credentials": {
         "redis": {
@@ -1112,13 +1112,13 @@
       "parameters": {
         "jsCode": "const lista = $('Get lista').item.json.lista || [];\nconst arr = Array.isArray(lista) ? lista : [];\nconst unicas = Array.from(new Set(arr));\nconst combinado = unicas.join(' \\n ');\nreturn [{ json: { mensagem_completa: combinado } }];"
       },
-      "id": "add97c22-6ab5-459b-aaec-55f0832a5a44",
+      "id": "adebb06a-9481-4df8-9fbc-b1094cb4b1fb",
       "name": "Combina mensagens",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        6400,
-        128
+        8048,
+        704
       ]
     },
     {
@@ -1153,13 +1153,13 @@
           ]
         }
       },
-      "id": "6501a910-c76b-4fb8-9200-77a49d1fa7cc",
+      "id": "94536627-364b-4ae1-a7c5-5983e2e77bcb",
       "name": "Salva chat_messages",
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        6960,
-        128
+        8608,
+        704
       ],
       "credentials": {
         "supabaseApi": {
@@ -1175,26 +1175,26 @@
           "destinationFieldName": "msg"
         }
       },
-      "id": "2ba9cc4b-f481-4388-b063-abff27cb0aaf",
+      "id": "229407ea-ee68-42fc-bf44-70da40ce79f2",
       "name": "Split messages",
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
       "position": [
-        7312,
-        128
+        8960,
+        704
       ]
     },
     {
       "parameters": {
         "options": {}
       },
-      "id": "0115edc8-c43e-4614-96ee-86373dd3bdd1",
+      "id": "90af4c62-35df-44d7-9c56-aca48c15a288",
       "name": "Loop envio",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
-        7504,
-        128
+        9152,
+        704
       ]
     },
     {
@@ -1208,13 +1208,13 @@
           "linkPreview": false
         }
       },
-      "id": "144a0755-dc91-48f3-8836-d64df33a73ad",
+      "id": "1445b234-c7c7-463d-bfa8-35b218eaaa99",
       "name": "Evolution send",
       "type": "n8n-nodes-evolution-api.evolutionApi",
       "typeVersion": 1,
       "position": [
-        7712,
-        288
+        9360,
+        864
       ],
       "credentials": {
         "evolutionApi": {
@@ -1228,13 +1228,13 @@
       "parameters": {
         "amount": 1
       },
-      "id": "7a19e0e7-2bdb-43e1-a679-99d21266333c",
+      "id": "f857973c-5a9d-4beb-b4bc-bdf7a2857560",
       "name": "1s",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        7952,
-        288
+        9600,
+        864
       ],
       "webhookId": "send-wait"
     },
@@ -1296,13 +1296,13 @@
           "fallbackOutput": "extra"
         }
       },
-      "id": "26b8d07c-393f-4150-b19d-347cd5dae55a",
+      "id": "21726584-154f-4df2-b944-d72578fc5a67",
       "name": "Action",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        7712,
-        96
+        9360,
+        672
       ]
     },
     {
@@ -1315,22 +1315,22 @@
           "linkPreview": false
         }
       },
-      "id": "ddc1dc85-c3b5-496c-bf6a-b26330ec9573",
+      "id": "acd357a1-5b59-423e-b37a-df9a455b353b",
       "name": "Notifica grupo",
       "type": "n8n-nodes-evolution-api.evolutionApi",
       "typeVersion": 1,
       "position": [
-        7952,
-        -64
+        9600,
+        512
       ],
+      "executeOnce": true,
       "credentials": {
         "evolutionApi": {
           "id": "NhrloDUqGVTkh9Xq",
           "name": "Evo Global"
         }
       },
-      "onError": "continueRegularOutput",
-      "executeOnce": true
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -1359,13 +1359,13 @@
           ]
         }
       },
-      "id": "c2aa3754-26b6-478c-8ea2-9582d705bb28",
+      "id": "bf7202eb-814a-4f5b-a0ee-3c09e89548bd",
       "name": "Pausa IA (agendado)",
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        8128,
-        -64
+        9776,
+        512
       ],
       "credentials": {
         "supabaseApi": {
@@ -1402,13 +1402,13 @@
           ]
         }
       },
-      "id": "3f29ff09-518e-4b62-be9c-361015953f0a",
+      "id": "b6db5fc2-83f6-4834-b3fa-2117e485d176",
       "name": "Pausa IA (handoff)",
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        7952,
-        112
+        9600,
+        688
       ],
       "credentials": {
         "supabaseApi": {
@@ -1425,13 +1425,13 @@
         "width": 520,
         "color": 5
       },
-      "id": "ecbc65b2-05e1-4c5f-bcf7-4a1c384f1368",
+      "id": "5aad43f9-7466-4185-8a76-ec3a4f8f5177",
       "name": "Sticky README",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2400,
-        -432
+        4048,
+        144
       ]
     },
     {
@@ -1448,13 +1448,13 @@
         },
         "options": {}
       },
-      "id": "9d022340-8f3e-4211-87d9-e5204e74062e",
+      "id": "be03afad-24e5-4d6b-9379-eaed9dbac4c8",
       "name": "Prep messages",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        7136,
-        128
+        8784,
+        704
       ]
     },
     {
@@ -1497,13 +1497,13 @@
           ]
         }
       },
-      "id": "save-cliente-pausa",
+      "id": "2b93893b-7a57-4204-b518-f8ecf8a897ed",
       "name": "Salva cliente (pausa)",
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        4224,
-        400
+        5872,
+        976
       ],
       "credentials": {
         "supabaseApi": {
@@ -1525,13 +1525,13 @@
           ]
         }
       },
-      "id": "abeaf38d-9501-4e62-8864-7ab3d1b3b4eb",
+      "id": "9f3d4a62-9887-4b3f-867b-63007d6ccfdc",
       "name": "Resolve tenant",
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        2704,
-        192
+        4352,
+        768
       ],
       "alwaysOutputData": true,
       "credentials": {
@@ -1560,13 +1560,13 @@
         "jsonBody": "={{ JSON.stringify({ client_id: $('Resolve tenant').first().json.id, phone: $('Dados').item.json.Telefone, instance: $('Dados').item.json.instance, message: $('Combina mensagens').item.json.mensagem_completa, nomewpp: $('Dados').item.json.NomeWpp }) }}",
         "options": {}
       },
-      "id": "0c712633-afa1-4433-9515-c7d594cbbf39",
+      "id": "7d3c1eb3-cb67-4deb-a5ce-cc90cfea2b21",
       "name": "Atendente",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        6608,
-        128
+        8256,
+        704
       ],
       "retryOnFail": true,
       "maxTries": 2,
@@ -1591,13 +1591,13 @@
         "jsonBody": "={{ JSON.stringify({ client_id: $('Resolve tenant').first().json.id, assinar: !!$('Dados').item.json.base64, mime: $('Dados').item.json.mime, filename: $('Dados').item.json.filename, type: $('Dados').item.json.tipo }) }}",
         "options": {}
       },
-      "id": "667caa8d-26db-49ac-8339-9bd544c9a9a9",
+      "id": "67085c60-f15a-4aa2-9ec5-e16e330fdf71",
       "name": "Sobe mídia recebida",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        3808,
-        -32
+        5456,
+        544
       ],
       "retryOnFail": true,
       "maxTries": 2,
@@ -1605,20 +1605,20 @@
       "onError": "continueRegularOutput"
     },
     {
-      "id": "a7ab7c65-19e2-4cf4-83a6-6a7af964a093",
+      "parameters": {
+        "operation": "incr",
+        "key": "=dedupe:{{ $('Dados').item.json.instance }}:{{ $('Dados').item.json.messageId }}",
+        "expire": true,
+        "ttl": 300
+      },
+      "id": "54d4d069-f768-4111-bcea-0445aae927a3",
       "name": "Dedupe (Redis)",
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        2880,
-        176
+        4528,
+        752
       ],
-      "parameters": {
-        "operation": "incr",
-        "key": "=dedupe:{{ $('Dados').item.json.messageId }}",
-        "expire": true,
-        "ttl": 300
-      },
       "credentials": {
         "redis": {
           "id": "h4zxICRho8hftpbU",
@@ -1627,21 +1627,13 @@
       }
     },
     {
-      "id": "9f7e9a78-c311-43fa-b593-0d0f1be99cb7",
-      "name": "Primeira entrega?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        3072,
-        176
-      ],
       "parameters": {
         "conditions": {
           "options": {
-            "version": 2,
-            "leftValue": "",
             "caseSensitive": true,
-            "typeValidation": "loose"
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
           },
           "conditions": [
             {
@@ -1667,17 +1659,17 @@
           "combinator": "or"
         },
         "options": {}
-      }
+      },
+      "id": "207b75dc-464e-4177-acfd-d7b7a01cd1f7",
+      "name": "Primeira entrega?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4720,
+        752
+      ]
     },
     {
-      "id": "2bab306f-6e3e-4087-866e-93369434aec2",
-      "name": "Salva user (IA falhou)",
-      "type": "n8n-nodes-base.supabase",
-      "typeVersion": 1,
-      "position": [
-        6800,
-        420
-      ],
       "parameters": {
         "tableId": "chat_messages",
         "fieldsUi": {
@@ -1709,6 +1701,14 @@
           ]
         }
       },
+      "id": "423f7ddb-5a96-4bb0-bcff-f861e74b3f1d",
+      "name": "Salva user (IA falhou)",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        8448,
+        992
+      ],
       "credentials": {
         "supabaseApi": {
           "id": "KfaFJK3xoVfTJGUL",
@@ -1718,14 +1718,6 @@
       "onError": "continueRegularOutput"
     },
     {
-      "id": "43404081-3b9f-4894-b230-4b45e27b8750",
-      "name": "Fallback ao cliente",
-      "type": "n8n-nodes-evolution-api.evolutionApi",
-      "typeVersion": 1,
-      "position": [
-        7008,
-        420
-      ],
       "parameters": {
         "resource": "messages-api",
         "instanceName": "={{ $('Dados').item.json.instance }}",
@@ -1733,6 +1725,14 @@
         "messageText": "Recebi sua mensagem, já te respondo por aqui.",
         "options_message": {}
       },
+      "id": "15db8a1d-be59-4905-b1c6-f973ae56bd72",
+      "name": "Fallback ao cliente",
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [
+        8656,
+        992
+      ],
       "credentials": {
         "evolutionApi": {
           "id": "NhrloDUqGVTkh9Xq",
@@ -1742,14 +1742,6 @@
       "onError": "continueRegularOutput"
     },
     {
-      "id": "82460f71-cccf-4e0c-b184-e252acd5b993",
-      "name": "Avisa falha no grupo",
-      "type": "n8n-nodes-evolution-api.evolutionApi",
-      "typeVersion": 1,
-      "position": [
-        7216,
-        420
-      ],
       "parameters": {
         "resource": "messages-api",
         "instanceName": "={{ $('Dados').item.json.instance }}",
@@ -1757,6 +1749,14 @@
         "messageText": "=⚠️ A IA não respondeu e o cliente recebeu só o aviso de espera.\n\n*Contato:* {{ $('Dados').item.json.NomeWpp }} wa.me/{{ $('Dados').item.json.Telefone.split('@')[0] }}\n\n*Mensagem:* {{ $('Combina mensagens').item.json.mensagem_completa }}\n\nAssuma a conversa pelo CRM.",
         "options_message": {}
       },
+      "id": "30a0a0f2-fb13-4fd5-a9f2-748a40aa2f39",
+      "name": "Avisa falha no grupo",
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [
+        8864,
+        992
+      ],
       "credentials": {
         "evolutionApi": {
           "id": "NhrloDUqGVTkh9Xq",
@@ -1766,14 +1766,6 @@
       "onError": "continueRegularOutput"
     },
     {
-      "id": "a111aa21-4d7a-4b40-9722-3ddb07ad982d",
-      "name": "Audio base64",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        4104,
-        40
-      ],
       "parameters": {
         "assignments": {
           "assignments": [
@@ -1786,17 +1778,17 @@
           ]
         },
         "options": {}
-      }
-    },
-    {
-      "id": "94db4926-2ae1-4446-aa7c-c6d68dc67a3c",
-      "name": "Áudio sem transcrição",
+      },
+      "id": "e4c340f6-16d4-403d-9d0a-7c02974d52f0",
+      "name": "Audio base64",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4608,
-        0
-      ],
+        5744,
+        624
+      ]
+    },
+    {
       "parameters": {
         "assignments": {
           "assignments": [
@@ -1809,17 +1801,17 @@
           ]
         },
         "options": {}
-      }
-    },
-    {
-      "id": "11f61184-5620-4569-8f93-0a3156aaff02",
-      "name": "Imagem sem leitura",
+      },
+      "id": "6f1e0d8a-616a-44f1-9625-21349ad22a42",
+      "name": "Áudio sem transcrição",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4800,
-        420
-      ],
+        6256,
+        576
+      ]
+    },
+    {
       "parameters": {
         "assignments": {
           "assignments": [
@@ -1832,17 +1824,17 @@
           ]
         },
         "options": {}
-      }
-    },
-    {
-      "id": "400a9dfd-188c-4ba8-ac5d-4040ee266df4",
-      "name": "Vídeo ou documento",
+      },
+      "id": "18d8f12b-de9c-4ca1-8074-565a1216df95",
+      "name": "Imagem sem leitura",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4208,
-        560
-      ],
+        6448,
+        992
+      ]
+    },
+    {
       "parameters": {
         "assignments": {
           "assignments": [
@@ -1855,17 +1847,17 @@
           ]
         },
         "options": {}
-      }
+      },
+      "id": "c9ed5346-9263-4f93-86b0-2fea969ead2f",
+      "name": "Vídeo ou documento",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5856,
+        1136
+      ]
     },
     {
-      "id": "f76380b8-7473-4cb2-913c-a09e749b82c9",
-      "name": "Salva recebida",
-      "type": "n8n-nodes-base.supabase",
-      "typeVersion": 1,
-      "position": [
-        5104,
-        300
-      ],
       "parameters": {
         "tableId": "chat_messages",
         "fieldsUi": {
@@ -1905,6 +1897,14 @@
           ]
         }
       },
+      "id": "fbb3fc08-9775-4847-ad10-a0045c49fc82",
+      "name": "Salva recebida",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        6752,
+        880
+      ],
       "credentials": {
         "supabaseApi": {
           "id": "KfaFJK3xoVfTJGUL",
@@ -1914,20 +1914,20 @@
       "onError": "continueRegularOutput"
     },
     {
-      "id": "1a8a100e-474f-464c-a0b7-8221b3564aff",
+      "parameters": {
+        "operation": "incr",
+        "key": "=chegou:{{ $('Dados').item.json.instance }}:{{ $('Dados').item.json.Telefone }}",
+        "expire": true,
+        "ttl": 120
+      },
+      "id": "3f7d974b-770c-43bd-a136-904fe77e6683",
       "name": "Marca chegada",
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        3704,
-        -160
+        5344,
+        416
       ],
-      "parameters": {
-        "operation": "incr",
-        "key": "=chegou:{{ $('Dados').item.json.Telefone }}",
-        "expire": true,
-        "ttl": 120
-      },
       "credentials": {
         "redis": {
           "id": "h4zxICRho8hftpbU",
@@ -1937,20 +1937,20 @@
       "onError": "continueRegularOutput"
     },
     {
-      "id": "982ce914-12e3-4f58-87af-c040be03209d",
+      "parameters": {
+        "operation": "incr",
+        "key": "=pronto:{{ $('Dados').item.json.instance }}:{{ $('Dados').item.json.Telefone }}",
+        "expire": true,
+        "ttl": 120
+      },
+      "id": "bc9ba43a-fac2-413a-b4ad-38a976459f59",
       "name": "Marca pronto",
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        5104,
-        460
+        6752,
+        1040
       ],
-      "parameters": {
-        "operation": "incr",
-        "key": "=pronto:{{ $('Dados').item.json.Telefone }}",
-        "expire": true,
-        "ttl": 120
-      },
       "credentials": {
         "redis": {
           "id": "h4zxICRho8hftpbU",
@@ -1960,22 +1960,22 @@
       "onError": "continueRegularOutput"
     },
     {
-      "id": "b5b82bf3-2ace-4ace-96cd-93627ed6e7ab",
+      "parameters": {
+        "operation": "set",
+        "key": "=ultima:{{ $('Dados').item.json.instance }}:{{ $('Dados').item.json.Telefone }}",
+        "value": "={{ $now.toMillis() }}",
+        "keyType": "string",
+        "expire": true,
+        "ttl": 120
+      },
+      "id": "1ea83bcb-84d1-4a22-99fa-a7982bf12dea",
       "name": "Marca última",
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        5104,
-        620
+        6752,
+        1200
       ],
-      "parameters": {
-        "operation": "set",
-        "key": "=ultima:{{ $('Dados').item.json.Telefone }}",
-        "value": "={{ $now.toMillis() }}",
-        "expire": true,
-        "ttl": 120,
-        "keyType": "string"
-      },
       "credentials": {
         "redis": {
           "id": "h4zxICRho8hftpbU",
@@ -1985,93 +1985,85 @@
       "onError": "continueRegularOutput"
     },
     {
-      "id": "d931723d-34d6-4b37-ad0c-ce57c1fe576c",
+      "parameters": {
+        "operation": "get",
+        "propertyName": "chegou",
+        "key": "=chegou:{{ $('Dados').item.json.instance }}:{{ $('Dados').item.json.Telefone }}",
+        "options": {}
+      },
+      "id": "a915c6fc-2754-4755-aea3-7725e522246d",
       "name": "Lê chegou",
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        5600,
-        320
+        7248,
+        896
       ],
-      "parameters": {
-        "operation": "get",
-        "propertyName": "chegou",
-        "key": "=chegou:{{ $('Dados').item.json.Telefone }}",
-        "options": {}
-      },
+      "alwaysOutputData": true,
       "credentials": {
         "redis": {
           "id": "h4zxICRho8hftpbU",
           "name": "redisn8n"
         }
       },
-      "onError": "continueRegularOutput",
-      "alwaysOutputData": true
+      "onError": "continueRegularOutput"
     },
     {
-      "id": "e9ac7816-8cdc-42e5-9a8d-98a903b6c8e7",
+      "parameters": {
+        "operation": "get",
+        "propertyName": "pronto",
+        "key": "=pronto:{{ $('Dados').item.json.instance }}:{{ $('Dados').item.json.Telefone }}",
+        "options": {}
+      },
+      "id": "6b96f0f5-e5ef-4f65-b769-f852802c89fe",
       "name": "Lê pronto",
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        5700,
-        420
+        7344,
+        992
       ],
-      "parameters": {
-        "operation": "get",
-        "propertyName": "pronto",
-        "key": "=pronto:{{ $('Dados').item.json.Telefone }}",
-        "options": {}
-      },
+      "alwaysOutputData": true,
       "credentials": {
         "redis": {
           "id": "h4zxICRho8hftpbU",
           "name": "redisn8n"
         }
       },
-      "onError": "continueRegularOutput",
-      "alwaysOutputData": true
+      "onError": "continueRegularOutput"
     },
     {
-      "id": "1a63f6e8-5e93-49c4-9fa5-cfe2978f7722",
+      "parameters": {
+        "operation": "get",
+        "propertyName": "ultima",
+        "key": "=ultima:{{ $('Dados').item.json.instance }}:{{ $('Dados').item.json.Telefone }}",
+        "options": {}
+      },
+      "id": "fb925ddb-ed6b-4047-bfb9-654b8200d8c9",
       "name": "Lê última",
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        5800,
-        520
+        7440,
+        1104
       ],
-      "parameters": {
-        "operation": "get",
-        "propertyName": "ultima",
-        "key": "=ultima:{{ $('Dados').item.json.Telefone }}",
-        "options": {}
-      },
+      "alwaysOutputData": true,
       "credentials": {
         "redis": {
           "id": "h4zxICRho8hftpbU",
           "name": "redisn8n"
         }
       },
-      "onError": "continueRegularOutput",
-      "alwaysOutputData": true
+      "onError": "continueRegularOutput"
     },
     {
-      "id": "80160b5e-eb52-45f3-ad59-143f848dd344",
-      "name": "Ainda chegando?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        5900,
-        320
-      ],
       "parameters": {
         "conditions": {
           "options": {
-            "version": 2,
-            "leftValue": "",
             "caseSensitive": true,
-            "typeValidation": "loose"
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
           },
           "conditions": [
             {
@@ -2088,37 +2080,45 @@
           "combinator": "and"
         },
         "options": {}
-      }
+      },
+      "id": "bc24c84b-7d4c-4bb3-a72e-51c4a5ad9252",
+      "name": "Ainda chegando?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        7552,
+        896
+      ]
     },
     {
-      "id": "aaff91f8-c622-448e-b0d6-5adc367b1779",
+      "parameters": {
+        "amount": 4
+      },
+      "id": "5dd74072-73ac-4894-8be7-dbd5b2547415",
       "name": "Espera 4s",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        6000,
-        480
+        7648,
+        1056
       ],
-      "parameters": {
-        "amount": 4
-      },
       "webhookId": "3dbd5ec8-bc4a-4b16-939b-a945836b62ce"
     },
     {
-      "id": "4ea4fe24-d4e1-430f-8af9-ae7b1a7f3190",
+      "parameters": {
+        "operation": "incr",
+        "key": "=pronto:{{ $('Dados').item.json.instance }}:{{ $('Dados').item.json.Telefone }}",
+        "expire": true,
+        "ttl": 120
+      },
+      "id": "dd984b5b-2492-4cc5-8ce7-1a6c69104be7",
       "name": "Pronto sem turno",
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        4400,
-        760
+        6048,
+        1344
       ],
-      "parameters": {
-        "operation": "incr",
-        "key": "=pronto:{{ $('Dados').item.json.Telefone }}",
-        "expire": true,
-        "ttl": 120
-      },
       "credentials": {
         "redis": {
           "id": "h4zxICRho8hftpbU",
@@ -2128,21 +2128,47 @@
       "onError": "continueRegularOutput"
     },
     {
-      "id": "87d6b1df-2504-48b6-9eff-8a3754d4ff3e",
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "telefone-real",
+              "leftValue": "={{ !String($('Dados').item.json.Telefone || '').replace(/[^0-9]/g, '').startsWith('5500') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "53f0b104-eed9-4918-a1da-f91c1c7b20a0",
       "name": "Telefone real? (envio)",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        7600,
-        400
-      ],
+        9248,
+        976
+      ]
+    },
+    {
       "parameters": {
         "conditions": {
           "options": {
-            "version": 2,
-            "leftValue": "",
             "caseSensitive": true,
-            "typeValidation": "strict"
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
           },
           "conditions": [
             {
@@ -2159,24 +2185,24 @@
           "combinator": "and"
         },
         "options": {}
-      }
-    },
-    {
-      "id": "e9d13258-df37-4859-ae91-ad41073612b8",
+      },
+      "id": "ac51e289-00a1-45a3-b680-5218ab4d1d4c",
       "name": "Telefone real? (agendado)",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        7840,
-        -160
-      ],
+        9488,
+        416
+      ]
+    },
+    {
       "parameters": {
         "conditions": {
           "options": {
-            "version": 2,
-            "leftValue": "",
             "caseSensitive": true,
-            "typeValidation": "strict"
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
           },
           "conditions": [
             {
@@ -2193,51 +2219,17 @@
           "combinator": "and"
         },
         "options": {}
-      }
-    },
-    {
-      "id": "7b89c832-d5c6-4066-a4f9-a1469e5c4ce7",
+      },
+      "id": "3a633971-4abc-4a02-81c8-0e1d2b6f5f91",
       "name": "Telefone real? (falha)",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        6900,
-        560
-      ],
-      "parameters": {
-        "conditions": {
-          "options": {
-            "version": 2,
-            "leftValue": "",
-            "caseSensitive": true,
-            "typeValidation": "strict"
-          },
-          "conditions": [
-            {
-              "id": "telefone-real",
-              "leftValue": "={{ !String($('Dados').item.json.Telefone || '').replace(/[^0-9]/g, '').startsWith('5500') }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      }
+        8544,
+        1136
+      ]
     },
     {
-      "id": "b64midia-0001-4c1e-9d3a-midia0000001",
-      "name": "Base64 da mídia",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        3808,
-        -200
-      ],
       "parameters": {
         "assignments": {
           "assignments": [
@@ -2250,17 +2242,17 @@
           ]
         },
         "options": {}
-      }
+      },
+      "id": "7314a5de-68c6-4ba3-89aa-6af4bc37b46a",
+      "name": "Base64 da mídia",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5456,
+        384
+      ]
     },
     {
-      "id": "b64midia-0002-4c1e-9d3a-midia0000002",
-      "name": "Mídia → Binary",
-      "type": "n8n-nodes-base.convertToFile",
-      "typeVersion": 1.1,
-      "position": [
-        3808,
-        -360
-      ],
       "parameters": {
         "operation": "toBinary",
         "sourceProperty": "base64",
@@ -2268,17 +2260,17 @@
           "mimeType": "={{ $('Dados').item.json.mime || 'application/octet-stream' }}"
         }
       },
+      "id": "0db8135d-2da9-4b35-b617-a2095608fa38",
+      "name": "Mídia → Binary",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        5456,
+        224
+      ],
       "onError": "continueRegularOutput"
     },
     {
-      "id": "b64midia-0003-4c1e-9d3a-midia0000003",
-      "name": "Envia arquivo",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.4,
-      "position": [
-        3808,
-        -520
-      ],
       "parameters": {
         "method": "PUT",
         "url": "={{ $('Sobe mídia recebida').item.json.signedUploadUrl }}",
@@ -2298,24 +2290,24 @@
           "timeout": 120000
         }
       },
+      "id": "bf612892-ac9b-453c-94fa-5226acb1fb76",
+      "name": "Envia arquivo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5456,
+        64
+      ],
       "onError": "continueRegularOutput"
     },
     {
-      "id": "midia-ia-tem",
-      "name": "Tem mídia da IA?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        7604,
-        428
-      ],
       "parameters": {
         "conditions": {
           "options": {
-            "version": 2,
-            "leftValue": "",
             "caseSensitive": true,
-            "typeValidation": "strict"
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
           },
           "conditions": [
             {
@@ -2332,25 +2324,24 @@
           "combinator": "and"
         },
         "options": {}
-      }
-    },
-    {
-      "id": "midia-ia-telefone",
-      "name": "Telefone real? (mídia)",
+      },
+      "id": "ea894b51-fff0-43b2-9e8c-5eca048f6614",
+      "name": "Tem mídia da IA?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        7804,
-        428
-      ],
-      "executeOnce": true,
+        9248,
+        1008
+      ]
+    },
+    {
       "parameters": {
         "conditions": {
           "options": {
-            "version": 2,
-            "leftValue": "",
             "caseSensitive": true,
-            "typeValidation": "strict"
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
           },
           "conditions": [
             {
@@ -2367,17 +2358,18 @@
           "combinator": "and"
         },
         "options": {}
-      }
+      },
+      "id": "79cda3a5-5d7a-4245-8767-d5703dc4cf49",
+      "name": "Telefone real? (mídia)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        9456,
+        1008
+      ],
+      "executeOnce": true
     },
     {
-      "id": "midia-ia-tipo",
-      "name": "Tipo da mídia da IA",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.2,
-      "position": [
-        8004,
-        428
-      ],
       "parameters": {
         "rules": {
           "values": [
@@ -2456,31 +2448,36 @@
           ]
         },
         "options": {}
-      }
+      },
+      "id": "4366680b-a560-44f6-a8d7-89d8f29e592d",
+      "name": "Tipo da mídia da IA",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        9648,
+        1008
+      ]
     },
     {
-      "id": "midia-ia-video",
-      "name": "Envia vídeo da IA",
-      "type": "n8n-nodes-evolution-api.evolutionApi",
-      "typeVersion": 1,
-      "position": [
-        8204,
-        348
-      ],
       "parameters": {
         "resource": "messages-api",
         "operation": "send-video",
         "instanceName": "={{ $('Dados').item.json.instance }}",
         "remoteJid": "={{ $('Dados').item.json.Telefone }}",
         "media": "={{ $('Atendente').item.json.midia.url }}",
-        "mimetype": "={{ $('Atendente').item.json.midia.mime }}",
         "caption": "={{ $('Atendente').item.json.midia.legenda }}",
-        "fileName": "={{ $('Atendente').item.json.midia.nomeArquivo }}",
         "options_message": {
-          "delay": 1500,
-          "linkPreview": false
+          "delay": 1500
         }
       },
+      "id": "bbceaa3c-5aaa-466c-b872-4c67402d5274",
+      "name": "Envia vídeo da IA",
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [
+        9856,
+        928
+      ],
       "credentials": {
         "evolutionApi": {
           "id": "NhrloDUqGVTkh9Xq",
@@ -2490,28 +2487,25 @@
       "onError": "continueErrorOutput"
     },
     {
-      "id": "midia-ia-imagem",
-      "name": "Envia imagem da IA",
-      "type": "n8n-nodes-evolution-api.evolutionApi",
-      "typeVersion": 1,
-      "position": [
-        8204,
-        508
-      ],
       "parameters": {
         "resource": "messages-api",
         "operation": "send-image",
         "instanceName": "={{ $('Dados').item.json.instance }}",
         "remoteJid": "={{ $('Dados').item.json.Telefone }}",
         "media": "={{ $('Atendente').item.json.midia.url }}",
-        "mimetype": "={{ $('Atendente').item.json.midia.mime }}",
         "caption": "={{ $('Atendente').item.json.midia.legenda }}",
-        "fileName": "={{ $('Atendente').item.json.midia.nomeArquivo }}",
         "options_message": {
-          "delay": 1500,
-          "linkPreview": false
+          "delay": 1500
         }
       },
+      "id": "c2058a0e-ee5c-4491-a78b-a2054034d9d5",
+      "name": "Envia imagem da IA",
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [
+        9856,
+        1088
+      ],
       "credentials": {
         "evolutionApi": {
           "id": "NhrloDUqGVTkh9Xq",
@@ -2521,21 +2515,6 @@
       "onError": "continueErrorOutput"
     },
     {
-      "id": "midia-ia-salva",
-      "name": "Salva mídia da IA",
-      "type": "n8n-nodes-base.supabase",
-      "typeVersion": 1,
-      "position": [
-        8404,
-        428
-      ],
-      "executeOnce": true,
-      "credentials": {
-        "supabaseApi": {
-          "id": "KfaFJK3xoVfTJGUL",
-          "name": "Supabase account"
-        }
-      },
       "parameters": {
         "tableId": "chat_messages",
         "fieldsUi": {
@@ -2570,31 +2549,44 @@
             }
           ]
         }
+      },
+      "id": "d59638e9-4581-4fe8-997f-ec1b661e21fd",
+      "name": "Salva mídia da IA",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        10048,
+        1008
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "KfaFJK3xoVfTJGUL",
+          "name": "Supabase account"
+        }
       }
     },
     {
-      "id": "midia-ia-documento",
-      "name": "Envia documento da IA",
-      "type": "n8n-nodes-evolution-api.evolutionApi",
-      "typeVersion": 1,
-      "position": [
-        8204,
-        668
-      ],
       "parameters": {
         "resource": "messages-api",
         "operation": "send-document",
         "instanceName": "={{ $('Dados').item.json.instance }}",
         "remoteJid": "={{ $('Dados').item.json.Telefone }}",
         "media": "={{ $('Atendente').item.json.midia.url }}",
-        "mimetype": "={{ $('Atendente').item.json.midia.mime }}",
         "caption": "={{ $('Atendente').item.json.midia.legenda }}",
         "fileName": "={{ $('Atendente').item.json.midia.nomeArquivo }}",
         "options_message": {
-          "delay": 1500,
-          "linkPreview": false
+          "delay": 1500
         }
       },
+      "id": "a71a7c57-5fdf-488d-b4a6-e0274041a2bf",
+      "name": "Envia documento da IA",
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [
+        9856,
+        1248
+      ],
       "credentials": {
         "evolutionApi": {
           "id": "NhrloDUqGVTkh9Xq",
@@ -2602,6 +2594,488 @@
         }
       },
       "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-1",
+              "leftValue": "={{ $('Resolve tenant').first().json.nucleo_modo || 'desligado' }}",
+              "rightValue": "real",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "24196caf-4291-40d2-b31b-f4e6617dab04",
+      "name": "Núcleo real?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4640,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://atendimento.obomsobrinho.com.br/api/nucleo/entrada",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lookup-secret",
+              "value": "{{N8N_LOOKUP_SECRET}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ instance: $('Dados').item.json.instance, message_id: $('Dados').item.json.messageId, from: $('Dados').item.json.Telefone, from_me: !!$('Dados').item.json.fromMe, timestamp: $('Webhook EVO').item.json.body.data.messageTimestamp ?? '', type: ({stickerMessage:'sticker',locationMessage:'location',liveLocationMessage:'location',contactMessage:'contact',contactsArrayMessage:'contact',reactionMessage:'reaction'})[$('Dados').item.json.messageType] || $('Dados').item.json.tipo, text: $('Dados').item.json.texto || '', push_name: $('Dados').item.json.NomeWpp, quoted: ($('Webhook EVO').item.json.body.data.contextInfo || $('Webhook EVO').item.json.body.data.message?.extendedTextMessage?.contextInfo)?.quotedMessage ? { text: ($('Webhook EVO').item.json.body.data.contextInfo || $('Webhook EVO').item.json.body.data.message?.extendedTextMessage?.contextInfo).quotedMessage.conversation || ($('Webhook EVO').item.json.body.data.contextInfo || $('Webhook EVO').item.json.body.data.message?.extendedTextMessage?.contextInfo).quotedMessage.extendedTextMessage?.text || '', id: ($('Webhook EVO').item.json.body.data.contextInfo || $('Webhook EVO').item.json.body.data.message?.extendedTextMessage?.contextInfo).stanzaId || '' } : null, media_ref: $('Dados').item.json.messageId, mime: $('Dados').item.json.mime || null, filename: $('Dados').item.json.filename || null }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "c2691963-e8ae-4fc0-98c5-c78bf605cf9f",
+      "name": "Núcleo: entrada",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4880,
+        -96
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-3",
+              "leftValue": "={{ !$('Dados').item.json.fromMe && !String($('Dados').item.json.Telefone || '').replace(/[^0-9]/g, '').startsWith('5500') && !!$('Resolve tenant').first().json.notify_group_jid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ed5c53d6-280e-4129-8c84-0c0c82509a84",
+      "name": "Telefone real? (falha do núcleo)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5088,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "messages-api",
+        "instanceName": "={{ $('Dados').item.json.instance }}",
+        "remoteJid": "={{ $('Resolve tenant').first().json.notify_group_jid }}",
+        "messageText": "=⚠️ A IA não respondeu esta mensagem.\n\n*Contato:* {{ $('Dados').item.json.NomeWpp }} wa.me/{{ $('Dados').item.json.Telefone.split('@')[0] }}\n\n*Mensagem:* {{ $('Dados').item.json.texto }}\n\nAssuma a conversa pelo CRM.",
+        "options_message": {}
+      },
+      "id": "e89db2af-b1c0-4b5d-83b7-01439dbf45ac",
+      "name": "Núcleo: avisa falha no grupo",
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [
+        5312,
+        -16
+      ],
+      "credentials": {
+        "evolutionApi": {
+          "id": "NhrloDUqGVTkh9Xq",
+          "name": "Evo Global"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-4",
+              "leftValue": "={{ !!$('Dados').item.json.base64 && ['audio','image','video','document'].includes($('Dados').item.json.tipo) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "09658018-29c4-4104-987a-8db497fc1c0f",
+      "name": "Núcleo: tem mídia?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5088,
+        -176
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://atendimento.obomsobrinho.com.br/api/inbound-media",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lookup-secret",
+              "value": "{{N8N_LOOKUP_SECRET}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ client_id: $('Resolve tenant').first().json.id, assinar: !!$('Dados').item.json.base64, mime: $('Dados').item.json.mime, filename: $('Dados').item.json.filename, type: $('Dados').item.json.tipo }) }}",
+        "options": {}
+      },
+      "id": "eec2b4c2-2470-4967-adf5-11b8c0eaf735",
+      "name": "Núcleo: sobe mídia",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5312,
+        -176
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "bm1",
+              "name": "base64",
+              "value": "={{ $('Dados').item.json.base64 }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7d91c398-ca4b-447e-a03e-ea1fc057697f",
+      "name": "Núcleo: base64",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5536,
+        -176
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "base64",
+        "options": {
+          "mimeType": "={{ $('Dados').item.json.mime || 'application/octet-stream' }}"
+        }
+      },
+      "id": "1283db8f-b97e-4bba-9e23-34232f73bad5",
+      "name": "Núcleo: binário",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        5760,
+        -176
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $('Núcleo: sobe mídia').item.json.signedUploadUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "={{ $('Dados').item.json.mime || 'application/octet-stream' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "6177d0d4-ef3c-4afe-8c26-3f13315043f6",
+      "name": "Núcleo: envia arquivo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5968,
+        -176
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://atendimento.obomsobrinho.com.br/api/nucleo/entrada",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lookup-secret",
+              "value": "{{N8N_LOOKUP_SECRET}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ instance: $('Dados').item.json.instance, message_id: $('Dados').item.json.messageId, from: $('Dados').item.json.Telefone, from_me: !!$('Dados').item.json.fromMe, timestamp: $('Webhook EVO').item.json.body.data.messageTimestamp ?? '', type: ({stickerMessage:'sticker',locationMessage:'location',liveLocationMessage:'location',contactMessage:'contact',contactsArrayMessage:'contact',reactionMessage:'reaction'})[$('Dados').item.json.messageType] || $('Dados').item.json.tipo, text: $('Dados').item.json.texto || '', push_name: $('Dados').item.json.NomeWpp, quoted: ($('Webhook EVO').item.json.body.data.contextInfo || $('Webhook EVO').item.json.body.data.message?.extendedTextMessage?.contextInfo)?.quotedMessage ? { text: ($('Webhook EVO').item.json.body.data.contextInfo || $('Webhook EVO').item.json.body.data.message?.extendedTextMessage?.contextInfo).quotedMessage.conversation || ($('Webhook EVO').item.json.body.data.contextInfo || $('Webhook EVO').item.json.body.data.message?.extendedTextMessage?.contextInfo).quotedMessage.extendedTextMessage?.text || '', id: ($('Webhook EVO').item.json.body.data.contextInfo || $('Webhook EVO').item.json.body.data.message?.extendedTextMessage?.contextInfo).stanzaId || '' } : null, media_ref: $('Dados').item.json.messageId, mime: $('Dados').item.json.mime || null, filename: $('Dados').item.json.filename || null, media_path: $('Núcleo: sobe mídia').item.json.path }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "51c09a93-4aea-4c22-a5ca-42f2fc54ff25",
+      "name": "Núcleo: entrada (mídia)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        6192,
+        -176
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-10",
+              "leftValue": "={{ $('Resolve tenant').first().json.nucleo_modo || 'desligado' }}",
+              "rightValue": "observa",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4542f55f-8c30-468b-8777-8ea0d9ebff12",
+      "name": "Núcleo observa? (cliente)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6864,
+        -224
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://atendimento.obomsobrinho.com.br/api/nucleo/entrada",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lookup-secret",
+              "value": "{{N8N_LOOKUP_SECRET}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ instance: $('Dados').item.json.instance, message_id: $('Dados').item.json.messageId, from: $('Dados').item.json.Telefone, from_me: !!$('Dados').item.json.fromMe, timestamp: $('Webhook EVO').item.json.body.data.messageTimestamp ?? '', type: ({stickerMessage:'sticker',locationMessage:'location',liveLocationMessage:'location',contactMessage:'contact',contactsArrayMessage:'contact',reactionMessage:'reaction'})[$('Dados').item.json.messageType] || $('Dados').item.json.tipo, text: $('Dados').item.json.texto || '', push_name: $('Dados').item.json.NomeWpp, quoted: ($('Webhook EVO').item.json.body.data.contextInfo || $('Webhook EVO').item.json.body.data.message?.extendedTextMessage?.contextInfo)?.quotedMessage ? { text: ($('Webhook EVO').item.json.body.data.contextInfo || $('Webhook EVO').item.json.body.data.message?.extendedTextMessage?.contextInfo).quotedMessage.conversation || ($('Webhook EVO').item.json.body.data.contextInfo || $('Webhook EVO').item.json.body.data.message?.extendedTextMessage?.contextInfo).quotedMessage.extendedTextMessage?.text || '', id: ($('Webhook EVO').item.json.body.data.contextInfo || $('Webhook EVO').item.json.body.data.message?.extendedTextMessage?.contextInfo).stanzaId || '' } : null, media_ref: $('Dados').item.json.messageId, mime: $('Dados').item.json.mime || null, filename: $('Dados').item.json.filename || null, chat_message_id: $('Salva recebida').item.json.id ?? null }) }}",
+        "options": {
+          "timeout": 3000
+        }
+      },
+      "id": "b40e51d7-52a6-439c-8b84-75463cb38e13",
+      "name": "Núcleo: cópia (cliente)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        7088,
+        -224
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-12",
+              "leftValue": "={{ $('Resolve tenant').first().json.nucleo_modo || 'desligado' }}",
+              "rightValue": "observa",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c5dbd7ea-f179-43dc-a3de-72d1398bcb5a",
+      "name": "Núcleo observa? (IA pausada)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5984,
+        -128
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://atendimento.obomsobrinho.com.br/api/nucleo/entrada",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lookup-secret",
+              "value": "{{N8N_LOOKUP_SECRET}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ instance: $('Dados').item.json.instance, message_id: $('Dados').item.json.messageId, from: $('Dados').item.json.Telefone, from_me: !!$('Dados').item.json.fromMe, timestamp: $('Webhook EVO').item.json.body.data.messageTimestamp ?? '', type: ({stickerMessage:'sticker',locationMessage:'location',liveLocationMessage:'location',contactMessage:'contact',contactsArrayMessage:'contact',reactionMessage:'reaction'})[$('Dados').item.json.messageType] || $('Dados').item.json.tipo, text: $('Dados').item.json.texto || '', push_name: $('Dados').item.json.NomeWpp, quoted: ($('Webhook EVO').item.json.body.data.contextInfo || $('Webhook EVO').item.json.body.data.message?.extendedTextMessage?.contextInfo)?.quotedMessage ? { text: ($('Webhook EVO').item.json.body.data.contextInfo || $('Webhook EVO').item.json.body.data.message?.extendedTextMessage?.contextInfo).quotedMessage.conversation || ($('Webhook EVO').item.json.body.data.contextInfo || $('Webhook EVO').item.json.body.data.message?.extendedTextMessage?.contextInfo).quotedMessage.extendedTextMessage?.text || '', id: ($('Webhook EVO').item.json.body.data.contextInfo || $('Webhook EVO').item.json.body.data.message?.extendedTextMessage?.contextInfo).stanzaId || '' } : null, media_ref: $('Dados').item.json.messageId, mime: $('Dados').item.json.mime || null, filename: $('Dados').item.json.filename || null, chat_message_id: $('Salva cliente (pausa)').item.json.id ?? null }) }}",
+        "options": {
+          "timeout": 3000
+        }
+      },
+      "id": "91165877-1697-410e-bfb2-91d6486b98c9",
+      "name": "Núcleo: cópia (IA pausada)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        6208,
+        -128
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-14",
+              "leftValue": "={{ $('Resolve tenant').first().json.nucleo_modo || 'desligado' }}",
+              "rightValue": "observa",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "783037ac-24bb-4111-9db5-2f707148a08d",
+      "name": "Núcleo observa? (time)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5360,
+        -560
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://atendimento.obomsobrinho.com.br/api/nucleo/entrada",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lookup-secret",
+              "value": "{{N8N_LOOKUP_SECRET}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ instance: $('Dados').item.json.instance, message_id: $('Dados').item.json.messageId, from: $('Dados').item.json.Telefone, from_me: !!$('Dados').item.json.fromMe, timestamp: $('Webhook EVO').item.json.body.data.messageTimestamp ?? '', type: ({stickerMessage:'sticker',locationMessage:'location',liveLocationMessage:'location',contactMessage:'contact',contactsArrayMessage:'contact',reactionMessage:'reaction'})[$('Dados').item.json.messageType] || $('Dados').item.json.tipo, text: $('Dados').item.json.texto || '', push_name: $('Dados').item.json.NomeWpp, quoted: ($('Webhook EVO').item.json.body.data.contextInfo || $('Webhook EVO').item.json.body.data.message?.extendedTextMessage?.contextInfo)?.quotedMessage ? { text: ($('Webhook EVO').item.json.body.data.contextInfo || $('Webhook EVO').item.json.body.data.message?.extendedTextMessage?.contextInfo).quotedMessage.conversation || ($('Webhook EVO').item.json.body.data.contextInfo || $('Webhook EVO').item.json.body.data.message?.extendedTextMessage?.contextInfo).quotedMessage.extendedTextMessage?.text || '', id: ($('Webhook EVO').item.json.body.data.contextInfo || $('Webhook EVO').item.json.body.data.message?.extendedTextMessage?.contextInfo).stanzaId || '' } : null, media_ref: $('Dados').item.json.messageId, mime: $('Dados').item.json.mime || null, filename: $('Dados').item.json.filename || null }) }}",
+        "options": {
+          "timeout": 3000
+        }
+      },
+      "id": "87580941-2ff2-4659-a28f-3df11534f460",
+      "name": "Núcleo: cópia (time)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5584,
+        -560
+      ],
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {
@@ -2668,6 +3142,11 @@
         [
           {
             "node": "Finalizado?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Núcleo observa? (time)",
             "type": "main",
             "index": 0
           }
@@ -3139,7 +3618,7 @@
       "main": [
         [
           {
-            "node": "Get Lead",
+            "node": "Núcleo real?",
             "type": "main",
             "index": 0
           }
@@ -3228,6 +3707,11 @@
         [
           {
             "node": "Marca pronto",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Núcleo observa? (cliente)",
             "type": "main",
             "index": 0
           }
@@ -3334,6 +3818,11 @@
         [
           {
             "node": "Pronto sem turno",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Núcleo observa? (IA pausada)",
             "type": "main",
             "index": 0
           }
@@ -3560,13 +4049,145 @@
           }
         ]
       ]
+    },
+    "Núcleo real?": {
+      "main": [
+        [
+          {
+            "node": "Núcleo: entrada",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Núcleo: entrada": {
+      "main": [
+        [
+          {
+            "node": "Núcleo: tem mídia?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telefone real? (falha do núcleo)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telefone real? (falha do núcleo)": {
+      "main": [
+        [
+          {
+            "node": "Núcleo: avisa falha no grupo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Núcleo: tem mídia?": {
+      "main": [
+        [
+          {
+            "node": "Núcleo: sobe mídia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Núcleo: sobe mídia": {
+      "main": [
+        [
+          {
+            "node": "Núcleo: base64",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Núcleo: base64": {
+      "main": [
+        [
+          {
+            "node": "Núcleo: binário",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Núcleo: binário": {
+      "main": [
+        [
+          {
+            "node": "Núcleo: envia arquivo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Núcleo: envia arquivo": {
+      "main": [
+        [
+          {
+            "node": "Núcleo: entrada (mídia)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Núcleo observa? (cliente)": {
+      "main": [
+        [
+          {
+            "node": "Núcleo: cópia (cliente)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Núcleo observa? (IA pausada)": {
+      "main": [
+        [
+          {
+            "node": "Núcleo: cópia (IA pausada)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Núcleo observa? (time)": {
+      "main": [
+        [
+          {
+            "node": "Núcleo: cópia (time)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate"
-  },
-  "meta": {
-    "templateCredsSetupCompleted": true
   }
 }

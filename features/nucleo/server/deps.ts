@@ -4,13 +4,14 @@ import { custoEstimadoUsd } from "@/lib/custo-ia";
 import { z } from "zod";
 import { executarConsolidacao } from "./consolidar";
 import { saidaDaConsolidacaoSchema } from "../regras/memoria";
+import { destinosDoDono } from "@/lib/admin";
 import { ocupadosDoDia } from "@/lib/agenda-servidor";
 import { textoDoAviso, telefoneImpossivel } from "@/lib/avisos";
 import { embedTexts, toVector } from "@/lib/rag";
 import { processTurn } from "@/lib/agent-turn";
 import { enviarAvisoAoTime } from "@/lib/aviso-envio";
 import { envDoServidor } from "@/lib/env";
-import { baixarMidiaDaMensagem, buscarMensagens, enviarParte } from "@/lib/evolution";
+import { baixarMidiaDaMensagem, buscarMensagens, enviarParte, sendText } from "@/lib/evolution";
 import { fecharPedido } from "@/lib/handoffs";
 import { descreverImagem, transcreverAudio } from "@/lib/openai-midia";
 import { SOLUCAO_DA_PORTA } from "@/lib/solucoes";
@@ -217,6 +218,11 @@ export function portasDeProducao(): Portas {
       // central alerts on and what the company's banner shows.
       if (!enviado.ok) await d.avisosFalhando(e);
       return enviado.ok;
+    },
+
+    async avisarDono(texto) {
+      const envios = await Promise.allSettled((await destinosDoDono(svc)).map((x) => sendText(x.instancia, x.destino, texto)));
+      return envios.some((r) => r.status === "fulfilled" && r.value);
     },
 
     async fecharPedido(e, handoffId, instrucao, userId) {

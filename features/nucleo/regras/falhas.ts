@@ -11,6 +11,12 @@ const ESPERAS_NOSSAS = [10_000, 30_000, 120_000];
 const ESPERA_INICIAL_FORA = 10_000;
 const ESPERA_MAXIMA_FORA = 5 * 60_000;
 
+/** 15.1: network, timeout, 429 or 5xx of the provider. A refusal or a wrong format is not. */
+export function falhaPassageira(e: unknown): boolean {
+  const erro = e as { name?: string; passageira?: boolean } | null;
+  return erro?.passageira === true || erro?.name === "TimeoutError" || erro?.name === "AbortError";
+}
+
 export type AposFalha = { acao: "tentar" | "desistir"; esperaMs: number; abrirPedido: boolean };
 
 export function aposFalha(f: {

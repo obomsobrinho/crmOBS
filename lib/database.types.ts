@@ -1367,6 +1367,22 @@ export type Database = {
           },
         ]
       }
+      nucleo_alertas: {
+        Row: {
+          enviado_em: string
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          enviado_em?: string
+          tipo: string
+        }
+        Update: {
+          enviado_em?: string
+          tipo?: string
+        }
+        Relationships: []
+      }
       nucleo_consolidacoes: {
         Row: {
           ate_mensagem_id: number | null
@@ -3248,6 +3264,7 @@ export type Database = {
         Args: { p_client_id: string; p_phone: string; p_rodada_id: string }
         Returns: Json
       }
+      nucleo_liberar_alerta: { Args: { p_tipo: string }; Returns: undefined }
       nucleo_liberar_segurado: {
         Args: { p_client_id: string; p_handoff_id: number }
         Returns: Json
@@ -3302,6 +3319,7 @@ export type Database = {
           estado: string
         }[]
       }
+      nucleo_medir_alertas: { Args: Record<PropertyKey, never>; Returns: Json }
       nucleo_memorias_contar: {
         Args: { p_client_id: string; p_phone: string }
         Returns: number
@@ -3516,6 +3534,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      nucleo_reivindicar_alerta: { Args: { p_tipo: string }; Returns: boolean }
       nucleo_relogio: { Args: Record<PropertyKey, never>; Returns: number }
       nucleo_remarcar: {
         Args: {

@@ -2,7 +2,7 @@
 // the reply check, the clock and the model are injected.
 import type { AgentOutput, AgentRun, ChamadaDoModelo, MensagemExtra, TurnUsage, runAgent } from "@/lib/agent";
 import { custoEstimadoUsd } from "@/lib/custo-ia";
-import { LIMITE_DE_CHAMADAS, LIMITE_DE_CUSTO_USD, LIMITE_DE_TEMPO_MS } from "../regras/constantes";
+import { LIMITE_DE_CHAMADAS, LIMITE_DE_CUSTO_USD, LIMITE_DE_TEMPO_MS, TEMPO_MINIMO_DA_REPETICAO_MS } from "../regras/constantes";
 import {
   chaveDaChamada,
   FERRAMENTAS,
@@ -12,6 +12,7 @@ import {
   type Argumentos,
   type NomeDaFerramenta,
 } from "../regras/ferramentas";
+import { falhaPassageira } from "../regras/falhas";
 import { AGRADECE_O_RETORNO, VOU_CHAMAR_ALGUEM } from "../regras/textos";
 
 export type Modelo = typeof runAgent;
@@ -110,6 +111,7 @@ export async function pensar(p: {
   let custo = 0;
   let chamadas = 0;
   let conferida = false;
+  let repetida = false;
   let modeloUsado = p.chamada.model ?? "";
   const definicoes = ferramentasDaChamada(p.nomes);
 
@@ -181,15 +183,24 @@ export async function pensar(p: {
     if (gasto >= LIMITE_DE_TEMPO_MS) return noLimite("tempo");
     if (custo >= LIMITE_DE_CUSTO_USD) return noLimite("custo");
 
-    const r = await p.modelo({
+    const pedido: ParametrosDoModelo = {
       ...p.chamada,
       // The model's own timeout applies per call, never past what is left of the message's budget.
       timeoutMs: Math.min(p.chamada.timeoutMs ?? LIMITE_DE_TEMPO_MS, LIMITE_DE_TEMPO_MS - gasto),
       nucleo: { regras: p.regras },
       ferramentas: { definicoes },
       extras: [...extras],
-    });
+    };
+    let r: AgentRun;
     chamadas++;
+    try {
+      r = await p.modelo(pedido);
+    } catch (e) {
+      // 15.1: one more try in the same message; after that the queue takes over (regras/falhas.ts).
+      if (repetida || !falhaPassageira(e) || LIMITE_DE_TEMPO_MS - (agora() - inicio) < TEMPO_MINIMO_DA_REPETICAO_MS) throw e;
+      repetida = true;
+      continue;
+    }
     modeloUsado = r.model;
     if (r.usage) {
       uso = {

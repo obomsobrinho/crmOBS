@@ -47,7 +47,7 @@ paths:
 - Landing depends on role AND setup (`app/page.tsx`): unpublished owner to `/montagem`, published owner to `/painel`, attendant to `/inbox`.  (why: docs/adr/2026-08-26-beta-mvp-scope-and-menu.md)
 
 ## Activation
-- `publishBlockers()` = connect, configure, `hasNotify`. Never re-add `tested` as a blocker; `onboarding_tested_at` is written by `/api/playground` as data only.  (why: docs/adr/2026-08-28-publish-blockers-drop-tested.md)
+- `publishBlockers()` = connect, configure, `hasNotify`, `hasHours` (`horarioCadastrado` over the saved config: the suggestion nobody checked does not count; reason id `razao-horario`).  (why: docs/adr/2026-12-23-business-hours-required-first-activation.md) Never re-add `tested` as a blocker; `onboarding_tested_at` is written by `/api/playground` as data only.  (why: docs/adr/2026-08-28-publish-blockers-drop-tested.md)
 - First activation requires a SAVED notices destination. `components/agente/AvisosCampo.tsx` saves by itself ("Salvar destino"), outside the form Salvar; never fold it into the form save. Disabled reason id `razao-avisos`.  (why: docs/adr/2026-09-29-notify-destination-required-first-activation.md)
 - `PUT /api/clients/[id]/publish` (`{ enabled }`, owner-only): on FIRST activation it queries `connectionState` and answers 409 if clearly not `open`; if Evolution does not answer it does NOT block. Prerequisites apply only on first activation.  (why: docs/adr/2026-09-24-first-activation-requires-real-connection.md)
 

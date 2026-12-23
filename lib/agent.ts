@@ -300,7 +300,14 @@ const CAMPO_DO_ROBO = {
     "true quando as mensagens que chegaram agora são de um robô ou atendimento automático (menu, saudação de ausência, mensagem automática, pedido de cadastro), não de uma pessoa. Áudio é sempre pessoa.",
 } as const;
 
-export class AgentError extends Error {}
+/** `passageira`: the provider was down or busy, the same call may work in a moment. */
+export class AgentError extends Error {
+  constructor(message: string, readonly passageira = false) {
+    super(message);
+    // Read by `classeDaFalha` (features/nucleo/server/worker.ts).
+    this.name = "AgentError";
+  }
+}
 
 /**
  * Consumo do turno, como a API do modelo informa. Existe porque é o único jeito
@@ -468,12 +475,12 @@ export async function runAgent(params: {
       }),
     });
   } catch {
-    throw new AgentError("falha de rede ao contatar o modelo");
+    throw new AgentError("falha de rede ao contatar o modelo", true);
   }
 
   if (!res.ok) {
     // Não vaza a chave nem o corpo bruto; só o status para diagnóstico.
-    throw new AgentError(`o modelo respondeu com erro (${res.status})`);
+    throw new AgentError(`o modelo respondeu com erro (${res.status})`, res.status === 429 || res.status >= 500);
   }
 
   const data = (await res.json()) as {

@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
 import { normalizarRegras, validateConfig, type AgentConfig } from "@/lib/agent-prompt";
 import { publishBlockers } from "@/lib/onboarding";
+import { horarioCadastrado } from "@/lib/horarios";
 import type { KnowledgeDoc } from "@/lib/crm";
 import { envDoServidor } from "@/lib/env";
 import { ehAdminPeloAmbiente, ehUuid } from "@/lib/admin-acesso";
@@ -181,6 +182,7 @@ export default async function AgentePage({ searchParams }: { searchParams: Promi
           tested: client!.montagem.feito.testar,
           published: !!client!.agentPublishedAt,
           hasNotify: !!client!.avisos,
+          hasHours: horarioCadastrado(data?.agent_config) !== null,
         })}
       />
     </Card>

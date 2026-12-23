@@ -4,6 +4,8 @@
 export const LIMITE_DE_CHAMADAS = 6;
 export const LIMITE_DE_TEMPO_MS = 45_000;
 export const LIMITE_DE_CUSTO_USD = 0.03;
+/** 15.1: the one retry of a failed model call needs at least this much of the message's time. */
+export const TEMPO_MINIMO_DA_REPETICAO_MS = 5_000;
 /** F4. */
 export const TEMPO_DA_FERRAMENTA_MS = 10_000;
 export const TEMPO_DA_BUSCA_MS = 5_000;

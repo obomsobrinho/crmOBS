@@ -1,12 +1,12 @@
 # Workflows do n8n versionados
 
-Cópia dos tres workflows que o CRM depende, exportados pela API do n8n em **17/09/2026**.
+Cópia dos tres workflows que o CRM depende, exportados pela API do n8n (o atendimento em **23/12/2026**).
 Servem para **diff** (o que mudou no canal entre duas datas) e **rollback** (restaurar um
 workflow que alguém quebrou). Não são fonte de verdade: quem atende é o workflow **ativo** no n8n.
 
 | Arquivo | Workflow | ID no n8n | Nós |
 |---|---|---|---|
-| `obs-atendimento.json` | OBS Atendimento (o cano do WhatsApp até `POST /api/agent`) | `sWzQUqqrTLcf6F45` | 50 |
+| `obs-atendimento.json` | OBS Atendimento (o cano do WhatsApp até `POST /api/agent`) | `sWzQUqqrTLcf6F45` | 93 |
 | `crm-envio-manual.json` | CRM Envio Manual (envio manual disparado pelo CRM) | `MkDoUMLyZZzZBrjQ` | 11 |
 | `crm-envio-ia.json` | CRM Envio IA (resposta da IA quando o time orienta um pedido de ajuda; 27/09/2026) | `QbWUBuzXjvIEnQZN` | 4 |
 

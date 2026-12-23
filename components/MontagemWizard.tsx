@@ -50,6 +50,7 @@ import {
   PASSOS_MONTAGEM,
   type PassoMontagem,
 } from "@/lib/onboarding";
+import { horarioCadastrado } from "@/lib/horarios";
 import type { AgentConfig } from "@/lib/agent-prompt";
 import type { KnowledgeDoc } from "@/lib/crm";
 import { problemaDosServicos, type AgendaConfig, type ServicoDaAgenda } from "@/lib/agenda";
@@ -191,7 +192,9 @@ export default function MontagemWizard({
   const [destinoAvisos, setDestinoAvisos] = useState<string | null>(
     initialNotifyJid
   );
-  const podeAtivar = conectado && !!destinoAvisos;
+  // Horário que vale, obrigatório desde 23/12/2026 (D18): a mesma regra do servidor.
+  const temHorario = horarioCadastrado(form.cfg) !== null;
+  const podeAtivar = conectado && !!destinoAvisos && temHorario;
 
   // O ITEM "AGENDA" NO PASSO 2 (decisão do dono, 28/10/2026): o mesmo item das
   // Configurações da agenda, sem perguntar "trabalha com horário marcado?".
@@ -706,6 +709,15 @@ export default function MontagemWizard({
                     onAbrirPainel={setPainel}
                     onIrParaDocumentos={() => irPara("sabe")}
                   />
+                  {!temHorario && (
+                    <p
+                      id="razao-horario"
+                      data-slot="montagem-razao-horario"
+                      className="text-legenda text-warn-ink"
+                    >
+                      Confira o horário de atendimento, com pelo menos um dia aberto, para poder ativar o agente.
+                    </p>
+                  )}
 
                   <div className="rounded-xl border border-line bg-bloco p-5">
                     <p className="text-corpo font-semibold">
@@ -798,7 +810,9 @@ export default function MontagemWizard({
                     ? "razao-continuar"
                     : ultimo && !destinoAvisos
                       ? "razao-avisos"
-                      : undefined
+                      : ultimo && !temHorario
+                        ? "razao-horario"
+                        : undefined
                 }
                 onClick={() => (ultimo ? ativar() : avancar())}
               >
