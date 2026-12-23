@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { test, expect } from "@playwright/test";
+import { grafiasDeDigitos } from "../lib/avisos";
 import {
   FONE_TESTE,
   NOME_TESTE,
@@ -100,7 +101,8 @@ test("o número do próprio agente é recusado", async ({ page }) => {
   test.skip(!dono, "a Evolution não disse qual é o número conectado");
 
   const res = await page.request.put(`/api/clients/${clientId}/notify-target`, {
-    data: { numero: dono },
+    // A Evolution pode devolver o número sem o nono dígito, e a rota só aceita celular completo.
+    data: { numero: grafiasDeDigitos(dono!).sort((a, b) => b.length - a.length)[0] },
   });
   expect(res.status()).toBe(400);
   expect(((await res.json()) as { error: string }).error).toMatch(/número do próprio agente/);

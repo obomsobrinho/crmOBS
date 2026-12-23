@@ -43,7 +43,8 @@ global de acesso livre.
 
 - Toda empresa atende pelo núcleo (OBS, Giovanna e as novas); o motor antigo e a rota `/api/agent` saíram do código. A tela de teste usa o mesmo motor, sem gravar nada. ADR `2026-12-23-one-engine-for-everyone`.
 - O texto de privacidade sobre a memória do atendimento está publicado (`TERMOS_VERSAO` 2026-12-23).
-- **Não provado com mensagem real:** o crédito da OpenAI acabou em 23/12/2026. Depois da recarga: `npm run test:e2e:n8n` e `npm run test:e2e:ia`.
+- **Não provado com mensagem real:** o crédito da OpenAI acabou em 23/12/2026 e a IA de produção está sem responder (429 no teste das 18h14, DDD 00; a mensagem é guardada e a fila insiste por 30 minutos). Depois da recarga: `npm run test:e2e:n8n` e `npm run test:e2e:ia`.
+- Corrigida no mesmo dia: a exportação LGPD da central quebrava no meio desde 14/12/2026 (addendum em `2026-10-15-two-step-company-deletion`).
 - No n8n sobraram sem uso o ramo "Atendente" e o fluxo "CRM Envio IA"; na Vercel, a variável `N8N_IA_SEND_WEBHOOK_URL`.
 - Do dono: fornecedor de IA reserva (OpenRouter), tetos de gasto. A Giovanna precisa reconectar o WhatsApp dela.
 

@@ -86,7 +86,7 @@ export type TabelaDaExportacao = (typeof TABELAS_DA_EXPORTACAO)[number];
 /**
  * Como cada tabela e lida na exportacao (`admin_exportar_lote`): `ordem` = colunas
  * do keyset, a primeira coberta por um indice (client_id, <coluna>) que JA existe e
- * a ultima o id de desempate (nenhum indice novo em producao: criar indice em
+ * a ultima o id de desempate, sempre 2 ou mais (so `id` derruba a passada das linhas nulas) (nenhum indice novo em producao: criar indice em
  * `chat_messages` trava a escrita). Sem `ordem`, a chave primaria (tabelas
  * pequenas, ou com indice (client_id, id)). `lote`: 200 em `knowledge_chunks`
  * (cada linha leva o vetor de 1536 numeros), 2000 nas outras.
@@ -99,7 +99,6 @@ export const LEITURA_DA_EXPORTACAO: Partial<
   conversation_qualifications: { ordem: ["created_at", "id"] },
   handoffs: { ordem: ["opened_at", "id"] },
   agendamentos: { ordem: ["inicio", "id"] },
-  nucleo_propostas: { ordem: ["id"] },
   nucleo_execucoes: { ordem: ["inicio", "id"] },
   nucleo_eventos: { ordem: ["chave", "id"] },
   nucleo_acoes: { ordem: ["chave", "id"] },
