@@ -26,7 +26,8 @@ const twMerge = extendTailwindMerge({
         {
           text: [
             "display",
-            "titulo",
+            "saudacao",
+            "mensagem",
             "corpo",
             "apoio",
             "legenda",
@@ -38,7 +39,6 @@ const twMerge = extendTailwindMerge({
             // `text-brand-ink` no `StatValor` da manchete e descartaria a cor
             // em silêncio.
             "manchete",
-            "destaque",
             // Título de cartão (16/22), pelo mesmo motivo dos dois acima.
             //
             // ⚠️ Chama-se `cartao` e NÃO `bloco`: já existe `--color-bloco`, e

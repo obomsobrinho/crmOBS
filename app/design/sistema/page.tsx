@@ -173,7 +173,7 @@ function Secao({
 }) {
   return (
     <section id={id} className="scroll-mt-24">
-      <h2 className="font-display text-titulo text-ink">{titulo}</h2>
+      <h2 className="font-display text-pagina text-ink">{titulo}</h2>
       <p className="mb-4 mt-1 max-w-3xl text-apoio text-ink-2">{regra}</p>
       <div className="space-y-5">{children}</div>
     </section>
@@ -363,7 +363,7 @@ export default function DesignSistemaPage() {
             mais rápido de ninguém usar isto. */}
         <header className="sticky top-0 z-20 border-b border-line bg-canvas/95 px-8 py-4 backdrop-blur">
           <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
-            <h1 className="font-display text-titulo text-ink">
+            <h1 className="font-display text-pagina text-ink">
               Sistema de design
             </h1>
             <p className="text-legenda text-ink-3">
@@ -636,12 +636,12 @@ export default function DesignSistemaPage() {
                 <li>
                   <p
                     data-papel="titulo"
-                    className="font-display text-titulo text-ink"
+                    className="font-display text-pagina text-ink"
                   >
                     Painel
                   </p>
                   <p className="text-legenda text-ink-3">
-                    <code>text-titulo</code> · título de diálogo e de tela de entrada · <span data-medida="titulo">{m.titulo}</span>
+                    <code>text-pagina</code> · título de diálogo e de tela de entrada · <span data-medida="titulo">{m.titulo}</span>
                   </p>
                 </li>
                 <li>
@@ -728,12 +728,12 @@ export default function DesignSistemaPage() {
                 <div>
                   <p
                     data-papel="destaque"
-                    className="font-display text-destaque tabular-nums text-ink"
+                    className="font-display text-numero tabular-nums text-ink"
                   >
                     42
                   </p>
                   <p className="text-legenda text-ink-3">
-                    text-destaque · <span data-medida="destaque">{m.destaque}</span>
+                    text-numero · <span data-medida="destaque">{m.destaque}</span>
                   </p>
                 </div>
                 <div>
@@ -1127,17 +1127,13 @@ export default function DesignSistemaPage() {
 
             <Bloco
               titulo="Avatar · 5 tamanhos"
-              nota="Par de fundo tingido mais tinta do mesmo matiz, escolhido por avatarPair(). Nunca branco sobre cor cheia, que dava 2,80:1."
+              nota="Um cinza só para todo mundo: a cor fica para estado e IA."
             >
               <div className="flex flex-wrap items-end gap-4">
                 {(["xl", "lg", "md", "sm", "xs"] as const).map((s, i) => (
                   <div key={s} className="text-center">
                     <Avatar
                       size={s}
-                      style={{
-                        background: `var(--av-${i + 1}-bg)`,
-                        color: `var(--av-${i + 1}-fg)`,
-                      }}
                     >
                       <AvatarFallback>M{i + 1}</AvatarFallback>
                     </Avatar>

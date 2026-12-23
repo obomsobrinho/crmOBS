@@ -111,7 +111,7 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("font-display text-titulo", className)}
+      className={cn("text-pagina", className)}
       {...props}
     />
   );

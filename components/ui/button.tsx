@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
  * 4. `bg-accent` virou `var(--active-bg)`: no shadcn `accent` é superfície de
  *    hover, aqui `accent` é a cor da marca e está em uso como TEXTO em outras
  *    telas. Ver a nota da ponte no globals.css.
- * 5. `rounded-md` (8px) virou `rounded-lg` (10px), o degrau de botão da casa.
+ * 5. `rounded-md` (8px) virou `rounded-md` (10px), o degrau de botão da casa.
  * 6. `disabled:pointer-events-none` virou `disabled:cursor-not-allowed`, senão
  *    o botão desabilitado perde o cursor de "não pode" que ele tem hoje.
  * 7. As variantes `dark:` sumiram: nossos tokens já viram sozinhos por tema.
@@ -61,7 +61,7 @@ const buttonVariants = cva(
          */
         premium: "botao-premium",
         /** Ação secundária com moldura. */
-        outline: "border border-line text-ink hover:bg-[var(--active-bg)]",
+        outline: "border border-line-strong text-ink hover:bg-[var(--active-bg)]",
         /**
          * O `outline` que LIGA E DESLIGA: pílula de escolha (tom de voz, dia
          * da semana, modelo). O estado aceso sai do `aria-pressed`, e não de
@@ -70,7 +70,7 @@ const buttonVariants = cva(
          * mesma sopa de classe (22/09/2026).
          */
         alternavel:
-          "border border-line text-ink hover:bg-[var(--active-bg)] aria-pressed:border-brand-line aria-pressed:bg-brand-surface aria-pressed:text-brand-ink",
+          "border border-line-strong text-ink hover:bg-[var(--active-bg)] aria-pressed:border-brand-line aria-pressed:bg-brand-surface aria-pressed:text-brand-ink",
         /**
          * CHIP DE FILTRO (02/10/2026): o recorte de uma lista (Conversas,
          * Clientes). Também liga e desliga pelo `aria-pressed`: ativo vira tinta
@@ -137,21 +137,21 @@ const buttonVariants = cva(
       },
       size: {
         /** 40px. Mesmo degrau do campo de digitar. */
-        field: "h-[var(--h-field)] gap-2 rounded-lg px-3 text-apoio font-semibold",
+        field: "h-[var(--h-field)] gap-2 rounded-md px-3 text-apoio font-semibold",
         /** 36px. Ação principal de um bloco. */
         primary:
-          "h-[var(--h-primary)] gap-2 rounded-lg px-3 text-apoio font-semibold",
+          "h-[var(--h-primary)] gap-2 rounded-md px-3 text-apoio font-semibold",
         /** 32px. Ação secundária, aba, enviar, chip de filtro. */
         control:
-          "h-[var(--h-control)] gap-2 rounded-lg px-2.5 text-legenda font-semibold",
+          "h-[var(--h-control)] gap-2 rounded-md px-2.5 text-apoio font-semibold",
         /** 28px. Moldura. */
         chrome:
-          "h-[var(--h-chrome)] gap-2 rounded-lg px-2 text-legenda font-semibold",
+          "h-[var(--h-chrome)] gap-2 rounded-md px-2 text-legenda font-semibold",
         /** 48px: a linha de uma lista de ações dentro de uma folha. */
-        linha: "h-12 gap-3 rounded-lg px-3 text-left text-corpo",
+        linha: "h-12 gap-3 rounded-md px-3 text-left text-corpo",
         /** A linha com título e descrição empilhados: 48px no mínimo. */
         "linha-alta":
-          "min-h-12 flex-col items-stretch justify-center rounded-lg px-3 py-2 text-left text-corpo",
+          "min-h-12 flex-col items-stretch justify-center rounded-md px-3 py-2 text-left text-corpo",
         /** Ação em forma de link: o rótulo de apoio com um ícone ao lado. */
         link: "gap-1 text-apoio font-medium",
         /** 28px, raio de 8px e respiro de 10px: a medida do chip de filtro. */
@@ -166,13 +166,13 @@ const buttonVariants = cva(
          * dá à única ação verde do produto.
          */
         "icon-primary":
-          "h-[var(--h-primary)] w-[var(--h-primary)] justify-center rounded-lg",
+          "h-[var(--h-primary)] w-[var(--h-primary)] justify-center rounded-md",
         /** 32px quadrado. */
         "icon-control":
-          "h-[var(--h-control)] w-[var(--h-control)] justify-center rounded-lg",
+          "h-[var(--h-control)] w-[var(--h-control)] justify-center rounded-md",
         /** 28px quadrado: clipe, painel, tema. */
         "icon-chrome":
-          "h-[var(--h-chrome)] w-[var(--h-chrome)] justify-center rounded-lg",
+          "h-[var(--h-chrome)] w-[var(--h-chrome)] justify-center rounded-md",
         /** Nada. Para quem tem geometria própria, como o ícone nu de remover. */
         none: "",
       },

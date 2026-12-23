@@ -85,7 +85,7 @@ export function PainelFilaCartao({
               metade faz o número parecer um enfeite ao lado de um rótulo. */}
           <p className="mb-1.5 mt-2.5 flex items-baseline gap-2.5">
             <span
-              className={`font-display text-numero tabular-nums ${
+              className={`text-numero tabular-nums ${
                 temFila ? "text-warn-ink" : "text-ink"
               }`}
             >

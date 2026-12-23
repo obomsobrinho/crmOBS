@@ -277,7 +277,7 @@ export default function PainelMarca() {
           <DesenhoDoFoguete idDoRastro="painel-marca-rastro" />
         </svg>
         <div className="painel-marca-texto">
-          <h2 className="font-display">
+          <h2>
             A central inteligente do seu <span>WhatsApp</span>.
           </h2>
           <p>Atende, qualifica e organiza cada cliente até a venda.</p>

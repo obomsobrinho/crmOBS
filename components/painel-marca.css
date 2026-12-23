@@ -620,3 +620,8 @@
     animation-duration: 13s;
   }
 }
+
+/* A fonte de marca do título do painel não depende mais da tag. */
+.painel-marca-texto h2 {
+  font-family: var(--font-display);
+}

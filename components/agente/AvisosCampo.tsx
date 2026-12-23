@@ -227,7 +227,7 @@ export default function AvisosCampo({
       <Tabs value={tipo} onValueChange={(v) => escolherTipo(v as Tipo)}>
         <TabsList
           variant="painel"
-          className="bg-canvas"
+         
           aria-label="Para onde vão os avisos"
         >
           {(["numero", "grupo"] as const).map((t) => (

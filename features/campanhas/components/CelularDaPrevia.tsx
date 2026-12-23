@@ -4,7 +4,7 @@ import { CheckCheck, FileText, Image as Imagem, Mic, MoreVertical, Paperclip, Ph
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { AreaRolavel, DISSOLVER_PADRAO } from "@/components/ui/dissolver-rolagem";
 import { formatTime } from "@/lib/format";
-import { avatarPair, initials } from "@/lib/inbox";
+import { initials } from "@/lib/inbox";
 import type { ParteDoLead, TipoDeParte } from "@/features/campanhas/sequencia";
 
 // A PRÉVIA DA SEQUÊNCIA NUM CELULAR (pedido do dono, 02/12/2026): como a conversa fica no
@@ -43,7 +43,7 @@ export default function CelularDaPrevia({ lead, partes, em }: { lead: string; pa
       role="figure"
     >
       <div className="flex items-center gap-2.5 border-b border-line-soft px-3 py-2.5">
-        <Avatar size="sm" style={avatarPair(lead)}>
+        <Avatar size="sm">
           <AvatarFallback>{initials(lead) ?? "?"}</AvatarFallback>
         </Avatar>
         <div className="min-w-0 flex-1">
@@ -57,7 +57,7 @@ export default function CelularDaPrevia({ lead, partes, em }: { lead: string; pa
         </div>
       </div>
 
-      <AreaRolavel tamanho={DISSOLVER_PADRAO} className="min-h-0 flex-1 bg-msg">
+      <AreaRolavel tamanho={DISSOLVER_PADRAO} className="min-h-0 flex-1 bg-bloco">
         <ol className="flex flex-col gap-2 px-3 py-4">
           {partes.length === 0 && <li className="self-center text-legenda text-ink-3">Nenhuma mensagem ainda.</li>}
           {partes.map((p, i) => {
@@ -84,7 +84,7 @@ export default function CelularDaPrevia({ lead, partes, em }: { lead: string; pa
         </ol>
       </AreaRolavel>
 
-      <div className="flex items-center gap-2 bg-msg px-2.5 pb-3 pt-1" aria-hidden>
+      <div className="flex items-center gap-2 bg-bloco px-2.5 pb-3 pt-1" aria-hidden>
         <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full bg-raised px-3 text-ink-3">
           <Smile size={16} />
           <span className="flex-1 truncate text-legenda">Mensagem</span>

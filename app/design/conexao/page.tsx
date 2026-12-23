@@ -18,7 +18,7 @@ const ESTADOS: { estado: EstadoWhatsApp; legenda: string }[] = [
 export default function DesignConexaoPage() {
   return (
     <div className="min-h-screen bg-canvas p-6">
-      <h1 className="mb-1 text-titulo">Aviso de WhatsApp caído</h1>
+      <h1 className="mb-1 text-pagina">Aviso de WhatsApp caído</h1>
       <p className="mb-6 text-apoio text-ink-2">
         Mesmo lugar e peso do aviso de assinatura, em toda página do app,
         enquanto o estado da instância for diferente de open.
@@ -41,7 +41,7 @@ export default function DesignConexaoPage() {
 
       {/* Desconectar e trocar de número (03/10/2026): o bloco que mora na tela
           do Agente, com o WhatsApp aberto (ações) e caído (só o caminho de volta). */}
-      <h2 className="mb-1 mt-10 text-titulo">Conexão na tela do Agente</h2>
+      <h2 className="mb-1 mt-10 text-pagina">Conexão na tela do Agente</h2>
       <div className="flex max-w-xl flex-col gap-6">
         {(["open", "close"] as const).map((estado) => (
           <section

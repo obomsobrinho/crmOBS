@@ -777,7 +777,7 @@ function DonutDeTokens({ uso }: { uso: UsoDoPeriodo }) {
               <div>
                 <p
                   data-slot="uso-donut-centro"
-                  className="whitespace-nowrap font-display leading-none tracking-tight tabular-nums text-ink"
+                  className="whitespace-nowrap leading-none tracking-tight tabular-nums text-ink"
                   style={{ fontSize: tamanhoDoCentroDoDonut(tokensCurto(total)) }}
                 >
                   {tokensCurto(total)}

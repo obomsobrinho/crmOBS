@@ -152,7 +152,7 @@ function ConteudoDoDono({
               {fatura.vencida ? "Venceu" : "Vence"} em {dataLongaDoDia(fatura.vencimento)}
             </p>
           </div>
-          <p className="shrink-0 text-titulo font-semibold tabular-nums">{reais(fatura.valor)}</p>
+          <p className="shrink-0 text-pagina font-semibold tabular-nums">{reais(fatura.valor)}</p>
         </div>
         <div className="space-y-1.5">
           <Button size="field" className="w-full justify-center" onClick={pagar} carregando={indo}>

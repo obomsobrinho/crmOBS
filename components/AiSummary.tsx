@@ -233,7 +233,7 @@ export default function AiSummary({
         Entendimento
       </span>
 
-      <b className="text-titulo text-ink" style={{ textWrap: "pretty" }}>
+      <b className="text-pagina text-ink" style={{ textWrap: "pretty" }}>
         {pedido || "Ainda não disse"}
       </b>
 

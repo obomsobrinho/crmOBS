@@ -80,7 +80,7 @@ export default function Memoria({
   }
 
   return (
-    <Card className="mt-4 p-6" data-slot="contato-memoria">
+    <Card className="mt-3 px-[18px] py-4" data-slot="contato-memoria">
       <CabecalhoBloco rotulo="Memória" />
       {m.carregando ? (
         <p className="text-apoio text-ink-2">Carregando o que a IA lembra…</p>
@@ -92,13 +92,13 @@ export default function Memoria({
         <div className="space-y-4">
           {m.resumo && (
             <section>
-              <p className="text-rotulo uppercase text-ink-2">Resumo da conversa</p>
+              <p className="text-rotulo text-ink-2">Resumo da conversa</p>
               <p className="mt-1 text-apoio text-ink-1">{m.resumo.texto}</p>
             </section>
           )}
           {m.pendencias.length > 0 && (
             <section>
-              <p className="text-rotulo uppercase text-ink-2">Ficou pendente</p>
+              <p className="text-rotulo text-ink-2">Ficou pendente</p>
               <ul className="mt-1 space-y-1">
                 {m.pendencias.map((p) => (
                   <li key={p.id} className="text-apoio text-ink-1">
@@ -111,7 +111,7 @@ export default function Memoria({
           )}
           <section>
             <div className="flex items-center justify-between gap-2">
-              <p className="text-rotulo uppercase text-ink-2">O que a IA lembra</p>
+              <p className="text-rotulo text-ink-2">O que a IA lembra</p>
               {dono && m.memorias.length > 0 && (
                 <Button
                   variant="link"

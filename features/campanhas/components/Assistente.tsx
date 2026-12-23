@@ -252,7 +252,7 @@ function Assistente({
         <div className={`mx-auto flex w-full ${largura} flex-col gap-5`}>
           <div>
             <p className="text-rotulo uppercase text-ink-3">Nova campanha</p>
-            <h2 className="mt-1 truncate text-titulo text-ink">{campanha.nome.trim() || "Campanha sem nome"}</h2>
+            <h2 className="mt-1 truncate text-pagina text-ink">{campanha.nome.trim() || "Campanha sem nome"}</h2>
           </div>
           <Passos atual={passo} completos={completos} irPara={irPara} />
         </div>
@@ -404,7 +404,7 @@ function Assistente({
                     >
                       <div className="flex flex-col gap-2">
                         <Rotulo>De onde vêm os contatos?</Rotulo>
-                        <TabsList variant="painel" aria-label="De onde vêm os contatos" className="bg-canvas">
+                        <TabsList variant="painel" aria-label="De onde vêm os contatos">
                           <TabsTrigger value="lista" variant="painel" data-slot="assistente-aba-lista">
                             Lista de leads
                           </TabsTrigger>
@@ -605,7 +605,7 @@ function Assistente({
                   <Card variant="conteudo" className="flex flex-col gap-5 p-6">
                     <div className="flex flex-col gap-1" data-secao="r-campanha">
                       <p className="text-rotulo uppercase text-ink-3">{campanha.agendadaPara ? "Agendada" : "Pronta para iniciar"}</p>
-                      <h3 className="text-titulo text-ink">{campanha.nome.trim() || "Sem nome"}</h3>
+                      <h3 className="text-pagina text-ink">{campanha.nome.trim() || "Sem nome"}</h3>
                       <p className="text-apoio text-ink-2">
                         Sai pelo{" "}
                         <span className="font-semibold text-ink">

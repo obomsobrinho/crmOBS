@@ -286,7 +286,7 @@ export default function Pedidos({
                   void url.setU({ aba: v as Aba, abrir: null }, { history: "push" });
                 }}
               >
-                <TabsList variant="painel" className="bg-canvas" aria-label="Pedidos">
+                <TabsList variant="painel" aria-label="Pedidos">
                   <TabsTrigger value="abertos" variant="painel" data-slot="pedidos-aba">
                     Abertos
                     <span className="ml-1.5 tabular-nums opacity-75">{contagens.abertos}</span>
@@ -603,7 +603,7 @@ function FichaPedido({
       <AreaRolavel className="min-h-0 flex-1">
         <div className="flex flex-col gap-5 p-4 md:p-6">
           <div className="flex flex-wrap items-center gap-3">
-            <AvatarContato size="lg" phone={p.phone} name={p.nome} fotoPath={p.fotoPath} />
+            <AvatarContato size="lg" name={p.nome} fotoPath={p.fotoPath} />
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="truncate text-corpo font-semibold text-ink">{quem}</span>
               {p.nome && <span className="truncate text-legenda text-ink-3">{prettyPhone(p.phone)}</span>}

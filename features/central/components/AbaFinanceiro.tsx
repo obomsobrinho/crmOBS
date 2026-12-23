@@ -151,7 +151,7 @@ function AbaFinanceiro({
           <StatValor tamanho="padrao">
             <span data-slot="financeiro-atendentes">
               {numeroBR(atendentes)}
-              {incluidos !== null && <span className="text-titulo text-ink-3"> de {numeroBR(incluidos)}</span>}
+              {incluidos !== null && <span className="text-pagina text-ink-3"> de {numeroBR(incluidos)}</span>}
             </span>
           </StatValor>
           {incluidos !== null ? (

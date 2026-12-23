@@ -197,7 +197,7 @@ export default function ListaClientes({
             bloco só, com o último contato embaixo do nome. */}
         <div
           aria-hidden
-          className="grid grid-cols-[minmax(0,1fr)_150px_72px] gap-3 border-b border-line-soft px-5 py-2 text-rotulo uppercase text-ink-3 max-md:hidden xl:grid-cols-[minmax(0,1fr)_150px_minmax(0,180px)_72px]"
+          className="grid grid-cols-[minmax(0,1fr)_150px_72px] gap-3 border-b border-line-soft px-5 py-2 text-rotulo text-ink-3 max-md:hidden xl:grid-cols-[minmax(0,1fr)_150px_minmax(0,180px)_72px]"
         >
           <span>Contato</span>
           <span>Último contato</span>
@@ -346,7 +346,7 @@ function Linha({
           )}
         />
         <span className="flex min-w-0 items-center gap-2.5">
-          <AvatarContato size="md" phone={it.phone} name={it.name} fotoPath={it.fotoPath} />
+          <AvatarContato size="md" name={it.name} fotoPath={it.fotoPath} />
           <span className="flex min-w-0 flex-col gap-px">
             <span data-slot="clientes-nome" className="truncate text-corpo font-semibold text-ink">
               {titulo}

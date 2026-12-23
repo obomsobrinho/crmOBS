@@ -98,26 +98,6 @@ export function bestName(rows: ChatRow[]): string | null {
 // Iniciais para avatar. Retorna null quando não há nome real (a UI mostra um
 // ícone de pessoa em vez de "55" derivado do telefone). Centraliza a lógica que
 // estava duplicada em ContactSidebar/Thread/FichaContato.
-// Avatar determinístico a partir de uma chave (telefone ou e-mail).
-// Devolve um PAR de fundo tingido e tinta do mesmo matiz, não uma cor sólida:
-// inicial branca sobre cor cheia dava 2,80:1 e reprovava WCAG AA. Os oito pares
-// vivem no globals.css (--av-N-bg / --av-N-fg) porque cada tema tem os seus, e
-// o componente não sabe qual tema está ativo no momento da renderização.
-const AVATAR_SLOTS = 8;
-
-export function avatarPair(key: string): {
-  background: string;
-  color: string;
-} {
-  let h = 0;
-  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
-  const slot = (h % AVATAR_SLOTS) + 1;
-  return {
-    background: `var(--av-${slot}-bg)`,
-    color: `var(--av-${slot}-fg)`,
-  };
-}
-
 export function initials(name: string | null): string | null {
   const n = cleanName(name);
   if (!n) return null;

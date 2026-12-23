@@ -247,7 +247,7 @@ export default function ConnectWhatsApp({
         {!passo && (
           <div className="flex items-center justify-between">
             <div className="text-left">
-              <h1 className="text-titulo">Conectar WhatsApp</h1>
+              <h1 className="text-pagina">Conectar WhatsApp</h1>
               <p className="text-apoio text-ink-2">{clientName}</p>
             </div>
             <LogoutButton />
@@ -441,7 +441,7 @@ export default function ConnectWhatsApp({
                   )}
                 >
                   {codigo ? (
-                    <p className="font-display text-numero tracking-[0.12em] text-brand-ink">
+                    <p className="text-numero tracking-[0.12em] text-brand-ink">
                       {codigo.length === 8 ? `${codigo.slice(0, 4)}-${codigo.slice(4)}` : codigo}
                     </p>
                   ) : (

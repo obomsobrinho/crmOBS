@@ -140,15 +140,16 @@
      do login levado para dentro do app. Era `titulo` 18/600 com ícone roxo, e a
      página não tinha cabeça. `titulo` segue para diálogo, bloco e telas de
      entrada sem casca. */
-  --text-pagina: 28px;
-  --text-pagina--line-height: 34px;
-  --text-pagina--letter-spacing: -0.025em;
-  --text-pagina--font-weight: 700;
-
-  --text-titulo: 18px;
-  --text-titulo--line-height: 24px;
-  --text-titulo--letter-spacing: -0.01em;
-  --text-titulo--font-weight: 600;
+  /* Título de página, folha e diálogo. O antigo `text-pagina` foi fundido aqui (23/12/2026). */
+  --text-pagina: 17px;
+  --text-pagina--line-height: 24px;
+  --text-pagina--letter-spacing: -0.01em;
+  --text-pagina--font-weight: 600;
+  /* Só a saudação do painel. */
+  --text-saudacao: 22px;
+  --text-saudacao--line-height: 28px;
+  --text-saudacao--letter-spacing: -0.02em;
+  --text-saudacao--font-weight: 600;
 
   /* TÍTULO DE CARTÃO, 16/22 600. A prancha lista este papel na tabela 1d e a
      escala da casa não tinha: o título de um cartão saía ou como `titulo` (18,
@@ -163,12 +164,16 @@
      16px só por herança, e ninguém via porque o `text-ink` ao lado devolvia a
      cor certa. Medido no navegador em 30/08/2026. Nome de papel tipográfico não
      pode repetir nome de cor. */
-  --text-cartao: 16px;
-  --text-cartao--line-height: 22px;
-  --text-cartao--font-weight: 600;
+  --text-cartao: 14.5px;
+  --text-cartao--line-height: 20px;
+  --text-cartao--font-weight: 700;
 
-  --text-corpo: 15px;
-  --text-corpo--line-height: 22px;
+  --text-corpo: 14px;
+  --text-corpo--line-height: 20px;
+  --text-corpo--font-weight: 500;
+  /* Texto do balão (15/22 no celular). */
+  --text-mensagem: 14px;
+  --text-mensagem--line-height: 21px;
 
   --text-apoio: 13px;
   --text-apoio--line-height: 18px;
@@ -183,7 +188,6 @@
      peso, que é o que faz um rótulo de seção parecer rótulo. */
   --text-rotulo: 12px;
   --text-rotulo--line-height: 16px;
-  --text-rotulo--letter-spacing: 0.08em;
   --text-rotulo--font-weight: 600;
 
   /* NUMERAL, e não um sétimo papel tipográfico. ESCOPO FECHADO, no precedente do
@@ -196,7 +200,7 @@
      qual número é o principal antes de ler qualquer palavra. */
   --text-numero: 32px;
   --text-numero--line-height: 36px;
-  --text-numero--letter-spacing: -0.02em;
+  --text-numero--letter-spacing: -0.03em;
   --text-numero--font-weight: 600;
 
   /* ⚠️ MAIS DOIS DEGRAUS DE NUMERAL, medidos na prancha da rodada 3 (29/08/2026)
@@ -210,10 +214,6 @@
   --text-manchete--letter-spacing: -0.03em;
   --text-manchete--font-weight: 600;
 
-  --text-destaque: 44px;
-  --text-destaque--line-height: 48px;
-  --text-destaque--letter-spacing: -0.025em;
-  --text-destaque--font-weight: 600;
 
   /* Título das telas de entrada (login). Tela sem casca e com muito ar: os 18 do
      `titulo` somem ali. Escopo fechado nessas telas. */
@@ -291,12 +291,12 @@
   /* Um degrau abaixo de `--s-bloco` (24/11/2026, decisão do dono): com #f4f4f4 o
      cartão branco só se separava do fundo por uma borda de 8% e o claro lia sem
      peso. */
-  --canvas: #ebebeb;
+  --canvas: #ebebec;
   /* Aba ativa direto sobre o canvas (design novo, usada a partir da fase 1). */
   --tab-on-canvas: #dcdce0;
-  --sunken: #ececec;
+  --sunken: #ececef;
   --raised: #ffffff;
-  --inset: #f4f4f4;
+  --inset: #f5f5f7;
 
   /* Superfícies. São TRÊS, e a contenção é o ponto: lista, conversa e painel
      dividem `--raised`, e o que separa as colunas é uma linha de 1px, nunca
@@ -304,7 +304,7 @@
      coluna (lavanda, quase branco, cinza) e o resultado lia como escolha
      aleatória em vez de hierarquia. */
   --s-menu: #ffffff;
-  --s-msg: #f4f4f4;
+  --s-msg: #ffffff;
   --s-campo: #ffffff;
   /* Barra da linha selecionada: o roxo da marca. Era a tinta principal, um
      preto que não existia em mais nada no produto. */
@@ -319,7 +319,7 @@
      ⚠️ Papel, não cor: quem seleciona linha usa este token; quem só destaca sob
      o ponteiro continua em `--active-bg`. São dois estados, e por isso duas
      cores. */
-  --sel-bg: #f3f0fc;
+  --sel-bg: #f1ebfe;
   /* Relevo do balão. Sem ele, balão branco sobre a conversa dá 1,05:1 e some. */
   --b-shadow: 0 1px 1px rgba(0, 0, 0, 0.16);
   /* ⚠️ FAXINA DE 30/08/2026. Saíram daqui `--s-lista`, `--s-lista-sel`,
@@ -336,7 +336,7 @@
      (`--s-msg`), que é o degrau neutro que o projeto já usa. É a mesma crítica
      escrita no comentário das superfícies acima: matiz diferente por caixa lê
      como escolha aleatória, não como hierarquia. */
-  --s-bloco: #f4f4f4;
+  --s-bloco: #f5f5f7;
 
   /* ── Marcador no meio da conversa (separador de dia, marco neutro) ──
      Nasceu em 18/09/2026, ao aplicar o desenho da conversa, e conserta um
@@ -362,23 +362,23 @@
   --input-line: var(--line-strong);
 
   /* ── Tinta ── */
-  --ink: #171717; /* 15,8:1 */
-  --ink-2: #525252; /* 8,1:1, texto secundário */
+  --ink: #1b1a20;
+  --ink-2: #55535e;
   /* Piso de texto igual a `--ink-2` no claro (24/11/2026, decisão do dono): eram
      72 textos de 12px em #6e6e6e só na primeira dobra do painel, e era esse cinza
      que deixava o tema apagado. O papel continua (o escuro mantém dois degraus). */
-  --ink-3: #525252; /* 8,1:1, piso de texto (mínimo 12px) */
+  --ink-3: #6b6974;
   --ink-faint: #a3a3a3; /* NUNCA texto: ícone e divisor */
   /* Aliases legados. */
-  --ink-muted: #525252;
-  --ink-dim: #6e6e6e;
+  --ink-muted: #55535e;
+  --ink-dim: #6b6974;
 
   /* ── Marca e IA ── */
   --brand-fill: #6b21e8; /* 6,9:1 com tinta branca */
   --brand-on: #ffffff;
   --brand-ink: #5b17d4; /* 8,4:1 sobre superfície */
-  --brand-surface: rgba(107, 33, 232, 0.09);
-  --brand-line: rgba(107, 33, 232, 0.28);
+  --brand-surface: #f1ebfe;
+  --brand-line: #d9c8fb;
   /* Alias legado. */
   --accent: #6b21e8;
   --accent-bg: rgba(107, 33, 232, 0.09);
@@ -428,15 +428,15 @@
   --send-on: #ffffff;
 
   /* ── Precisa de você ── */
-  --warn-fill: #b45309; /* 5,0:1 com tinta branca */
-  --warn-on: #ffffff;
-  --warn-ink: #8f4308; /* 6,3:1 sobre superfície */
-  --warn-surface: rgba(180, 83, 9, 0.1);
-  --warn-line: rgba(180, 83, 9, 0.3);
+  --warn-fill: #d98a12;
+  --warn-on: #241403;
+  --warn-ink: #8a4700;
+  --warn-surface: #fdf4e4;
+  --warn-line: #f1d9ae;
   /* Aliases legados. */
-  --warn: #b45309;
-  --warn-bg: rgba(180, 83, 9, 0.1);
-  --warn-border: rgba(180, 83, 9, 0.3);
+  --warn: #d98a12;
+  --warn-bg: #fdf4e4;
+  --warn-border: #f1d9ae;
 
   /* ── Erro e bloqueio ── */
   --danger-fill: #c81e1e; /* 5,5:1 com tinta branca */
@@ -451,16 +451,16 @@
 
   /* ── Estrutura ── */
   /* 12% (era 8% até 24/11/2026): é o contorno do cartão sobre o canvas. */
-  --line: oklch(0 0 0 / 12%);
+  --line: #dfdfe3;
   /* Divisor INTERNO de cartão (a `--line2` da prancha): cabeçalho, rodapé e
      separador de lista. Mais fraco que `--line`, que é a borda do cartão, e a
      diferença é o que faz o cartão ter contorno sem parecer uma tabela. */
-  --line-soft: oklch(0 0 0 / 6%);
-  --line-strong: oklch(0 0 0 / 18%);
-  --active-bg: oklch(0 0 0 / 5%);
+  --line-soft: #e7e7eb;
+  --line-strong: #d8d8de;
+  --active-bg: rgba(24, 22, 32, 0.045);
   --selected-bg: #f4f4f4;
-  --panel-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.04);
-  --bubble-shadow: 0 1px 1.5px rgba(11, 20, 26, 0.1);
+  --panel-shadow: 0 1px 2px rgba(20, 18, 30, 0.04);
+  --bubble-shadow: none;
 
   /* ── Balões: recebido branco, você verde claro, IA roxo claro ──
      A tinta já é escura nos três, então os três passam AA.
@@ -486,29 +486,18 @@
   --rail-bg: #ffffff;
   --rail-fg: #171128;
   --rail-fg-dim: #4b4468;
-  --rail-hover: rgba(20, 10, 40, 0.05);
-  --rail-active-bg: rgba(20, 10, 40, 0.06);
-  --rail-active-fg: #171128;
+  --rail-hover: var(--active-bg);
+  --rail-active-bg: #f5f5f7;
+  --rail-active-fg: var(--ink);
   --rail-border: rgba(20, 10, 40, 0.1);
 
   /* ── Avatar: par de fundo tingido e tinta do mesmo matiz ──
      Substitui branco sobre cor cheia, que dava 2,80:1. */
-  --av-1-bg: #fde6c7;
-  --av-1-fg: #7a4406;
-  --av-2-bg: #cdeeea;
-  --av-2-fg: #0b5f57;
-  --av-3-bg: #e6dcfd;
-  --av-3-fg: #5222a8;
-  --av-4-bg: #cfe9f5;
-  --av-4-fg: #0d5670;
-  --av-5-bg: #fbd9e6;
-  --av-5-fg: #8a1c48;
-  --av-6-bg: #d5edd6;
-  --av-6-fg: #1b5b2c;
-  --av-7-bg: #e3e2fb;
-  --av-7-fg: #34309b;
-  --av-8-bg: #fadfd6;
-  --av-8-fg: #8a3418;
+  --av-bg: #e6e6eb;
+  --av-fg: #4a4853;
+  /* Contador de gente esperando (menu, Pedidos). */
+  --espera-bg: #fbe3b8;
+  --espera-fg: #6e3800;
 
   /* ── Rótulos: a paleta ÚNICA de tags e estágios do funil (02/10/2026) ──
      Oito matizes que o usuário escolhe, NENHUM verde, âmbar ou vermelho (são
@@ -554,8 +543,8 @@
   /* ── Chip neutro: contador de conversas e filtros da lista ──
      No escuro é o carvão da marca (#242424); no claro, a superfície recuada.
      Existe para tirar da tela o azul quase preto, que virava buraco. */
-  --chip-bg: #e6e3f0;
-  --chip-fg: #4b4468;
+  --chip-bg: #ececef;
+  --chip-fg: var(--ink);
   --chip-line: rgba(58, 31, 122, 0.16);
 
   /* ── Gráficos (`components/ui/chart.tsx`, 15/10/2026) ──
@@ -616,11 +605,11 @@
      primary ação principal de um bloco (assumir, convidar)
      control ação secundária, aba, enviar, chip de filtro
      chrome  botão só de ícone da moldura (clipe, painel, tema) */
-  --h-field: 40px;
+  --h-field: 36px;
   /* Campo e botão das telas de entrada: presos em 40 para o login não encolher junto
      com o resto do app. `TelaDeEntrada` troca `--h-field` por este. */
   --h-entrada: 40px;
-  --h-primary: 36px;
+  --h-primary: 32px;
   --h-control: 32px;
   --h-chrome: 28px;
 
@@ -678,50 +667,50 @@
 [data-theme="dark"] {
   /* Mesmos papéis do claro. O canvas escurece para o painel principal ganhar
      borda de luz e a moldura sumir. */
-  --canvas: #0a0a0a;
+  --canvas: #0d0c10;
   --tab-on-canvas: #2a2930;
-  --sunken: #0d0d0d;
-  --raised: #171717;
-  --inset: #1f1f1f;
+  --sunken: #121116;
+  --raised: #17161b;
+  --inset: #1f1e24;
 
   /* Mesmas três superfícies do claro, com a hierarquia invertida: aqui o
      conteúdo é MAIS CLARO que o fundo, e a conversa é o ponto mais escuro da
      tela. É o que faz a área de mensagens ler como fundo nos dois temas usando
      a mesma marcação. */
-  --s-menu: #0d0d0d;
-  --s-msg: #0d0d0d;
-  --s-campo: #1f1f1f;
+  --s-menu: #17161b;
+  --s-msg: #17161b;
+  --s-campo: #17161b;
   --sel-bar: #b98cff;
   /* A mesma conta do claro, do outro lado: ~10% de `--brand-fill` sobre
      `--raised`. Escrito como valor literal (e não `color-mix`) porque é assim
      que todo o resto deste arquivo declara superfície, e uma cor calculada em
      dois lugares diferentes é como os dois temas começam a discordar. */
-  --sel-bg: #211a2d;
+  --sel-bg: #251a3f;
   --b-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --s-bloco: #1f1f1f;
+  --s-bloco: #1f1e24;
 
   /* O par do marcador no escuro. Aqui o defeito do claro não existia (bloco e
      conversa têm valores diferentes), mas o token tem que existir nos dois
      temas, senão a pílula some ao trocar de tema. Valor medido no desenho. */
   --marcador-surface: #17171c;
 
-  --input-bg: #1f1f1f;
+  --input-bg: #17161b;
   /* Precisa existir aqui: o `var()` do `:root` resolve no mesmo <html> e daria
      `--line-strong` escuro. No escuro o fundo do campo já o separa do cartão. */
-  --input-line: var(--line);
+  --input-line: var(--line-strong);
 
-  --ink: #f5f5f5; /* 15,0:1 */
-  --ink-2: #b4b4b4; /* 9,3:1 */
-  --ink-3: #8c8c8c; /* 5,7:1, piso de texto */
+  --ink: #f3f2f6;
+  --ink-2: #b9b7c2;
+  --ink-3: #9593a0;
   --ink-faint: #5c5c5c; /* NUNCA texto */
-  --ink-muted: #b4b4b4;
-  --ink-dim: #8c8c8c;
+  --ink-muted: #b9b7c2;
+  --ink-dim: #9593a0;
 
   --brand-fill: #7b35f0; /* 5,8:1 com tinta branca */
   --brand-on: #ffffff;
   --brand-ink: #b98cff; /* 7,1:1 sobre superfície */
-  --brand-surface: rgba(139, 70, 246, 0.18);
-  --brand-line: rgba(139, 70, 246, 0.42);
+  --brand-surface: #251a3f;
+  --brand-line: #46327a;
   --accent: #8b46f6;
   --accent-bg: rgba(139, 70, 246, 0.18);
   --accent-border: rgba(139, 70, 246, 0.42);
@@ -752,14 +741,14 @@
   --send-fill: #22c55e;
   --send-on: #06251b;
 
-  --warn-fill: #f9a63a; /* 8,7:1 com tinta escura */
+  --warn-fill: #eaa33a;
   --warn-on: #241403;
-  --warn-ink: #fbbf5c; /* 11:1 sobre superfície */
-  --warn-surface: rgba(249, 166, 58, 0.16);
-  --warn-line: rgba(249, 166, 58, 0.42);
-  --warn: #f9a63a;
-  --warn-bg: rgba(249, 166, 58, 0.16);
-  --warn-border: rgba(249, 166, 58, 0.42);
+  --warn-ink: #f7c673;
+  --warn-surface: #2a2010;
+  --warn-line: #55401b;
+  --warn: #eaa33a;
+  --warn-bg: #2a2010;
+  --warn-border: #55401b;
 
   --danger-fill: #cc2b2b; /* 5,3:1 com tinta branca */
   --danger-on: #ffffff;
@@ -772,9 +761,9 @@
   --danger-bg: rgba(239, 68, 68, 0.12);
   --danger-border: rgba(239, 68, 68, 0.3);
 
-  --line: oklch(1 0 0 / 10%);
-  --line-soft: oklch(1 0 0 / 6%);
-  --line-strong: oklch(1 0 0 / 22%);
+  --line: #26252c;
+  --line-soft: #26252c;
+  --line-strong: #3a3943;
   --active-bg: rgba(255, 255, 255, 0.05);
   --selected-bg: #1f1f1f;
   --panel-shadow: none;
@@ -793,34 +782,23 @@
 
   /* Carvão da marca: o mesmo #242424 do bloco da logo. Lê como degrau acima
      do rail sem virar o azul quase preto que reprovou. */
-  --chip-bg: #242424;
-  --chip-fg: #c6c8d6;
+  --chip-bg: #2a2930;
+  --chip-fg: var(--ink);
   --chip-line: rgba(255, 255, 255, 0.09);
 
   --rail-bg: #20222b;
   --rail-fg: #eef0f5;
   --rail-fg-dim: #b6b8ca;
-  --rail-hover: rgba(255, 255, 255, 0.06);
-  --rail-active-bg: rgba(255, 255, 255, 0.06);
-  --rail-active-fg: #eef0f5;
+  --rail-hover: var(--active-bg);
+  --rail-active-bg: #1f1e24;
+  --rail-active-fg: var(--ink);
   --rail-border: rgba(255, 255, 255, 0.1);
 
-  --av-1-bg: #3a2a10;
-  --av-1-fg: #f3c07a;
-  --av-2-bg: #10312e;
-  --av-2-fg: #7fd8cf;
-  --av-3-bg: #2a2050;
-  --av-3-fg: #c0a4fb;
-  --av-4-bg: #102b38;
-  --av-4-fg: #86cbe6;
-  --av-5-bg: #3a1428;
-  --av-5-fg: #f4a2c1;
-  --av-6-bg: #14301b;
-  --av-6-fg: #93d79c;
-  --av-7-bg: #1f1f45;
-  --av-7-fg: #a9a6f0;
-  --av-8-bg: #3a1d12;
-  --av-8-fg: #f0a98d;
+  --av-bg: #2a2930;
+  --av-fg: #c9c7d2;
+  /* Contador de gente esperando (menu, Pedidos). */
+  --espera-bg: #55401b;
+  --espera-fg: #f7c673;
 
   /* Rótulos no escuro (a paleta e o porquê estão no bloco claro). Contraste
      medido: `on`/`fill` de 6,6:1 a 11,0:1; `ink`/`surface` de 7,1:1 a 9,3:1;
@@ -871,11 +849,23 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-h1,
-h2,
-h3 {
+/* A fonte de título mora no PAPEL, não na tag: h2 e h3 de cartão são Manrope. */
+.text-pagina,
+.text-saudacao,
+.text-numero,
+.text-manchete,
+.text-entrada,
+.text-marca {
   font-family: var(--font-display);
-  letter-spacing: -0.01em;
+}
+
+/* Campo com menos de 16px faz o iPhone aproximar a página ao ganhar foco. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }
 
 /* `.btn-send` morava aqui. Virou a variante `send` de
@@ -922,11 +912,11 @@ h3 {
   border-color: transparent;
 }
 .superficie-marca .painel-balao {
-  --ink: #171717;
-  --ink-3: #525252;
+  --ink: #1b1a20;
+  --ink-3: #6b6974;
   --brand-ink: #5b17d4;
   --raised: #ffffff;
-  --line-strong: oklch(0 0 0 / 18%);
+  --line-strong: #d8d8de;
 }
 
 /* INDICADOR TINGIDO (`Stat` azul, ciano, rosa; components/ui/stat.tsx). Aqui e não
@@ -1662,4 +1652,23 @@ select:focus-visible,
   .botao-premium {
     animation: none;
   }
+}
+
+/* ITEM ATIVO DO MENU (23/12/2026): fundo cinza, barra de 3px e ícone na cor da marca. Aqui, e
+   não em classe na base, porque o menu entra em toda rota (teto de JS de Campanhas). */
+.rail-ativo {
+  background: var(--rail-active-bg);
+}
+.rail-ativo > svg {
+  color: var(--sel-bar);
+}
+.rail-ativo::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--sel-bar);
 }

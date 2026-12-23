@@ -625,14 +625,14 @@ function DetalheDoHorario({
             <AreaRolavel className="min-h-0 flex-1">
               <div className="px-6 pb-5 pt-6">
                 <div className="flex items-center gap-3">
-                  <AvatarContato phone={l.phone} name={l.nome} size="xl" />
-                  <SheetTitle className="min-w-0 truncate text-titulo" data-agenda="detalhe-nome">
+                  <AvatarContato name={l.nome} size="xl" />
+                  <SheetTitle className="min-w-0 truncate text-pagina" data-agenda="detalhe-nome">
                     {l.nome || prettyPhone(l.phone)}
                   </SheetTitle>
                 </div>
                 <div className="mt-5 rounded-xl border border-line bg-bloco px-4 py-3" data-agenda="detalhe-quando">
-                  <p className="font-display text-cartao text-ink first-letter:uppercase">{diaFalado(l.inicio, agora)}</p>
-                  <p className="mt-0.5 text-titulo tabular-nums">{faixaHoraria(l.inicio, l.fim)}</p>
+                  <p className="text-cartao text-ink first-letter:uppercase">{diaFalado(l.inicio, agora)}</p>
+                  <p className="mt-0.5 text-pagina tabular-nums">{faixaHoraria(l.inicio, l.fim)}</p>
                   {passou && <p className="mt-1 text-legenda text-ink-3">Este horário já passou.</p>}
                 </div>
                 <SheetDescription asChild>
@@ -846,7 +846,7 @@ function BuscaDeContato({
   if (escolhido) {
     return (
       <div className="flex h-[var(--h-field)] items-center gap-2.5 rounded-lg border border-line bg-bloco px-3" data-agenda="contato-escolhido">
-        <AvatarContato phone={escolhido.phone} name={escolhido.nome} size="2xs" />
+        <AvatarContato name={escolhido.nome} size="2xs" />
         <span className="min-w-0 flex-1 truncate text-apoio">
           <span className="font-medium">{escolhido.nome || prettyPhone(escolhido.phone)}</span>
           {escolhido.nome && <span className="text-ink-3"> · {prettyPhone(escolhido.phone)}</span>}
@@ -883,7 +883,7 @@ function BuscaDeContato({
                   className="h-10 w-full gap-2.5"
                   onClick={() => onEscolher(c)}
                 >
-                  <AvatarContato phone={c.phone} name={c.nome} size="2xs" />
+                  <AvatarContato name={c.nome} size="2xs" />
                   <span className="min-w-0 flex-1 truncate text-apoio">{c.nome || prettyPhone(c.phone)}</span>
                   {c.nome && <span className="shrink-0 text-legenda text-ink-3">{prettyPhone(c.phone)}</span>}
                 </Button>

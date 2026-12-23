@@ -122,7 +122,7 @@ export default function ConfiguracaoDaAgenda({
         <div className="mx-auto max-w-3xl px-6 py-5 max-md:px-4">
           <div className="mb-5 flex items-center gap-2">
             <Settings2 size={20} className="text-brand-ink" />
-            <h1 className="text-titulo">Configurações</h1>
+            <h1 className="text-pagina">Configurações</h1>
           </div>
 
           <ItemAgenda ativa={c.ativa} onAtivar={(v) => mudar({ ativa: v })}>

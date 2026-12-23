@@ -66,7 +66,7 @@ const listaVariants = cva("flex items-center gap-1", {
        * canvas, e quem faz isso é o chamador, por className.
        */
       painel:
-        "w-fit gap-[2px] rounded-[10px] border border-line bg-raised p-[3px]",
+        "group/lista w-fit gap-[2px]",
       /**
        * `faixa`: a faixa de chips do CELULAR (os estágios do pipeline), que
        * rola de lado e tem a borda de baixo. Quem usa esconde no desktop
@@ -110,13 +110,12 @@ const gatilhoVariants = cva(
           "text-ink-3 hover:text-ink-2",
           "data-[state=active]:font-semibold data-[state=active]:text-ink",
         ],
-        // A ativa no tom da marca (24/11/2026, decisão do dono: o sistema mais
-        // vivo). Superfície e tinta da marca, nunca o fill cheio: o fill roubaria
-        // a cor da série do gráfico ao lado.
+        // Sem moldura; a ativa em cinza (23/12/2026). Direto sobre o canvas, a lista leva
+        // `data-on-canvas`: o cinza de sempre some no fundo da página.
         painel: [
-          "items-center rounded-[7px] px-3 py-[5px] text-apoio font-medium",
-          "text-ink-2 hover:bg-bloco hover:text-ink",
-          "data-[state=active]:bg-brand-surface data-[state=active]:font-semibold data-[state=active]:text-brand-ink",
+          "h-7 items-center gap-1.5 rounded-[7px] px-[9px] text-apoio font-semibold max-md:h-9",
+          "text-ink-2 hover:bg-[var(--active-bg)] hover:text-ink",
+          "data-[state=active]:bg-[var(--chip-bg)] data-[state=active]:text-ink group-data-[on-canvas]/lista:data-[state=active]:bg-[var(--tab-on-canvas)]",
         ],
         /** `chip`: a aba em pílula da faixa do celular; a ativa vira tinta cheia. */
         chip: [

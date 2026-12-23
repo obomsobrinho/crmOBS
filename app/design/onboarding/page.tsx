@@ -45,7 +45,7 @@ export default function DesignOnboardingPage() {
               cabeçalho mais uma linha dizendo o que falta. */}
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h1 className="text-titulo">Agente de IA</h1>
+              <h1 className="text-pagina">Agente de IA</h1>
               <p className="text-apoio text-ink-2">
                 Configure como o agente atende no WhatsApp.
               </p>

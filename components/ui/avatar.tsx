@@ -19,10 +19,8 @@ import { cn } from "@/lib/utils";
  * de 12px é cerca de 8,5px, então cabe com folga: o que se perdeu foi a
  * variação sem motivo, não a legibilidade.
  *
- * A cor NÃO mora aqui: vem de `avatarPair()` (lib/inbox.ts) como `style` de
- * quem usa, porque é derivada do e-mail ou do telefone. Por isso o Fallback é
- * transparente e herda a tinta, em vez do `bg-muted text-muted-foreground` do
- * shadcn, que taparia a cor de quem chama.
+ * A cor mora aqui e é UMA só, cinza (`--av-bg`/`--av-fg`, 23/12/2026): cor na tela fica
+ * para estado e IA. O Fallback é transparente e herda a tinta.
  *
  * `relative`, `overflow-hidden` e `select-none` do arquivo original NÃO estão
  * aqui: nenhum avatar da tela os tem hoje, e para iniciais os três não fazem
@@ -36,7 +34,7 @@ import { cn } from "@/lib/utils";
  * exportados para quando houver foto de contato.
  */
 const avatarVariants = cva(
-  "flex shrink-0 items-center justify-center rounded-full font-semibold",
+  "flex shrink-0 items-center justify-center rounded-full bg-[var(--av-bg)] font-bold text-[var(--av-fg)]",
   {
     variants: {
       size: {

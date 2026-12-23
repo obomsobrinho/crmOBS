@@ -44,7 +44,7 @@ export default function ThemeToggle({
 
   const isDark = theme === "dark";
   const label = isDark ? "Tema claro" : "Tema escuro";
-  const glyph = isDark ? <Sun size={15} /> : <Moon size={15} />;
+  const glyph = isDark ? <Sun size={18} strokeWidth={1.7} /> : <Moon size={18} strokeWidth={1.7} />;
 
   const aria = isDark ? "Ativar tema claro" : "Ativar tema escuro";
 
@@ -77,8 +77,8 @@ export default function ThemeToggle({
           onClick={toggle}
           aria-label={aria}
           className={cn(
-            "h-9 gap-3 rounded-lg text-corpo",
-            collapsed ? "w-9 justify-center" : "px-2.5",
+            "gap-[11px] rounded-md text-corpo",
+            collapsed ? "h-10 w-10 justify-center" : "h-9 w-full px-2.5",
           )}
         >
           <span className="flex w-[18px] shrink-0 justify-center">{glyph}</span>

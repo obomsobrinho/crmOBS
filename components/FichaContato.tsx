@@ -157,7 +157,7 @@ export default function FichaContato({
               continua REDONDO aqui de propósito: o cabeçalho da conversa já foi
               aplicado e ficou redondo, e duas formas de avatar na mesma tela é
               pior do que uma divergência assumida contra a prancha. */}
-          <AvatarContato size="lg" phone={phone} name={nome} fotoPath={fotoPath} />
+          <AvatarContato size="lg" name={nome} fotoPath={fotoPath} />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <div
               data-slot="painel-nome"

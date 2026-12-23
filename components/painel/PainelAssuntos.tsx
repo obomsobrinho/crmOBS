@@ -88,7 +88,7 @@ export default function PainelAssuntos({
           {/* Título de BLOCO em Space Grotesk, igual ao "Movimento". O ícone
               saiu junto com a caixa alta: os dois eram do papel RÓTULO, e este
               é o título de um cartão. */}
-          <h2 className="font-display text-cartao text-ink">Assuntos em alta</h2>
+          <h2 className="text-cartao text-ink">Assuntos em alta</h2>
           <p className="mt-0.5 text-legenda text-ink-3">
             {temDado
               ? `${totalPerguntas ?? 0} perguntas, vs. os ${periodo} anteriores`
@@ -137,7 +137,7 @@ export default function PainelAssuntos({
                       {it.titulo}
                     </span>
                     <span className="flex shrink-0 items-baseline gap-2">
-                      <span className="font-display text-corpo font-semibold tabular-nums text-ink">
+                      <span className="text-corpo font-semibold tabular-nums text-ink">
                         {it.contagem}
                       </span>
                       <ChevronDown
@@ -234,7 +234,7 @@ export default function PainelAssuntos({
                     />
                   </div>
                 </div>
-                <span className="shrink-0 font-display text-titulo tabular-nums text-ink-faint">
+                <span className="shrink-0 text-pagina tabular-nums text-ink-faint">
                   XX
                 </span>
               </li>

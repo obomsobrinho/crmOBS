@@ -39,7 +39,7 @@ export function CabecalhoDoGrafico({ titulo, destaque }: { titulo: string; desta
 export function DestaqueDoGrafico({ valor, frase, slot }: { valor: string; frase: string; slot: string }) {
   return (
     <div className="ml-auto text-right" data-slot={slot}>
-      <p className="font-display text-titulo text-ink">{valor}</p>
+      <p className="text-pagina text-ink">{valor}</p>
       <p className="text-legenda text-ink-3">{frase}</p>
     </div>
   );
@@ -388,7 +388,7 @@ export function Rosca({ nome, fatias, unidade, compacta = false }: { nome: strin
         </ChartContainer>
         <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
           <div>
-            <p className="font-display text-titulo tabular-nums text-ink">{numeroBR(total)}</p>
+            <p className="text-pagina tabular-nums text-ink">{numeroBR(total)}</p>
             <p className="text-legenda text-ink-3">{plural(total, unidade[0], unidade[1])}</p>
           </div>
         </div>

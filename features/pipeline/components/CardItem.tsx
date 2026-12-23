@@ -57,7 +57,6 @@ export function CardItem({
         <div className="relative shrink-0">
           <AvatarContato
             size="xs"
-            phone={card.phone}
             name={card.name}
             fotoPath={card.fotoPath}
           />

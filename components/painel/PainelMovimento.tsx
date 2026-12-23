@@ -140,7 +140,7 @@ export default function PainelMovimento({
           {/* Título de BLOCO (16/22, caixa normal) em Space Grotesk, e não
               rótulo de seção em caixa alta: é assim na prancha, e é o que
               separa o título de um CARTÃO do rótulo de uma SEÇÃO da página. */}
-          <h2 className="font-display text-cartao text-ink">Movimento</h2>
+          <h2 className="text-cartao text-ink">Movimento</h2>
           <p className="mt-0.5 text-legenda text-ink-3">
             Respostas por dia
             {j.conversasAnterior !== null &&
@@ -153,7 +153,7 @@ export default function PainelMovimento({
               que flutua sobre o canvas, vale o padrão da variante. */}
           <TabsList
             variant="painel"
-            className="bg-canvas"
+           
             aria-label="Janela do movimento"
           >
             {ORDEM.map((k) => (
@@ -176,16 +176,9 @@ export default function PainelMovimento({
           ser lido ANTES do desenho, que é o arranjo que a rodada 3 fechou. */}
       <div className="flex flex-1 items-end gap-5">
         <div className="w-[210px] shrink-0 py-5 pl-6">
-          {/* 44/48 (`text-destaque`), medido na prancha: é o degrau ENTRE a
-              manchete de 68 e o cartão de indicador de 32. Com 32 aqui, o
-              movimento lia com o mesmo peso de um cartão da operação. */}
-          {/* ⚠️ Marcado. O título do cartão também é `font-display` desde que
-              passou a usar Space Grotesk como na prancha, então "o primeiro
-              .font-display do cartão" deixou de ser o numeral: o teste de
-              degraus de numeral media 16px em vez de 44. */}
           <div
             data-slot="painel-movimento-numero"
-            className="font-display text-destaque tabular-nums text-ink"
+            className="text-numero tabular-nums text-ink"
           >
             <NumeroAnimado valor={j.conversas} />
           </div>

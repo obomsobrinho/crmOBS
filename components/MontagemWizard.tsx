@@ -453,7 +453,7 @@ export default function MontagemWizard({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 {/* O ícone e a cor do passo, os mesmos do mapa da abertura. */}
-                <h1 className="flex items-center gap-3 text-titulo">
+                <h1 className="flex items-center gap-3 text-pagina">
                   <span
                     data-slot="montagem-passo-icone"
                     className="flex size-9 shrink-0 items-center justify-center rounded-xl"

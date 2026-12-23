@@ -37,7 +37,7 @@ export default function DocumentoLegal({ blocos }: { blocos: Bloco[] }) {
         switch (b.tipo) {
           case "titulo":
             return (
-              <h2 key={i} className="text-titulo text-ink">
+              <h2 key={i} className="text-pagina text-ink">
                 {b.texto}
               </h2>
             );

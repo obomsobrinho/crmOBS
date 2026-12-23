@@ -198,7 +198,7 @@ export default function TeamManager({
           {/* Título de nível 2 (`text-cartao`): encabeça a lista de membros,
               que é bloco com estrutura própria. Ver
               docs/design-system/fundamentos-tipografia.md. */}
-          <h2 className="font-display text-cartao text-ink">Membros</h2>
+          <h2 className="text-cartao text-ink">Membros</h2>
           <span className="text-legenda tabular-nums text-ink-3">
             {members.length}
           </span>

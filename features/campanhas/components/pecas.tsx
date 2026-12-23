@@ -128,7 +128,7 @@ export function TopoDeDetalhe({
         </Button>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-titulo text-ink">{titulo}</h2>
+            <h2 className="text-pagina text-ink">{titulo}</h2>
             {selo}
           </div>
           {apoio && <p className="text-legenda text-ink-3">{apoio}</p>}

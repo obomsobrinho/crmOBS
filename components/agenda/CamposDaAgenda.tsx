@@ -38,7 +38,7 @@ export function ItemAgenda({
       <label className="flex cursor-pointer items-start gap-3">
         <Checkbox checked={ativa} onCheckedChange={(v) => onAtivar(v === true)} className="mt-1" aria-label="Agenda ativa" />
         <span>
-          <span className="flex items-center gap-1.5 font-display text-cartao">
+          <span className="flex items-center gap-1.5 text-cartao">
             <CalendarDays size={16} className="text-brand-ink" />
             Agenda
           </span>

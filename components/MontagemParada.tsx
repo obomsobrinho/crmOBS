@@ -78,7 +78,7 @@ export default function MontagemParada({
         <Monitor size={20} aria-hidden />
       </span>
       <div>
-        <h2 className="font-display text-cartao text-ink">Continue no computador</h2>
+        <h2 className="text-cartao text-ink">Continue no computador</h2>
         <p className="mt-1 text-apoio text-ink-2">
           O QR code precisa aparecer numa tela para o celular da empresa ler, e
           o celular não lê o que está na própria tela.

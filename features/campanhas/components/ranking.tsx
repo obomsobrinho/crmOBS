@@ -110,7 +110,7 @@ export function OndeEstao({
       <div className="flex min-h-8 items-center justify-between gap-3">
         <h3 className="text-rotulo uppercase text-ink-3">Onde estão</h3>
         <Tabs value={por} onValueChange={(v) => setPor(v === "segmento" ? "segmento" : "cidade")}>
-          <TabsList variant="painel" aria-label="Agrupar por" className="bg-canvas">
+          <TabsList variant="painel" aria-label="Agrupar por">
             <TabsTrigger value="cidade" variant="painel" data-slot="leads-onde-cidade">
               Cidade
             </TabsTrigger>

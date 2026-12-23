@@ -319,7 +319,7 @@ export default function ContactSidebar({
           lista ficava colada na borda do cartão. */}
       <div className="relative border-b border-line px-4 pb-2.5 pt-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-titulo">Conversas</h2>
+          <h2 className="text-pagina">Conversas</h2>
           {/* SELETOR DE PERÍODO, na linha do título (19/09/2026).
               ⚠️ Ele tinha que caber SEM criar uma segunda fileira de controles:
               a busca já subiu uma vez por causa disso (os chips reenvolvem e
@@ -337,7 +337,7 @@ export default function ContactSidebar({
               variant="painel"
               data-slot="inbox-periodo"
               aria-label="Período das conversas"
-              className="shrink-0 bg-canvas"
+              className="shrink-0"
             >
               {ORDEM_JANELAS.map((k) => (
                 <TabsTrigger
@@ -604,7 +604,7 @@ export default function ContactSidebar({
                       avatar), e aí o `bottom-0` da marca caía 6px abaixo do
                       avatar, que era o "pendurado" que se via na tela. */}
                   <div className="relative shrink-0 self-start">
-                    <AvatarContato size="md" phone={phone} name={name} fotoPath={it.fotoPath} />
+                    <AvatarContato size="md" name={name} fotoPath={it.fotoPath} />
                     {/* QUEM ATENDE, no canto de baixo. Era um ponto âmbar aceso
                         em toda conversa pausada, e âmbar é cor de alerta: por
                         isso lia como "precisa de você" quando queria dizer só

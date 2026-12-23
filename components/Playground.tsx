@@ -122,7 +122,7 @@ export default function Playground({
           por `key`: remontar já devolve turnos, entrada, orientação e estágio
           simulado ao estado inicial, o que dispensa expor a função para fora. */}
       <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
-        {/* ESQUERDA: Conversa. `bg-msg` é a superfície de área de mensagens, a
+        {/* ESQUERDA: Conversa. `bg-bloco` é a superfície de área de mensagens, a
             mesma da tela de atendimento: aqui também é onde os balões moram. */}
         {/* ⚠️ VESTIDA COMO A TELA DE CONVERSAS (26/09/2026, pedido do dono): o
             mesmo fundo de rede, as mesmas peles de balão (`PELE` do Thread) e a
@@ -132,7 +132,7 @@ export default function Playground({
             aqui não existe handoff para orientar. */}
         <div
           className={cn(
-            "relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-msg",
+            "relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-bloco",
             diagnostico && abaCel !== "conversa" && "max-md:hidden"
           )}
         >

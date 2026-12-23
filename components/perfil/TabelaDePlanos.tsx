@@ -34,7 +34,7 @@ export function CabecaDosPlanos({ passo }: { passo?: string }) {
   return (
     <div className="mx-auto max-w-3xl space-y-2 text-center" data-slot="cabeca-dos-planos">
       {passo && <p className="text-legenda text-ink-2">{passo}</p>}
-      <DialogTitle className="text-titulo font-bold text-balance md:text-pagina">Confira o plano que melhor se encaixa na sua operação.</DialogTitle>
+      <DialogTitle className="text-pagina font-bold text-balance md:text-pagina">Confira o plano que melhor se encaixa na sua operação.</DialogTitle>
       <DialogDescription className="mx-auto max-w-xl text-balance">
         Se tiver dúvidas,{" "}
         <Button asChild variant="link" size="none" className="inline font-semibold">
@@ -88,7 +88,7 @@ export default function TabelaDePlanos({
                 {SELO_DO_PLANO[k]}
               </Badge>
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-titulo font-bold">{p.nome}</h3>
+                <h3 className="text-pagina font-bold">{p.nome}</h3>
                 {eAtual && (
                   <Badge variant="estado-bom" data-slot="plano-atual">
                     Seu plano

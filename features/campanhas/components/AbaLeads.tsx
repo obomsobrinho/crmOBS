@@ -864,7 +864,7 @@ function HomeDosLeads({
   const nBuscas = somaDe(totais?.buscas);
   const seletorDaVista = (
     <Tabs value={vista} onValueChange={(v) => setVista(v === "leads" ? "leads" : "buscas")}>
-      <TabsList variant="painel" aria-label="Ver por" className="bg-canvas">
+      <TabsList variant="painel" aria-label="Ver por">
         <TabsTrigger value="buscas" variant="painel" data-slot="leads-ver-buscas">
           Buscas
           {totais && <span className="ml-1.5 tabular-nums text-ink-3">{numeroBR(nBuscas)}</span>}

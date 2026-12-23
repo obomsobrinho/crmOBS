@@ -172,7 +172,7 @@ export function CabecalhoBloco({
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <h3 className="flex items-center gap-1 font-display text-cartao text-ink">
+        <h3 className="flex items-center gap-1 text-cartao text-ink">
           {titulo}
           {required && <span className="text-danger-ink">*</span>}
         </h3>

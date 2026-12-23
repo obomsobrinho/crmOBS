@@ -8,7 +8,7 @@ import {
   AvatarImage,
   type avatarVariants,
 } from "@/components/ui/avatar";
-import { avatarPair, initials } from "@/lib/inbox";
+import { initials } from "@/lib/inbox";
 import { urlDaFoto } from "@/lib/fotos";
 import { cn } from "@/lib/utils";
 
@@ -16,20 +16,18 @@ type TamanhoDoAvatar = NonNullable<VariantProps<typeof avatarVariants>["size"]>;
 
 /**
  * O avatar de um CONTATO: a foto de perfil do WhatsApp quando existe
- * (`lib/fotos.ts`), senão as iniciais na cor do telefone, como sempre foi.
+ * (`lib/fotos.ts`), senão as iniciais no cinza do sistema.
  * Foto que não carrega cai nas iniciais (o Radix só mostra a imagem depois de
  * carregada). Uma peça só para Conversas, Clientes, Pipeline, Pedidos e a
  * ficha, para a foto aparecer igual em todos (02/10/2026: Pipeline e Pedidos
  * desenhavam o `Avatar` à mão e a foto nunca aparecia neles).
  */
-export default function AvatarContato({
-  phone,
+export default function AvatarContato({
   name,
   fotoPath,
   size,
   className,
-}: {
-  phone: string;
+}: {
   name: string | null;
   fotoPath?: string | null;
   size: TamanhoDoAvatar;
@@ -41,7 +39,6 @@ export default function AvatarContato({
   return (
     <Avatar
       size={size}
-      style={avatarPair(phone)}
       className={cn(url && "overflow-hidden", className)}
       data-foto={url ? "sim" : undefined}
     >

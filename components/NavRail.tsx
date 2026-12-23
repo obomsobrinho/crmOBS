@@ -41,6 +41,7 @@ import {
   LogOut,
   ChevronRight,
   MessageSquarePlus,
+  PanelLeft,
   Ellipsis,
   Lock,
   type LucideIcon,
@@ -292,11 +293,11 @@ export default function NavRail({
         <div
           tabIndex={0}
           className={cn(
-            "flex h-10 shrink-0 cursor-not-allowed items-center gap-3 rounded-lg text-corpo text-ink-3 opacity-60",
-            collapsed ? "w-10 justify-center" : "px-3",
+            "flex shrink-0 cursor-not-allowed items-center gap-[11px] rounded-md text-corpo text-ink-3 opacity-60",
+            collapsed ? "h-10 w-full justify-center" : "h-9 px-2.5",
           )}
         >
-          <Icon size={18} strokeWidth={1.8} className="shrink-0" />
+          <Icon size={collapsed ? 20 : 18} strokeWidth={1.7} className="shrink-0" />
           {!collapsed && <span className="truncate">{label}</span>}
         </div>
       </TooltipTrigger>
@@ -316,14 +317,13 @@ export default function NavRail({
         variant="rail"
         size="none"
         className={cn(
-          "relative h-10 gap-3 rounded-lg text-corpo font-normal",
-          collapsed ? "w-10 justify-center" : "px-3",
-          active &&
-            "bg-[var(--rail-active-bg)] font-semibold text-ink shadow-[inset_2px_0_0_var(--sel-bar)]",
+          "relative gap-[11px] rounded-md text-corpo",
+          collapsed ? "h-10 w-full justify-center" : "h-9 px-2.5",
+          active && "rail-ativo font-bold text-ink",
         )}
       >
         <LinkNaIntencao href={href} aria-current={active ? "page" : undefined}>
-          <Icon size={18} strokeWidth={1.8} className="shrink-0" />
+          <Icon size={collapsed ? 20 : 18} strokeWidth={1.7} className="shrink-0" />
           {!collapsed && (
             <span className="min-w-0 flex-1 truncate">{label}</span>
           )}
@@ -333,26 +333,23 @@ export default function NavRail({
               <span className="sr-only">, travado até regularizar</span>
             </span>
           )}
-          {/* Expandido, pílula com o número; recolhido, só o ponto. A
-              pílula encolhida virava um círculo escuro sem nada legível
-              dentro. */}
-          {unread && !collapsed && (
-            <Badge variant="nao-lidas" className="ml-auto">
+          {/* O número aparece aberto e recolhido, por cima do canto do ícone. Neutro: âmbar é só de
+              quem espera (Pedidos). */}
+          {unread && (
+            <Badge variant="contador" className={collapsed ? "absolute left-1/2 top-0.5 ml-[3px] ring-2 ring-[var(--s-menu)]" : "ml-auto"}>
               {unreadConvos > 99 ? "99+" : unreadConvos}
             </Badge>
           )}
-          {unread && collapsed && (
-            <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full border-2 border-[var(--s-menu)] bg-brand-ink" />
-          )}
           {/* Âmbar, e não a cor da marca: aqui o número é ESTADO (tem gente
               esperando), e âmbar é a cor de estado de espera do sistema. */}
-          {esperando && !collapsed && (
-            <Badge variant="pedidos" data-slot="rail-pedidos" className="ml-auto">
+          {esperando && (
+            <Badge
+              variant="pedidos"
+              data-slot="rail-pedidos"
+              className={collapsed ? "absolute left-1/2 top-0.5 ml-[3px] ring-2 ring-[var(--s-menu)]" : "ml-auto"}
+            >
               {pedidosAbertos > 99 ? "99+" : pedidosAbertos}
             </Badge>
-          )}
-          {esperando && collapsed && (
-            <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full border-2 border-[var(--s-menu)] bg-[var(--warn-fill)]" />
           )}
         </LinkNaIntencao>
       </Button>
@@ -384,41 +381,39 @@ export default function NavRail({
           collapsed ? "w-16 items-center" : "w-[212px]",
         )}
       >
-        {/* A própria marca recolhe e expande o menu. Antes havia um botão de
-            seta só para isso, o que dava três alvos clicáveis num canto que
-            trata de um assunto só. */}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="rail"
-              size="none"
-              onClick={toggle}
-              aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
-              aria-expanded={!collapsed}
-              className={cn(
-                // `text-ink` porque este botão nunca teve cor própria: ele
-                // herdava a tinta principal, e a variante `rail` traria ink-2.
-                // `mb-2` porque a marca não é um item da lista: com o gap-1 de
-                // todos os outros ela encostava em "Conversas" e as duas coisas
-                // liam como uma pilha só.
-                "mb-2 h-11 rounded-lg text-left text-ink",
-                collapsed ? "w-11 justify-center" : "px-2",
-              )}
-            >
-              {collapsed ? <MarkOnly /> : <BrandMark size="sm" />}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="right">
-            {collapsed ? "Expandir menu" : "Recolher menu"}
-          </TooltipContent>
-        </Tooltip>
+        {/* Marca e botão de recolher separados (23/12/2026): o botão é visível, e recolhido
+            ele desce para baixo do selo. */}
+        <div className={cn("mb-2 flex w-full shrink-0 items-center", collapsed ? "flex-col gap-1.5" : "h-11 pl-1")}>
+          {collapsed ? (
+            <MarkOnly />
+          ) : (
+            <div className="min-w-0 flex-1">
+              <BrandMark size="sm" />
+            </div>
+          )}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="rail"
+                size="none"
+                onClick={toggle}
+                aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
+                aria-expanded={!collapsed}
+                className={cn("justify-center rounded-[7px] text-ink-3", collapsed ? "h-9 w-full" : "size-7")}
+              >
+                <PanelLeft size={16} strokeWidth={1.8} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">{collapsed ? "Expandir menu" : "Recolher menu"}</TooltipContent>
+          </Tooltip>
+        </div>
 
       {/* Os itens rolam sozinhos quando a janela é baixa (menos de uns 660px): sem
           isto o trilho passava da altura da casca e a PÁGINA inteira ganhava uma
           barra de rolagem embaixo do cartão. A marca e o rodapé (conta, tema,
           canal) ficam fixos. */}
       <AreaRolavel tamanho={16} data-slot="rail-itens" className="min-h-0 w-full flex-1">
-        <div className={cn("flex flex-col gap-1", collapsed && "items-center")}>
+        <div className="flex flex-col">
           {/* Os grupos do CRM com título (02/12/2026), no estilo da seção do dono; recolhido,
               só a linha entre eles. O "Em breve" (Follow-up) fica em Relacionamento. */}
           {GRUPOS_DO_MENU.map((grupo, i) => {
@@ -432,9 +427,9 @@ export default function NavRail({
                 aria-label={BRAND.gruposDoMenu[grupo]}
                 data-slot="rail-grupo"
                 data-grupo={grupo}
-                className={cn("flex flex-col gap-1", i > 0 && "mt-3 border-t border-line pt-3", collapsed && "items-center")}
+                className={cn("flex flex-col gap-0.5", i > 0 && "mt-2.5 border-t border-line pt-3")}
               >
-                {!collapsed && <p className="px-3 pb-1 text-rotulo uppercase text-ink-3">{BRAND.gruposDoMenu[grupo]}</p>}
+                {!collapsed && <p className="px-2.5 pb-1.5 text-rotulo text-ink-3">{BRAND.gruposDoMenu[grupo]}</p>}
                 {itens.map(desenharItem)}
                 {emBreve.map(desenharEmBreve)}
               </div>
@@ -442,8 +437,8 @@ export default function NavRail({
           })}
 
           {doDono.length > 0 && (
-            <div role="group" aria-label={BRAND.secaoDoDono} data-slot="rail-secao-dono" className={cn("mt-3 flex flex-col gap-1 border-t border-line pt-3", collapsed && "items-center")}>
-              {!collapsed && <p className="px-3 pb-1 text-rotulo uppercase text-ink-3">{BRAND.secaoDoDono}</p>}
+            <div role="group" aria-label={BRAND.secaoDoDono} data-slot="rail-secao-dono" className="mt-2.5 flex flex-col gap-0.5 border-t border-line pt-3">
+              {!collapsed && <p className="px-2.5 pb-1.5 text-rotulo text-ink-3">{BRAND.secaoDoDono}</p>}
               {doDono.map(desenharItem)}
             </div>
           )}
@@ -460,8 +455,8 @@ export default function NavRail({
             <div
               tabIndex={0}
               className={cn(
-                "flex h-9 items-center",
-                collapsed ? "w-full justify-center px-0" : "gap-2 px-1",
+                "flex h-8 items-center",
+                collapsed ? "w-full justify-center px-0" : "gap-[9px] px-3.5",
               )}
             >
               <span
@@ -477,7 +472,7 @@ export default function NavRail({
                 <span
                   className={cn(
                     "min-w-0 flex-1 truncate text-legenda",
-                    whatsappConnected ? "text-ok-ink" : "text-danger-ink",
+                    whatsappConnected ? "text-ink-2" : "text-danger-ink",
                   )}
                 >
                   {estadoCanal}
@@ -506,13 +501,13 @@ export default function NavRail({
                 (perfilActive || menuOpen) && "bg-[var(--rail-hover)]",
               )}
             >
-              <Avatar size="sm" className="bg-bloco text-ink-2 ring-1 ring-line">
+              <Avatar size="sm">
                 {initials}
               </Avatar>
               {!collapsed && (
                 <>
                   <span className="min-w-0 flex-1 text-left">
-                    <span className="block truncate text-corpo font-semibold">
+                    <span className="block truncate text-apoio font-bold">
                       {clientName}
                     </span>
                     <span className="block text-legenda font-normal text-ink-3">

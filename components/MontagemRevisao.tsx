@@ -102,7 +102,7 @@ export default function MontagemRevisao({
       data-slot="montagem-revisao"
       className="rounded-xl border border-line bg-bloco p-5 max-sm:p-4"
     >
-      <h2 className="font-display text-cartao text-ink">Antes de ativar, confira</h2>
+      <h2 className="text-cartao text-ink">Antes de ativar, confira</h2>
 
       <ul className="mt-3 divide-y divide-line">
         {/* Os avisos são o próprio passo 5, logo acima: uma linha deles aqui

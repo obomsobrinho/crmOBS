@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 export default function DesignPainelEstadosPage() {
   return (
     <div className="min-h-screen bg-canvas p-6">
-      <h1 className="mb-1 text-titulo">Painel: estados de borda</h1>
+      <h1 className="mb-1 text-pagina">Painel: estados de borda</h1>
       <p className="mb-6 text-apoio text-ink-2">
         Nada aqui faz parte da tela. A tela é o /design/painel.
       </p>

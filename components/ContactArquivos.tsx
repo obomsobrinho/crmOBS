@@ -145,7 +145,7 @@ export default function ContactArquivos({
         <TabsList
           variant="painel"
           aria-label="Tipo de arquivo"
-          className="w-full bg-canvas"
+          className="w-full"
         >
           {TIPOS_DE_ARQUIVO.map((t) => (
             <TabsTrigger

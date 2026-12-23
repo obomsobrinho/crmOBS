@@ -11,9 +11,9 @@ import { cn } from "@/lib/utils";
 // da primeira pintura. Duas imagens de 35 KB custam menos que esse flash.
 const TAMANHOS = {
   /** Nav rail. */
-  sm: { px: 32, nome: "text-corpo font-semibold", caixa: "gap-2.5" },
+  sm: { px: 30, nome: "font-display text-corpo font-semibold", caixa: "gap-2.5" },
   /** Telas de entrada. */
-  md: { px: 40, nome: "text-titulo font-semibold", caixa: "gap-2.5" },
+  md: { px: 40, nome: "text-pagina font-semibold", caixa: "gap-2.5" },
   /** O selo em destaque do login: o nome vem embaixo, centralizado. */
   lg: { px: 88, nome: "text-marca", caixa: "flex-col gap-2" },
 };

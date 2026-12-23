@@ -82,7 +82,7 @@ export default function PainelOperacaoBloco({
           {/* Título de BLOCO em Space Grotesk, como na prancha, e não rótulo em
               caixa alta na tinta 3. Caixa alta é para RÓTULO de indicador,
               dentro do cartão; o cabeçalho de um bloco da página é título. */}
-          <h2 className="font-display text-cartao text-ink">A operação</h2>
+          <h2 className="text-cartao text-ink">A operação</h2>
           {/* O escopo do bloco inteiro, dito uma vez. Os cartões repetem o
               período na legenda de cada um, porque cartão sem período mente
               sobre o próprio número, mas quem lê o bloco precisa saber CONTRA O

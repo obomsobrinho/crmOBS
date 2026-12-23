@@ -177,7 +177,7 @@ export default function NovaBusca({
           <ArrowLeft aria-hidden />
         </Button>
         <div className="min-w-0">
-          <h2 className="text-titulo text-ink">Nova busca</h2>
+          <h2 className="text-pagina text-ink">Nova busca</h2>
           <p className="truncate text-legenda text-ink-3">Empresas do Google Maps. Roda em segundo plano, leva alguns minutos.</p>
         </div>
       </header>

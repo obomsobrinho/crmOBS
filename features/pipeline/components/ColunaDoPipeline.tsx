@@ -41,7 +41,7 @@ export function ColunaDoPipeline({
 }) {
   const over = dragOverKey === stage.key;
   return (
-    // `bg-msg`: a coluna é a bandeja recuada e o card é o que sobe
+    // `bg-bloco`: a coluna é a bandeja recuada e o card é o que sobe
     // dentro dela. Antes coluna e página dividiam `--surface`, então no
     // escuro a coluna sumia no fundo e o card é que era o poço escuro,
     // que é a hierarquia ao contrário.
@@ -69,7 +69,7 @@ export function ColunaDoPipeline({
         if (phone) void onMoverCard(phone, stage.key);
       }}
       className={cn(
-        `flex w-72 shrink-0 flex-col rounded-xl border bg-msg transition-colors ${
+        `flex w-72 shrink-0 flex-col rounded-xl border bg-bloco transition-colors ${
           over
             ? "border-brand-ink ring-1 ring-[var(--brand-ink)]"
             : "border-line"

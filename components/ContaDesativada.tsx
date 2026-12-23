@@ -17,7 +17,7 @@ export default function ContaDesativada({ empresa }: { empresa: string }) {
         <main data-slot="conta-desativada">
           <BrandMark />
           <div className="space-y-2">
-            <h1 className="text-titulo">Conta desativada</h1>
+            <h1 className="text-pagina">Conta desativada</h1>
             <p className="text-apoio text-ink-2">
               O acesso de <strong data-slot="conta-desativada-nome">{empresa}</strong> está desativado no momento. O
               atendimento automático também está parado.

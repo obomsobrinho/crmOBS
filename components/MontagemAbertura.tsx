@@ -21,7 +21,7 @@ import { AVISO_COMPUTADOR, PASSOS_MONTAGEM } from "@/lib/onboarding";
 export default function MontagemAbertura({ celular }: { celular: boolean }) {
   return (
     <div data-slot="montagem-abertura">
-      <h1 className="text-titulo">Vamos montar o seu agente</h1>
+      <h1 className="text-pagina">Vamos montar o seu agente</h1>
       <p className="mt-1.5 text-apoio text-ink-2">
         São cinco passos. Nada vai ao ar antes de você ativar, no último.
       </p>

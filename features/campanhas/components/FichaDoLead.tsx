@@ -172,7 +172,7 @@ export default function FichaDoLead({
           <AreaRolavel className="min-h-0 flex-1">
             <div className="flex flex-col gap-6 px-6 pb-6 pt-6">
               <div>
-                <SheetTitle className="text-titulo">{lead.nome}</SheetTitle>
+                <SheetTitle className="text-pagina">{lead.nome}</SheetTitle>
                 <SheetDescription className="mt-1 text-apoio text-ink-2">
                   {[lead.segmento, [lead.bairro, lead.cidade].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
                 </SheetDescription>

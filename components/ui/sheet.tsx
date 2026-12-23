@@ -127,7 +127,7 @@ function SheetTitle({
   return (
     <DialogPrimitive.Title
       data-slot="sheet-title"
-      className={cn("font-display text-titulo", className)}
+      className={cn("text-pagina", className)}
       {...props}
     />
   );

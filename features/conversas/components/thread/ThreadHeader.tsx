@@ -106,7 +106,7 @@ export function ThreadHeader({
           >
             <ChevronLeft size={22} />
           </Link>
-          <AvatarContato size="lg" phone={phone} name={name} fotoPath={fotoPath} />
+          <AvatarContato size="lg" name={name} fotoPath={fotoPath} />
           <span className="flex min-w-0 flex-1 flex-col gap-px">
             {/* O NOME, na tipografia de título da casa e na TINTA PRINCIPAL.
               Ele vinha pintado com a cor do avatar do contato, e era o primeiro
@@ -117,7 +117,7 @@ export function ThreadHeader({
               18/600 em Space Grotesk, medido no desenho aprovado. */}
             <b
               data-slot="conversa-nome"
-              className="truncate font-display text-titulo text-ink"
+              className="truncate text-pagina text-ink"
             >
               {displayName}
             </b>

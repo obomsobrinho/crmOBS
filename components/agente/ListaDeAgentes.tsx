@@ -19,7 +19,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ConfirmModal } from "./ui";
-import { avatarPair } from "@/lib/inbox";
 import { diaMesHoraSP } from "@/lib/fuso";
 import { linhasDoCartao, MAX_NOME_DO_AGENTE, type AgenteDaLista } from "@/lib/agentes";
 
@@ -168,14 +167,13 @@ export default function ListaDeAgentes({
 
       <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {agentes.map((a) => {
-          const cor = avatarPair(a.id);
           return (
             <li key={a.id}>
               <Card variant="secao" className="flex h-full flex-col gap-3" data-slot="cartao-agente" data-padrao={a.padrao ? "" : undefined}>
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-3">
                     <Avatar size="lg">
-                      <AvatarFallback style={cor}>{a.nome.trim().charAt(0).toUpperCase()}</AvatarFallback>
+                      <AvatarFallback>{a.nome.trim().charAt(0).toUpperCase()}</AvatarFallback>
                     </Avatar>
                     <Link href={`/agente?agente=${a.id}`} className="min-w-0 truncate text-cartao font-semibold text-ink">
                       {a.nome}

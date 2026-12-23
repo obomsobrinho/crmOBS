@@ -8,7 +8,7 @@ import { Stat, StatFrase, StatLegenda, StatRotulo, StatTopo, StatValor } from "@
 import { cn } from "@/lib/utils";
 import type { Alerta, Situacao } from "@/lib/admin-alertas";
 import type { EmpresaItem } from "@/lib/admin-empresas";
-import { avatarPair, initials } from "@/lib/inbox";
+import { initials } from "@/lib/inbox";
 import {
   ROTULO_ESTADO_DA_IA,
   posicaoNoRitmo,
@@ -55,9 +55,8 @@ export function SeloSituacao({ situacao, className }: { situacao: Situacao; clas
 }
 
 /**
- * O avatar de um cliente: as iniciais do nome, na cor que `avatarPair` deriva do
- * id (regra do sistema, .claude/rules/ui.md), como os avatares de contato e de
- * membro. Nunca uma cor fixa.
+ * O avatar de um cliente: as iniciais do nome, no cinza
+ * único do sistema (`components/ui/avatar.tsx`).
  */
 export function AvatarCliente({
   e,
@@ -69,7 +68,7 @@ export function AvatarCliente({
   className?: string;
 }) {
   return (
-    <Avatar size={size} style={avatarPair(e.id)} className={className}>
+    <Avatar size={size} className={className}>
       {initials(e.nome)}
     </Avatar>
   );

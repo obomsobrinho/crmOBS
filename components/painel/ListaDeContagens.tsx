@@ -49,7 +49,7 @@ export default function ListaDeContagens({
             </span>
             <span
               className={cn(
-                "shrink-0 font-display text-corpo font-semibold tabular-nums",
+                "shrink-0 text-corpo font-semibold tabular-nums",
                 colorido && i === 0 && !it.neutro ? "text-brand-ink" : "text-ink"
               )}
             >

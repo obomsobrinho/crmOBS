@@ -371,7 +371,7 @@ function GraficoDeSolucoes({ a }: { a: AtendimentoDoCliente }) {
             </ChartContainer>
             <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
               <div>
-                <p data-slot="atendimento-pedidos-total" className="font-display text-numero tabular-nums text-ink">
+                <p data-slot="atendimento-pedidos-total" className="text-numero tabular-nums text-ink">
                   {numeroBR(total)}
                 </p>
                 <p className="text-legenda text-ink-3">{plural(total, "pedido", "pedidos")}</p>

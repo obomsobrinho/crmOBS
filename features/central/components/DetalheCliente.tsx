@@ -207,7 +207,7 @@ export default function DetalheCliente({
     return (
       <Card asChild variant="pagina" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <section aria-label={`Cliente ${empresa.nome} apagado`} data-slot="central-apagado" className="p-5">
-          <h1 className="text-titulo">{apagado.simulado ? "Preview: nada foi apagado" : `${empresa.nome} foi apagado`}</h1>
+          <h1 className="text-pagina">{apagado.simulado ? "Preview: nada foi apagado" : `${empresa.nome} foi apagado`}</h1>
           <p className="mt-2 text-apoio text-ink-2">
             O registro do apagamento (quem, quando, nome e id do cliente) ficou guardado.
           </p>
@@ -245,7 +245,7 @@ export default function DetalheCliente({
             </Button>
             <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
               <AvatarCliente e={empresa} size="lg" />
-              <h1 data-slot="central-detalhe-nome" className="min-w-0 truncate text-titulo">
+              <h1 data-slot="central-detalhe-nome" className="min-w-0 truncate text-pagina">
                 {empresa.nome}
               </h1>
               <SeloSituacao situacao={empresa.situacao} />

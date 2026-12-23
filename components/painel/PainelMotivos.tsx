@@ -43,7 +43,7 @@ export default function PainelMotivos({
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line-soft px-6 py-[18px]">
         <div className="min-w-0">
-          <h2 className="font-display text-cartao text-ink">Por que a IA te chamou</h2>
+          <h2 className="text-cartao text-ink">Por que a IA te chamou</h2>
           <p className="mt-0.5 text-legenda text-ink-3" data-slot="painel-motivos-total">
             {total === 1 ? "1 pedido de ajuda" : `${total} pedidos de ajuda`}, {p.legenda}
           </p>

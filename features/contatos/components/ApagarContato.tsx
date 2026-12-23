@@ -57,7 +57,7 @@ export default function ApagarContato({
   }
 
   return (
-    <Card className="mt-4 p-6" data-slot="contato-apagar">
+    <Card className="mt-3 px-[18px] py-4" data-slot="contato-apagar">
       <CabecalhoBloco rotulo="Apagar este contato" />
       <p className="mt-3 text-apoio text-ink-1">
         Apaga as mensagens, o resumo, as pendências e as lembranças da IA deste contato, nesta

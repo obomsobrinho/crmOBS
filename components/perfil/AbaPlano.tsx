@@ -174,7 +174,7 @@ export default function AbaPlano({ dados, fonte }: { dados: DadosDoPerfil; fonte
           <Card variant="secao" data-slot="uso-atendentes">
             <p className="text-rotulo uppercase text-ink-2">Atendentes</p>
             <p className="mt-1 text-apoio">
-              <span className="text-titulo font-semibold tabular-nums">{assentos.used}</span>{" "}
+              <span className="text-pagina font-semibold tabular-nums">{assentos.used}</span>{" "}
               {assentos.included === null
                 ? `além de você, sem limite no teste`
                 : `de ${assentos.included} além de você`}
@@ -198,7 +198,7 @@ export default function AbaPlano({ dados, fonte }: { dados: DadosDoPerfil; fonte
             ) : (
               <>
                 <p className="mt-1 text-apoio">
-                  <span className="text-titulo font-semibold tabular-nums">{Math.round(dados.iaPercentual)}%</span>{" "}
+                  <span className="text-pagina font-semibold tabular-nums">{Math.round(dados.iaPercentual)}%</span>{" "}
                   do limite usado
                 </p>
                 <Medidor
@@ -391,7 +391,7 @@ function Situacao({
         <Badge variant={selo.tom}>{selo.texto}</Badge>
         {kind === "ativo" && plano && (
           <p className="flex items-baseline gap-1">
-            <span className="text-titulo font-semibold tabular-nums">R$ {plano.priceBRL}</span>
+            <span className="text-pagina font-semibold tabular-nums">R$ {plano.priceBRL}</span>
             <span className="text-apoio text-ink-2">/mês</span>
           </p>
         )}

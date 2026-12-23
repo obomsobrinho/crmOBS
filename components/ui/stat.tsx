@@ -82,7 +82,7 @@ const statVariants = cva("flex flex-col rounded-xl border", {
       // Celular: 16px. Em 375px o cartão da operação tem ~170px de largura, e
       // com 24 de cada lado sobram 120 para rótulo, selo e numeral (plano do
       // mobile, fase 2). A regra dos 24 continua valendo de `md` para cima.
-      padrao: "gap-1.5 p-6 max-md:p-4",
+      padrao: "gap-1.5 px-[18px] py-4",
       compacto: "gap-1 p-4",
     },
   },
@@ -155,7 +155,7 @@ function StatRotulo({
     <Comp
       {...props}
       data-slot="stat-rotulo"
-      className={cn("text-rotulo uppercase text-ink-3", className)}
+      className={cn("text-rotulo text-ink-3", className)}
     />
   );
 }
@@ -174,9 +174,9 @@ const valorVariants = cva("font-display tabular-nums", {
   variants: {
     tamanho: {
       manchete: "text-manchete",
-      destaque: "text-destaque",
+      destaque: "text-numero",
       padrao: "text-numero",
-      compacto: "text-titulo",
+      compacto: "text-pagina",
     },
   },
   defaultVariants: { tamanho: "padrao" },
@@ -205,7 +205,7 @@ function StatValor({
 const fraseVariants = cva("", {
   variants: {
     tamanho: {
-      manchete: "text-titulo",
+      manchete: "text-pagina",
       padrao: "text-apoio text-ink-2",
       compacto: "text-apoio text-ink-2",
     },
