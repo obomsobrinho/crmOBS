@@ -4,6 +4,7 @@ import FichaContato from "@/components/FichaContato";
 import ListaClientes from "@/features/contatos/components/ListaClientes";
 import { Card } from "@/components/ui/card";
 import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
+import { diaIsoSP, inicioDoDiaSP } from "@/lib/fuso";
 import { agoraMs } from "@/lib/periodo";
 import { ProvedorDeDados } from "@/lib/query/provedor";
 import { diasSemContato, montarClientes, type ContatoClienteRow, type ConversaClienteRow, type TagClienteRow } from "@/lib/clientes";
@@ -24,6 +25,10 @@ export default async function DesignContatosPage({
   const { cenario = "historico", sel, ia } = await searchParams;
   const agora = agoraMs();
   const iso = (ms: number) => new Date(agora - ms).toISOString();
+  // Os contatos de minutos atrás continuam no dia de hoje logo depois da meia-noite, na mesma ordem.
+  const MINUTOS_ATRAS = 0.0104;
+  const parteDeHoje = Math.min(1, (agora - inicioDoDiaSP(diaIsoSP(agora))) / (MINUTOS_ATRAS * D));
+  const atras = (dias: number) => iso(dias * D * (dias < MINUTOS_ATRAS ? parteDeHoje : 1));
 
   const c = (
     id: number,
@@ -67,7 +72,7 @@ export default async function DesignContatosPage({
   const conversas: ConversaClienteRow[] = todos.filter((t) => t.id !== 17).map((t, i) => ({
     id: 100 + t.id,
     phone: t.telefone,
-    last_message_at: iso(ultimos[i] * D),
+    last_message_at: atras(ultimos[i]),
     assigned_user_id: t.id === 3 ? "u1" : null,
   }));
   const tags: TagClienteRow[] = [
