@@ -51,7 +51,7 @@ export function ChaveDoAgenteExtra({ clientId, agenteId, ativo: inicial }: { cli
         aria-label={ativo ? "Desativar agente" : "Ativar agente"}
         className="flex items-center gap-2 rounded-full border border-line bg-bloco px-3 py-1.5"
       >
-        <span className={`text-apoio font-medium ${ativo ? "text-human-ink" : "text-ink-2"}`}>
+        <span className={`text-apoio font-medium ${ativo ? "text-ok-ink" : "text-ink-2"}`}>
           {salvando ? "Salvando…" : ativo ? "Agente ativo" : "Desativado"}
         </span>
         <SwitchTrack checked={ativo} tom="ativo">

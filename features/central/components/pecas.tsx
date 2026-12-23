@@ -90,7 +90,7 @@ export function ChipAlerta({ alerta, className }: { alerta: Alerta; className?: 
 
 // Estado da IA é cor de ESTADO (verde, âmbar, vermelho); desligada é neutra.
 const COR_DO_ESTADO: Record<EstadoDaIa, string> = {
-  ativa: "bg-human",
+  ativa: "bg-ok",
   aviso: "bg-warn",
   parada: "bg-danger",
   desligada: "bg-ink-faint",
@@ -209,7 +209,7 @@ export function RitmoDoLimite({
         <p
           data-slot="central-ritmo-frase"
           data-ritmo={ritmo.estado}
-          className={cn("text-apoio", estado === "bom" ? "text-human-ink" : "text-danger-ink")}
+          className={cn("text-apoio", estado === "bom" ? "text-ok-ink" : "text-danger-ink")}
         >
           {textoDoRitmo(ritmo)}
         </p>
@@ -246,7 +246,7 @@ export function ConsumoEmDestaque({
 
 /** A tinta de TEXTO de cada tom de estado (`ink`, nunca `fill`): o selo grande da Visão geral. */
 export const TINTA_DO_TOM: Record<Situacao["tom"], string> = {
-  bom: "text-human-ink",
+  bom: "text-ok-ink",
   aviso: "text-warn-ink",
   perigo: "text-danger-ink",
   neutro: "text-ink",

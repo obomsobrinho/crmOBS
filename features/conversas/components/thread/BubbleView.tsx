@@ -36,7 +36,7 @@ const PELE: Record<
   },
   voce: {
     caixa:
-      "border-human-line bg-[var(--bubble-you-bg)] text-[var(--bubble-you-fg)]",
+      "border-team-line bg-[var(--bubble-you-bg)] text-[var(--bubble-you-fg)]",
     hora: "text-[var(--bubble-you-hora)]",
   },
   falha: {

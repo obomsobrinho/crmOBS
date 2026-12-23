@@ -451,7 +451,7 @@ export default function KnowledgeManager({
 function StatusPill({ doc }: { doc: KnowledgeDoc }) {
   if (doc.status === "ready") {
     return (
-      <span className="flex items-center gap-1 text-human-ink">
+      <span className="flex items-center gap-1 text-ok-ink">
         <CircleCheck size={12} />
         {doc.chunkCount} trecho{doc.chunkCount === 1 ? "" : "s"}
       </span>

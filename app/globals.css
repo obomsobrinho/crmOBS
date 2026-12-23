@@ -13,7 +13,7 @@
    ("Diagnóstico e proposta de tokens"). Regras que valem em toda a UI:
 
    1. SEMÂNTICA DA COR, e ela não muda de significado:
-      roxo = marca e IA · verde = humano ("você" respondeu) e enviar
+      roxo = marca e IA · verde = está certo (`ok`) e, até a fase 2, o time (`team`) e enviar
       âmbar = precisa de você (IA pausada, aviso) · vermelho = erro e bloqueio
       Verde, âmbar e vermelho são cores de ESTADO: nunca decorativas.
 
@@ -95,11 +95,17 @@
   --color-brand-surface: var(--brand-surface);
   --color-brand-line: var(--brand-line);
 
-  /* Humano e enviar. */
-  --color-human: var(--human-fill);
-  --color-human-ink: var(--human-ink);
-  --color-human-surface: var(--human-surface);
-  --color-human-line: var(--human-line);
+  /* Está certo: conectado, ativo, melhorou. */
+  --color-ok: var(--ok-fill);
+  --color-ok-ink: var(--ok-ink);
+  --color-ok-surface: var(--ok-surface);
+  --color-ok-line: var(--ok-line);
+
+  /* O time ("você" respondeu). */
+  --color-team: var(--team-fill);
+  --color-team-ink: var(--team-ink);
+  --color-team-surface: var(--team-surface);
+  --color-team-line: var(--team-line);
 
   /* Precisa de você. */
   --color-warn: var(--warn-fill);
@@ -286,6 +292,8 @@
      cartão branco só se separava do fundo por uma borda de 8% e o claro lia sem
      peso. */
   --canvas: #ebebeb;
+  /* Aba ativa direto sobre o canvas (design novo, usada a partir da fase 1). */
+  --tab-on-canvas: #dcdce0;
   --sunken: #ececec;
   --raised: #ffffff;
   --inset: #f4f4f4;
@@ -386,24 +394,33 @@
      destaque dele. O painel é igual nos dois temas: nenhum dos dois vira. */
   --painel-fundo: #2a0a8f;
   --painel-lilas: #cdb8ff;
+  /* O roxo liso da manchete do painel (usado a partir da fase 3), igual nos dois temas. */
+  --headline: #4f03c5;
 
-  /* ── Humano e enviar ── */
-  --human-fill: #2fb872; /* 6,8:1 com tinta escura */
-  --human-on: #06251b;
-  --human-ink: #10714a; /* 5,0:1 sobre superfície */
-  --human-surface: rgba(47, 184, 114, 0.12);
-  --human-line: rgba(16, 113, 74, 0.3);
+  /* ── Está certo, time e enviar ── */
+  --ok-fill: #2fb872; /* 6,8:1 com tinta escura */
+  --ok-on: #06251b;
+  --ok-ink: #10714a; /* 5,0:1 sobre superfície */
+  --ok-surface: rgba(47, 184, 114, 0.12);
+  --ok-line: rgba(16, 113, 74, 0.3);
+  /* O time tem os próprios nomes desde a fase 0 do design novo (23/12/2026), ainda com o
+     mesmo verde: o grafite entra com os balões, na fase 2. */
+  --team-fill: #2fb872; /* 6,8:1 com tinta escura */
+  --team-on: #06251b;
+  --team-ink: #10714a; /* 5,0:1 sobre superfície */
+  --team-surface: rgba(47, 184, 114, 0.12);
+  --team-line: rgba(16, 113, 74, 0.3);
   /* Aliases legados. ⚠️ Mantidos nos valores antigos de propósito: os
      componentes ainda usam `--ia` como COR DE TEXTO (`text-ia`), e o fill novo
      é mais claro, o que pioraria o contraste. Quem for texto migra para
-     `--human-ink` na rodada das telas. */
+     `--ok-ink` na rodada das telas. */
   --ia: #16a34a;
   --ia-bg: rgba(22, 163, 74, 0.1);
   --ia-border: rgba(22, 163, 74, 0.28);
   --send: #2f9e6a;
 
   /* Botão de enviar. A tinta é BRANCA no claro, e por isso o verde aqui é um
-     degrau mais escuro que `--human-fill`: branco sobre #2fb872 dá 2,45:1 e
+     degrau mais escuro que `--ok-fill`: branco sobre #2fb872 dá 2,45:1 e
      sobre #2f9e6a dá 2,9:1, os dois abaixo do mínimo de 3:1 para elemento
      gráfico. Sobre #1a8f52 dá 4,1:1. O verde claro segue valendo para ponto de
      estado e superfície tingida, onde não carrega tinta branca. */
@@ -551,6 +568,9 @@
      referência (um limite, uma média). */
   --chart-1: var(--brand-fill);
   --chart-2: var(--ink-3);
+  /* Risquinho: o outro lado de uma comparação (usado a partir da fase 3). */
+  --chart-hatch: repeating-linear-gradient(-45deg, #77747f 0 1.5px, transparent 1.5px 4.5px);
+  --chart-hatch-line: #8a8793;
   --chart-guia: var(--ink-2);
   --chart-grade: var(--line);
   --chart-eixo: var(--ink-3);
@@ -570,7 +590,7 @@
   /* ── Os pinos do mapa de uma busca (Campanhas, 30/10/2026): o ESTADO do lead.
      Respondeu é verde (estado bom); contatado é a marca; bom é a marca clara;
      não contatado é neutro; descartado some no fundo. A legenda escreve o nome. */
-  --mapa-respondeu: var(--human-fill);
+  --mapa-respondeu: var(--ok-fill);
   --mapa-contatado: var(--brand-fill);
   --mapa-bom: var(--chart-rampa-2);
   --mapa-nao-contatado: var(--chart-barra-neutra);
@@ -597,6 +617,9 @@
      control ação secundária, aba, enviar, chip de filtro
      chrome  botão só de ícone da moldura (clipe, painel, tema) */
   --h-field: 40px;
+  /* Campo e botão das telas de entrada: presos em 40 para o login não encolher junto
+     com o resto do app. `TelaDeEntrada` troca `--h-field` por este. */
+  --h-entrada: 40px;
   --h-primary: 36px;
   --h-control: 32px;
   --h-chrome: 28px;
@@ -656,6 +679,7 @@
   /* Mesmos papéis do claro. O canvas escurece para o painel principal ganhar
      borda de luz e a moldura sumir. */
   --canvas: #0a0a0a;
+  --tab-on-canvas: #2a2930;
   --sunken: #0d0d0d;
   --raised: #171717;
   --inset: #1f1f1f;
@@ -708,11 +732,16 @@
   --brand-grad-end: #4464d4;
   --grad: linear-gradient(135deg, #8c2ce7, #4464d4);
 
-  --human-fill: #22c55e; /* 7,6:1 com tinta escura */
-  --human-on: #06251b;
-  --human-ink: #4ade80; /* 8,9:1 sobre superfície */
-  --human-surface: rgba(34, 197, 94, 0.16);
-  --human-line: rgba(74, 222, 128, 0.4);
+  --ok-fill: #22c55e; /* 7,6:1 com tinta escura */
+  --ok-on: #06251b;
+  --ok-ink: #4ade80; /* 8,9:1 sobre superfície */
+  --ok-surface: rgba(34, 197, 94, 0.16);
+  --ok-line: rgba(74, 222, 128, 0.4);
+  --team-fill: #22c55e; /* 7,6:1 com tinta escura */
+  --team-on: #06251b;
+  --team-ink: #4ade80; /* 8,9:1 sobre superfície */
+  --team-surface: rgba(34, 197, 94, 0.16);
+  --team-line: rgba(74, 222, 128, 0.4);
   --ia: #22c55e;
   --ia-bg: rgba(34, 197, 94, 0.14);
   --ia-border: rgba(34, 197, 94, 0.3);
@@ -829,6 +858,9 @@
   --rotulo-stone-ink: #d6d3d1;
   --rotulo-stone-surface: #2e2d2d;
 
+  --chart-hatch: repeating-linear-gradient(-45deg, #918f9c 0 1.5px, transparent 1.5px 4.5px);
+  --chart-hatch-line: #77757f;
+
   color-scheme: dark;
 }
 
@@ -859,7 +891,9 @@ h3 {
 /* A versão de superfície grande (painel de marca da entrada): sobre um roxo bem
    mais fundo que a marca (`--painel-fundo`), a cor viva entra como luz nos cantos.
    É o que dá profundidade: o branco fecha AA folgado em toda a área do texto. */
-.brand-grad-painel {
+/* `.manchete-marca` é a manchete do painel: nome próprio para poder mudar sem mexer no login. */
+.brand-grad-painel,
+.manchete-marca {
   background-image:
     radial-gradient(70% 55% at 0% 0%, var(--brand-grad-start), transparent 72%),
     radial-gradient(60% 50% at 100% 100%, color-mix(in srgb, var(--brand-grad-end) 70%, transparent), transparent 72%),
@@ -869,7 +903,7 @@ h3 {
 }
 
 /* SUPERFÍCIE DA MARCA DENTRO DO APP (24/11/2026, decisão do dono): a manchete do
-   painel no mesmo roxo do painel de entrada. Junto com `.brand-grad-painel`, esta
+   painel no mesmo roxo do painel de entrada. Junto com `.manchete-marca`, esta
    classe REDEFINE os tokens de tinta e linha para o lado de dentro, então os
    componentes de dentro (rótulo, numeral, gráfico de horas, legenda) seguem
    escrevendo `text-ink-2`, `bg-brand`, `border-line` e saem certos sobre o roxo,

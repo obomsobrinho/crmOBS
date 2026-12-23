@@ -59,7 +59,7 @@ function OQueSegue() {
     <ul className="space-y-1.5 rounded-lg bg-bloco p-3">
       {LINHAS_DO_QUE_SEGUE.map((l) => (
         <li key={l} className="flex gap-2 text-apoio text-ink-2">
-          <Check size={15} className="mt-0.5 shrink-0 text-human-ink" />
+          <Check size={15} className="mt-0.5 shrink-0 text-ok-ink" />
           {l}
         </li>
       ))}

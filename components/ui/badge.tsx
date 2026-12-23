@@ -82,7 +82,7 @@ const badgeVariants = cva(
          * `-ink` sobre `-surface`, nunca `-fill` como tinta.
          */
         "delta-bom":
-          "inline-flex shrink-0 items-center gap-1 rounded-full border border-human-line bg-human-surface px-2 py-0.5 text-legenda font-semibold tabular-nums text-human-ink",
+          "inline-flex shrink-0 items-center gap-1 rounded-full border border-ok-line bg-ok-surface px-2 py-0.5 text-legenda font-semibold tabular-nums text-ok-ink",
         "delta-ruim":
           "inline-flex shrink-0 items-center gap-1 rounded-full border border-danger-line bg-danger-surface px-2 py-0.5 text-legenda font-semibold tabular-nums text-danger-ink",
         "delta-neutro":
@@ -95,7 +95,7 @@ const badgeVariants = cva(
          * `-ink` sobre `-surface`, nunca `-fill` como tinta.
          */
         "estado-bom":
-          "inline-flex min-w-0 shrink-0 items-center gap-1 rounded-full border border-human-line bg-human-surface px-2 py-0.5 text-legenda font-semibold text-human-ink",
+          "inline-flex min-w-0 shrink-0 items-center gap-1 rounded-full border border-ok-line bg-ok-surface px-2 py-0.5 text-legenda font-semibold text-ok-ink",
         "estado-aviso":
           "inline-flex min-w-0 shrink-0 items-center gap-1 rounded-full border border-warn-line bg-warn-surface px-2 py-0.5 text-legenda font-semibold text-warn-ink",
         "estado-perigo":

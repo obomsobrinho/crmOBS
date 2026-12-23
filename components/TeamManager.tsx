@@ -184,7 +184,7 @@ export default function TeamManager({
           {msg && (
             <p
               className={`mt-2 text-apoio ${
-                msg.kind === "ok" ? "text-human-ink" : "text-danger-ink"
+                msg.kind === "ok" ? "text-ok-ink" : "text-danger-ink"
               }`}
             >
               {msg.text}

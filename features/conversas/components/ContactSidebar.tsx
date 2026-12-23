@@ -108,7 +108,7 @@ const GRUPO_ROTULO: Record<Grupo, string> = {
  */
 const GRUPO_TINTA: Record<Grupo, { texto: string; ponto: string }> = {
   espera: { texto: "text-warn-ink", ponto: "bg-warn-ink" },
-  time: { texto: "text-human-ink", ponto: "bg-human-ink" },
+  time: { texto: "text-team-ink", ponto: "bg-team-ink" },
   ia: { texto: "text-brand-ink", ponto: "bg-brand-ink" },
 };
 
@@ -509,8 +509,8 @@ export default function ContactSidebar({
               const nome = att ? memberName(att.email) : null;
               estado = meu
                 ? {
-                    tom: "border-human-line bg-human-surface text-human-ink",
-                    ponto: "bg-human-ink",
+                    tom: "border-team-line bg-team-surface text-team-ink",
+                    ponto: "bg-team-ink",
                     texto: `Você assumiu${pausadaSufixo}`,
                   }
                 : {
@@ -710,7 +710,7 @@ export default function ContactSidebar({
                             // que esta consulta não traz. Deduzir pelo estado da
                             // IA erraria justamente na conversa reativada depois
                             // de um humano responder.
-                            <span className="font-bold text-human-ink">
+                            <span className="font-bold text-team-ink">
                               Você:{" "}
                             </span>
                           )}

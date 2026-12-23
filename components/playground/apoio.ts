@@ -31,4 +31,4 @@ export const PELE_CLIENTE =
 export const PELE_IA = "border-brand-line bg-[var(--bubble-ia-bg)] text-[var(--bubble-ia-fg)]";
 // O time respondendo (`voce` no Thread): do lado do atendimento, junto da IA.
 export const PELE_TIME =
-  "border-human-line bg-[var(--bubble-you-bg)] text-[var(--bubble-you-fg)]";
+  "border-team-line bg-[var(--bubble-you-bg)] text-[var(--bubble-you-fg)]";

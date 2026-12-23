@@ -11,7 +11,7 @@ Valores em `app/globals.css`, blocos `:root` (claro) e `[data-theme="dark"]` (es
 | `fill` | fundo cheio | `bg-brand`, `bg-warn` |
 | `on` | tinta **sobre** o fill | `text-[var(--brand-on)]` |
 | `ink` | a cor como **texto ou ícone** sobre superfície | `text-brand-ink`, `text-warn-ink` |
-| `surface` / `line` | fundo tingido e borda | `bg-human-surface`, `border-human-line` |
+| `surface` / `line` | fundo tingido e borda | `bg-ok-surface`, `border-ok-line` |
 
 ⚠️ **NUNCA usar `fill` como cor de texto. NUNCA usar `ink` como fundo.** Foi exatamente isso que
 produziu as 18 reprovações WCAG AA da rodada anterior: o roxo de acento pintando texto pequeno
@@ -29,7 +29,7 @@ Não muda de significado em lugar nenhum:
 | matiz | significa |
 | --- | --- |
 | **roxo** | marca e IA |
-| **verde** | humano ("você" respondeu) e ação de enviar |
+| **verde** | está certo (`ok`): conectado, ativo, melhorou. Até a fase 2 do design novo, também o time (`team`) e o enviar |
 | **âmbar** | precisa de você (IA pausada, aviso) |
 | **vermelho** | erro e bloqueio |
 
@@ -58,7 +58,8 @@ Cada uma existe nos quatro papéis. Os valores de contraste estão anotados no p
 | | fill (claro / escuro) | ink (claro / escuro) |
 | --- | --- | --- |
 | marca | `#6b21e8` / `#7b35f0` | `#5b17d4` / `#b98cff` |
-| humano | `#2fb872` / `#22c55e` | `#10714a` / `#4ade80` |
+| está certo (`ok`) | `#2fb872` / `#22c55e` | `#10714a` / `#4ade80` |
+| time (`team`) | igual a `ok` até a fase 2 | igual a `ok` até a fase 2 |
 | aviso | `#b45309` / `#f9a63a` | `#8f4308` / `#fbbf5c` |
 | bloqueio | `#c81e1e` / `#cc2b2b` | `#b91c1c` / `#ff9b9b` |
 
@@ -66,6 +67,13 @@ Cada uma existe nos quatro papéis. Os valores de contraste estão anotados no p
 tema**: no claro a tinta é branca, então o verde precisa ser um degrau mais escuro (`#1a8f52`,
 4,1:1); no escuro o verde fica claro (`#22c55e`) e a tinta escura (7,6:1). Branco sobre o verde
 claro daria 1,99:1.
+
+## `ok` e `team` (23/12/2026)
+
+O antigo `human` queria dizer duas coisas, "está tudo certo" e "foi o time". São dois nomes desde a
+fase 0 do design novo, ainda com o mesmo verde. Na dúvida: se a frase for "conectado", "ativo",
+"salvo" ou "melhorou", é `ok`; se for "você" ou alguém do time na conversa, é `team`. O nome `human`
+não volta.
 
 ## Linhas
 
@@ -83,7 +91,7 @@ cartão ter contorno **sem parecer uma tabela**.
 
 O claro ganhou cor por MASSA, não por detalhe ([ADR](../adr/2026-11-24-light-weight-and-color-from-the-login.md)):
 
-- **Roxo cheio = resultado da IA.** A manchete do painel usa `Stat variant="marca-cheia"` (o mesmo fundo do painel de entrada, `.brand-grad-painel`) e `.superficie-marca` vira as tintas e linhas para branco do lado de dentro.
+- **Roxo cheio = resultado da IA.** A manchete do painel usa `Stat variant="marca-cheia"` (`.manchete-marca`, hoje com o mesmo fundo do painel de entrada) e `.superficie-marca` vira as tintas e linhas para branco do lado de dentro.
 - **Âmbar = gente esperando.** O cartão "Precisa de você" é `bg-cartao-aviso` sempre que a fila tem alguém.
 - **Paleta de rótulos = identidade.** Indicadores tingidos (`Stat variant="azul|ciano|rosa"`, tokens `--color-cartao-*`, `--color-borda-*`), motivos com uma cor por posição (`ListaDeContagens colorido`), etiquetas e cabeçalho de coluna do funil preenchidos na cor escolhida. Nunca verde, âmbar ou vermelho aqui.
 - **Ação principal sólida** (`Button variant="brand"`), uma por bloco. Aba ativa do seletor de período em `brand-surface`/`brand-ink`.

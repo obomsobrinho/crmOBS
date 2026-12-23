@@ -50,7 +50,7 @@ const statVariants = cva("flex flex-col rounded-xl border", {
        * as tintas e linhas para branco do lado de dentro, então o conteúdo não
        * precisa saber que está sobre o roxo.
        */
-      "marca-cheia": "brand-grad-painel superficie-marca",
+      "marca-cheia": "manchete-marca superficie-marca",
       /**
        * INDICADOR TINGIDO (24/11/2026): cartão inteiro num matiz da paleta de
        * rótulos, com rótulo e numeral na tinta do matiz. É identidade do número

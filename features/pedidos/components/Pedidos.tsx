@@ -334,7 +334,7 @@ export default function Pedidos({
               data-slot="pedidos-resultado"
               className={cn(
                 "mx-4 mt-3 rounded-lg border px-3 py-2 text-apoio",
-                resultado.tom === "ok" && "border-human-line bg-human-surface text-human-ink",
+                resultado.tom === "ok" && "border-ok-line bg-ok-surface text-ok-ink",
                 resultado.tom === "aviso" && "border-warn-line bg-warn-surface text-warn-ink",
                 resultado.tom === "erro" && "border-danger-line bg-danger-surface text-danger-ink"
               )}

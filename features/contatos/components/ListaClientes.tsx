@@ -377,7 +377,7 @@ function Linha({
                 aria-hidden
                 className={cn(
                   "h-1.5 w-1.5 shrink-0 rounded-full",
-                  quem === "ia" ? "bg-brand-ink" : quem === "pessoa" ? "bg-human-ink" : "bg-ink-faint"
+                  quem === "ia" ? "bg-brand-ink" : quem === "pessoa" ? "bg-team-ink" : "bg-ink-faint"
                 )}
               />
             )}

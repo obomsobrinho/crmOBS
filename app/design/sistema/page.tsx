@@ -284,11 +284,16 @@ const TOKENS = [
   "--brand-ink",
   "--brand-surface",
   "--brand-line",
-  "--human-fill",
-  "--human-on",
-  "--human-ink",
-  "--human-surface",
-  "--human-line",
+  "--ok-fill",
+  "--team-fill",
+  "--ok-on",
+  "--team-on",
+  "--ok-ink",
+  "--team-ink",
+  "--ok-surface",
+  "--team-surface",
+  "--ok-line",
+  "--team-line",
   "--send-fill",
   "--send-on",
   "--warn-fill",
@@ -335,7 +340,8 @@ const TOKENS = [
 
 const MATIZES = [
   { nome: "Marca e IA", chave: "brand", quando: "marca, IA" },
-  { nome: "Humano", chave: "human", quando: '"você" respondeu, enviar' },
+  { nome: "Está certo", chave: "ok", quando: "conectado, ativo, melhorou" },
+  { nome: "Time", chave: "team", quando: '"você" respondeu' },
   { nome: "Precisa de você", chave: "warn", quando: "IA pausada, aviso" },
   { nome: "Erro e bloqueio", chave: "danger", quando: "erro, bloqueio" },
 ] as const;
@@ -1028,7 +1034,7 @@ export default function DesignSistemaPage() {
                   <p className="mb-2 text-legenda text-ink-3">sublinhado</p>
                   <Tabs value={aba} onValueChange={setAba}>
                     <TabsList>
-                      <TabsTrigger value="um" barra="var(--human-fill)">
+                      <TabsTrigger value="um" barra="var(--team-fill)">
                         Responder
                       </TabsTrigger>
                       <TabsTrigger value="dois" barra="var(--warn-fill)">

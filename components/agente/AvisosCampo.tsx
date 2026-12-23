@@ -347,7 +347,7 @@ export default function AvisosCampo({
             data-slot="avisos-destino"
             className="flex items-center gap-1.5 text-apoio text-ink-2"
           >
-            <Check size={15} className="shrink-0 text-human-ink" aria-hidden />
+            <Check size={15} className="shrink-0 text-ok-ink" aria-hidden />
             <span>
               Os avisos vão para <strong className="font-semibold text-ink">{destinoSalvo}</strong>.
             </span>
@@ -383,7 +383,7 @@ export default function AvisosCampo({
           role="status"
           className={cn(
             "text-legenda",
-            teste.ok ? "text-human-ink" : "text-danger-ink"
+            teste.ok ? "text-ok-ink" : "text-danger-ink"
           )}
         >
           {teste.texto}

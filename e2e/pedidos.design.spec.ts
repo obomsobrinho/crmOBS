@@ -685,7 +685,7 @@ test.describe("Página de pedidos redesenhada (/design/pedidos)", () => {
     await expect(selo.locator("svg")).toHaveCount(1);
     // Tom da marca, nunca verde/âmbar/vermelho (que são estado).
     await expect(selo).toHaveClass(/bg-brand-surface/);
-    await expect(selo).not.toHaveClass(/human|warn|danger/);
+    await expect(selo).not.toHaveClass(/-ok-|-team-|warn|danger/);
   });
 
   test("cada solução tem um ícone diferente", async ({ page }) => {

@@ -487,7 +487,7 @@ function DadosDePagamento({
           </span>
         </Button>
         {salvo && !aberto && (
-          <p role="status" className="px-4 pb-3 text-apoio text-human-ink">
+          <p role="status" className="px-4 pb-3 text-apoio text-ok-ink">
             Dados de pagamento salvos.
           </p>
         )}

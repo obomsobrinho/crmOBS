@@ -257,9 +257,9 @@ export default function ConnectWhatsApp({
         {phase === "conectado" ? (
           <div data-slot="whatsapp-conectado" className="space-y-4 py-4 text-left">
             <div className="flex items-start gap-3">
-              <CircleCheck size={22} className="mt-0.5 shrink-0 text-human-ink" aria-hidden />
+              <CircleCheck size={22} className="mt-0.5 shrink-0 text-ok-ink" aria-hidden />
               <div className="min-w-0">
-                <p className="font-medium text-human-ink">WhatsApp conectado</p>
+                <p className="font-medium text-ok-ink">WhatsApp conectado</p>
                 <p className="text-apoio text-ink-2">
                   Para usar outro número ou parar de receber mensagens aqui,
                   desconecte este. As conversas e os contatos ficam no CRM.
@@ -273,8 +273,8 @@ export default function ConnectWhatsApp({
           </div>
         ) : phase === "connected" ? (
           <div className="space-y-2 py-8 text-center">
-            <CircleCheck size={32} className="mx-auto text-human-ink" aria-hidden />
-            <p className="font-medium text-human-ink">Tudo pronto!</p>
+            <CircleCheck size={32} className="mx-auto text-ok-ink" aria-hidden />
+            <p className="font-medium text-ok-ink">Tudo pronto!</p>
             {/* Dizer que o passado não vem é o que evita a pessoa procurar
                 conversas antigas e achar que perdeu alguma coisa. */}
             {/* No assistente, "as conversas aparecem aqui" confundiria: a pessoa

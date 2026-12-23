@@ -64,7 +64,7 @@ export default function AgentPowerToggle({
       >
         <span
           className={`text-apoio font-medium ${
-            enabled ? "text-human-ink" : "text-ink-2"
+            enabled ? "text-ok-ink" : "text-ink-2"
           }`}
         >
           {loading ? "Salvando…" : enabled ? "Agente ativo" : "Desativado"}

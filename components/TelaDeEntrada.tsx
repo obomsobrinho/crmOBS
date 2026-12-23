@@ -23,7 +23,7 @@ const PAINEL = <PainelMarca />;
 export default function TelaDeEntrada({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col bg-raised lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.9fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)]">
-      <main className="flex flex-1 flex-col items-center gap-6 px-5 pb-6 pt-10 lg:px-6 lg:py-6">
+      <main className="[--h-field:var(--h-entrada)] flex flex-1 flex-col items-center gap-6 px-5 pb-6 pt-10 lg:px-6 lg:py-6">
         <div className="my-auto w-full max-w-sm">{children}</div>
 
         <p className="text-center text-legenda text-ink-2">

@@ -31,7 +31,7 @@ export default function HandoffCard({ h }: { h: Handoff }) {
     <div data-slot="handoff-cartao" data-estado="fechado" className="mb-3 flex justify-center">
       <div className="max-w-[620px] rounded-xl border border-line-soft bg-[var(--marcador-surface)] px-3.5 py-2 text-center">
         <p className="text-legenda text-ink-2" suppressHydrationWarning>
-          <CheckCheck size={13} className="mr-1 inline align-[-2px] text-human-ink" aria-hidden />
+          <CheckCheck size={13} className="mr-1 inline align-[-2px] text-team-ink" aria-hidden />
           Pedido de ajuda{h.summary ? `: ${h.summary}` : ""} · {desfecho ? `${desfecho} · ` : ""}
           {formatTime(h.closedAt)}
         </p>

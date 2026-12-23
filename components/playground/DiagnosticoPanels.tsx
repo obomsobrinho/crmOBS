@@ -111,7 +111,7 @@ export function ClassificationPanel({
                   className="flex items-baseline gap-2 rounded-lg bg-raised px-2.5 py-1.5"
                   title={m.preview}
                 >
-                  <span className="shrink-0 text-legenda font-semibold tabular-nums text-human-ink">
+                  <span className="shrink-0 text-legenda font-semibold tabular-nums text-ok-ink">
                     {(m.similarity * 100).toFixed(0)}%
                   </span>
                   <span className="line-clamp-1 text-legenda leading-snug text-ink-2">

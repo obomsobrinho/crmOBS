@@ -18,7 +18,7 @@ import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 // (página /atenda): três cartões de vidro lado a lado (`.cartao-vidro`, app/globals.css),
 // selo, nome, preço grande "/mês", a lista e o botão no pé. A lista tem as MESMAS linhas
 // nos três, na mesma ordem (`linhasDoPlano`, `lib/planos-na-tela.ts`): o que o plano tem
-// leva o check verde num círculo verde-claro (tokens `human`), o que não tem leva um X e
+// leva o check verde num círculo verde-claro (tokens `ok`), o que não tem leva um X e
 // a linha fica apagada; as linhas com número mostram o número de cada plano. O do meio
 // ("Mais vendido") é maior, com o vidro tingido da marca e o botão premium do site; os
 // outros têm botão contornado. No celular os cartões empilham com o "Mais vendido"
@@ -107,7 +107,7 @@ export default function TabelaDePlanos({
                     className={cn("flex gap-2 text-apoio font-normal", l.tem ? "text-ink-2" : "text-ink-3 opacity-60")}
                   >
                     {l.tem ? (
-                      <span className="mt-px flex size-[18px] shrink-0 items-center justify-center rounded-full bg-human-surface text-human-ink">
+                      <span className="mt-px flex size-[18px] shrink-0 items-center justify-center rounded-full bg-ok-surface text-ok-ink">
                         <Check size={12} strokeWidth={3} aria-hidden />
                       </span>
                     ) : (

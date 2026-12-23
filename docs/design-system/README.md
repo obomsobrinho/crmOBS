@@ -54,8 +54,8 @@ interface. Existe teste e2e que reprova a tela.
 
 ## Regras inegociáveis
 
-- **A semântica da cor não muda de significado:** roxo = marca e IA; verde = humano ("você"
-  respondeu) e ação de enviar; âmbar = precisa de você; vermelho = erro e bloqueio. Verde, âmbar e
+- **A semântica da cor não muda de significado:** roxo = marca e IA; verde = está certo
+  (`ok`) e, até a fase 2 do design novo, o time (`team`) e enviar; âmbar = precisa de você; vermelho = erro e bloqueio. Verde, âmbar e
   vermelho são cores de **estado**, nunca decorativas nem de marca.
 - **Claro e escuro são cidadãos de primeira classe.** Nada pode ficar bom em um e quebrado no
   outro.

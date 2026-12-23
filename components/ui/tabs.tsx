@@ -135,7 +135,7 @@ const gatilhoVariants = cva(
          *
          * A cor do modo ativo chega por `data-cor` e não por className solta:
          * são três modos com três cores de estado já nomeadas no sistema
-         * (human, warn, brand), e escrever a tríade à mão em cada gatilho é como
+         * (team, warn, brand), e escrever a tríade à mão em cada gatilho é como
          * a quarta nasce com a cor errada.
          *
          * ⚠️ SÃO DOIS DEGRAUS DE COR, e não um (corrigido em 18/09/2026 contra o
@@ -150,7 +150,7 @@ const gatilhoVariants = cva(
          * só aparecia depois de já ter clicado nele.
          *
          * ⚠️ O verde ATIVO usa `--send-fill`/`--send-on`, e não
-         * `--human-fill`/`--human-on`. Tinta branca sobre `--human-fill` dá
+         * `--team-fill`/`--team-on`. Tinta branca sobre `--team-fill` dá
          * 2,45:1 no claro; o par `send` existe exatamente para o caso de fundo
          * verde cheio com rótulo em cima, e é o mesmo verde que o botão de
          * enviar usa dois centímetros abaixo.
@@ -167,10 +167,10 @@ const gatilhoVariants = cva(
           // 13px de `text-apoio` porque 12 é o piso do sistema e estes são
           // botões de ação, não legenda.
           "h-[28px] items-center gap-1.5 rounded-lg border px-2.5 text-apoio font-semibold hover:brightness-[1.06]",
-          "data-[cor=human]:border-[var(--human-line)] data-[cor=human]:bg-[var(--human-surface)] data-[cor=human]:text-human-ink",
+          "data-[cor=team]:border-[var(--team-line)] data-[cor=team]:bg-[var(--team-surface)] data-[cor=team]:text-team-ink",
           "data-[cor=warn]:border-warn-line data-[cor=warn]:bg-warn-surface data-[cor=warn]:text-warn-ink",
           "data-[cor=brand]:border-brand-line data-[cor=brand]:bg-brand-surface data-[cor=brand]:text-brand-ink",
-          "data-[cor=human]:data-[state=active]:border-[var(--send-fill)] data-[cor=human]:data-[state=active]:bg-[var(--send-fill)] data-[cor=human]:data-[state=active]:text-[var(--send-on)]",
+          "data-[cor=team]:data-[state=active]:border-[var(--send-fill)] data-[cor=team]:data-[state=active]:bg-[var(--send-fill)] data-[cor=team]:data-[state=active]:text-[var(--send-on)]",
           "data-[cor=warn]:data-[state=active]:border-[var(--warn-fill)] data-[cor=warn]:data-[state=active]:bg-[var(--warn-fill)] data-[cor=warn]:data-[state=active]:text-[var(--warn-on)]",
           "data-[cor=brand]:data-[state=active]:border-[var(--brand-fill)] data-[cor=brand]:data-[state=active]:bg-[var(--brand-fill)] data-[cor=brand]:data-[state=active]:text-[var(--brand-on)]",
         ],

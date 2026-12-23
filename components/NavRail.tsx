@@ -468,7 +468,7 @@ export default function NavRail({
                 aria-hidden
                 className={cn(
                   "h-2 w-2 shrink-0 rounded-full",
-                  whatsappConnected ? "bg-human" : "bg-danger",
+                  whatsappConnected ? "bg-ok" : "bg-danger",
                 )}
               />
               {collapsed ? (
@@ -477,7 +477,7 @@ export default function NavRail({
                 <span
                   className={cn(
                     "min-w-0 flex-1 truncate text-legenda",
-                    whatsappConnected ? "text-human-ink" : "text-danger-ink",
+                    whatsappConnected ? "text-ok-ink" : "text-danger-ink",
                   )}
                 >
                   {estadoCanal}
@@ -751,7 +751,7 @@ function BarraAbas({
               <SheetTitle className="truncate text-cartao">{clientName}</SheetTitle>
               <p className="text-legenda text-ink-3">
                 {role === "dono" ? "Dono" : "Atendente"} ·{" "}
-                <span className={whatsappConnected ? "text-human-ink" : "text-danger-ink"}>
+                <span className={whatsappConnected ? "text-ok-ink" : "text-danger-ink"}>
                   {estadoCanal}
                 </span>
               </p>

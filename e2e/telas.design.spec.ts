@@ -215,12 +215,12 @@ test.describe("Coluna do cliente (/design)", () => {
     await page.goto("/design");
     const tel = coluna(page).locator('[data-slot="painel-telefone"]');
     await expect(tel).toHaveAttribute("href", /wa\.me\//);
-    // `human-ink` (o papel de TINTA do verde), nunca `human-fill`. Era cinza de
+    // `team-ink` (o papel de TINTA), nunca `team-fill`. Era cinza de
     // rodapé, do mesmo peso da hora da última mensagem.
     const cor = await tel.evaluate((el) => getComputedStyle(el).color);
     const verde = await page.evaluate(() =>
       getComputedStyle(document.documentElement)
-        .getPropertyValue("--human-ink")
+        .getPropertyValue("--team-ink")
         .trim()
     );
     // Compara pelo token, e não por um hex escrito no teste: assim o teste não

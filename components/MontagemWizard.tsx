@@ -624,14 +624,14 @@ export default function MontagemWizard({
                   {conectado ? (
                     <div
                       data-slot="whatsapp-conectado"
-                      className="flex items-center gap-3 rounded-xl border border-human-line bg-human-surface px-4 py-3"
+                      className="flex items-center gap-3 rounded-xl border border-ok-line bg-ok-surface px-4 py-3"
                     >
                       <Check
                         size={17}
-                        className="shrink-0 text-human-ink"
+                        className="shrink-0 text-ok-ink"
                         aria-hidden
                       />
-                      <p className="text-apoio font-medium text-human-ink">
+                      <p className="text-apoio font-medium text-ok-ink">
                         WhatsApp conectado. Continue para escolher quem a IA chama.
                       </p>
                     </div>
@@ -715,7 +715,7 @@ export default function MontagemWizard({
                       <li className="flex items-start gap-2">
                         <Check
                           size={15}
-                          className="mt-0.5 shrink-0 text-human-ink"
+                          className="mt-0.5 shrink-0 text-ok-ink"
                           aria-hidden
                         />
                         Quem mandar mensagem no seu número recebe resposta do agente.
@@ -723,7 +723,7 @@ export default function MontagemWizard({
                       <li className="flex items-start gap-2">
                         <Check
                           size={15}
-                          className="mt-0.5 shrink-0 text-human-ink"
+                          className="mt-0.5 shrink-0 text-ok-ink"
                           aria-hidden
                         />
                         Você desliga quando quiser e assume qualquer conversa.

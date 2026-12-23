@@ -54,7 +54,7 @@ export default function PainelMotivos({
       {total === 0 ? (
         // Zero é notícia boa, não vazio: o cartão fica, com a frase.
         <p className="flex items-center gap-2 px-6 py-5 text-apoio text-ink-2">
-          <CheckCircle2 size={16} className="shrink-0 text-human-ink" />
+          <CheckCircle2 size={16} className="shrink-0 text-ok-ink" />
           Ela não precisou te chamar {p.legenda}.
         </p>
       ) : (

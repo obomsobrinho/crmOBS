@@ -123,7 +123,7 @@ export default function MontagemRevisao({
                 aria-hidden
                 className={cn(
                   "flex size-5 shrink-0 items-center justify-center rounded-full",
-                  feito ? "bg-human-surface text-human-ink" : "border border-line-strong"
+                  feito ? "bg-ok-surface text-ok-ink" : "border border-line-strong"
                 )}
               >
                 {feito && <Check size={13} />}

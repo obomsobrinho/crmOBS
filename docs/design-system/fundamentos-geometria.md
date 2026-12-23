@@ -29,6 +29,7 @@ altura, sempre; o que muda é o peso visual.
 
 | token | altura | quem usa |
 | --- | --- | --- |
+| `--h-entrada` | 40px | campo e botão das telas de entrada (`TelaDeEntrada` troca `--h-field` por ele) |
 | `--h-field` | 40px | campo de digitar, **o único que pode crescer** |
 | `--h-primary` | 36px | ação principal de um bloco (assumir, convidar) |
 | `--h-control` | 32px | ação secundária, aba, enviar, chip de filtro |

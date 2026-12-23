@@ -248,20 +248,20 @@ export default function Thread({
                   className="flex items-center gap-3 pb-3.5 pt-1.5"
                   data-slot="conversa-marco"
                 >
-                  <span className="h-px flex-1 bg-human-line" aria-hidden />
-                  <span className="inline-flex h-[26px] shrink-0 items-center gap-2 rounded-md border border-human-line bg-human-surface px-2.5">
+                  <span className="h-px flex-1 bg-team-line" aria-hidden />
+                  <span className="inline-flex h-[26px] shrink-0 items-center gap-2 rounded-md border border-team-line bg-team-surface px-2.5">
                     <span
-                      className="h-1.5 w-1.5 rounded-full bg-human"
+                      className="h-1.5 w-1.5 rounded-full bg-team"
                       aria-hidden
                     />
                     <span
-                      className="whitespace-nowrap text-rotulo uppercase text-human-ink"
+                      className="whitespace-nowrap text-rotulo uppercase text-team-ink"
                       suppressHydrationWarning
                     >
                       {item.label}
                     </span>
                   </span>
-                  <span className="h-px flex-1 bg-human-line" aria-hidden />
+                  <span className="h-px flex-1 bg-team-line" aria-hidden />
                 </div>
               ) : item.kind === "handoff" ? (
                 <HandoffCard key={item.key} h={item.handoff} />

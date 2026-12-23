@@ -581,9 +581,9 @@ const SKIN: Record<
   }
 > = {
   responder: {
-    frame: "border border-[var(--human-line)]",
-    hint: "text-human-ink",
-    aviso: "bg-human-surface",
+    frame: "border border-[var(--team-line)]",
+    hint: "text-team-ink",
+    aviso: "bg-team-surface",
     variant: "send",
     placeholder: "Escreva uma mensagem",
     action: "Enviar mensagem",

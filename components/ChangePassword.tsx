@@ -127,7 +127,7 @@ export default function ChangePassword({ email }: { email: string }) {
           >
             <div className="space-y-2">
               {ok && (
-                <p role="status" className="flex items-center gap-1.5 text-apoio text-human-ink">
+                <p role="status" className="flex items-center gap-1.5 text-apoio text-ok-ink">
                   <CheckCircle2 size={15} aria-hidden className="shrink-0" />
                   Senha trocada. Use a nova no próximo login.
                 </p>

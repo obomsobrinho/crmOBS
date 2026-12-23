@@ -65,13 +65,13 @@ const trilhoVariants = cva(
        * `ativo` = verde, para chave que representa ESTADO de operação ligado.
        *
        * Existe porque a chave "Agente ativo" já tinha o rótulo verde
-       * (`text-human-ink`) com o trilho roxo do lado: a mesma chave dizia duas
+       * (`text-ok-ink`) com o trilho roxo do lado: a mesma chave dizia duas
        * cores sobre o mesmo estado. Verde é a cor de estado do projeto, então o
        * desvio era o trilho.
        */
       tom: {
         marca: "data-[state=checked]:bg-brand",
-        ativo: "data-[state=checked]:bg-human",
+        ativo: "data-[state=checked]:bg-ok",
       },
     },
     defaultVariants: { tom: "marca" },

@@ -74,7 +74,7 @@ export function PainelFilaCartao({
       ) : quantas === 0 ? (
         // Zero é presente, não vazio: é a frase que diz que ele pode ir dormir.
         <p className="mt-3 flex items-center gap-2 text-apoio text-ink-2">
-          <CheckCircle2 size={16} className="shrink-0 text-human-ink" />
+          <CheckCircle2 size={16} className="shrink-0 text-ok-ink" />
           Ninguém está esperando você agora.
         </p>
       ) : (
@@ -225,7 +225,7 @@ export function PainelUltimaResposta({
             alguém foi atendido. Verde porque é notícia boa, e verde neste
             sistema é estado, não enfeite. */}
         {foraDoHorario && (
-          <span className="shrink-0 rounded-full bg-human-surface px-2 py-0.5 text-legenda font-semibold text-human-ink">
+          <span className="shrink-0 rounded-full bg-ok-surface px-2 py-0.5 text-legenda font-semibold text-ok-ink">
             fora do horário
           </span>
         )}

@@ -156,7 +156,7 @@ test.describe("Painel: selo de variação", () => {
     const classe = await selo.evaluate(
       (el) => (el.closest('[data-slot="badge"]') ?? el).className
     );
-    expect(classe).toContain("human"); // verde = estado bom
+    expect(classe).toContain("text-ok-ink"); // verde = estado bom
   });
 
   test("base pequena sai em valor absoluto, não em porcentagem", async ({

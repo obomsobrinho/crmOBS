@@ -496,7 +496,7 @@ function ColunaDoDia({
             <span className={cn("absolute inset-y-0 left-0 w-1", passou && "opacity-40")} style={{ background: corDoServico(l.servicoId) }} aria-hidden />
             <span className="flex w-full items-center gap-1 truncate text-legenda font-semibold text-ink">
               {l.origem === "ia" && <Sparkles size={11} className="shrink-0 text-brand-ink" aria-label="Marcado pela IA" />}
-              {l.confirmadoEm && <CheckCircle2 size={11} className="shrink-0 text-human-ink" aria-label="Presença confirmada" data-agenda="cartao-confirmado" />}
+              {l.confirmadoEm && <CheckCircle2 size={11} className="shrink-0 text-ok-ink" aria-label="Presença confirmada" data-agenda="cartao-confirmado" />}
               {/* Cartão baixo (15 min): uma linha só, com a hora na frente. */}
               {altura(l.inicio, l.fim) < 34 && <span className="shrink-0 tabular-nums text-ink-3">{hhmm(l.inicio)}</span>}
               <span className="truncate">{l.nome || prettyPhone(l.phone)}</span>

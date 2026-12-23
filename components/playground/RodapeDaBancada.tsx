@@ -83,10 +83,10 @@ export function RodapeDaBancada({
           {iaPausada && (
             <div
               data-slot="ia-pausada-teste"
-              className="relative mx-3 mt-2 flex items-center gap-3 rounded-lg border border-human-line bg-human-surface px-3 py-2"
+              className="relative mx-3 mt-2 flex items-center gap-3 rounded-lg border border-team-line bg-team-surface px-3 py-2"
             >
-              <span className="size-1.5 shrink-0 rounded-full bg-human" aria-hidden />
-              <p className="min-w-0 flex-1 text-legenda text-human-ink">
+              <span className="size-1.5 shrink-0 rounded-full bg-team" aria-hidden />
+              <p className="min-w-0 flex-1 text-legenda text-team-ink">
                 Você assumiu esta conversa, e a IA não responde enquanto você atende.
                 Devolva para ela para continuar o teste.
               </p>
@@ -94,7 +94,7 @@ export function RodapeDaBancada({
                 variant="outline"
                 size="chrome"
                 onClick={() => setIaPausada(false)}
-                className="shrink-0 border-human-line text-human-ink"
+                className="shrink-0 border-team-line text-team-ink"
               >
                 Devolver para a IA
               </Button>

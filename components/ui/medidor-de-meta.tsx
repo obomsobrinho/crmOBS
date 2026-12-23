@@ -37,7 +37,7 @@ function MedidorDeMeta({
   const de = Math.min(largura, ponto);
   const ate = Math.max(largura, ponto);
   const acima = largura > ponto;
-  const cor = estado === "bom" ? "var(--human-fill)" : "var(--danger-fill)";
+  const cor = estado === "bom" ? "var(--ok-fill)" : "var(--danger-fill)";
   const acessivel = rotulo
     ? {
         role: "meter" as const,
@@ -55,7 +55,7 @@ function MedidorDeMeta({
       data-estado={estado}
       className={cn(
         "relative block h-3 w-full rounded-full",
-        estado === "bom" ? "bg-human-surface" : "bg-danger-surface",
+        estado === "bom" ? "bg-ok-surface" : "bg-danger-surface",
         className
       )}
     >
@@ -63,7 +63,7 @@ function MedidorDeMeta({
       <span aria-hidden className="absolute inset-0 block overflow-hidden rounded-full">
         <span
           data-medidor-cheio=""
-          className={cn("absolute inset-y-0 left-0 block", estado === "bom" ? "bg-human" : "bg-danger")}
+          className={cn("absolute inset-y-0 left-0 block", estado === "bom" ? "bg-ok" : "bg-danger")}
           style={{ width: `${largura}%` }}
         />
         {ate > de && (

@@ -166,7 +166,7 @@ export default function FichaContato({
               {displayName}
             </div>
             {/* O TELEFONE é o endereço de WhatsApp da pessoa, e por isso ponto
-                verde e tinta verde (`human-ink`, o papel de TINTA, nunca
+                verde e tinta verde (`team-ink`, o papel de TINTA, nunca
                 `fill`), igual ao cabeçalho da conversa. Era cinza de rodapé.
                 ⚠️ Aqui ele CONTINUA link, ao contrário do cabeçalho: existe ação
                 de verdade por trás (abrir a conversa no WhatsApp), que é o que
@@ -178,11 +178,11 @@ export default function FichaContato({
                   href={`https://wa.me/${phoneDigits(phone)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex min-w-0 items-center gap-1.5 text-legenda font-semibold text-human-ink transition-opacity hover:opacity-80"
+                  className="flex min-w-0 items-center gap-1.5 text-legenda font-semibold text-team-ink transition-opacity hover:opacity-80"
                 >
                   <span
                     aria-hidden
-                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-human"
+                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-team"
                   />
                   <span className="truncate">{number}</span>
                 </a>

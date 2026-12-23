@@ -138,7 +138,7 @@ export function ThreadHeader({
                   ? "text-brand-ink"
                   : quem === "ninguem"
                     ? "text-warn-ink"
-                    : "text-human-ink",
+                    : "text-team-ink",
               )}
             >
               <span
@@ -148,7 +148,7 @@ export function ThreadHeader({
                     ? "bg-brand"
                     : quem === "ninguem"
                       ? "bg-warn"
-                      : "bg-human",
+                      : "bg-team",
                 )}
                 aria-hidden
               />
@@ -157,10 +157,10 @@ export function ThreadHeader({
             <span className="flex min-w-0 items-center gap-1.5 max-md:hidden">
               <span
                 data-slot="conversa-telefone"
-                className="flex min-w-0 items-center gap-1 text-legenda font-semibold text-human-ink"
+                className="flex min-w-0 items-center gap-1 text-legenda font-semibold text-team-ink"
               >
                 <span
-                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-human"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-team"
                   aria-hidden
                 />
                 {/* `min-w-0` + `truncate` em vez de `shrink-0`: com `shrink-0` o
