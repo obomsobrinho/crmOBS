@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   // que faria o Next inferir a raiz errada).
   turbopack: {
     root: __dirname,
+    // Ver lib/sem-buffer.ts: 7 kB a menos em toda tela.
+    resolveAlias: { "next/dist/compiled/buffer": { browser: "./lib/sem-buffer.ts" } },
   },
   // Some o badge de dev ("Rendering..." no canto). É só do modo dev e não afeta
   // produção; tirar por preferência do usuário. A navegação instantânea vem dos
