@@ -57,7 +57,10 @@ const buttonVariants = cva(
          * O botão premium do site (03/12/2026, "está virando algo nosso"): pílula
          * branca, tinta escura, anel em gradiente que corre. A aparência inteira
          * mora em `.botao-premium` (app/globals.css), fora da string, como o
-         * `stat-tinto`. Hoje só no plano em destaque da tabela de preços.
+         * `stat-tinto`. Só nos passos em que a pessoa decide algo grande (criar
+         * conta, ativar o agente, pagar para voltar a usar, plano): no dia a dia a
+         * ação principal é `brand`. Fora da tabela de planos, com `size="decisao"`
+         * e a seta no fim, que anda no hover.
          */
         premium: "botao-premium",
         /** Ação secundária com moldura. */
@@ -131,6 +134,8 @@ const buttonVariants = cva(
       size: {
         /** 40px. Mesmo degrau do campo de digitar. */
         field: "h-[var(--h-field)] gap-2 rounded-md px-3 text-apoio font-semibold",
+        /** 44px, a medida do botão do site. Só com a variante `premium`. */
+        decisao: "h-11 justify-center gap-2.5 px-[22px] text-cartao",
         /** 36px. Ação principal de um bloco. */
         primary:
           "h-[var(--h-primary)] gap-2 rounded-md px-3 text-apoio font-semibold",

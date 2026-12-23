@@ -790,7 +790,8 @@ export default function MontagemWizard({
               </Button>
             ) : (
               <Button
-                size="field"
+                variant={ultimo ? "premium" : "brand"}
+                size={ultimo ? "decisao" : "field"}
                 carregando={ocupado}
                 disabled={esperandoConexao || (ultimo && !podeAtivar)}
                 aria-describedby={
@@ -805,7 +806,7 @@ export default function MontagemWizard({
                 {ultimo ? (
                   <>
                     {ativando ? "Ativando…" : "Ativar o agente"}
-                    <Power size={15} />
+                    <ArrowRight size={16} aria-hidden />
                   </>
                 ) : (
                   <>

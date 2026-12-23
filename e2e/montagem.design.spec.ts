@@ -119,6 +119,7 @@ test.describe("Assistente de montagem (/design/montagem)", () => {
     // No 5, o Ativar só libera com destino salvo.
     await page.goto("/design/montagem?passo=avisos");
     const ativar = page.getByRole("button", { name: "Ativar o agente" });
+    await expect(ativar).toHaveAttribute("data-variant", "premium");
     await expect(ativar).toBeDisabled();
     await expect(ativar).toHaveAttribute("aria-describedby", "razao-avisos");
     await page.goto("/design/montagem?passo=avisos&avisos=1");

@@ -202,4 +202,5 @@
 | 2026-12-04-grace-7-days-and-pre-due-warning.md | billing | Accepted (branch) | Grace 7 days (Terms say the same, tested); the owner of an active paid account sees the top banner from 3 days before the due date, which comes from `fimDoPeriodoPago` over our own `billing_events`, never from Asaas |
 | 2026-12-23-obs-on-the-core-in-real-mode.md | agent-ai, n8n | Accepted | OBS answers through the agent core (`real`); a price asked with no product named may be answered with which one; the team writing first pauses the AI |
 | 2026-12-23-new-design-system-base-and-menu.md | ui | Accepted (branch) | New design system: neutral base, smaller type, gray avatars, visible menu button |
+| 2026-12-23-premium-button-marks-big-decisions.md | ui | Accepted (branch) | The site's button marks the big decisions: create account, activate the agent, pay a paused account, plan |
 | 2026-12-23-conversas-one-card-and-four-groups.md | ui, agent-ai | Accepted (branch) | Conversas is one card with four groups; team in graphite, no texture, writing modes as tabs |

@@ -19,6 +19,8 @@ test.describe("Perfil, Plano e pagamento (/design/perfil)", () => {
 
   test("a tabela de preços segue o site: vidro, selos, destaque no meio e as mesmas linhas nos três", async ({ page }) => {
     await page.goto("/design/perfil?aba=plano");
+    // O botão do site marca a decisão grande (docs/adr/2026-12-23-premium-button-marks-big-decisions.md).
+    await expect(page.getByRole("button", { name: "Trocar de plano" })).toHaveAttribute("data-variant", "premium");
     await page.getByRole("button", { name: "Trocar de plano" }).click();
     const planos = page.locator('[data-slot="tabela-de-planos"]');
     const cartao = (k: string) => planos.locator(`[data-plano="${k}"]`);
@@ -175,6 +177,7 @@ test.describe("Modal de cobrança (/design/regularizar)", () => {
     await expect(modal).toBeVisible();
     await expect(modal.getByRole("link", { name: "Ir para Conversas, só leitura" })).toHaveAttribute("href", "/inbox");
     await expect(modal.getByRole("link", { name: "Ver plano e pagamento" })).toHaveAttribute("href", "/perfil?aba=plano");
+    await expect(modal.getByRole("button", { name: "Pagar R$ 347,00 agora" })).toHaveAttribute("data-variant", "premium");
     await modal.getByRole("button", { name: "Pagar R$ 347,00 agora" }).click();
     await page.waitForURL(/pago=1/);
   });

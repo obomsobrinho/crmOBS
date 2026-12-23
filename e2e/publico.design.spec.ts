@@ -10,6 +10,7 @@ test.describe("Cadastro (/cadastro)", () => {
   test("pede empresa e e-mail, e não pede senha", async ({ page }) => {
     await page.goto("/cadastro");
     await expect(page.getByRole("heading", { name: "Criar conta" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Criar conta" })).toHaveAttribute("data-variant", "premium");
     await expect(page.getByLabel("Nome da empresa")).toBeVisible();
     await expect(page.getByLabel("Seu e-mail")).toBeVisible();
     // A senha NUNCA passa pelo nosso servidor: o formulário não tem campo dela.

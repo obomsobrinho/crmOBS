@@ -1596,9 +1596,18 @@ select:focus-visible,
 .botao-premium:hover:not(:disabled) {
   box-shadow: 0 12px 28px -12px rgba(139, 70, 246, 0.85);
 }
+.botao-premium > svg:last-child {
+  transition: translate 200ms ease-out;
+}
+.botao-premium:hover:not(:disabled) > svg:last-child {
+  translate: 4px 0;
+}
 @media (prefers-reduced-motion: reduce) {
   .botao-premium {
     animation: none;
+  }
+  .botao-premium > svg:last-child {
+    transition: none;
   }
 }
 

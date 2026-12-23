@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, ExternalLink, Lock, X } from "lucide-react";
+import { ArrowRight, Check, Lock, X } from "lucide-react";
 import { planFor, type AccessState, type PlanKey } from "@/lib/billing";
 import { BRAND } from "@/lib/brand";
 import { fonteDaCobranca, type FonteDaCobranca } from "@/lib/cobranca-fonte";
@@ -155,9 +155,9 @@ function ConteudoDoDono({
           <p className="shrink-0 text-pagina font-semibold tabular-nums">{reais(fatura.valor)}</p>
         </div>
         <div className="space-y-1.5">
-          <Button size="field" className="w-full justify-center" onClick={pagar} carregando={indo}>
-            <ExternalLink size={15} />
+          <Button variant="premium" size="decisao" className="w-full" onClick={pagar} carregando={indo}>
             {indo ? "Aguarde…" : `Pagar ${reais(fatura.valor)} agora`}
+            <ArrowRight size={16} aria-hidden />
           </Button>
           {erroPagar && <p className="text-center text-apoio text-danger-ink">{erroPagar}</p>}
         </div>

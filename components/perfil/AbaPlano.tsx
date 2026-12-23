@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ExternalLink } from "lucide-react";
+import { ArrowRight, ChevronDown, ExternalLink } from "lucide-react";
 import {
   FORMAS_DE_PAGAMENTO,
   ROTULO_DA_FORMA,
@@ -151,13 +151,15 @@ export default function AbaPlano({ dados, fonte }: { dados: DadosDoPerfil; fonte
               )}
               {kind !== "bloqueado" && (
                 <Button
-                  variant={assinatura || fatura ? "outline" : "brand"}
-                  size="field"
+                  // Com fatura em aberto a decisão é pagar: este fica de contorno.
+                  variant={fatura ? "outline" : "premium"}
+                  size={fatura ? "field" : "decisao"}
                   className="justify-center"
                   disabled={resumo === null}
                   onClick={() => setEscolhendo(true)}
                 >
                   {assinatura ? "Trocar de plano" : kind === "cancelado_no_periodo" ? "Reativar assinatura" : "Escolher plano"}
+                  {!fatura && <ArrowRight size={16} aria-hidden />}
                 </Button>
               )}
             </div>

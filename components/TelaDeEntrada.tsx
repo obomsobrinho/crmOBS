@@ -82,17 +82,21 @@ export function BotaoDaEntrada({
   rotulo,
   rotuloCarregando,
   disabled,
+  decisao = false,
 }: {
   carregando: boolean;
   rotulo: string;
   rotuloCarregando: string;
   /** Só para dado que falta (link vencido), nunca para a espera: essa é `carregando`. */
   disabled?: boolean;
+  /** O botão do site, para o passo que é uma decisão grande (criar conta). */
+  decisao?: boolean;
 }) {
   return (
     <Button
       type="submit"
-      size="field"
+      variant={decisao ? "premium" : "brand"}
+      size={decisao ? "decisao" : "field"}
       carregando={carregando}
       disabled={disabled}
       className={LARGURA_TODA}

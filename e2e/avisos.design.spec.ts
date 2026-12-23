@@ -158,9 +158,9 @@ test.describe("Bloco de avisos na montagem (/design/montagem)", () => {
     await expect(campo).toHaveValue("(11) 91234-5678");
     await campo.fill("1133334444");
     await expect(campo).toHaveValue("(11) 3333-4444");
-    // Abas de verdade (role tab), dentro da bandeja da variante painel.
+    // Abas de verdade (role tab), na variante painel, que desde 23/12/2026 não tem moldura.
     await expect(bloco.getByRole("tab", { name: "Um número" })).toHaveAttribute("data-state", "active");
-    await expect(bloco.locator('[data-slot="tabs-list"]')).toHaveClass(/rounded-\[10px\]/);
+    await expect(bloco.locator('[data-slot="tabs-list"]')).toHaveClass(/gap-\[2px\]/);
   });
 
   test("o texto do bloco não tem travessão nem assume segmento", async ({ page }) => {

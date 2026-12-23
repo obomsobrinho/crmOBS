@@ -192,7 +192,7 @@ export default function CadastroPage() {
 
         {error && <ErroDaEntrada>{error}</ErroDaEntrada>}
 
-        <BotaoDaEntrada carregando={loading} rotulo="Criar conta" rotuloCarregando="Criando conta…" />
+        <BotaoDaEntrada decisao carregando={loading} rotulo="Criar conta" rotuloCarregando="Criando conta…" />
 
         <RodapeDaEntrada href="/login">Já tenho conta, entrar</RodapeDaEntrada>
       </form>
