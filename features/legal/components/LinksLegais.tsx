@@ -16,7 +16,7 @@ export default function LinksLegais({
   className?: string;
 }) {
   const alvo = novaAba ? NOVA_ABA : {};
-  const classe = "text-legenda text-ink-3 transition-colors hover:text-ink hover:underline";
+  const classe = "toque-44 text-legenda text-ink-3 transition-colors hover:text-ink hover:underline";
   return (
     <nav aria-label="Documentos" data-slot="links-legais" className={cn("flex flex-wrap items-center justify-center gap-x-4 gap-y-1", className)}>
       <Link href={ROTA_TERMOS} className={classe} {...alvo}>

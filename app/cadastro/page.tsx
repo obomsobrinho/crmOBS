@@ -122,7 +122,7 @@ export default function CadastroPage() {
             lendo um QR, e quem descobre isso só no fim, no celular, para. */}
         <p
           data-slot="cadastro-dica-computador"
-          className="-mt-2 pb-1 text-center text-legenda text-ink-3"
+          className="-mt-2 pb-1 text-center text-legenda text-ink-3 md:hidden"
         >
           Dica: faça pelo computador. No final você conecta o WhatsApp lendo um
           QR code.

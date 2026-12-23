@@ -15,6 +15,7 @@ import TelaDeEntrada, {
   RodapeDaEntrada,
 } from "@/components/TelaDeEntrada";
 import RotuloComIcone from "@/components/RotuloComIcone";
+import { fraseDoErroDeEntrada, guardarEmailDaEntrada } from "@/lib/erro-de-entrada";
 import { Input } from "@/components/ui/input";
 
 export default function LoginPage({
@@ -43,7 +44,7 @@ export default function LoginPage({
       password,
     });
     if (error) {
-      setError("E-mail ou senha inválidos.");
+      setError(fraseDoErroDeEntrada(error) ?? "E-mail ou senha inválidos.");
       setLoading(false);
       return;
     }
@@ -76,18 +77,10 @@ export default function LoginPage({
           />
         </div>
 
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <RotuloComIcone htmlFor="password" icone={Lock}>
-              Senha
-            </RotuloComIcone>
-            <Link
-              href="/recuperar-senha"
-              className="text-legenda text-ink-2 transition-colors hover:text-ink"
-            >
-              Esqueci minha senha
-            </Link>
-          </div>
+        <div className="relative space-y-1.5">
+          <RotuloComIcone htmlFor="password" icone={Lock}>
+            Senha
+          </RotuloComIcone>
           <CampoSenha
             id="password"
             autoComplete="current-password"
@@ -96,6 +89,14 @@ export default function LoginPage({
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
+          {/* Depois do campo no DOM, no mesmo lugar da tela: o Tab vai do e-mail para a senha. */}
+          <Link
+            href="/recuperar-senha"
+            onClick={() => guardarEmailDaEntrada(email)}
+            className="toque-44 absolute right-0 top-0 mt-0! text-legenda text-ink-2 transition-colors hover:text-ink"
+          >
+            Esqueci minha senha
+          </Link>
         </div>
 
         {error && <ErroDaEntrada>{error}</ErroDaEntrada>}

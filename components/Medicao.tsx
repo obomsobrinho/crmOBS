@@ -142,7 +142,7 @@ export default function Medicao() {
           data-slot="aviso-de-cookies"
           className={cn(
             cardVariants({ variant: "conteudo" }),
-            "fixed inset-x-3 bottom-3 z-50 mx-auto max-w-md space-y-3 p-4 max-md:max-w-none"
+            "fixed inset-x-3 bottom-3 z-50 mx-auto max-w-md lg:mr-3 space-y-3 p-4 max-md:max-w-none"
           )}
         >
           <p className="text-apoio font-semibold">Cookies de medição</p>

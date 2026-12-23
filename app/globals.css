@@ -1672,3 +1672,23 @@ select:focus-visible,
   border-radius: 0 3px 3px 0;
   background: var(--sel-bar);
 }
+
+/* Link pequeno com 44px de área de toque no celular, sem mudar o desenho. */
+@media (max-width: 767px) {
+  /* No toque, campo e botão ficam na altura de antes do design novo: só o computador encolheu. */
+  :root {
+    --h-field: 40px;
+    --h-primary: 36px;
+  }
+  .toque-44 {
+    position: relative;
+  }
+  .toque-44.absolute {
+    position: absolute;
+  }
+  .toque-44::after {
+    content: "";
+    position: absolute;
+    inset: -20px 0 -8px;
+  }
+}

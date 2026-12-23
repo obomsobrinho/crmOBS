@@ -1,15 +1,17 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import { Mail } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import TelaDeEntrada, {
   BotaoDaEntrada,
   CabecalhoDaEntrada,
+  ErroDaEntrada,
   RodapeDaEntrada,
   TelaDeEmailEnviado,
 } from "@/components/TelaDeEntrada";
 import RotuloComIcone from "@/components/RotuloComIcone";
+import { fraseDoErroDeEntrada, lerEmailDaEntrada } from "@/lib/erro-de-entrada";
 import { Input } from "@/components/ui/input";
 
 // "Esqueci minha senha". Chama o Supabase Auth direto do browser (chave anon):
@@ -32,16 +34,28 @@ export default function RecuperarSenhaPage({
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [enviado, setEnviado] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    const doLogin = lerEmailDaEntrada();
+    // Só no navegador: o servidor não conhece o sessionStorage.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (doLogin) setEmail(doLogin);
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setErro(null);
     setLoading(true);
     const supabase = createClient();
-    await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
       redirectTo: `${window.location.origin}/auth/confirm?next=/definir-senha`,
     });
-    setEnviado(true);
     setLoading(false);
+    // Qualquer outro erro responde como sucesso, para a tela não revelar quem tem conta.
+    const frase = error && fraseDoErroDeEntrada(error);
+    if (frase) setErro(frase);
+    else setEnviado(true);
   }
 
   if (enviado) {
@@ -77,6 +91,8 @@ export default function RecuperarSenhaPage({
             onChange={(e) => setEmail(e.target.value)}
           />
         </div>
+
+        {erro && <ErroDaEntrada>{erro}</ErroDaEntrada>}
 
         <BotaoDaEntrada carregando={loading} rotulo="Enviar link" rotuloCarregando="Enviando…" />
 

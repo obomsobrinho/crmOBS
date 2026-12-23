@@ -32,7 +32,7 @@ export default function TelaDeEntrada({ children }: { children: ReactNode }) {
             href={BRAND.whatsappAjuda}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-brand-ink hover:underline"
+            className="toque-44 font-medium text-brand-ink hover:underline"
           >
             Fale com a gente no WhatsApp
           </a>

@@ -213,7 +213,16 @@ test.describe("Recuperar senha (/recuperar-senha)", () => {
     await expect(
       page.getByRole("heading", { name: "Recuperar senha" })
     ).toBeVisible();
-    // Endereço inexistente de propósito: nenhum e-mail é enviado.
+    // A resposta é simulada: sem ela, a CI (Supabase falso) cairia no aviso de falta de conexão,
+    // que tem teste próprio em entrada-sem-rede.design.spec.ts.
+    await page.route("**/auth/v1/recover**", (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+        body: "{}",
+      }),
+    );
     await page.getByLabel("E-mail").fill("ninguem-aqui-e2e@deskcrm-teste.local");
     await page.getByRole("button", { name: "Enviar link" }).click();
     await expect(page.getByRole("heading", { name: "Confira seu e-mail" })).toBeVisible();
