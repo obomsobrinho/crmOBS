@@ -45,7 +45,7 @@ global de acesso livre.
 - Provado pelo n8n de produção com telefones DDD 00: lead de campanha, robô, SAIR, áudio. Falta ver num telefone de verdade e o aviso "Lead da campanha respondeu". ADR `2026-12-23-obs-on-the-core-in-real-mode`.
 - Prompt da OBS (publicação 123): perguntou valor sem dizer de quê, a IA pergunta se é o Atenda ou um projeto sob medida; nunca diz preço.
 - Falta do dono: aprovar o texto de privacidade (rascunho em `2026-12-15-delete-one-contact`), antes de ligar em outra empresa.
-- Sobraram no banco registros de teste (contatos "Cliente de teste (e2e)", telefones 55000000000 21 a 36, e 3 campanhas escondidas "prova do modo real (teste)"): apagar com o sim do dono.
+- Limpeza pedida pelo dono: registros de teste apagados e 11 empresas paradas apagadas de vez pela rotina da central (sem contato, mensagem nem assinatura; registro em `admin_acoes`). Ficam só OBS e Giovanna Karolynna. O WhatsApp da Giovanna está desconectado (última mensagem em 12/12/2026).
 
 ### 22/12/2026: TESTE DE ATENDIMENTO CORRIGIDO E REPETIDO (em produção desde 22/12/2026, `526a62e`)
 
