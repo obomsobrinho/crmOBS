@@ -11,6 +11,7 @@
 import { dentroDoHorario, parteLocal } from "@/lib/valor";
 import { respostaDaIa, respostaHumana } from "@/lib/mensagem";
 import { renderHours, type BusinessHours } from "@/lib/agent-prompt";
+import { primeiraMaiuscula } from "@/lib/format";
 
 // ---------------------------------------------------------------------------
 // Limiares
@@ -126,25 +127,85 @@ export function barrasDeHoraDoCubo(
   return colunas;
 }
 
+/** O que o gráfico de hora escreve sobre o horário da empresa. */
+export interface HorarioDoGrafico {
+  /** A faixa única dos dias abertos; `null` quando os dias têm horários diferentes ou viram a meia-noite. */
+  faixa: { de: number; ate: number; rotulo: string } | null;
+  /** Os dias abertos e os fechados, em uma linha. */
+  nota: string;
+}
+
+/** "08:00" vira "8h"; "08:30" vira "8h30". */
+function horaCurta(hhmm: string): string {
+  const [h, m] = hhmm.split(":");
+  return `${Number(h)}h${m === "00" ? "" : m}`;
+}
+
 /**
- * O horário da empresa em UMA linha, para a legenda do gráfico ("Segunda a
- * sexta: 08:00 às 18:00").
+ * O horário configurado, do jeito que o gráfico de hora o mostra.
  *
- * Reaproveita `renderHours` de propósito, em vez de reescrever o agrupamento de
- * dias contíguos: aquela função já é a fonte de verdade do horário no prompt do
- * agente, e duas versões da mesma frase divergiriam na primeira empresa que
- * abrisse sábado com outro horário.
- *
- * A linha "Não atende" é descartada porque a legenda diz o DENTRO; o fora já
- * está dito pela outra metade da legenda, que inclui fim de semana e feriado.
+ * ⚠️ A faixa só existe quando TODOS os dias abertos têm o mesmo horário: com
+ * sábado até o meio-dia, uma faixa "Aberta, 8h às 18h" mentiria no sábado. Nesse
+ * caso a nota escreve os horários por dia. E a nota NÃO fala de feriado: a conta
+ * de "fora do horário" (`dentroDoHorario`) olha o dia da semana e a hora, e um
+ * feriado numa terça conta como aberto.
  */
-export function rotuloHorario(hours: BusinessHours | null): string {
-  if (!hours) return "";
-  return renderHours(hours)
-    .split("\n")
-    .filter((l) => l.startsWith("- ") && !l.startsWith("- Não atende"))
-    .map((l) => l.slice(2))
-    .join(" · ");
+export function horarioDoGrafico(hours: BusinessHours | null): HorarioDoGrafico | null {
+  if (!hours) return null;
+  const linhas = renderHours(hours).split("\n").filter(Boolean).map((l) => l.slice(2));
+  const abertos = linhas.filter((l) => !l.startsWith("Não atende"));
+  if (abertos.length === 0) return null;
+  const fechados = linhas.find((l) => l.startsWith("Não atende"))?.replace("Não atende: ", "") ?? "";
+
+  const faixas = new Set(Object.values(hours).filter((d) => d.open).map((d) => `${d.from}-${d.to}`));
+  const [de, ate] = [...faixas][0].split("-");
+  const unica = faixas.size === 1 && de < ate;
+
+  const dias = abertos.map((l) => l.split(": ")[0].toLowerCase()).join(", ");
+  const aberta = unica ? `Aberta${dias.includes(" a ") && !dias.includes(",") ? " de" : ":"} ${dias}.` : `Aberta: ${abertos.join("; ").toLowerCase()}.`;
+  const fechada = !fechados
+    ? ""
+    : fechados === "sábado e domingo"
+      ? " Fim de semana conta como fechada."
+      : ` ${primeiraMaiuscula(fechados)} ${/ e /.test(fechados) ? "contam" : "conta"} como fechada.`;
+  return {
+    faixa: unica
+      ? { de: Number(de.slice(0, 2)), ate: Number(ate.slice(0, 2)), rotulo: `Aberta, ${horaCurta(de)} às ${horaCurta(ate)}` }
+      : null,
+    nota: aberta + fechada,
+  };
+}
+
+/**
+ * As linhas de grade do movimento: até três marcas inteiras e redondas dentro do
+ * maior dia (10 vira 5 e 10). Resposta não tem metade, então o passo é inteiro.
+ */
+export function marcasDoMovimento(maior: number): number[] {
+  if (maior < 1) return [];
+  let potencia = 1;
+  let passo = 1;
+  while (maior / passo > 3) {
+    passo = [1, 2, 5].map((m) => m * potencia).find((p) => maior / p <= 3) ?? passo;
+    potencia *= 10;
+  }
+  return Array.from({ length: Math.floor(maior / passo) }, (_, i) => (i + 1) * passo);
+}
+
+/** Acima disto um balão por conversa deixa de ser contável. */
+export const MAXIMO_DE_BALOES = 60;
+const BALOES_EM_PROPORCAO = 40;
+
+/**
+ * Os balões de "Atendidas sem você": um por conversa até `MAXIMO_DE_BALOES`;
+ * acima, 40 balões em proporção (e a legenda avisa). Nenhum dos dois lados some
+ * no arredondamento: uma conversa com o time sempre deixa um balão branco.
+ */
+export function baloesDaAutonomia(sozinha: number, total: number): { ia: number; time: number; proporcional: boolean } {
+  if (total <= MAXIMO_DE_BALOES) return { ia: sozinha, time: Math.max(0, total - sozinha), proporcional: false };
+  let ia = Math.round((sozinha / total) * BALOES_EM_PROPORCAO);
+  if (sozinha > 0) ia = Math.max(1, ia);
+  if (sozinha < total) ia = Math.min(BALOES_EM_PROPORCAO - 1, ia);
+  return { ia, time: BALOES_EM_PROPORCAO - ia, proporcional: true };
 }
 
 // ---------------------------------------------------------------------------

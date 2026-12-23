@@ -65,24 +65,6 @@
   --color-campo: var(--s-campo);
   --color-bloco: var(--s-bloco);
 
-  /* CARTÃO TINGIDO (24/11/2026, decisão do dono: o sistema mais vivo, a cor
-     destacando o que importa). Um cartão inteiro no tom de um matiz, misturado
-     com `--raised` e não com branco: assim vira sozinho no escuro. Só para
-     cartão (nunca texto); a borda é o mesmo matiz a 25%. Indicadores usam a
-     paleta de rótulos (identidade, não estado); `marca` é "foi a IA"; `aviso`
-     é gente esperando. */
-  --color-cartao-azul: color-mix(in srgb, var(--rotulo-blue-fill) 11%, var(--raised));
-  --color-cartao-ciano: color-mix(in srgb, var(--rotulo-cyan-fill) 11%, var(--raised));
-  --color-cartao-rosa: color-mix(in srgb, var(--rotulo-pink-fill) 9%, var(--raised));
-  --color-cartao-marca: color-mix(in srgb, var(--brand-fill) 6%, var(--raised));
-  --color-cartao-aviso: color-mix(in srgb, var(--warn-fill) 14%, var(--raised));
-  --color-borda-azul: color-mix(in srgb, var(--rotulo-blue-fill) 25%, transparent);
-  --color-borda-ciano: color-mix(in srgb, var(--rotulo-cyan-fill) 25%, transparent);
-  --color-borda-rosa: color-mix(in srgb, var(--rotulo-pink-fill) 25%, transparent);
-  --color-tinta-azul: var(--rotulo-blue-ink);
-  --color-tinta-ciano: var(--rotulo-cyan-ink);
-  --color-tinta-rosa: var(--rotulo-pink-ink);
-
   /* Tinta. */
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
@@ -203,16 +185,12 @@
   --text-numero--letter-spacing: -0.03em;
   --text-numero--font-weight: 600;
 
-  /* ⚠️ MAIS DOIS DEGRAUS DE NUMERAL, medidos na prancha da rodada 3 (29/08/2026)
-     e não escolhidos aqui: manchete 68/68 e o número do movimento 44/48.
-     Sem eles a tela usava 32px para os três papéis, e a manchete, que é a frase
-     que a pessoa precisa ler mesmo sem ler mais nada, saía do mesmo tamanho de
-     um cartão qualquer. Foi a divergência que mais pesou quando o dono comparou
-     a tela com a prancha. */
-  --text-manchete: 68px;
-  --text-manchete--line-height: 68px;
-  --text-manchete--letter-spacing: -0.03em;
-  --text-manchete--font-weight: 600;
+  /* O número da manchete do painel (Bebas Neue, 23/12/2026): o único lugar com esta
+     fonte. O tamanho e a fonte descem no celular e abaixo de 1300 em `.text-manchete`. */
+  --text-manchete: 124px;
+  --text-manchete--line-height: 0.8;
+  --text-manchete--letter-spacing: -0.005em;
+  --text-manchete--font-weight: 400;
 
 
   /* Título das telas de entrada (login). Tela sem casca e com muito ar: os 18 do
@@ -544,7 +522,21 @@
      referência (um limite, uma média). */
   --chart-1: var(--brand-fill);
   --chart-2: var(--ink-3);
-  /* Risquinho: o outro lado de uma comparação (usado a partir da fase 3). */
+  /* A IA nos gráficos do painel: lilás, para o roxo cheio ficar com a manchete e a ação.
+     `--chart-1` (central e Campanhas) só muda quando essas telas mudarem: lá a barra em
+     destaque se separa da rampa pelo roxo cheio. */
+  --chart-ia: #a17ef0;
+  --chart-media: #85838e;
+  /* A rosca dos motivos, do maior ao menor, e o cinza de "Sem motivo". */
+  --chart-motivo-1: #6b21e8;
+  --chart-motivo-2: #a17ef0;
+  --chart-motivo-3: #c9b5f8;
+  --chart-motivo-4: #e0d5fb;
+  --chart-motivo-0: #c4c3cc;
+  /* O balão da conversa em que alguém do time entrou: contorno, nunca cor. */
+  --balao-time-fundo: var(--raised);
+  --balao-time-traco: #a5a3ae;
+  /* Risquinho: o outro lado de uma comparação. */
   --chart-hatch: repeating-linear-gradient(-45deg, #77747f 0 1.5px, transparent 1.5px 4.5px);
   --chart-hatch-line: #8a8793;
   --chart-guia: var(--ink-2);
@@ -833,6 +825,14 @@
 
   --chart-hatch: repeating-linear-gradient(-45deg, #918f9c 0 1.5px, transparent 1.5px 4.5px);
   --chart-hatch-line: #77757f;
+  --chart-ia: #9a75ea;
+  --chart-media: #918f9c;
+  --chart-motivo-1: #b794ff;
+  --chart-motivo-2: #8a5cf0;
+  --chart-motivo-3: #6440b8;
+  --chart-motivo-4: #45307c;
+  --balao-time-fundo: transparent;
+  --balao-time-traco: #6f6d79;
 
   color-scheme: dark;
 }
@@ -848,7 +848,6 @@ body {
 .text-pagina,
 .text-saudacao,
 .text-numero,
-.text-manchete,
 .text-entrada,
 .text-marca {
   font-family: var(--font-display);
@@ -871,72 +870,13 @@ body {
 /* A versão de superfície grande (painel de marca da entrada): sobre um roxo bem
    mais fundo que a marca (`--painel-fundo`), a cor viva entra como luz nos cantos.
    É o que dá profundidade: o branco fecha AA folgado em toda a área do texto. */
-/* `.manchete-marca` é a manchete do painel: nome próprio para poder mudar sem mexer no login. */
-.brand-grad-painel,
-.manchete-marca {
+.brand-grad-painel {
   background-image:
     radial-gradient(70% 55% at 0% 0%, var(--brand-grad-start), transparent 72%),
     radial-gradient(60% 50% at 100% 100%, color-mix(in srgb, var(--brand-grad-end) 70%, transparent), transparent 72%),
     radial-gradient(55% 45% at 100% 0%, color-mix(in srgb, var(--brand-grad-mid) 80%, transparent), transparent 74%),
     linear-gradient(160deg, var(--brand-grad-mid), var(--painel-fundo) 62%);
   color: #fff;
-}
-
-/* SUPERFÍCIE DA MARCA DENTRO DO APP (24/11/2026, decisão do dono): a manchete do
-   painel no mesmo roxo do painel de entrada. Junto com `.manchete-marca`, esta
-   classe REDEFINE os tokens de tinta e linha para o lado de dentro, então os
-   componentes de dentro (rótulo, numeral, gráfico de horas, legenda) seguem
-   escrevendo `text-ink-2`, `bg-brand`, `border-line` e saem certos sobre o roxo,
-   sem uma segunda versão de cada classe. Igual nos dois temas, como o painel de
-   entrada. O balão do gráfico continua uma superfície clara por cima. */
-.superficie-marca {
-  --ink: var(--brand-on);
-  --ink-2: color-mix(in srgb, var(--brand-on) 84%, transparent);
-  --ink-3: color-mix(in srgb, var(--brand-on) 78%, transparent);
-  --ink-faint: color-mix(in srgb, var(--brand-on) 32%, transparent);
-  --brand-ink: var(--brand-on);
-  --brand-fill: var(--brand-on);
-  --line: color-mix(in srgb, var(--brand-on) 26%, transparent);
-  --line-soft: color-mix(in srgb, var(--brand-on) 18%, transparent);
-  --line-strong: color-mix(in srgb, var(--brand-on) 32%, transparent);
-  border-color: transparent;
-}
-.superficie-marca .painel-balao {
-  --ink: #1b1a20;
-  --ink-3: #6b6974;
-  --brand-ink: #5b17d4;
-  --raised: #ffffff;
-  --line-strong: #d8d8de;
-}
-
-/* INDICADOR TINGIDO (`Stat` azul, ciano, rosa; components/ui/stat.tsx). Aqui e não
-   na string da variante porque o `Stat` entra no JS de toda rota que o usa, e
-   Campanhas estava no teto de 480 kB (B8, docs/plano-dados-e-estado.md): as três
-   strings de classe somaram 1 kB e passaram do teto (25/11/2026). O tom chega ao
-   rótulo e ao numeral por `--stat-tinta`, na regra sem camada logo abaixo: ela
-   vence o `text-ink-3` do rótulo, que mora na camada de utilitários. */
-.stat-tinto :is([data-slot="stat-rotulo"], [data-slot="stat-valor"]) {
-  color: var(--stat-tinta);
-}
-@utility stat-tinto {
-  box-shadow: var(--panel-shadow);
-  border-color: var(--stat-borda);
-  background-color: var(--stat-fundo);
-}
-@utility stat-azul {
-  --stat-borda: var(--color-borda-azul);
-  --stat-fundo: var(--color-cartao-azul);
-  --stat-tinta: var(--rotulo-blue-ink);
-}
-@utility stat-ciano {
-  --stat-borda: var(--color-borda-ciano);
-  --stat-fundo: var(--color-cartao-ciano);
-  --stat-tinta: var(--rotulo-cyan-ink);
-}
-@utility stat-rosa {
-  --stat-borda: var(--color-borda-rosa);
-  --stat-fundo: var(--color-cartao-rosa);
-  --stat-tinta: var(--rotulo-pink-ink);
 }
 
 /* Selo da marca: as duas artes ficam no DOM e o CSS escolhe pelo tema. O padrão
@@ -1278,122 +1218,419 @@ select:focus-visible,
   animation: fundo-sai var(--dur-fast) var(--ease-out);
 }
 
-/* ── Painel: entrada da tela (rodada 3 do desenho) ──
-   Tudo começa NO MESMO INSTANTE. O único escalonamento é o dos cartões, 40ms
-   entre eles, e ele existe para dar ordem de leitura, não para varrer a tela.
-   Barra e número não escalonam de propósito: stagger por hora ou por dia vira
-   varredura da esquerda para a direita, que é exatamente o efeito que o dono
-   recusou nas rodadas anteriores.
+/* ── Painel (23/12/2026, docs/adr/2026-12-23-dashboard-solid-headline-hatch-and-donut.md) ──
+   Os números abaixo são os da tela aprovada. Mora aqui, e não em classe solta,
+   porque quase tudo é gráfico feito à mão (grade de 24 colunas, risquinho, rosca).
 
-   ⚠️ ANIMAÇÃO DE ENTRADA, NÃO DE RE-RENDER. Estas classes usam `animation`, que
-   roda uma vez quando o nó é montado. Trocar o período NÃO remonta o cartão
-   (o React reaproveita o nó), então a entrada não se repete, que é o
-   comportamento pedido. Quem cuida da troca é o JS da contagem. */
-.painel-cartao {
-  animation: painel-cartao-entra var(--dur-cartao) var(--ease-out) both;
-  animation-delay: calc(var(--passo, 0) * 40ms);
+   TRÊS LARGURAS: acima de 1300 a manchete tem 330px; abaixo, 290; em 1100 a operação
+   vira duas colunas e o movimento perde a vizinha; no celular (767) tudo empilha. */
+.painel-tela {
+  width: 100%;
+  max-width: 1680px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
-@keyframes painel-cartao-entra {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.painel-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 60px;
+  padding: 0 4px;
 }
-
-/* A barra cresce a partir da BASE. Cresce em `height` e não em `scaleY` de
-   propósito: com scaleY o raio de 3px do topo é esmagado junto durante os 700ms
-   e a barra chega deformada. O keyframe pode ler `var(--altura)` porque a
-   propriedade customizada é resolvida no elemento, e é a própria coluna que a
-   define inline com a porcentagem final. */
-.painel-barra {
-  height: var(--altura);
-  animation: painel-barra-cresce var(--dur-barra) var(--ease-dado) both;
+.painel-espera {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px 9px 14px;
+  border: 1px solid var(--warn-line);
+  border-radius: 12px;
+  background: var(--warn-surface);
 }
-@keyframes painel-barra-cresce {
-  from {
-    height: 0;
-  }
-  to {
-    height: var(--altura);
-  }
+.painel-espera-frase {
+  color: color-mix(in srgb, var(--warn-ink) 62%, var(--ink-2));
 }
 
-/* A área do movimento. `transform-origin: bottom` porque ela cresce do eixo
-   para cima, e o traço usa `vector-effect: non-scaling-stroke` no SVG para não
-   engordar durante o crescimento. */
-.painel-area {
-  animation: painel-area-cresce var(--dur-barra) var(--ease-dado) both;
-  transform-origin: bottom;
+/* A manchete: um bloco roxo só, igual nos dois temas. Sólido = empresa fechada, e as
+   colunas sólidas somam o número; risquinho = o outro lado (empresa aberta). */
+.painel-manchete {
+  --manchete-apoio: #e2d6ff;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 36px;
+  padding: 16px 22px 14px;
+  border-radius: 14px 14px 14px 5px;
+  background: var(--headline);
+  color: #fff;
 }
-@keyframes painel-area-cresce {
-  from {
-    transform: scaleY(0);
-  }
-  to {
-    transform: scaleY(1);
-  }
+.painel-manchete[data-grafico="sim"] {
+  grid-template-columns: 330px minmax(0, 1fr);
 }
-
-/* ── Painel: mouse nos gráficos ──
-   CSS puro, sem estado no React. A regra do desenho é "a coluna sob o cursor
-   fica em opacidade 1 e as outras em 0.45", e isso é exatamente o que um par
-   pai:hover / filho:hover faz, sem um `useState` que re-renderizaria 24 colunas
-   a cada pixel de movimento do mouse.
-
-   ⚠️ A transição é 120ms LINEAR e não a curva da casa: realce de hover com
-   curva desacelerada chega atrasado e parece que a interface está pensando. */
-.painel-hora {
-  opacity: 1;
-  transition: opacity 120ms linear;
+.painel-manchete-apoio {
+  color: var(--manchete-apoio);
 }
-.painel-horas:hover .painel-hora {
-  opacity: 0.45;
+.painel-manchete-apoio b {
+  color: #fff;
 }
-.painel-horas .painel-hora:hover {
-  opacity: 1;
+.text-manchete {
+  font-family: var(--font-bebas), var(--font-display);
 }
-
-/* O balão de valor. Aparece em 120ms e NÃO tem transição de posição: ele já
-   nasce ancorado no centro da própria coluna, então não existe arrasto atrás do
-   mouse. Invisível ao ponteiro para não piscar quando o cursor passa por cima
-   dele. */
-.painel-balao {
-  opacity: 0;
+.painel-horas {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(24, 1fr);
+  grid-template-rows: 100%;
+  min-height: 150px;
+  margin-top: 12px;
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.55);
+}
+.painel-horas:focus-visible {
+  outline-color: #fff;
+  outline-offset: 4px;
+}
+.painel-horas-aberta {
+  grid-row: 1;
+  padding: 5px 9px;
+  border-radius: 8px 8px 0 0;
+  background: rgba(255, 255, 255, 0.1);
+  white-space: nowrap;
   pointer-events: none;
-  transition: opacity 120ms linear;
 }
-.painel-hora:hover .painel-balao,
-.painel-dia:hover .painel-balao {
-  opacity: 1;
+.painel-hora {
+  position: relative;
+  z-index: 1;
+  grid-row: 1;
+  display: flex;
+  height: 100%;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 12%;
 }
-
-/* A guia vertical do movimento, junto com o ponto na série. Mesma regra. */
-.painel-dia .painel-guia {
+.painel-hora > [data-topo] {
+  flex: none;
+  border-radius: 3px 3px 0 0;
+}
+.painel-hora-fora {
+  background: #fff;
+}
+.painel-hora-dentro {
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.72) 0 1.5px, transparent 1.5px 4.5px);
+}
+.painel-hora > .painel-hora-dentro {
+  border-bottom: 0;
+}
+.painel-hora > .painel-hora-dentro + .painel-hora-fora {
+  border-radius: 0;
+}
+/* O realce da coluna sob o mouse ou o teclado. */
+.painel-hora::before,
+.painel-dia::before {
+  content: "";
+  position: absolute;
+  inset: 0 1px;
+  z-index: -1;
+  border-radius: 5px 5px 0 0;
+  background: var(--active-bg);
   opacity: 0;
-  transition: opacity 120ms linear;
 }
-.painel-dia:hover .painel-guia {
+.painel-hora::before {
+  background: rgba(255, 255, 255, 0.16);
+}
+.painel-hora[data-foco="sim"]::before,
+.painel-dia[data-foco="sim"]::before {
   opacity: 1;
 }
+.painel-horas-eixo {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  margin-top: 5px;
+}
 
-/* Pressionado: 1px para baixo, SEM transição. Resposta imediata é o ponto
-   inteiro; qualquer duração aqui faria o clique parecer mole. */
-.painel-pressiona:active {
-  transform: translateY(1px);
+/* A operação. */
+.painel-grade-operacao {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 12px;
+}
+.painel-dupla {
+  display: grid;
+  min-width: 0;
+  grid-template-rows: auto 1fr;
+  gap: 12px;
+}
+.painel-baloes {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-content: start;
+  min-height: 132px;
+  max-height: 190px;
+  margin: 12px 0;
+  overflow: hidden;
+}
+.painel-balaozinho {
+  overflow: visible;
+  fill: var(--balao-time-fundo);
+  stroke: var(--balao-time-traco);
+  stroke-width: 1.4;
+  transition: opacity 200ms linear;
+}
+.painel-baloes > .painel-balaozinho {
+  width: 100%;
+  height: 100%;
+  padding: 7%;
+}
+.painel-balaozinho[data-quem="ia"] {
+  fill: var(--chart-ia);
+  stroke: var(--chart-ia);
+}
+.painel-baloes[data-so="ia"] > [data-quem="time"],
+.painel-baloes[data-so="time"] > [data-quem="ia"] {
+  opacity: 0.2;
+}
+.painel-barra-fina {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--chart-ia);
+  transition: width 450ms var(--ease-dado);
+}
+.painel-risquinho {
+  background: var(--chart-hatch);
+  box-shadow: inset 0 0 0 1px var(--chart-hatch-line);
+}
+.painel-rosca {
+  position: relative;
+  width: 136px;
+  height: 136px;
+  flex: none;
+}
+.painel-rosca circle {
+  fill: none;
+  stroke-width: 18;
+  transition: stroke-width 160ms linear, opacity 160ms linear;
+}
+.painel-rosca circle[data-foco="sim"] {
+  stroke-width: 22;
+}
+.painel-rosca svg[data-foco="sim"] circle:not([data-foco="sim"]) {
+  opacity: 0.35;
+}
+.painel-rosca-caixa {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+/* Movimento e a última resposta. */
+.painel-par {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 12px;
+}
+.painel-par[data-so="sim"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.painel-movimento-colunas {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 170px;
+  margin: 12px 0 0 24px;
+  border-bottom: 1px solid var(--line-strong);
+}
+.painel-movimento-marca {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px solid var(--line-soft);
+  pointer-events: none;
+}
+.painel-movimento-media {
+  border-top: 1.5px dashed var(--chart-media);
+}
+.painel-dia {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.painel-dia > * {
+  flex: none;
+  width: 62%;
+  max-width: 28px;
+  margin: 0 auto;
+  border-radius: 4px 4px 0 0;
+}
+.painel-dia-ia {
+  background: var(--chart-ia);
+}
+.painel-dia > .painel-risquinho {
+  margin-bottom: 2px;
+}
+.painel-dia > .painel-risquinho + .painel-dia-ia {
+  border-radius: 0;
+}
+.painel-dia-zero {
+  height: 2px;
+  background: var(--ink-faint);
+}
+/* Dia que a conta não teve: trilho no chão, nunca um vale. */
+.painel-dia-antes {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+.painel-fala .balao {
+  max-width: none;
+  width: fit-content;
+  padding-block: 9px;
+}
+
+/* A dica dos gráficos: uma por gráfico, no corpo da página (nada a corta). */
+.painel-dica {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  max-width: 240px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--chip-ativo-bg);
+  color: var(--chip-ativo-fg);
+  pointer-events: none;
+}
+
+/* ⚠️ ANIMAÇÃO DE ENTRADA, NÃO DE RE-RENDER: roda uma vez, quando o nó é montado (e na
+   troca de período, porque quem chama troca a `key`). Cresce por `clip-path`, nunca por
+   `height`: a coluna já nasce no tamanho final, então medir no meio não mente. */
+@media (prefers-reduced-motion: no-preference) {
+  .painel-cresce {
+    animation: painel-cresce 420ms var(--ease-dado) both;
+    animation-delay: calc(var(--i, 0) * var(--passo, 20ms));
+  }
+  .painel-enche {
+    animation: painel-enche 500ms var(--ease-dado) both;
+  }
+  .painel-traca {
+    animation: painel-traca 600ms var(--ease-dado) both;
+  }
+}
+@keyframes painel-cresce {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes painel-enche {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes painel-traca {
+  from {
+    stroke-dasharray: 0 1000;
+  }
+}
+
+@media (max-width: 1300px) {
+  .painel-manchete[data-grafico="sim"] {
+    grid-template-columns: 290px minmax(0, 1fr);
+    gap: 26px;
+  }
+  .text-manchete {
+    font-size: 112px;
+  }
+  .painel-par {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+}
+@media (min-width: 768px) and (max-width: 1300px) {
+  .painel-espera-frase {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  .painel-topo {
+    flex-wrap: wrap;
+  }
+  .painel-grade-operacao {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .painel-grade-operacao > [data-slot="painel-motivos"] {
+    grid-column: 1 / -1;
+  }
+  .painel-rosca-caixa {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 32px;
+  }
+  .painel-par {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 767px) {
+  .painel-topo {
+    display: block;
+  }
+  .painel-espera {
+    flex-wrap: wrap;
+    margin-top: 12px;
+    padding: 12px;
+  }
+  .painel-manchete,
+  .painel-manchete[data-grafico="sim"] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 18px;
+  }
+  .painel-horas {
+    flex: none;
+    height: 160px;
+  }
+  .painel-hora {
+    padding: 0 8%;
+  }
+  .painel-grade-operacao {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .painel-dupla {
+    grid-template-rows: none;
+  }
+  .painel-baloes {
+    flex: none;
+    height: 140px;
+  }
+  .painel-rosca-caixa {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .painel-movimento-colunas {
+    flex: none;
+    height: 180px;
+  }
 }
 
 /* Quem pediu menos movimento no sistema recebe menos movimento. Vale para a
-   mensagem que entra na conversa também, que já existia sem essa guarda.
-
-   ⚠️ No painel a regra é "valor final no primeiro quadro", e NÃO "elemento
-   invisível": `animation: none` com `both` deixaria o nó no estado `from`, ou
-   seja, barra de altura zero e cartão transparente. Por isso cada um também tem
-   o valor final declarado fora do keyframe. Hover e acordeão continuam
-   funcionando, só sem transição. */
+   mensagem que entra na conversa também, que já existia sem essa guarda. No
+   painel o valor final sai no primeiro quadro: as entradas só existem dentro de
+   `no-preference`, e o realce continua, sem transição. */
 @media (prefers-reduced-motion: reduce) {
   /* Os pontos param, mas continuam lá: o "está digitando" é informação. */
   .digitando > span,
@@ -1403,27 +1640,12 @@ select:focus-visible,
   .anim-foguete,
   .anim-lateral,
   .anim-baixo,
-  .anim-fundo,
-  .painel-cartao,
-  .painel-barra,
-  .painel-area {
+  .anim-fundo {
     animation: none;
   }
-  .painel-cartao {
-    opacity: 1;
-    transform: none;
-  }
-  .painel-area {
-    transform: none;
-  }
-  /* ⚠️ Hover e acordeão CONTINUAM funcionando, só sem transição: quem pediu
-     menos movimento não pediu menos informação. O balão ainda aparece, o realce
-     ainda acontece, tudo no primeiro quadro. */
-  .painel-transicao,
-  .painel-hora,
-  .painel-balao,
-  .painel-dia .painel-guia,
-  .painel-corpo {
+  .painel-barra-fina,
+  .painel-balaozinho,
+  .painel-rosca circle {
     transition: none;
   }
 }

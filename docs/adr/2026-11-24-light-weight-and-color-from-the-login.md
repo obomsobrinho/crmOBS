@@ -1,6 +1,6 @@
 # Light theme: the login's weight and color carried into the app
 
-Date: 2026-11-24. Status: Accepted. Area: ui, dashboard.
+Date: 2026-11-24. Status: Superseded by 2026-12-23-dashboard-solid-headline-hatch-and-donut.md (panel colors) and 2026-12-23-new-design-system-base-and-menu.md (weight). Area: ui, dashboard.
 
 ## Context
 

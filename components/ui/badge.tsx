@@ -88,6 +88,9 @@ const badgeVariants = cva(
           "inline-flex shrink-0 items-center gap-1 rounded-full border border-danger-line bg-danger-surface px-2 py-0.5 text-legenda font-semibold tabular-nums text-danger-ink",
         "delta-neutro":
           "inline-flex shrink-0 items-center gap-1 rounded-full border border-line-soft bg-bloco px-2 py-0.5 text-legenda font-semibold tabular-nums text-ink-2",
+        /** Variação sem moldura, ao lado do número (painel): verde só na notícia boa. */
+        solto: "inline-flex items-center gap-1 text-apoio font-semibold tabular-nums text-ink-3",
+        "solto-bom": "inline-flex items-center gap-1 text-apoio font-semibold tabular-nums text-ok-ink",
         /**
          * Situação e alerta de um cliente na central do dono (14/10/2026,
          * docs/plano-central-clientes.md). Os quatro tons são ESTADO: `bom` (verde),

@@ -1,29 +1,21 @@
 "use client";
 
 import * as React from "react";
+import { cardVariants } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Selo, NumeroAnimado } from "@/components/painel/pecas";
+import { Amostra, AreaDoGrafico, ItemDaLegenda, TabelaDoGrafico } from "@/components/painel/grafico";
 import { calcularDelta } from "@/lib/delta";
 import { diaIsoSP, diaMes } from "@/lib/fuso";
-import { numeroBR } from "@/lib/format";
+import { numeroBR, plural, primeiraMaiuscula } from "@/lib/format";
+import { marcasDoMovimento } from "@/lib/painel";
 import type { Barra } from "@/lib/metrics";
+import { cn } from "@/lib/utils";
 
-// "Movimento": quantas conversas por dia, com o número grande à esquerda e a
-// área sangrando na borda do cartão.
-//
-// ⚠️ UMA SÉRIE SÓ. A divisão IA contra time SAIU do gráfico e virou texto no
-// rodapé. O motivo é a paleta: neste sistema verde, âmbar e vermelho são ESTADO,
-// então sobra uma cor categórica (a marca) mais o cinza. Duas séries empilhadas
-// gastavam as duas para responder uma pergunta ("cresceu?") que precisa de uma.
-//
-// Sem biblioteca de gráfico, de novo por cor e por tema: qualquer biblioteca
-// receberia os tokens por JS e quebraria a troca de tema por cookie que o resto
-// da casa usa.
+// "Movimento": respostas por dia, a IA sólida e o time em risquinho por cima. 14 e 30
+// dias, e não os quatro períodos da operação: movimento é tendência, e tendência de 24
+// horas não existe.
 
-/**
- * Janela do gráfico. São 14 e 30 dias, e não os quatro períodos da operação:
- * movimento é tendência, e tendência de 24 horas não existe.
- */
 export interface MovimentoJanela {
   dias: number;
   barras: Barra[];
@@ -36,28 +28,23 @@ export interface MovimentoJanela {
 export type MovimentoKey = "14" | "30";
 const ORDEM: MovimentoKey[] = ["14", "30"];
 
-/** Geometria da área. `preserveAspectRatio="none"` estica isto na largura. */
-const W = 560;
-const H = 160;
+const DIA_LONGO = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+const DIA_CURTO = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 
-const DIA_LONGO = [
-  "domingo",
-  "segunda",
-  "terça",
-  "quarta",
-  "quinta",
-  "sexta",
-  "sábado",
-];
-
-/** "2026-08-20" vira o instante do meio-dia daquele dia, para comparar datas. */
-function instanteDoDia(chave: string): number {
-  return Date.parse(`${chave}T12:00:00Z`);
+function diaDaSemana(chave: string): number {
+  return new Date(`${chave}T12:00:00Z`).getUTCDay();
 }
 
-function nomeDoDia(chave: string): string {
-  return DIA_LONGO[new Date(instanteDoDia(chave)).getUTCDay()];
+/** "na quinta", mas "no domingo" e "no sábado". */
+function noDia(chave: string): string {
+  const d = diaDaSemana(chave);
+  return `${d === 0 || d === 6 ? "no" : "na"} ${DIA_LONGO[d]}`;
 }
+
+/** De quantos em quantos dias o eixo escreve o rótulo, contando de hoje para trás. */
+const PULO = { "14": { largo: 1, estreito: 3 }, "30": { largo: 4, estreito: 7 } };
+
+const total = (b: Barra) => b.ia + b.time;
 
 export default function PainelMovimento({
   janelas,
@@ -75,94 +62,41 @@ export default function PainelMovimento({
   const j = janelas[key];
   const dados = j.barras;
 
-  const total = (b: Barra) => b.ia + b.time;
-  // ⚠️ POR DIA, NUNCA POR INSTANTE (02/10/2026). Comparar o meio-dia do dia com
-  // o instante da primeira mensagem marcava como "antes desta conta" o PRÓPRIO
-  // primeiro dia sempre que a conta começou depois das 9h em São Paulo, e a
-  // linha sumia justo no dia com movimento. O dia da primeira mensagem existe.
   const primeiroDia = desdeMs === null ? null : diaIsoSP(new Date(desdeMs));
   const existe = (b: Barra) => primeiroDia === null || b.chave >= primeiroDia;
 
   const reais = dados.filter(existe);
-  const maior = Math.max(1, ...reais.map(total));
   const somaIa = reais.reduce((s, b) => s + b.ia, 0);
   const somaTime = reais.reduce((s, b) => s + b.time, 0);
+  const pico = reais.reduce<Barra | null>((a, b) => (a === null || total(b) > total(a) ? b : a), null);
+  const menor = reais.reduce<Barra | null>((a, b) => (a === null || total(b) < total(a) ? b : a), null);
+  const media = reais.length > 0 ? Math.round(((somaIa + somaTime) / reais.length) * 10) / 10 : 0;
+  const maior = pico ? total(pico) : 0;
 
-  const pico = reais.reduce<Barra | null>(
-    (a, b) => (a === null || total(b) > total(a) ? b : a),
-    null
-  );
-  const menor = reais.reduce<Barra | null>(
-    (a, b) => (a === null || total(b) < total(a) ? b : a),
-    null
-  );
-  const media =
-    reais.length > 0
-      ? Math.round(
-          (reais.reduce((s, b) => s + total(b), 0) / reais.length) * 10
-        ) / 10
-      : 0;
+  const teto = Math.max(1, maior) * 1.06;
+  const altura = (n: number) => `${(n / teto) * 100}%`;
 
   const delta = calcularDelta({
     atual: j.conversas,
     anterior: j.conversasAnterior,
-    // ⚠️ `maior-melhor`, e não `neutra`, porque é o que a prancha desenha: o
-    // selo de +17% é VERDE nela. O custo, dito por inteiro: uma QUEDA de volume
-    // passa a sair vermelha, e mês fraco costuma ser o mercado do cliente e não
-    // a IA falhando. Voltar para `neutra` é uma linha, e é decisão do dono.
     direcao: "maior-melhor",
     semBase: "sem período anterior completo",
   });
 
-  // Pontos da área. O eixo x cobre a largura inteira, então o primeiro dia
-  // encosta na esquerda e o último na direita, que é a sangria do desenho.
-  const passo = dados.length > 1 ? W / (dados.length - 1) : W;
-  const pontos = dados.map((b, i) => ({
-    barra: b,
-    x: i * passo,
-    y: existe(b) ? H - (total(b) / maior) * H : H,
-  }));
-  const linha = pontos.map((p) => `${p.x},${p.y}`).join(" ");
-  const area = `M0,${H} ${pontos.map((p) => `L${p.x},${p.y}`).join(" ")} L${W},${H} Z`;
-
   return (
     <section
       data-slot="painel-movimento"
-      className="painel-cartao relative flex flex-col overflow-hidden rounded-xl border border-line bg-raised shadow-[var(--panel-shadow)]"
-      style={{ "--passo": 4 } as React.CSSProperties}
+      aria-labelledby="painel-movimento-titulo"
+      className={cn(cardVariants(), "flex min-w-0 flex-col px-[18px] py-4")}
     >
-      {/* ⚠️ CABEÇALHO PRÓPRIO, com uma linha que atravessa o cartão inteiro.
-          O seletor já flutuou no canto, por cima da área, e estava errado: na
-          prancha ele mora nesta faixa, ao lado do título, e a faixa termina num
-          divisor de borda-suave (a `--line2` dela) de ponta a ponta. */}
-      <div className="flex items-start justify-between gap-5 border-b border-line-soft px-6 py-[18px] max-md:gap-3 max-md:px-4">
-        <div className="min-w-0">
-          {/* Título de BLOCO (16/22, caixa normal) em Space Grotesk, e não
-              rótulo de seção em caixa alta: é assim na prancha, e é o que
-              separa o título de um CARTÃO do rótulo de uma SEÇÃO da página. */}
-          <h2 className="text-cartao text-ink">Movimento</h2>
-          <p className="mt-0.5 text-legenda text-ink-3">
-            Respostas por dia
-            {j.conversasAnterior !== null &&
-              ` · ${j.conversasAnterior} no período anterior`}
-          </p>
-        </div>
+      <div className="flex min-h-7 items-center justify-between gap-3">
+        <h2 id="painel-movimento-titulo" className="text-cartao text-ink">
+          Movimento
+        </h2>
         <Tabs value={key} onValueChange={(v) => setKey(v as MovimentoKey)}>
-          {/* ⚠️ Bandeja no CANVAS, e não na cor do cartão: aqui ela está DENTRO
-              de um cartão, então precisa recuar em vez de subir. Na operação,
-              que flutua sobre o canvas, vale o padrão da variante. */}
-          <TabsList
-            variant="painel"
-           
-            aria-label="Janela do movimento"
-          >
+          <TabsList variant="painel" aria-label="Janela do movimento">
             {ORDEM.map((k) => (
-              <TabsTrigger
-                key={k}
-                value={k}
-                variant="painel"
-                className="whitespace-nowrap py-1 text-legenda"
-              >
+              <TabsTrigger key={k} value={k} variant="painel" className="whitespace-nowrap">
                 {k} dias
               </TabsTrigger>
             ))}
@@ -170,173 +104,118 @@ export default function PainelMovimento({
         </Tabs>
       </div>
 
-      {/* ⚠️ NÚMERO À ESQUERDA E ÁREA À DIREITA, NA MESMA LINHA. Empilhar (número
-          em cima, gráfico embaixo em largura inteira) foi a primeira tentativa e
-          está errado: come altura da primeira tela e tira do número o papel de
-          ser lido ANTES do desenho, que é o arranjo que a rodada 3 fechou. */}
-      <div className="flex flex-1 items-end gap-5">
-        <div className="w-[210px] shrink-0 py-5 pl-6">
-          <div
-            data-slot="painel-movimento-numero"
-            className="text-numero tabular-nums text-ink"
-          >
-            <NumeroAnimado valor={j.conversas} />
-          </div>
-          <p className="mt-0.5 text-apoio text-ink-2">
-            {j.conversas === 1 ? "conversa" : "conversas"} nos últimos {j.dias}{" "}
-            dias
-          </p>
-          {/* O selo traz CONTRA O QUE está comparando, numa peça só: "+17%
-              vs. 36", como na prancha. */}
-          <div className="mt-2.5">
-            <Selo
-              delta={delta}
-              sufixo={
-                j.conversasAnterior !== null
-                  ? `vs. ${j.conversasAnterior}`
-                  : undefined
-              }
-            />
-          </div>
-        </div>
+      <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <span data-slot="painel-movimento-numero" className="text-numero text-ink">
+          <NumeroAnimado valor={j.conversas} />
+        </span>
+        <span className="text-apoio font-semibold text-ink-2">
+          {plural(j.conversas, "conversa", "conversas")} nos últimos {j.dias} dias
+        </span>
+        {/* Contra o que compara, numa peça só: porcentagem sem a base é metade da informação. */}
+        <Selo delta={delta} solto sufixo={j.conversasAnterior !== null ? `contra ${j.conversasAnterior}` : undefined} />
+      </div>
 
-        {/* A área sangra à direita e embaixo: sem respiro deste lado, e o
-            `overflow-hidden` do cartão corta o que passar. */}
-        {/* ⚠️ Piso de 100px e NÃO de 160px. A área escala sozinha (o SVG é
-            `preserveAspectRatio="none"` em `inset-0`), então o piso serve só
-            para o gráfico não virar um risco. Com 160 aqui o cartão tinha
-            min-content alto demais e era ele que impedia a tela de caber em
-            monitor com barra de favoritos. */}
-        <div className="relative min-h-[100px] min-w-0 flex-1 self-stretch">
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          preserveAspectRatio="none"
-          className="painel-area absolute inset-0 h-full w-full"
-          // Marcado porque os ícones do lucide também são `svg` com `polyline`
-          // dentro: sem isto, um teste que contasse `svg polyline` no cartão
-          // pegaria as setas do selo junto e diria que existem três séries.
-          data-slot="painel-area"
-          aria-hidden
-        >
-          <defs>
-            <linearGradient id="mov-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop
-                offset="0%"
-                stopColor="var(--brand-fill)"
-                stopOpacity="0.3"
-              />
-              <stop
-                offset="100%"
-                stopColor="var(--brand-fill)"
-                stopOpacity="0.02"
-              />
-            </linearGradient>
-          </defs>
-          <path d={area} fill="url(#mov-fill)" />
-          <polyline
-            points={linha}
-            fill="none"
-            stroke="var(--brand-fill)"
-            strokeWidth={2}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            /* Sem isto o traço engorda junto com o `scaleY` da entrada e com o
-               esticão do `preserveAspectRatio="none"`. */
-            vectorEffect="non-scaling-stroke"
-          />
-        </svg>
+      <div className="mt-3 flex flex-wrap justify-between gap-x-4 gap-y-0.5 text-legenda text-ink-2">
+        <p>Respostas por dia</p>
+        <ul data-slot="painel-movimento-legenda" className="flex flex-wrap gap-x-3.5 gap-y-0.5">
+          <ItemDaLegenda amostra={<Amostra className="painel-dia-ia" />}>{numeroBR(somaIa)} respondidas pela IA</ItemDaLegenda>
+          <ItemDaLegenda amostra={<Amostra className="painel-risquinho" />}>{numeroBR(somaTime)} pelo time</ItemDaLegenda>
+          <ItemDaLegenda amostra={<span aria-hidden className="painel-movimento-media w-4 shrink-0" />}>
+            média de {numeroBR(media)} por dia
+          </ItemDaLegenda>
+        </ul>
+      </div>
 
-        {/* Faixas de hover, uma por dia. A guia, o ponto e o balão são CSS, e a
-            posição é POR DIA, sem tween, então não existe arrasto atrás do
-            mouse. Ficam por cima do SVG, que é `aria-hidden`. */}
-        <div className="absolute inset-0 flex">
-          {pontos.map((p, i) => {
-            const t = total(p.barra);
-            const inexistente = !existe(p.barra);
-            // ⚠️ ONDE O PONTO CAI DENTRO DA FAIXA (02/10/2026). A faixa de hover
-            // tem largura 1/n, mas a linha liga os pontos de BORDA A BORDA (o
-            // primeiro dia em x=0, o último em x=W). No meio da faixa, a bolinha
-            // ficava fora da linha. Esta é a posição do ponto x = i/(n-1)
-            // medida dentro da faixa i, em porcentagem da faixa.
-            const n = pontos.length;
-            const ancora = n > 1 ? (i / (n - 1) - i / n) * n * 100 : 50;
-            return (
+      <AreaDoGrafico
+        key={key}
+        className="painel-movimento-colunas"
+        data-slot="painel-movimento-grafico"
+        style={{ "--passo": key === "14" ? "30ms" : "16ms" } as React.CSSProperties}
+        quantos={dados.length}
+        rotulo="Respostas por dia"
+        dica={(i) => {
+          const b = dados[i];
+          return (
+            <>
+              <b className="block">
+                {primeiraMaiuscula(DIA_LONGO[diaDaSemana(b.chave)])}, {diaMes(b.chave)}
+              </b>
+              {!existe(b) ? "antes desta conta" : total(b) === 0 ? "sem resposta" : `${b.ia} pela IA`}
+              {b.time > 0 && <span className="block">{b.time} pelo time</span>}
+            </>
+          );
+        }}
+      >
+        {(foco) => (
+          <>
+            {marcasDoMovimento(maior).map((v) => (
+              <div key={v} aria-hidden className="painel-movimento-marca" style={{ bottom: altura(v) }}>
+                <span className="absolute -top-2 right-full mr-2 text-legenda text-ink-3">{numeroBR(v)}</span>
+              </div>
+            ))}
+            {media > 0 && (
+              <div aria-hidden className="painel-movimento-marca painel-movimento-media z-[2]" style={{ bottom: altura(media) }} />
+            )}
+            {dados.map((b, i) => (
               <div
-                key={p.barra.chave}
-                className="painel-dia relative min-w-0 flex-1"
+                key={b.chave}
+                data-i={i}
+                data-dia={b.chave}
+                data-ia={b.ia}
+                data-time={b.time}
+                data-foco={foco === i ? "sim" : undefined}
+                className="painel-dia"
+                style={{ "--i": i } as React.CSSProperties}
               >
-                <div
-                  className="painel-guia absolute inset-y-0 w-px -translate-x-1/2 bg-line-strong"
-                  style={{ left: `${ancora}%` }}
-                />
-                {!inexistente && (
-                  <div
-                    className="painel-guia absolute h-[9px] w-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand ring-[3px] ring-[var(--raised)]"
-                    style={{ left: `${ancora}%`, top: `${(p.y / H) * 100}%` }}
-                  />
-                )}
-                {/* O balão acompanha o ponto e desliza para dentro nas pontas, para o
-                    overflow do cartão não cortar o primeiro e o último dia. */}
-                <div
-                  style={{ left: `${ancora}%`, translate: `-${ancora}% 0` }}
-                  className="painel-balao absolute bottom-full z-10 mb-1 whitespace-nowrap rounded-lg border border-line-strong bg-raised px-2.5 py-1.5 text-legenda text-ink shadow-[var(--panel-shadow)]">
-                  {inexistente ? (
-                    <span className="text-ink-3">
-                      {diaMes(p.barra.chave)} · antes desta conta
-                    </span>
-                  ) : (
-                    <>
-                      <span className="font-semibold">
-                        {nomeDoDia(p.barra.chave)}, {diaMes(p.barra.chave)}
-                      </span>
-                      <span className="text-ink-3">
-                        {" "}
-                        · {t} {t === 1 ? "resposta" : "respostas"}
-                      </span>
-                    </>
-                  )}
-                </div>
-                {/* Dia que a conta não teve: trilho no chão, nunca um vale. */}
-                {inexistente && (
-                  <div className="absolute inset-x-0 bottom-0 mx-auto h-[3px] w-1/2 rounded-sm bg-line-strong" />
+                {!existe(b) ? (
+                  <div data-topo className="painel-dia-antes" />
+                ) : total(b) === 0 ? (
+                  <div data-topo className="painel-dia-zero" />
+                ) : (
+                  <>
+                    {b.time > 0 && (
+                      <div data-topo className="painel-risquinho painel-cresce" style={{ height: `calc(${altura(b.time)} - 2px)` }} />
+                    )}
+                    {b.ia > 0 && <div data-topo className="painel-dia-ia painel-cresce" style={{ height: altura(b.ia) }} />}
+                  </>
                 )}
               </div>
-            );
-          })}
-        </div>
-        </div>
+            ))}
+          </>
+        )}
+      </AreaDoGrafico>
+      <div aria-hidden data-slot="painel-movimento-eixo" className="ml-6 mt-1.5 flex text-legenda text-ink-3">
+        {dados.map((b, i) => {
+          const deHoje = dados.length - 1 - i;
+          const largo = deHoje % PULO[key].largo === 0;
+          const estreito = deHoje % PULO[key].estreito === 0;
+          const hoje = deHoje === 0;
+          return (
+            <span
+              key={b.chave}
+              className={cn("flex min-w-0 flex-1 flex-col items-center whitespace-nowrap", hoje && "font-bold text-ink")}
+            >
+              {largo && (
+                <span className="flex flex-col items-center max-md:hidden">
+                  <span>{hoje ? "hoje" : key === "14" ? DIA_CURTO[diaDaSemana(b.chave)] : diaMes(b.chave)}</span>
+                  {key === "14" && <span className="font-medium">{b.chave.slice(8)}</span>}
+                </span>
+              )}
+              {estreito && <span className="md:hidden">{hoje ? "hoje" : diaMes(b.chave)}</span>}
+            </span>
+          );
+        })}
       </div>
 
-      {/* Rodapé numa linha só, com as duas pontas: leitura do gráfico à
-          esquerda, quem respondeu à direita. Separado por linha interna. */}
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-line-soft px-6 py-3">
-        <p className="text-legenda text-ink-2">
-          {pico && total(pico) > 0
-            ? `pico de ${total(pico)} na ${nomeDoDia(pico.chave)}, ${diaMes(pico.chave)}`
-            : "sem pico no período"}
-          {" · "}
-          média de {numeroBR(media)} por dia
-          {menor && ` · menor dia ${total(menor)}, ${nomeDoDia(menor.chave)}`}
-        </p>
-        {/* A divisão IA contra time saiu do gráfico e virou texto.
-            ⚠️ "Pessoas novas" NÃO entra aqui, e a decisão é de 31/08/2026: a
-            prancha traz só as duas séries. O número (contatos cuja PRIMEIRA
-            mensagem na conta caiu na janela) continua saindo de `computeMetrics`
-            e é o único que separa crescimento de repetição, mas ONDE ele aparece
-            é pauta da próxima rodada de desenho, não do rodapé. Ele deixou de
-            viajar por `MovimentoJanela` porque atravessava três arquivos sem
-            nenhum consumidor. */}
-        <p className="text-legenda text-ink-3">
-          <span className="font-semibold text-brand-ink">
-            {numeroBR(somaIa)}
-          </span>{" "}
-          respondidas pela IA ·{" "}
-          <span className="font-semibold text-ink-2">
-            {numeroBR(somaTime)}
-          </span>{" "}
-          pelo time
-        </p>
-      </div>
+      <p className="mt-3 border-t border-line-soft pt-2.5 text-legenda text-ink-3">
+        {pico && maior > 0 ? `Pico de ${numeroBR(maior)} ${noDia(pico.chave)}, ${diaMes(pico.chave)}.` : "Sem pico no período."}
+        {menor && maior > 0 && ` Menor dia ${numeroBR(total(menor))}, ${DIA_LONGO[diaDaSemana(menor.chave)]}.`}
+      </p>
+      <TabelaDoGrafico
+        titulo={`Respostas por dia, últimos ${j.dias} dias`}
+        colunas={["Dia", "IA", "Time"]}
+        linhas={dados.map((b) => [diaMes(b.chave), existe(b) ? b.ia : "antes desta conta", existe(b) ? b.time : ""])}
+      />
     </section>
   );
 }

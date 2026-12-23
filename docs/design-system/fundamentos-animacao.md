@@ -39,10 +39,9 @@ Na entrada da tela do painel, cartão, número e barra **começam juntos**. O es
 | `.anim-fundo` | o fundo escurecido do dialog |
 | `.anim-lateral` | entrada e saída do `sheet` |
 | `.celular-*`, `.divisor-*` (`components/painel-marca.css`) | a cena do painel de marca da entrada (`components/PainelMarca.tsx`): conversa, lista e entrada dos cartões rodam uma vez; só as camadas do divisor e os cartões flutuam, bem devagar. O repouso é a cena completa |
-| `.painel-cartao` | entrada do cartão do painel |
-| `.painel-barra` | barra do gráfico de hora |
-| `.painel-area` | a área do gráfico de movimento |
-| `.painel-hora`, `.painel-balao`, `.painel-guia`, `.painel-pressiona` | mouse nos gráficos |
+| `.painel-cresce` | coluna de gráfico do painel, de baixo para cima, uma vez |
+| `.painel-enche` | barra deitada do painel |
+| `.painel-traca` | fatia da rosca |
 
 ## Duas armadilhas do Tailwind v4
 
@@ -54,8 +53,8 @@ Consequência prática: `.anim-flutuante` **não pode mexer em `translate`**, e 
 `sheet` tem animação própria (`.anim-lateral`), que PODE mexer, porque o painel encosta em
 `right-0` e não usa translate para se posicionar.
 
-⚠️ **A barra cresce em `height`, não em `scaleY`.** Com `scaleY` o raio de 3px do topo chega
-esmagado. O keyframe lê `var(--altura)`, que a coluna define inline.
+⚠️ **A coluna cresce por `clip-path`, não por `scaleY` nem `height`.** Com `scaleY` o raio do topo
+chega esmagado; com `height`, medir a coluna no meio da entrada mente. Ela já nasce no tamanho final.
 
 ## Radix e desmontagem
 
@@ -68,5 +67,4 @@ saída funciona sem `forceMount`.
 
 ⚠️ **Hover e acordeão CONTINUAM funcionando, só sem transição: quem pediu menos movimento não
 pediu menos informação.** O balão ainda aparece, o realce ainda acontece. As classes que perdem só
-a `transition` são `.painel-transicao`, `.painel-hora`, `.painel-balao`,
-`.painel-dia .painel-guia` e `.painel-corpo`.
+a `transition` são `.painel-barra-fina`, `.painel-balaozinho` e as fatias de `.painel-rosca`.

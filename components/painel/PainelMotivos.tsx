@@ -1,75 +1,97 @@
 "use client";
 
 import * as React from "react";
-import ListaDeContagens from "@/components/painel/ListaDeContagens";
-import { CheckCircle2 } from "lucide-react";
-import SeletorDePeriodo from "@/components/painel/SeletorDePeriodo";
-import { PERIODOS, PERIODO_PADRAO, type PeriodoKey } from "@/lib/periodo";
-import type { ContagemDeMotivo } from "@/lib/motivos";
+import { cardVariants } from "@/components/ui/card";
+import { Amostra } from "@/components/painel/grafico";
+import { fatiasDeMotivo, type ContagemDeMotivo } from "@/lib/motivos";
+import { plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-// "Por que a IA te chamou" (06/10/2026, P1 item 4, docs/plano-motivo-pedido.md).
-//
-// Quantos pedidos de ajuda abriram no período, por motivo, do mais frequente ao
-// menos. É o que diz ao cliente o que ensinar à IA dele: muito "Preço ou
-// orçamento" pede a tabela de preços na base. Este componente só desenha; quem
-// conta é o banco (`painel_motivos`) e quem ordena é `contagemPorMotivo`.
-//
-// ⚠️ UMA cor só (a da marca) e cinza para "Sem motivo": motivo não é bom nem
-// ruim, então nada de verde, âmbar ou vermelho. O seletor de período é do
-// BLOCO, como em "A operação" (cada bloco manda no próprio período).
+// "Por que a IA te chamou": os pedidos de ajuda ABERTOS na janela, por motivo. A contagem
+// vem pronta (`contagemPorMotivo`); as fatias, de `fatiasDeMotivo`. O período é o da
+// operação, onde o cartão mora (23/12/2026).
 
 export interface MotivosDoPeriodo {
   total: number;
   itens: ContagemDeMotivo[];
 }
 
+const RAIO = 74;
+const VOLTA = 2 * Math.PI * RAIO;
+/** O respiro entre duas fatias, na medida do desenho. */
+const VAO = 3;
+
 export default function PainelMotivos({
-  porPeriodo,
-  className,
+  motivos: { total, itens },
+  legenda,
 }: {
-  porPeriodo: Record<PeriodoKey, MotivosDoPeriodo>;
-  /** Posição na grade do celular, que a página decide (`max-md:order-*`). */
-  className?: string;
+  motivos: MotivosDoPeriodo;
+  /** O período da operação ("últimos 7 dias"). */
+  legenda: string;
 }) {
-  const [periodo, setPeriodo] = React.useState<PeriodoKey>(PERIODO_PADRAO);
-  const p = PERIODOS[periodo];
-  const { total, itens } = porPeriodo[periodo];
+  const [foco, setFoco] = React.useState<string | null>(null);
+  const fatias = fatiasDeMotivo(itens);
+  const acesa = fatias.find((f) => f.chave === foco) ?? null;
+  const vao = fatias.length > 1 ? VAO : 0;
+  const tamanho = (n: number) => (n / total) * VOLTA;
 
   return (
     <section
       data-slot="painel-motivos"
-      className={cn("rounded-xl border border-line bg-raised shadow-[var(--panel-shadow)]", className)}
+      aria-labelledby="painel-motivos-titulo"
+      className={cn(cardVariants(), "flex min-w-0 flex-col px-[18px] py-4")}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line-soft px-6 py-[18px]">
-        <div className="min-w-0">
-          <h2 className="text-cartao text-ink">Por que a IA te chamou</h2>
-          <p className="mt-0.5 text-legenda text-ink-3" data-slot="painel-motivos-total">
-            {total === 1 ? "1 pedido de ajuda" : `${total} pedidos de ajuda`}, {p.legenda}
-          </p>
-        </div>
-        <SeletorDePeriodo valor={periodo} aoMudar={setPeriodo} />
-      </div>
+      <h3 id="painel-motivos-titulo" className="text-cartao text-ink">
+        Por que a IA te chamou
+      </h3>
 
       {total === 0 ? (
-        // Zero é notícia boa, não vazio: o cartão fica, com a frase.
-        <p className="flex items-center gap-2 px-6 py-5 text-apoio text-ink-2">
-          <CheckCircle2 size={16} className="shrink-0 text-ok-ink" />
-          Ela não precisou te chamar {p.legenda}.
-        </p>
+        <p className="m-auto py-6 text-center text-apoio text-ink-3">Ela não precisou te chamar {legenda.startsWith("últimas") ? "nas" : "nos"} {legenda}.</p>
       ) : (
-        <ListaDeContagens
-          className="px-6 py-5"
-          data-slot="painel-motivos-lista"
-          atributoDoItem="data-motivo"
-          colorido
-          itens={itens.map((it) => ({
-            chave: it.motivo ?? "sem",
-            rotulo: it.rotulo,
-            n: it.n,
-            neutro: it.motivo === null,
-          }))}
-        />
+        <div className="painel-rosca-caixa" onPointerLeave={() => setFoco(null)}>
+          <div className="painel-rosca">
+            <svg viewBox="0 0 176 176" aria-hidden data-foco={acesa ? "sim" : undefined} className="size-full -rotate-90 overflow-visible">
+              {fatias.map((f, i) => (
+                <circle
+                  key={f.chave}
+                  cx="88"
+                  cy="88"
+                  r={RAIO}
+                  className="painel-traca"
+                  stroke={`var(--chart-motivo-${f.tom})`}
+                  strokeDasharray={`${Math.max(1, tamanho(f.n) - vao)} ${VOLTA}`}
+                  strokeDashoffset={-fatias.slice(0, i).reduce((s, x) => s + tamanho(x.n), 0)}
+                  data-foco={f.chave === foco ? "sim" : undefined}
+                  onPointerEnter={() => setFoco(f.chave)}
+                />
+              ))}
+            </svg>
+            <p
+              data-slot="painel-motivos-total"
+              className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center text-legenda text-ink-3"
+            >
+              <span className="text-numero text-ink">{acesa ? acesa.n : total}</span>{" "}
+              <span className="max-w-14">
+                {acesa ? `de ${total} pedidos` : `${plural(total, "pedido", "pedidos")} de ajuda`}
+              </span>
+            </p>
+          </div>
+          <ul data-slot="painel-motivos-lista" className="flex min-h-28 w-full flex-col justify-center">
+            {fatias.map((f) => (
+              <li
+                key={f.chave}
+                data-motivo={f.chave}
+                data-n={f.n}
+                onPointerEnter={() => setFoco(f.chave)}
+                className={cn("-mx-2 flex h-7 items-center gap-2 rounded-[7px] px-2 text-apoio text-ink", f.chave === foco && "bg-bloco")}
+              >
+                <Amostra style={{ background: `var(--chart-motivo-${f.tom})` }} />
+                <span className="truncate">{f.rotulo}</span>
+                <b className="ml-auto font-bold tabular-nums">{f.n}</b>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   );

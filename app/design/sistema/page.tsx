@@ -1,5 +1,6 @@
 "use client";
 
+import { bebas } from "@/components/painel/fonte";
 import * as React from "react";
 import {
   Bell,
@@ -696,7 +697,7 @@ export default function DesignSistemaPage() {
                 <div>
                   <p
                     data-papel="manchete"
-                    className="font-display text-manchete tabular-nums text-brand-ink"
+                    className={`${bebas.variable} text-manchete tabular-nums text-ink`}
                   >
                     213
                   </p>
@@ -944,7 +945,7 @@ export default function DesignSistemaPage() {
             </Bloco>
 
             <Bloco
-              titulo="Badge · 9 variantes"
+              titulo="Badge · 10 variantes"
               nota="Os três delta-* são o selo de variação. O padrão é o NEUTRO e o selo é opcional no cartão: selo colorido em 100% dos cartões é como verde deixa de ser estado e vira enfeite."
             >
               <div className="flex flex-wrap items-center gap-3">
@@ -956,6 +957,8 @@ export default function DesignSistemaPage() {
                 <Badge variant="delta-bom">+17%</Badge>
                 <Badge variant="delta-ruim">8s mais lento</Badge>
                 <Badge variant="delta-neutro">igual</Badge>
+                <Badge variant="solto-bom">+17%</Badge>
+                <Badge variant="solto">-25%</Badge>
               </div>
             </Bloco>
 

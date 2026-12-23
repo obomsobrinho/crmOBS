@@ -69,7 +69,7 @@ test("o painel abre com o banco de verdade", async ({ page }) => {
   page.on("pageerror", (e) => erros.push(e.message));
   const resp = await page.goto("/painel");
   expect(resp?.status()).toBe(200);
-  await expect(page.getByRole("heading", { name: "Painel" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { level: 1, name: /^(Bom dia|Boa tarde|Boa noite), / })).toBeVisible({ timeout: 30_000 });
   await page.waitForLoadState("networkidle");
   expect(erros).toEqual([]);
 });

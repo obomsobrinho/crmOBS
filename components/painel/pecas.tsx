@@ -2,14 +2,6 @@
 
 import { TrendingUp, TrendingDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import {
-  Stat,
-  StatTopo,
-  StatRotulo,
-  StatValor,
-  StatFrase,
-  StatLegenda,
-} from "@/components/ui/stat";
 import type { Delta } from "@/lib/delta";
 import { numeroBR } from "@/lib/format";
 import { useContagem } from "@/components/painel/useContagem";
@@ -30,6 +22,7 @@ export function Selo({
   delta,
   sufixo,
   contra,
+  solto = false,
 }: {
   delta: Delta;
   /**
@@ -46,6 +39,8 @@ export function Selo({
    * não há período anterior, que é o certo: sem base não há o que citar.
    */
   sufixo?: string;
+  /** Sem moldura, ao lado do número (o painel, 23/12/2026): verde só na notícia boa, cinza no resto. */
+  solto?: boolean;
 }) {
   if (delta.tipo === "sem-base") {
     return (
@@ -54,8 +49,11 @@ export function Selo({
       </span>
     );
   }
-  const variant =
-    delta.tom === "bom"
+  const variant = solto
+    ? delta.tom === "bom"
+      ? "solto-bom"
+      : "solto"
+    : delta.tom === "bom"
       ? "delta-bom"
       : delta.tom === "ruim"
         ? "delta-ruim"
@@ -91,44 +89,4 @@ export function NumeroAnimado({
 }) {
   const n = useContagem(valor);
   return <>{formatar ? formatar(n) : numeroBR(n)}</>;
-}
-
-/**
- * Cartão de um número que AINDA NÃO EXISTE.
- *
- * ⚠️ O numeral é literalmente `XX`, nunca um valor plausível, nem borrado, nem
- * esmaecido, nem uma amostra. O eixo inteiro do produto é que a IA não inventa;
- * um print de um "17" borrado que alguém amplia destrói exatamente isso. `XX`
- * não pode ser confundido com medição.
- *
- * A FRASE fica por inteiro, porque é ela que explica o que vai ser medido. E não
- * existe selo de variação: não há do que variar.
- *
- * ⚠️ Este cartão some SOZINHO quando o dado chegar: quem decide é o chamador,
- * que só o usa enquanto não tem número. Não existe interruptor para alguém
- * lembrar de desligar.
- */
-export function CartaoEmBreve({
-  rotulo,
-  frase,
-  legenda,
-}: {
-  rotulo: string;
-  frase: string;
-  legenda: string;
-}) {
-  return (
-    // ⚠️ `data-em-breve` e NÃO `data-slot`: o `Stat` escreve o `data-slot` DEPOIS
-    // do spread das props (regra 4 da camada base), então um `data-slot` vindo de
-    // fora é silenciosamente sobrescrito por "stat". Medido: o marcador sumia.
-    <Stat variant="vazio" data-em-breve="sim">
-      <StatTopo tamanho="operacao">
-        <StatRotulo>{rotulo}</StatRotulo>
-        <Badge variant="tracejado">Em breve</Badge>
-      </StatTopo>
-      <StatValor className="text-ink-faint">XX</StatValor>
-      <StatFrase>{frase}</StatFrase>
-      <StatLegenda>{legenda}</StatLegenda>
-    </Stat>
-  );
 }

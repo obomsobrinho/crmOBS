@@ -87,15 +87,17 @@ não volta.
 `--line-soft` entrou em 30/08/2026 com o painel. A diferença entre ela e `--line` é o que faz um
 cartão ter contorno **sem parecer uma tabela**.
 
-## Cor que destaca (24/11/2026)
+## Cor que destaca (23/12/2026)
 
-O claro ganhou cor por MASSA, não por detalhe ([ADR](../adr/2026-11-24-light-weight-and-color-from-the-login.md)):
+A cor marca o que importa por MASSA, e pouca coisa importa por tela ([ADR](../adr/2026-12-23-dashboard-solid-headline-hatch-and-donut.md)):
 
-- **Roxo cheio = resultado da IA.** A manchete do painel usa `Stat variant="marca-cheia"` (`.manchete-marca`, hoje com o mesmo fundo do painel de entrada) e `.superficie-marca` vira as tintas e linhas para branco do lado de dentro.
-- **Âmbar = gente esperando.** O cartão "Precisa de você" é `bg-cartao-aviso` sempre que a fila tem alguém.
-- **Paleta de rótulos = identidade.** Indicadores tingidos (`Stat variant="azul|ciano|rosa"`, tokens `--color-cartao-*`, `--color-borda-*`), motivos com uma cor por posição (`ListaDeContagens colorido`), etiquetas e cabeçalho de coluna do funil preenchidos na cor escolhida. Nunca verde, âmbar ou vermelho aqui.
-- **Ação principal sólida** (`Button variant="brand"`), uma por bloco. Aba ativa do seletor de período em `brand-surface`/`brand-ink`.
-- O menu ficou como estava: o item ativo em roxo cheio foi testado e recusado pelo dono.
+- **Roxo cheio = resultado da IA.** Só a manchete do painel (`.painel-manchete`, `--headline`), lisa e igual nos dois temas.
+- **Âmbar = gente esperando.** A faixa da fila no topo do painel.
+- **Lilás (`--chart-ia`) = a IA nos gráficos do painel**, para o roxo cheio ficar com a manchete e a ação.
+- **Risquinho (`--chart-hatch`) = o outro lado de uma comparação**: o time, a empresa aberta, o período de antes. É a única textura do produto e nunca é enfeite.
+- **Paleta de rótulos = identidade** de etiqueta e coluna do funil. Indicador não é tingido, e motivo é uma rampa de um matiz só (`--chart-motivo-*`).
+- **Ação principal sólida** (`Button variant="brand"`), uma por bloco.
+- O menu tem item ativo neutro: roxo cheio ali foi testado e recusado pelo dono.
 
 ## O azul
 

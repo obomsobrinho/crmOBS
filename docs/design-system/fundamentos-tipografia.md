@@ -63,10 +63,9 @@ corrido, título, rótulo ou botão.
 
 | papel | tamanho / entrelinha | uso |
 | --- | --- | --- |
-| `text-manchete` | 68 / 68, `-0.03em` | a manchete de valor do painel |
-| `text-destaque` | 44 / 48, `-0.025em` | o número do movimento |
-| `text-numero` | 32 / 36, `-0.02em` | cartão de indicador |
-| `text-titulo` | 18 / 24 | numeral compacto |
+| `text-manchete` | 124 / 0,8, Bebas Neue (112 abaixo de 1300) | a manchete do painel, o único lugar com esta fonte (`components/painel/fonte.ts`) |
+| `text-numero` | 32 / 36, `-0.02em` | cartão de indicador e movimento |
+| `text-pagina` | 17 | numeral compacto |
 
 Existem porque o painel tinha **dez números e todos em 24px**: a manchete se distinguia apenas por
 cor de fundo, e sem hierarquia de numeral a tela lia chapada. Com os degraus, o olho sabe qual

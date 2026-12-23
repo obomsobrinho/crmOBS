@@ -48,7 +48,7 @@ Duas exceções, as duas deliberadas:
 | onde | padding | por quê |
 | --- | --- | --- |
 | **cartão, o padrão** | **16 por 18** (`px-[18px] py-4`) | a regra |
-| painel: manchete | `28px 32px` | cartão de peso próprio, medida da prancha |
+| painel: manchete | `16px 22px 14px` | cartão de peso próprio, medida da prancha |
 | bloco DENTRO de um cartão | 16px (`p-4`) | outro nível, não é cartão |
 
 ⚠️ Não existe token `--pad-cartao`: `p-6` já resolve para 24px pela escala do Tailwind (`--spacing`

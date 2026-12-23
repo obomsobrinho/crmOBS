@@ -19,8 +19,8 @@ async function tema(
 
 /**
  * Clica numa aba do seletor de período DA OPERAÇÃO e espera a troca acontecer.
- * Escopo no bloco: desde 06/10/2026 o "Por que a IA te chamou" tem o próprio
- * seletor com as mesmas abas (cada bloco manda no próprio período).
+ * Escopo no bloco: o seletor vale para a operação inteira, com o "Por que a IA te
+ * chamou" dentro dela (23/12/2026), e cada bloco manda no próprio período.
  */
 async function periodo(
   page: import("@playwright/test").Page,
@@ -33,17 +33,16 @@ async function periodo(
 
 test.describe("Painel: hierarquia de numeral", () => {
   test("os degraus de número, e a manchete é o maior", async ({ page }) => {
+    // Abaixo de 1300 a manchete desce para 112.
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/design/painel");
 
     // O defeito que isto conserta: os dez números da tela usavam o MESMO
     // `text-display` (24px), e a manchete só se distinguia por cor de fundo.
     //
-    // ⚠️ Os degraus vêm MEDIDOS da prancha da rodada 3 (29/08/2026): 68 na
-    // manchete, 44 no movimento, 32 no cartão de indicador, 18 no bloco
-    // secundário. Antes eram três e todos pequenos, com a manchete nos mesmos
-    // 32px de um cartão qualquer, e foi a divergência que o dono apontou ao
-    // comparar a tela com o desenho. Não afrouxar estes números sem medir a
-    // prancha de novo.
+    // ⚠️ Os degraus são os da tela aprovada em 23/12/2026: 124 na manchete (Bebas
+    // Neue) e 32 em todo indicador e no movimento. Não afrouxar sem medir a tela
+    // aprovada de novo.
     const tamanhos = await page.evaluate(() => {
       const px = (e: Element) =>
         Math.round(parseFloat(getComputedStyle(e).fontSize));
@@ -51,13 +50,7 @@ test.describe("Painel: hierarquia de numeral", () => {
       const manchete = document
         .querySelector('[data-slot="stat"]')!
         .querySelector('[data-slot="stat-valor"]')!;
-      // O numeral do movimento não é um `Stat`: é o número grande da coluna
-      // esquerda daquele cartão. Precisa entrar na medição, senão o degrau de
-      // 44px não seria conferido por ninguém.
-      //
-      // ⚠️ Pelo `data-slot` e NÃO por `.font-display`: o título do cartão também
-      // é Space Grotesk desde 30/08/2026, então "o primeiro .font-display" virou
-      // o TÍTULO, e este teste passou a medir 16px achando que media 44.
+      // O numeral do movimento não é um `Stat`: entra na medição pelo próprio `data-slot`.
       const mov = document.querySelector(
         '[data-slot="painel-movimento-numero"]'
       )!;
@@ -66,17 +59,13 @@ test.describe("Painel: hierarquia de numeral", () => {
         manchete: px(manchete),
         movimento: px(mov),
         maior: Math.max(...vals.map(px)),
+        fonte: getComputedStyle(manchete).fontFamily,
       };
     });
 
-    // ⚠️ Só DOIS tamanhos de `stat-valor` na tela: 68 na manchete e 32 nos
-    // quatro cartões da operação. O degrau de 18px saiu junto com a seção
-    // "O que mais ela fez", que a prancha da rodada 3 não tem.
-    expect(tamanhos.cartoes).toEqual([32, 68]);
-    // A manchete é o primeiro cartão da tela E o maior numeral, com folga: 68
-    // contra 32 é o dobro, e é essa distância que faz a tela ter ordem de
-    // leitura antes de qualquer palavra ser lida.
-    expect(tamanhos.manchete).toBe(68);
+    expect(tamanhos.cartoes).toEqual([32, 124]);
+    expect(tamanhos.manchete).toBe(124);
+    expect(tamanhos.fonte).toMatch(/bebas/i);
     expect(tamanhos.manchete).toBe(tamanhos.maior);
     // O movimento usa o mesmo numeral do cartão: o degrau de 44 saiu em 23/12/2026.
     expect(tamanhos.movimento).toBe(32);
@@ -96,6 +85,9 @@ test.describe("Painel: hierarquia de numeral", () => {
 
     expect(legendas.length).toBeGreaterThanOrEqual(4);
     expect(legendas.filter((l) => l === "")).toEqual([]);
+    // Nos cartões da operação a legenda é para o leitor de tela; à vista, o período
+    // está no subtítulo do bloco.
+    await expect(page.locator('[data-slot="painel-operacao"]').getByText("Últimos 7 dias, comparados com o período anterior")).toBeVisible();
   });
 
   test("a mediana declara o tamanho da amostra", async ({ page }) => {
@@ -106,8 +98,8 @@ test.describe("Painel: hierarquia de numeral", () => {
       .locator('[data-slot="stat"]')
       .filter({ hasText: "Tempo da primeira resposta" })
       .first();
-    await expect(cartao.locator('[data-slot="stat-legenda"]')).toHaveText(
-      /\d+ atendimentos medidos/
+    await expect(cartao.locator('[data-slot="painel-amostra"]')).toHaveText(
+      /^Metade dos \d+ atendimentos em até \S+\.$/
     );
   });
 });
@@ -230,49 +222,35 @@ test.describe("Painel: filtro de período", () => {
 
   test("a legenda do cartão acompanha o período escolhido", async ({ page }) => {
     await page.goto("/design/painel");
-    // O cartão "Objeções que ela segurou" ainda não tem dado, e por isso é ele
-    // que carrega a legenda NUA: os outros três concatenam o denominador antes
-    // do período. A regra em teste é que TODO cartão diz de quando é o número,
-    // inclusive o que ainda não tem número.
-    const legenda = page
-      .locator("[data-em-breve]")
-      .locator('[data-slot="stat-legenda"]');
+    // TODO cartão diz de quando é o número, e o subtítulo do bloco também.
+    const operacao = page.locator('[data-slot="painel-operacao"]');
+    const legenda = operacao.locator('[data-slot="stat"]').filter({ hasText: "Atendidas sem você" }).locator('[data-slot="stat-legenda"]');
 
     await periodo(page, "Semana");
     await expect(legenda).toHaveText("últimos 7 dias");
     await periodo(page, "Dia");
     await expect(legenda).toHaveText("últimas 24 horas");
+    await expect(operacao.getByText("Últimas 24 horas, comparadas com o mesmo dia da semana passada")).toBeVisible();
   });
 });
 
 test.describe("Painel: gráfico de hora dentro da manchete", () => {
-  test("⚠️ a soma das partes roxas É o número da manchete", async ({ page }) => {
+  test("⚠️ a soma das partes sólidas É o número da manchete", async ({ page }) => {
     await page.goto("/design/painel");
 
     // ⚠️ A ASSERÇÃO MAIS IMPORTANTE DA TELA. A manchete diz "N mensagens
-    // respondidas fora do horário" e as barras roxas são essas mesmas linhas,
+    // respondidas fora do horário" e as colunas sólidas são essas mesmas linhas,
     // hora a hora. Se as duas divergirem, o cliente confere no WhatsApp dele em
     // dez segundos e a tela inteira perde a credibilidade.
     //
     // Lê os `data-fora` em vez de medir pixel: altura de barra é proporcional ao
     // maior valor, não absoluta, então medir pixel não provaria a igualdade.
-    const { soma, manchete } = await page.evaluate(() => {
-      const horas = [
-        ...document.querySelectorAll('[data-slot="painel-horas"] .painel-hora'),
-      ];
-      return {
-        soma: horas.reduce(
-          (s, h) => s + Number((h as HTMLElement).dataset.fora ?? 0),
-          0
-        ),
-        manchete: document
-          .querySelector('[data-slot="stat-valor"]')
-          ?.textContent?.trim(),
-      };
-    });
-
+    const soma = await page
+      .locator('[data-slot="painel-horas"] .painel-hora')
+      .evaluateAll((hs) => hs.reduce((s, h) => s + Number((h as HTMLElement).dataset.fora ?? 0), 0));
     expect(soma).toBeGreaterThan(0);
-    expect(String(soma)).toBe(manchete);
+    // Espera a contagem de entrada terminar: o valor é o do fim dela.
+    await expect(page.locator('[data-slot="stat-valor"]').first()).toHaveText(String(soma));
   });
 
   test("são 24 colunas e as barras têm ALTURA de verdade", async ({ page }) => {
@@ -285,7 +263,7 @@ test.describe("Painel: gráfico de hora dentro da manchete", () => {
     // passava, porque contava colunas e nunca mediu uma barra.
     const m = await page.evaluate(() => {
       const raiz = document.querySelector('[data-slot="painel-horas"]')!;
-      const alturas = [...raiz.querySelectorAll(".painel-barra")].map(
+      const alturas = [...raiz.querySelectorAll(".painel-hora > *")].map(
         (b) => b.getBoundingClientRect().height
       );
       return {
@@ -305,16 +283,19 @@ test.describe("Painel: gráfico de hora dentro da manchete", () => {
   test("a legenda avisa que fim de semana conta como fora", async ({ page }) => {
     await page.goto("/design/painel");
     const g = page.locator('[data-slot="painel-horas"]');
-    // Sem esta frase, uma barra roxa às 14h pareceria defeito: dentro ou fora
+    // Sem esta frase, uma parte sólida às 14h pareceria defeito: dentro ou fora
     // considera o DIA DA SEMANA, não só a hora.
-    await expect(g.getByText(/incluindo fim de semana e feriado/)).toBeVisible();
+    await expect(g.getByText("Fim de semana conta como fechada", { exact: false })).toBeVisible();
+    // Feriado NÃO entra: a conta de "fora do horário" olha o dia da semana e a hora.
+    await expect(g).not.toContainText(/feriado/i);
+    await expect(g.getByText("Aberta, 8h às 18h")).toBeVisible();
   });
 
   test("uma mesma hora empilha as duas partes", async ({ page }) => {
     await page.goto("/design/painel");
-    // A pilha é a peça central: a hora comercial tem cinza em cima e roxo
-    // embaixo (o roxo vem do fim de semana). Se nenhuma hora tivesse as duas, o
-    // gráfico seria só duas faixas de cor e a legenda não faria sentido.
+    // A pilha é a peça central: a hora comercial tem risquinho em cima e
+    // sólido embaixo (o sólido vem do fim de semana). Se nenhuma hora tivesse as duas, o
+    // gráfico seria só duas faixas e a legenda não faria sentido.
     const empilhadas = await page.evaluate(
       () =>
         [
@@ -332,28 +313,51 @@ test.describe("Painel: gráfico de hora dentro da manchete", () => {
 });
 
 test.describe("Painel: movimento", () => {
-  test("é uma área de UMA série, e a divisão IA/time virou texto", async ({
+  test("cada dia é uma coluna: a IA sólida, o time em risquinho, e a legenda soma os dias", async ({
     page,
   }) => {
     await page.goto("/design/painel");
     const secao = page.locator('[data-slot="painel-movimento"]');
     await expect(secao).toBeVisible();
 
-    // Uma série só: a paleta tem UMA cor categórica (a marca), porque verde,
-    // âmbar e vermelho são estado. A segunda informação desceu para o rodapé.
-    await expect(
-      secao.locator('[data-slot="painel-area"] polyline')
-    ).toHaveCount(1);
-    await expect(secao.getByText(/respondidas pela IA/)).toBeVisible();
-    await expect(secao.getByText(/pelo time/)).toBeVisible();
+    const m = await secao.locator(".painel-dia").evaluateAll((dias) => ({
+      ia: dias.reduce((s, d) => s + Number((d as HTMLElement).dataset.ia), 0),
+      time: dias.reduce((s, d) => s + Number((d as HTMLElement).dataset.time), 0),
+      comTime: dias.filter((d) => Number((d as HTMLElement).dataset.time) > 0).length,
+      risquinhos: dias.filter((d) => d.querySelector(".painel-risquinho")).length,
+      menor: Math.min(...dias.flatMap((d) => [...d.children].map((c) => c.getBoundingClientRect().height))),
+    }));
+    // O time se distingue pela textura, não por uma segunda cor.
+    expect(m.risquinhos).toBe(m.comTime);
+    expect(m.comTime).toBeGreaterThan(0);
+    expect(m.menor).toBeGreaterThan(0);
+    const legenda = secao.locator('[data-slot="painel-movimento-legenda"]');
+    await expect(legenda).toContainText(`${m.ia} respondidas pela IA`);
+    await expect(legenda).toContainText(`${m.time} pelo time`);
+  });
+
+  test("a dica aparece no mouse e nas setas do teclado, e Esc a fecha", async ({ page }) => {
+    await page.goto("/design/painel");
+    const secao = page.locator('[data-slot="painel-movimento"]');
+    const dica = page.locator('[data-slot="painel-dica"]');
+    await secao.locator(".painel-dia").nth(12).hover();
+    await expect(dica).toContainText("8 pela IA");
+    await expect(dica).toContainText("2 pelo time");
+    await page.mouse.move(2, 2);
+    await expect(dica).toHaveCount(0);
+    await secao.locator('[data-slot="painel-movimento-grafico"]').focus();
+    await page.keyboard.press("Home");
+    await expect(dica).toContainText("2 pela IA");
+    await page.keyboard.press("Escape");
+    await expect(dica).toHaveCount(0);
   });
 
   test("o rodapé traz pico, média e menor dia", async ({ page }) => {
     await page.goto("/design/painel");
     const secao = page.locator('[data-slot="painel-movimento"]');
-    await expect(secao.getByText(/pico de \d+/)).toBeVisible();
+    await expect(secao.getByText(/Pico de \d+/)).toBeVisible();
     await expect(secao.getByText(/média de [\d,]+ por dia/)).toBeVisible();
-    await expect(secao.getByText(/menor dia \d+/)).toBeVisible();
+    await expect(secao.getByText(/Menor dia \d+/)).toBeVisible();
   });
 
   test("o seletor de 14 e 30 dias troca o número de pontos", async ({
@@ -374,18 +378,16 @@ test.describe("Painel: movimento", () => {
     // O buraco É a informação (um dia sem conversa). Se a série pulasse o dia, o
     // eixo encurtaria e o vale desapareceria.
     const secao = page.locator('[data-slot="painel-movimento"]');
-    await expect(
-      secao.locator(".painel-balao").filter({ hasText: /\b0 respostas/ })
-    ).toHaveCount(1);
+    await expect(secao.locator('.painel-dia[data-ia="0"][data-time="0"]')).toHaveCount(1);
+    await expect(secao.locator(".painel-dia-zero")).toHaveCount(1);
   });
 
   test("nada de biblioteca de gráfico", async ({ page }) => {
     await page.goto("/design/painel");
     const secao = page.locator('[data-slot="painel-movimento"]');
-    // O SVG é da casa (um `polyline` e um `path`, escritos à mão). Biblioteca
-    // receberia os tokens por JS e quebraria a troca de tema por cookie.
-    await expect(secao.locator("canvas")).toHaveCount(0);
-    await expect(secao.locator('[data-slot="painel-area"]')).toHaveCount(1);
+    // As colunas são da casa: biblioteca pesaria na rota e brigaria com o risquinho.
+    await expect(secao.locator("canvas, .recharts-wrapper")).toHaveCount(0);
+    await expect(secao.locator('[data-slot="painel-movimento-grafico"]')).toHaveCount(1);
   });
 });
 
@@ -403,27 +405,21 @@ test.describe("Painel: a fila", () => {
     ).toBeVisible();
   });
 
-  test("é um CARTÃO da trilha, ao lado da manchete", async ({ page }) => {
+  test("fica no TOPO, ao lado da saudação e antes da manchete", async ({ page }) => {
     await page.goto("/design/painel");
-    // ⚠️ Já esteve no cabeçalho, numa linha só. A prancha da rodada 3 põe de
-    // volta como cartão no topo da trilha, e é a prancha que manda.
-    const naTrilha = await page.evaluate(() => {
-      const fila = document.querySelector('[data-slot="painel-fila"]')!;
-      const manchete = document.querySelector("[data-manchete]")!;
-      const f = fila.getBoundingClientRect();
-      const m = manchete.getBoundingClientRect();
-      // À direita da manchete e começando na mesma altura dela.
-      return f.left >= m.right && Math.abs(f.top - m.top) < 24;
-    });
-    expect(naTrilha).toBe(true);
+    const fila = (await page.locator('[data-slot="painel-fila"]').boundingBox())!;
+    const saudacao = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+    const manchete = (await page.locator("[data-manchete]").boundingBox())!;
+    expect(fila.x).toBeGreaterThanOrEqual(saudacao.x + saudacao.width);
+    expect(fila.y + fila.height).toBeLessThanOrEqual(manchete.y);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^(Bom dia|Boa tarde|Boa noite), Ótica Vision$/);
   });
 
-  test("neutra até o limiar, âmbar depois", async ({ page }) => {
+  test("o botão só vira âmbar depois do limiar", async ({ page }) => {
     // ⚠️ Os dois estados juntos só existem na rota de estados de borda: a tela
-    // real mostra um por vez, e o preview `/design/painel` é réplica da prancha,
-    // então nada que a prancha não tem pode morar lá.
+    // real mostra um por vez.
     await page.goto("/design/painel-estados");
-    // Âmbar em toda fila ensinaria a ignorar o âmbar. O limiar é uma constante
+    // Botão âmbar em toda fila ensinaria a ignorá-lo. O limiar é uma constante
     // nomeada (ESPERA_AVISO_MS), porque veio da ferramenta de desenho.
     const filas = page.locator('[data-slot="painel-fila"][data-urgente]');
     await expect(filas.filter({ hasText: "há 6 horas" })).toHaveAttribute(
@@ -453,50 +449,51 @@ test.describe("Painel: a fila", () => {
 });
 
 test.describe("Painel: blocos sem dado ainda", () => {
-  test("⚠️ o número é XX, nunca um valor plausível", async ({ page }) => {
-    await page.goto("/design/painel");
+  test("⚠️ bloco sem dado não aparece, nem com XX", async ({ page }) => {
+    // O eixo do produto é que a IA não inventa. Até 23/12/2026 os blocos sem medição
+    // apareciam com "XX"; desde então eles simplesmente não estão na tela.
+    for (const rota of ["/design/painel", "/design/painel-estados"]) {
+      await page.goto(rota);
+      await expect(page.locator('[data-em-breve], [data-slot="painel-assuntos"]')).toHaveCount(0);
+      await expect(page.locator("body")).not.toContainText(/\bXX\b|Em breve|Objeções|Assuntos em alta/);
+    }
+  });
+});
 
-    // O eixo do produto é que a IA não inventa. Um número plausível, mesmo
-    // borrado ou esmaecido, é indistinguível de medição num print ampliado, e
-    // isso é a única coisa que esta tela não pode fazer.
-    //
-    // ⚠️ Aqui sobra UM bloco sem dado, o cartão de objeções. O de assuntos tem
-    // conteúdo mockado no preview, porque `/design/painel` é a réplica da
-    // prancha; o estado vazio DELE é conferido na suíte com login, contra o
-    // tenant real, que é onde ele de fato aparece.
-    const objecoes = page.locator("[data-em-breve]");
-    await expect(objecoes).toHaveCount(1);
-    await expect(objecoes).toContainText("XX");
-    await expect(objecoes).toContainText("Em breve");
+test.describe("Painel: os balões e a rosca", () => {
+  test("um balão por conversa até 60, em proporção acima disso, e a legenda avisa", async ({ page }) => {
+    await page.goto("/design/painel");
+    const cartao = page.locator('[data-slot="stat"]').filter({ hasText: "Atendidas sem você" });
+    const baloes = cartao.locator('[data-slot="painel-baloes"]');
+    await expect(baloes.locator('[data-quem="ia"]')).toHaveCount(31);
+    await expect(baloes.locator('[data-quem="time"]')).toHaveCount(11);
+    await expect(cartao).not.toContainText("Em proporção");
+    // Nenhum balão some para fora da caixa.
+    await expect
+      .poll(() =>
+        baloes.evaluate((el) => {
+          const c = el.getBoundingClientRect();
+          return [...el.children].map((b) => b.getBoundingClientRect()).filter((b) => b.bottom > c.bottom + 1 || b.height < 4).length;
+        })
+      )
+      .toBe(0);
+    await periodo(page, "Mês");
+    await expect(baloes.locator("[data-quem]")).toHaveCount(40);
+    await expect(cartao).toContainText("Em proporção: 40 balões para 151 conversas");
+    // 1 conversa com o time em 151 ainda deixa um balão.
+    await page.goto("/design/painel-estados");
+    await expect(page.locator('[data-slot="painel-baloes"] [data-quem="time"]')).toHaveCount(1);
   });
 
-  test("os assuntos trazem contagem e variação NEUTRA", async ({ page }) => {
-    await page.goto("/design/painel");
-    const assuntos = page.locator('[data-slot="painel-assuntos"]');
-    await expect(assuntos).toContainText("perguntas, vs. os 7 dias anteriores");
-
-    // A variação de um assunto nunca é verde nem vermelha: mais pergunta sobre
-    // um assunto não é boa nem má notícia, é demanda. Pintar ensinaria o dono a
-    // torcer pelo número errado.
-    const selosColoridos = await page.evaluate(
-      () =>
-        document.querySelectorAll(
-          '[data-slot="painel-assuntos"] [data-slot="badge"]'
-        ).length
-    );
-    expect(selosColoridos).toBe(0);
-  });
-
-  test("abrir um assunto fecha o outro", async ({ page }) => {
-    await page.goto("/design/painel");
-    const assuntos = page.locator('[data-slot="painel-assuntos"]');
-    const linhas = assuntos.locator("button[aria-expanded]");
-    await expect(linhas.first()).toHaveAttribute("aria-expanded", "true");
-
-    await linhas.nth(1).click();
-    await expect(linhas.nth(1)).toHaveAttribute("aria-expanded", "true");
-    // Um aberto por vez (3d): abrir um fecha o outro no mesmo quadro.
-    await expect(linhas.first()).toHaveAttribute("aria-expanded", "false");
+  test("a rosca tem no máximo cinco fatias e a soma é o total", async ({ page }) => {
+    await page.goto("/design/painel-estados");
+    const bloco = page.locator('[data-slot="painel-motivos"]');
+    const itens = await bloco.locator("[data-motivo]").evaluateAll((els) => els.map((e) => [e.getAttribute("data-motivo"), Number(e.getAttribute("data-n"))] as const));
+    expect(itens.length).toBeLessThanOrEqual(5);
+    expect(itens.at(-1)![0]).toBe("sem");
+    expect(itens.map(([k]) => k)).toContain("outros");
+    await expect(bloco.locator('[data-slot="painel-motivos-total"]')).toContainText(String(itens.reduce((s, [, n]) => s + n, 0)));
+    await expect(bloco.locator("circle")).toHaveCount(itens.length);
   });
 });
 
@@ -522,15 +519,15 @@ test.describe("Painel: prova de que a IA não inventa", () => {
     expect(texto).not.toContain("não soube");
   });
 
-  test("a resposta do agente aparece na íntegra e diz se foi sozinha", async ({
+  test("a resposta do agente aparece na íntegra, com para quem e quanto demorou", async ({
     page,
   }) => {
     await page.goto("/design/painel");
     const secao = page.locator('[data-slot="painel-ultima-resposta"]');
     await expect(secao).toBeVisible();
     await expect(secao).toContainText("A avaliação com o time é sem custo");
-    await expect(secao).toContainText("a mais recente");
-    await expect(secao).toContainText("para Marcela A.");
+    await expect(secao).toContainText("Marcela A., às 21h34");
+    await expect(secao).toContainText("9 segundos depois · fora do horário");
     // ⚠️ O n8n grava um turno de duas mensagens numa linha só, unido por " | ",
     // e o painel era o último lugar que ainda mostrava o pipe na tela.
     await expect(secao).not.toContainText(" | ");
@@ -562,12 +559,13 @@ test.describe("Painel: cada bloco manda no próprio período", () => {
   test("trocar o período da operação NÃO mexe na manchete", async ({ page }) => {
     await page.goto("/design/painel");
     const manchete = page.locator('[data-slot="stat-valor"]').first();
-    const antes = await manchete.textContent();
+    // Depois da contagem de entrada.
+    await expect(manchete).toHaveText("213");
 
     await periodo(page, "Mês");
     // A frase mais forte da tela é mês fechado mais acumulado, e não pode
     // encolher com um clique em outro bloco.
-    await expect(manchete).toHaveText(antes ?? "");
+    await expect(manchete).toHaveText("213");
   });
 });
 

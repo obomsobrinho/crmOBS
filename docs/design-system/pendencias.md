@@ -131,3 +131,8 @@ A migração de dados cria estados que a camada base não tem: não existe esque
 erro por bloco, e não existe a transição de item que some e volta numa escrita otimista. O padrão
 único deles é definido no passo 1 do `docs/plano-dados-e-estado.md` (seção 7.1) e documentado em
 `camada-base.md`; o polimento visual fica para a frente de design.
+
+## `--chart-1` ainda é o roxo cheio
+
+Os gráficos do painel já usam o lilás `--chart-ia`. A central e Campanhas seguem em `--chart-1` porque
+lá a barra em destaque se separa da rampa pelo roxo cheio. Decidir na fase dessas telas.

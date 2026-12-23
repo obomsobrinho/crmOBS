@@ -56,8 +56,8 @@ const buttonVariants = cva(
         /**
          * O botão premium do site (03/12/2026, "está virando algo nosso"): pílula
          * branca, tinta escura, anel em gradiente que corre. A aparência inteira
-         * mora em `.botao-premium` (app/globals.css), fora da string, como o
-         * `stat-tinto`. Só nos passos em que a pessoa decide algo grande (criar
+         * mora em `.botao-premium` (app/globals.css), fora da string, porque
+         * a base entra no JS de toda rota. Só nos passos em que a pessoa decide algo grande (criar
          * conta, ativar o agente, pagar para voltar a usar, plano): no dia a dia a
          * ação principal é `brand`. Fora da tabela de planos, com `size="decisao"`
          * e a seta no fim, que anda no hover.

@@ -1,7 +1,7 @@
 import MolduraDeCarregamento from "@/components/MolduraDeCarregamento";
 
 // Moldura do Painel no clique (passo 0 de docs/plano-dados-e-estado.md). Sem
-// cartão em volta, como a página.
+// cartão em volta, como a página, e sem título: a saudação leva o nome da conta.
 export default function Loading() {
-  return <MolduraDeCarregamento titulo="Painel" cabecalho="solto" apoio cartao={false} corpo="grade" />;
+  return <MolduraDeCarregamento corpo="painel" cabecalho="solto" cartao={false} />;
 }

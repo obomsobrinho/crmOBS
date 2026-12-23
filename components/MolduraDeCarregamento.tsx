@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
  * `loading.tsx` não recebe os parâmetros da URL: a moldura nunca desenha aba
  * ativa nem filtro escolhido.
  */
-type Corpo = "lista" | "colunas" | "grade" | "formulario" | "semana";
+type Corpo = "lista" | "colunas" | "painel" | "formulario" | "semana";
 
 export default function MolduraDeCarregamento({
   titulo,
@@ -114,23 +114,26 @@ function Corpo({ corpo, solto }: { corpo: Corpo; solto: boolean }) {
           ))}
         </div>
       );
-    case "grade":
-      // O desenho do Painel: a coluna larga (o número grande, depois quatro
-      // cartões) e, no computador grande, a coluna estreita à direita.
+    case "painel":
+      // As mesmas medidas da tela (`CorpoDoPainel`), para nada pular quando ela chega.
       return (
-        <div className={cn("grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]", respiro)}>
-          <div className="flex flex-col gap-5">
-            <Esqueleto forma="bloco" className="h-64" />
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-              {[0, 1, 2, 3].map((i) => (
-                <Esqueleto key={i} forma="bloco" className="h-60" />
-              ))}
+        <div className="painel-tela">
+          <div className="painel-topo">
+            <div>
+              <Esqueleto className="h-7 w-64 max-w-full" />
+              <Esqueleto className="mt-1 h-4 w-48" />
             </div>
           </div>
-          <div className="flex flex-col gap-5 max-xl:hidden">
-            <Esqueleto forma="bloco" className="h-24" />
-            <Esqueleto forma="bloco" className="h-72" />
-            <Esqueleto forma="bloco" className="h-40" />
+          <Esqueleto forma="bloco" className="h-64 max-md:h-[470px]" />
+          <Esqueleto className="mt-1.5 h-10 w-40" />
+          <div className="painel-grade-operacao">
+            {[0, 1, 2].map((i) => (
+              <Esqueleto key={i} forma="bloco" className="h-72" />
+            ))}
+          </div>
+          <div className="painel-par">
+            <Esqueleto forma="bloco" className="h-96" />
+            <Esqueleto forma="bloco" className="h-96" />
           </div>
         </div>
       );

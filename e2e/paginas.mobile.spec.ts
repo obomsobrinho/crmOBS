@@ -3,19 +3,24 @@ import { test, expect } from "@playwright/test";
 // Painel, Equipe e Assinatura no CELULAR (plano do mobile, fase 2, 23/09/2026).
 // Projeto `mobile`, telas /design sem login. Perfil exige login e fica de fora.
 
-test("painel em uma coluna: 'precisa de você' logo depois da manchete", async ({ page }) => {
+test("painel em uma coluna: quem está esperando vem antes da manchete", async ({ page }) => {
   await page.goto("/design/painel");
   await page.waitForLoadState("networkidle");
   const manchete = await page.getByText("O que a IA fez por você", { exact: false }).first().boundingBox();
-  const fila = await page.getByText("Precisa de você", { exact: false }).first().boundingBox();
+  const fila = await page.locator('[data-slot="painel-fila"]').boundingBox();
   const operacao = await page.getByRole("heading", { name: "A operação" }).boundingBox();
-  expect(fila!.y).toBeGreaterThan(manchete!.y);
-  expect(fila!.y).toBeLessThan(operacao!.y);
-  // Os cartões da operação ficam em 2x2 e nada vaza pela borda.
-  const cartoes = page.locator('[data-slot="stat"].painel-cartao');
+  expect(fila!.y + fila!.height).toBeLessThanOrEqual(manchete!.y);
+  expect(manchete!.y).toBeLessThan(operacao!.y);
+  // O botão da fila ocupa a largura e tem altura de toque.
+  const botao = await page.getByRole("link", { name: /Ver quem está esperando/ }).boundingBox();
+  expect(botao!.height).toBeGreaterThanOrEqual(40);
+  expect(botao!.width).toBeGreaterThan(300);
+  // Os cartões empilham e nada vaza pela borda.
+  const cartoes = page.locator('[data-slot="painel-grade"] [data-slot="stat"]');
   const xs = await cartoes.evaluateAll((els) =>
     els.map((e) => Math.round(e.getBoundingClientRect().right)),
   );
+  expect(xs.length).toBeGreaterThanOrEqual(4);
   for (const x of xs) expect(x).toBeLessThanOrEqual(375);
 });
 

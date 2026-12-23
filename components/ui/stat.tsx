@@ -44,23 +44,6 @@ const statVariants = cva("flex flex-col rounded-xl border", {
       elevado: "border-line bg-raised shadow-[var(--panel-shadow)]",
       /** Manchete: a única frase que a pessoa precisa ler nesta tela. */
       marca: "border-brand-line bg-brand-surface",
-      /**
-       * Manchete no roxo do painel de entrada (24/11/2026, decisão do dono: levar
-       * o peso do login para o app). `.superficie-marca` (app/globals.css) vira
-       * as tintas e linhas para branco do lado de dentro, então o conteúdo não
-       * precisa saber que está sobre o roxo.
-       */
-      "marca-cheia": "manchete-marca superficie-marca",
-      /**
-       * INDICADOR TINGIDO (24/11/2026): cartão inteiro num matiz da paleta de
-       * rótulos, com rótulo e numeral na tinta do matiz. É identidade do número
-       * (cada indicador tem a sua cor), nunca estado: verde, âmbar e vermelho
-       * não entram aqui. As classes moram em app/globals.css (`stat-tinto`): em
-       * string aqui elas passavam Campanhas do teto de JS (B8).
-       */
-      azul: "stat-tinto stat-azul",
-      ciano: "stat-tinto stat-ciano",
-      rosa: "stat-tinto stat-rosa",
       /** Sem dado ainda. Tracejado é convite a preencher, não erro. */
       vazio: "border-dashed border-line-strong",
     },
@@ -161,19 +144,13 @@ function StatRotulo({
 }
 
 /**
- * QUATRO degraus de numeral, medidos na prancha da rodada 3 (29/08/2026):
- * 68 na manchete, 44 no movimento, 32 no cartão de indicador, 18 no bloco
- * secundário.
- *
- * ⚠️ Eram TRÊS e todos pequenos demais: a manchete usava os mesmos 32px do
- * cartão de indicador, e o cartão usava 24. O resultado é que a tela lia chapada
- * e a frase mais forte não se distinguia de um número qualquer, que foi
- * exatamente o que o dono apontou comparando com o desenho.
+ * Os degraus de numeral: a manchete do painel (Bebas Neue, 124px), 32px em todo
+ * indicador e 17px no bloco secundário. A distância entre os dois primeiros é o
+ * que dá ordem de leitura à tela.
  */
 const valorVariants = cva("font-display tabular-nums", {
   variants: {
     tamanho: {
-      manchete: "text-manchete",
       destaque: "text-numero",
       padrao: "text-numero",
       compacto: "text-pagina",

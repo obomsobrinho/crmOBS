@@ -80,15 +80,17 @@ test.describe("Motivo nas telas de demonstração", () => {
     await expect(page.locator('[data-slot="pedido-linha"]')).toHaveCount(1);
   });
 
-  test("o Painel conta os pedidos por motivo, e o período é do bloco", async ({ page }) => {
+  test("o Painel conta os pedidos por motivo, no período da operação", async ({ page }) => {
     await page.goto("/design/painel");
     const bloco = page.locator('[data-slot="painel-motivos"]');
     await expect(bloco).toBeVisible();
-    await bloco.getByRole("tab", { name: "Mês" }).click();
+    // Desde 23/12/2026 o bloco mora na operação e segue o seletor dela.
+    const abas = page.locator('[data-slot="painel-operacao"]');
+    await abas.getByRole("tab", { name: "Mês" }).click();
     await expect(bloco.locator('[data-slot="painel-motivos-total"]')).toContainText("47 pedidos de ajuda");
     const ordem = await bloco.locator("[data-motivo]").evaluateAll((els) => els.map((e) => e.getAttribute("data-motivo")));
     expect(ordem).toEqual(["preco", "pessoa", "falta_info", "reclamacao", "sem"]);
-    await bloco.getByRole("tab", { name: "Dia" }).click();
+    await abas.getByRole("tab", { name: "Dia" }).click();
     await expect(bloco).toContainText("Ela não precisou te chamar");
   });
 });

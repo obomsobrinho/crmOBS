@@ -544,7 +544,7 @@ function Assistente({
                   ) : (
                     <div className="flex flex-col gap-4" data-slot="assistente-quem">
                       <div>
-                        <p className="text-manchete tabular-nums text-ink">{numeroBR(quantos)}</p>
+                        <p className="text-numero tabular-nums text-ink">{numeroBR(quantos)}</p>
                         <p className="text-apoio text-ink-2">
                           {plural(quantos, "lead", "leads")}, {dias} {plural(dias, "dia", "dias")}
                         </p>

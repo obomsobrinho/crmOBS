@@ -6,7 +6,7 @@ import { contagemPorMotivo } from "@/lib/motivos";
 import { esperaLegivel } from "@/lib/metrics";
 import { ORDEM_PERIODOS, PERIODOS, type PeriodoKey } from "@/lib/periodo";
 import { cleanName } from "@/lib/inbox";
-import { barrasDeHoraDoCubo, escolherVerbatim, rotuloHorario, VERBATIM_MIN_CHARS, type CandidatoVerbatim } from "@/lib/painel";
+import { barrasDeHoraDoCubo, escolherVerbatim, horarioDoGrafico, VERBATIM_MIN_CHARS, type CandidatoVerbatim } from "@/lib/painel";
 import { foraDaLista } from "@/lib/inbox-lista";
 import {
   barrasDasSeries,
@@ -41,7 +41,7 @@ export interface DadosDoPainel {
   acumulado: Resumo;
   frasesAcumuladas: ReturnType<typeof frasesDeValor>;
   horas: ReturnType<typeof barrasDeHoraDoCubo>;
-  rotuloHorario: ReturnType<typeof rotuloHorario>;
+  horario: ReturnType<typeof horarioDoGrafico>;
   avisoHorario: boolean;
   janelas: Record<PeriodoKey, JanelaCalculada>;
   movimento: Record<MovimentoKey, MovimentoJanela>;
@@ -55,7 +55,6 @@ export interface DadosDoPainel {
     nome: string;
     quando: string;
     href: string;
-    etiqueta: string;
     pergunta?: string;
     perguntaHora?: string;
     foraDoHorario: boolean;
@@ -161,7 +160,7 @@ export async function lerPainel(supabase: Supa, s: { clientId: string; avisos: s
     acumulado,
     frasesAcumuladas,
     horas,
-    rotuloHorario: rotuloHorario(hours),
+    horario: horarioDoGrafico(hours),
     avisoHorario: cfg?.prompt_mode !== "avancado",
     janelas,
     movimento,
@@ -176,7 +175,6 @@ export async function lerPainel(supabase: Supa, s: { clientId: string; avisos: s
           nome: cleanName(v.nomewpp) ?? "um contato",
           quando: esperaLegivel(v.created_at, agora),
           href: `/inbox/${encodeURIComponent(v.phone)}`,
-          etiqueta: v.sozinha ? "atendida só pela IA" : "a mais recente",
           pergunta: v.pergunta ?? undefined,
           perguntaHora: parteVerbatim ? dois(parteVerbatim.hora) + "h" + dois(parteVerbatim.minuto) : undefined,
           foraDoHorario: !!parteVerbatim && !!hours && !dentroDoHorario(parteVerbatim, hours),

@@ -1,4 +1,7 @@
-import { PainelFilaCartao } from "@/components/PainelBlocos";
+import { PainelFila } from "@/components/painel/PainelTopo";
+import PainelBaloes from "@/components/painel/PainelBaloes";
+import PainelMotivos from "@/components/painel/PainelMotivos";
+import { contagemPorMotivo, MOTIVOS } from "@/lib/motivos";
 import {
   Stat,
   StatTopo,
@@ -55,14 +58,27 @@ export default function DesignPainelEstadosPage() {
         </Stat>
 
         {/* Fila zerada: zero é presente, não tela vazia. */}
-        <PainelFilaCartao quantas={0} esperaMs={null} espera="" />
+        <PainelFila quantas={0} esperaMs={null} espera="" />
 
-        {/* Fila em aviso, acima de ESPERA_AVISO_MS. Mesma caixa e mesma altura
-            da neutra: o que muda é fundo, borda e tinta. */}
-        <PainelFilaCartao
-          quantas={3}
-          esperaMs={6 * 60 * 60 * 1000}
-          espera="há 6 horas"
+        {/* Fila em aviso, acima de ESPERA_AVISO_MS: o botão vira âmbar. */}
+        <PainelFila quantas={3} esperaMs={6 * 60 * 60 * 1000} espera="há 6 horas" />
+
+        {/* Fila que não deu para medir. */}
+        <PainelFila quantas={null} esperaMs={null} espera="" />
+
+        {/* Mais de 60 conversas: 40 balões em proporção, e a legenda avisa. */}
+        <Stat variant="elevado" data-caso="muitas">
+          <StatRotulo>151 conversas</StatRotulo>
+          <PainelBaloes sozinha={150} total={151} />
+        </Stat>
+
+        {/* Oito motivos: a rosca junta os menores em "Outros". */}
+        <PainelMotivos
+          legenda="últimos 30 dias"
+          motivos={contagemPorMotivo([
+            ...MOTIVOS.map((m, i) => ({ motivo: m.chave, n: 12 - i })),
+            { motivo: null, n: 2 },
+          ])}
         />
       </div>
 

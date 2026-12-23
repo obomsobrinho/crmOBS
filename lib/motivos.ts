@@ -94,6 +94,36 @@ export function contagemPorMotivo(linhas: { motivo: string | null; n: number }[]
   return { total: itens.reduce((t, i) => t + i.n, 0), itens };
 }
 
+
+export interface FatiaDeMotivo {
+  /** Chave do motivo; "outros" para o que foi juntado; "sem" para os pedidos antigos sem motivo. */
+  chave: string;
+  rotulo: string;
+  n: number;
+  /** 1 a 4: a rampa roxa, do maior ao menor. 0: cinza. */
+  tom: number;
+}
+
+/** Quantas fatias a rosca aguenta sem virar arco-íris. */
+const MAXIMO_DE_FATIAS = 5;
+
+/**
+ * As fatias da rosca, na ordem de `contagemPorMotivo`. Até cinco; com mais, os
+ * menores motivos viram "Outros". "Sem motivo" nunca entra em "Outros" (é outra
+ * informação) e é sempre cinza. A soma das fatias é sempre o total.
+ */
+export function fatiasDeMotivo(itens: ContagemDeMotivo[]): FatiaDeMotivo[] {
+  const sem = itens.find((i) => i.motivo === null);
+  const nomeados = itens.filter((i) => i.motivo !== null);
+  const vagas = MAXIMO_DE_FATIAS - (sem ? 1 : 0);
+  const mostrados = nomeados.length > vagas ? nomeados.slice(0, vagas - 1) : nomeados;
+  const resto = nomeados.slice(mostrados.length).reduce((t, i) => t + i.n, 0);
+  const fatias = mostrados.map((i) => ({ chave: i.motivo as string, rotulo: i.rotulo, n: i.n }));
+  if (resto > 0) fatias.push({ chave: "outros", rotulo: "Outros", n: resto });
+  const pintadas = fatias.map((f, i) => ({ ...f, tom: i < 4 ? i + 1 : 0 }));
+  return sem ? [...pintadas, { chave: "sem", rotulo: sem.rotulo, n: sem.n, tom: 0 }] : pintadas;
+}
+
 /** As chaves que o modelo pode escolher, separadas por barra (linha curta do prompt). */
 export function chavesDosMotivos(): string {
   return MOTIVOS_DO_MODELO.map((m) => m.chave).join(" | ");

@@ -159,7 +159,7 @@ test.describe("Bancada de teste dentro do /agente", () => {
 test.describe("Painel com dados reais", () => {
   test("o valor percebido aparece como manchete", async ({ page }) => {
     await page.goto("/painel");
-    await expect(page.getByRole("heading", { name: "Painel" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /^(Bom dia|Boa tarde|Boa noite), / })).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "O que a IA fez por você" })
     ).toBeVisible();
@@ -174,7 +174,6 @@ test.describe("Painel com dados reais", () => {
     await expect(page.getByRole("heading", { name: "Movimento" })).toBeVisible();
     // Dois seletores, um por bloco: não existe mais seletor global. O da
     // operação prova que os quatro períodos foram calculados no servidor.
-    // Escopo na operação: o "Por que a IA te chamou" tem o próprio seletor (06/10/2026).
     await expect(
       page.locator('[data-slot="painel-operacao"]').getByRole("tablist", { name: "Período" })
     ).toBeVisible();
@@ -184,28 +183,16 @@ test.describe("Painel com dados reais", () => {
 
     // ⚠️ A IGUALDADE, CONTRA DADO REAL. Na Loja Teste o horário está
     // configurado, então o gráfico de hora pode aparecer. Quando aparece, a soma
-    // das partes roxas TEM que ser o número da manchete: é o mesmo conjunto de
+    // das partes sólidas TEM que ser o número da manchete: é o mesmo conjunto de
     // linhas, contado pela mesma regra. Quando a manchete do período é outra
     // frase, o gráfico não é renderizado, e aí não há o que comparar.
     const grafico = page.locator('[data-slot="painel-horas"]');
     if ((await grafico.count()) > 0) {
-      const { soma, manchete } = await page.evaluate(() => {
-        const horas = [
-          ...document.querySelectorAll(
-            '[data-slot="painel-horas"] .painel-hora'
-          ),
-        ];
-        return {
-          soma: horas.reduce(
-            (s, h) => s + Number((h as HTMLElement).dataset.fora ?? 0),
-            0
-          ),
-          manchete: document
-            .querySelector('[data-slot="stat-valor"]')
-            ?.textContent?.trim(),
-        };
-      });
-      expect(String(soma)).toBe(manchete);
+      const soma = await grafico
+        .locator(".painel-hora")
+        .evaluateAll((hs) => hs.reduce((s, h) => s + Number((h as HTMLElement).dataset.fora ?? 0), 0));
+      // `toHaveText` espera a contagem de entrada terminar.
+      await expect(page.locator('[data-slot="stat-valor"]').first()).toHaveText(String(soma));
     }
 
     // A tela pode legitimamente não ter frase nenhuma (tenant sem movimento no
@@ -233,37 +220,14 @@ test.describe("Painel com dados reais", () => {
     // de design, onde todo o texto é nosso e controlado pelo teste.
   });
 
-  test("sem assunto classificado, o bloco diz XX e não inventa", async ({
-    page,
-  }) => {
+  test("bloco sem medição não aparece: nem vazio, nem com XX", async ({ page }) => {
     await page.goto("/painel");
+    await expect(page.locator('[data-slot="painel-operacao"]')).toBeVisible();
 
-    // ⚠️ ESTE É O LUGAR CERTO PARA ESTA ASSERÇÃO. O preview `/design/painel` é
-    // réplica da prancha e mostra assuntos MOCKADOS; quem não tem assunto
-    // nenhum é o tenant real, porque classificar o assunto de um turno exige
-    // instrumentação que não existe (`conversation_qualifications` só guarda
-    // action, summary e preferência de horário).
-    //
-    // As três regras que tornam o vazio honesto: número literalmente `XX`,
-    // rótulo POSICIONAL e barra CINZA. Um valor plausível, mesmo borrado, é
-    // indistinguível de medição num print ampliado, e "a IA não inventa" é o
-    // eixo do produto.
-    const assuntos = page.locator('[data-slot="painel-assuntos"]');
-    await expect(assuntos).toBeVisible();
-    await expect(assuntos.getByText("XX")).toHaveCount(3);
-    await expect(assuntos.getByText("1º assunto mais perguntado")).toBeVisible();
-    await expect(assuntos).toContainText("Em breve");
-    await expect(assuntos).toContainText(/preferimos não mostrar número/);
-
-    // Roxo é a cor de dado REAL nesta tela: barra roxa leria como medição.
-    const roxas = await page.evaluate(
-      () =>
-        [
-          ...document
-            .querySelector('[data-slot="painel-assuntos"]')!
-            .querySelectorAll("div"),
-        ].filter((d) => d.className.includes("bg-brand")).length
-    );
-    expect(roxas).toBe(0);
+    // Classificar o assunto de um turno exige instrumentação que não existe
+    // (`conversation_qualifications` só guarda action, summary e preferência de
+    // horário). Até 23/12/2026 os blocos apareciam com "XX"; agora não entram na tela.
+    await expect(page.locator('[data-em-breve], [data-slot="painel-assuntos"]')).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: /Assuntos em alta|Objeções/ })).toHaveCount(0);
   });
 });

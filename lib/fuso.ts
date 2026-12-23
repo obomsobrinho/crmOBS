@@ -86,6 +86,27 @@ export function dataLongaSP(iso: string): string {
   });
 }
 
+const FMT_HORA_SP = new Intl.DateTimeFormat("en-GB", { timeZone: FUSO, hour: "2-digit", hour12: false });
+
+/** A saudação da hora em São Paulo: bom dia das 5h às 12h, boa tarde até as 18h, boa noite no resto. */
+export function saudacaoSP(instante: number): string {
+  const h = Number(FMT_HORA_SP.format(instante)) % 24;
+  if (h >= 5 && h < 12) return "Bom dia";
+  return h >= 12 && h < 18 ? "Boa tarde" : "Boa noite";
+}
+
+/** "Quarta-feira, 23 de dezembro de 2026". */
+export function dataComDiaSP(instante: number): string {
+  const t = new Date(instante).toLocaleDateString("pt-BR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: FUSO,
+  });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 /** Dia e mês abreviado, como o pt-BR devolve ("20 de jul."). */
 export function diaMesCurtoSP(iso: string): string {
   return new Date(iso).toLocaleDateString("pt-BR", {

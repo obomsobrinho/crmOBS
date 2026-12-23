@@ -22,7 +22,7 @@ aparecer duas vezes, ela virou variante.**
    [fundamentos-geometria.md](fundamentos-geometria.md)).
 4. **`data-slot` DEPOIS do spread**, senão um gatilho de fora (ex.: `TooltipTrigger`) sobrescreve.
    ⚠️ O contrário também vale: **`data-slot` vindo de fora é ignorado**. Quem precisa se marcar de
-   fora usa outro `data-*` (o cartão sem dado do painel usa `data-em-breve`, a manchete usa
+   fora usa outro `data-*` (a manchete do painel usa
    `data-manchete`).
 5. **Não depender do `data-state` de um ancestral** (`TooltipTrigger` sobrescreve o do filho):
    passar estado por prop, como `SwitchTrack` / `SwitchThumb` fazem.
@@ -45,10 +45,11 @@ Tem `asChild`, então um `<Link>` com aparência de botão não precisa ser escr
 
 ### `badge`
 `contorno` (padrão), `tracejado`, `contagem`, `nao-lidas`, `tag`, `delta-bom`,
-`delta-ruim`, `delta-neutro`, `estado-bom`, `estado-aviso`, `estado-perigo`, `estado-neutro`.
+`delta-ruim`, `delta-neutro`, `solto`, `solto-bom`, `estado-bom`, `estado-aviso`, `estado-perigo`, `estado-neutro`.
 Os quatro `estado-*` são o selo de SITUAÇÃO e de ALERTA de um cliente na central do dono
 (`/clientes`); o tom vem de `lib/admin-alertas.ts` e o chip não decide nada.
-⚠️ Os três `delta-*` são o selo de variação e **têm consumidor único**, o `Selo` do painel. O
+⚠️ Os três `delta-*` são o selo de variação e **têm consumidor único**, o `Selo` (`components/painel/pecas.tsx`): a central usa os `delta-*` e o painel
+os `solto*`, sem moldura e nunca vermelhos. O
 padrão é `delta-neutro` e o selo é OPCIONAL no cartão: a referência que inspirou isto tem selo
 colorido em 100% dos cartões, e é assim que verde deixa de ser estado e vira enfeite.
 
@@ -64,7 +65,7 @@ Variantes: `bloco` (dentro de um cartão de página), `elevado` (flutua sobre o 
 `vazio` (borda tracejada, para o número que ainda não existe).
 Tamanhos: `manchete`, `padrao`, `compacto`.
 Partes: `StatTopo` (tamanhos `padrao` / `operacao`), `StatRotulo`, `StatValor` (tamanhos
-`manchete` 68 / `destaque` 44 / `padrao` 32 / `compacto` 18), `StatFrase`, `StatLegenda`.
+`padrao` 32 / `compacto` 17), `StatFrase`, `StatLegenda`.
 
 ⚠️ **`StatLegenda` é OBRIGATÓRIA por decisão de projeto.** O defeito que ela conserta estava na
 tela: "Leads qualificados 9" (7 dias) ao lado de "19 leads qualificados em julho" (mês), com o

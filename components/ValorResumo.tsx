@@ -1,9 +1,14 @@
+"use client";
+
 import Link from "next/link";
-import { Clock, CalendarClock, Settings2 } from "lucide-react";
+import { Clock, Settings2 } from "lucide-react";
 import type { FraseValor, ValorResumo as Resumo } from "@/lib/valor";
-import type { BarraHora } from "@/lib/painel";
+import type { BarraHora, HorarioDoGrafico } from "@/lib/painel";
 import PainelHoras from "@/components/painel/PainelHoras";
-import { numeroBR } from "@/lib/format";
+import { NumeroAnimado } from "@/components/painel/pecas";
+import { bebas } from "@/components/painel/fonte";
+import { numeroBR, primeiraMaiuscula } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import {
   Stat,
   StatTopo,
@@ -34,10 +39,7 @@ import {
 /**
  * Bloco secundário: número em cima, frase embaixo.
  *
- * `compacto` (numeral de 18px) e não `padrao` (24px), e isso é o ponto da rodada
- * de 26/08: antes os DEZ números do painel usavam o mesmo `text-display`, e a
- * manchete só se distinguia por cor de fundo. Com 32 / 24 / 18 a tela passa a ter
- * ordem de leitura antes de qualquer palavra ser lida.
+ * Numeral `compacto`: ao lado de uma manchete de 124px, o resto da lista lê como apoio.
  */
 function Bloco({
   numero,
@@ -87,7 +89,7 @@ export default function ValorResumo({
   avisoHorario = true,
   parte = "tudo",
   horas,
-  rotuloHorario = "",
+  horario = null,
 }: {
   resumo: Resumo;
   frases: FraseValor[];
@@ -113,8 +115,8 @@ export default function ValorResumo({
    * horário configurado.
    */
   horas?: BarraHora[];
-  /** Horário da empresa em uma linha, para a legenda do gráfico. */
-  rotuloHorario?: string;
+  /** O horário da empresa como o gráfico o escreve (`horarioDoGrafico`, lib/painel.ts). */
+  horario?: HorarioDoGrafico | null;
 }) {
   const doAcumulado = frasesAcumuladas ?? [];
 
@@ -147,10 +149,13 @@ export default function ValorResumo({
   // acima do cartão; virou a legenda DO cartão, porque o período é do número e
   // não da seção. Foi assim que a tela mostrava "9 leads" (7 dias) e "19 leads"
   // (mês) sem nenhum dos dois dizer de quando era.
-  const escopo =
+  const escopo = primeiraMaiuscula(
     resumoMostrado.recebidas > 0
-      ? `${rotuloPeriodo} · ${numeroBR(resumoMostrado.recebidas)} mensagens recebidas`
-      : rotuloPeriodo;
+      ? `${rotuloPeriodo}, ${numeroBR(resumoMostrado.recebidas)} mensagens recebidas`
+      : rotuloPeriodo
+  );
+  // "17h" (a frase do pico) não é contagem: fica parado.
+  const numeroDaManchete = manchete && numeroOuNull(manchete.numero) ? Number(manchete.numero) : null;
 
   // O "resto" é só a grade das frases secundárias: sem manchete, sem o aviso de
   // horário (que mora junto da manchete, onde o número que falta apareceria).
@@ -222,92 +227,51 @@ export default function ValorResumo({
         </Stat>
       ) : (
         <>
-          {/* Manchete. Superfície da marca, largura inteira e o ÚNICO numeral de
-              32px da tela: é a frase que a pessoa precisa ler mesmo se não ler
-              mais nada aqui. Antes ela tinha o mesmo tamanho de número dos outros
-              nove blocos e se distinguia só pela cor de fundo. */}
-          {/* `marca-cheia` (24/11/2026, decisão do dono): o roxo do painel de
-              entrada, com o numeral de 68px em branco. A rodada 3 tinha tirado a
-              superfície roxa porque ela vinha com número pequeno; com o numeral
-              grande, o roxo cheio é o que dá peso e cor à tela clara. As tintas
-              de dentro viram por `.superficie-marca`. */}
-          <Stat
-            variant="marca-cheia"
-            tamanho="manchete"
-            className="painel-cartao"
-            // ⚠️ `data-manchete` e NÃO `data-slot`: o `Stat` escreve o
-            // `data-slot` DEPOIS do spread (regra 4 da camada base), então um
-            // vindo de fora é sobrescrito por "stat". Existe porque os testes
-            // achavam a manchete por `.bg-brand-surface`, e a superfície roxa
-            // saiu na rodada 3: sem um marcador próprio, a manchete só se
-            // distingue dos outros cartões por cor, que é justamente o que
-            // mudou.
+          {/* A manchete: um bloco roxo liso, igual nos dois temas, com o maior numeral do
+              produto. É a frase que a pessoa precisa ler mesmo se não ler mais nada. */}
+          <div
+            data-slot="stat"
             data-manchete="sim"
+            data-grafico={mostrarHoras ? "sim" : "nao"}
+            className="painel-manchete"
           >
-            <StatTopo>
-              {/* `h2` de verdade: o cartão É a seção, e o rótulo é o título dela.
-                  Sem isso a página ficaria com um `h1` e nenhum `h2`. */}
-              <StatRotulo asChild>
-                <h2 className="flex items-center gap-1.5">
-                  <CalendarClock size={13} aria-hidden />O que a IA fez por você
-                </h2>
-              </StatRotulo>
-              {/* O período no CANTO do cartão, como a prancha mostra.
-                  ⚠️ É RÓTULO, NÃO CONTROLE: sem seta e sem clique. A manchete é
-                  mês fechado mais acumulado e não segue seletor nenhum, então
-                  uma pílula com seta prometeria uma escolha que não existe. */}
-              <span className="shrink-0 rounded-full border border-line px-2.5 py-0.5 text-legenda text-ink-2">
-                {rotuloPeriodo}
-              </span>
-            </StatTopo>
-
-            {/* Frase à esquerda, gráfico à direita. A coluna da esquerda é fixa
-                em 400px para o numeral e a frase não mudarem de largura quando o
-                gráfico aparece ou some. */}
-            <div className="grid gap-8 xl:grid-cols-[400px_1fr]">
-              <div className="flex min-w-0 flex-col gap-2">
-                <StatValor tamanho="manchete" className="text-brand-ink">
-                  {manchete.numero}
-                </StatValor>
-                <StatFrase tamanho="manchete">{manchete.texto}</StatFrase>
+            <div className="flex min-w-0 flex-col">
+              <h2 className="text-cartao">O que a IA fez por você</h2>
+              <p
+                data-slot="stat-valor"
+                className={cn(bebas.variable, "text-manchete -ml-[3px] mb-1 mt-4 pt-[0.06em] tabular-nums")}
+              >
+                {numeroDaManchete === null ? (
+                  manchete.numero
+                ) : (
+                  <NumeroAnimado valor={numeroDaManchete} formatar={String} />
+                )}
+              </p>
+              <p data-slot="stat-frase" className="text-cartao text-pretty">
+                {manchete.texto}
+              </p>
+              {/* O acumulado é ele que trava a mão de quem ia cancelar. */}
+              <div
+                className={cn(
+                  "painel-manchete-apoio mt-auto pt-2.5 text-apoio",
+                  mostrarHoras && "max-md:border-b max-md:border-white/20 max-md:pb-4"
+                )}
+              >
+                {totalDaManchete && (
+                  <p>
+                    <b className="font-bold tabular-nums">{totalDaManchete}</b> desde o início desta conta
+                  </p>
+                )}
+                {!mostrarHoras && <p data-slot="stat-legenda">{escopo}</p>}
               </div>
-
-              {/* ⚠️ O GRÁFICO SÓ APARECE COM A MANCHETE DE FORA DO HORÁRIO, e
-                  isso não é detalhe de layout: a soma das partes roxas TEM que
-                  ser o número da manchete. Se a frase mais forte for outra (a
-                  conta sem horário configurado, ou um mês sem nenhuma resposta
-                  fora do expediente), as duas coisas passariam a falar de
-                  conjuntos diferentes lado a lado, e o cliente leria isso como
-                  erro. Sem gráfico é melhor do que gráfico que não fecha. */}
-              {mostrarHoras && (
-                <PainelHoras
-                  colunas={horas!}
-                  rotuloDentro={rotuloHorario}
-                  // O escopo do gráfico no canto, como na prancha: de quando é
-                  // e sobre quantas mensagens. Sem o total, "em que horas" não
-                  // diz de que universo as barras são fatia.
-                  escopo={`${rotuloPeriodo} · ${numeroBR(resumoMostrado.recebidas)} recebidas`}
-                />
-              )}
             </div>
 
-            {/* Rodapé do cartão, separado por linha: o acumulado à esquerda (é
-                ele que trava a mão de quem ia cancelar) e o escopo do número à
-                direita. Duas pontas, como a prancha. */}
-            <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-line pt-4">
-              {totalDaManchete ? (
-                <p className="text-apoio text-ink-2">
-                  <span className="font-semibold tabular-nums text-ink">
-                    {totalDaManchete}
-                  </span>{" "}
-                  desde o início desta conta.
-                </p>
-              ) : (
-                <span />
-              )}
-              <StatLegenda>{escopo}</StatLegenda>
-            </div>
-          </Stat>
+            {/* ⚠️ O GRÁFICO SÓ APARECE COM A MANCHETE DE FORA DO HORÁRIO: a soma das
+                colunas sólidas TEM que ser o número da manchete. Com outra frase no topo
+                as duas coisas falariam de conjuntos diferentes lado a lado, e o cliente
+                leria isso como erro. */}
+            {mostrarHoras && <PainelHoras colunas={horas!} horario={horario} escopo={escopo} />}
+          </div>
 
           {!soManchete && resto.length > 0 && (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">

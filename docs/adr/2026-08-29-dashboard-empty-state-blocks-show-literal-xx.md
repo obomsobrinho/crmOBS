@@ -1,6 +1,6 @@
 # Blocks without instrumentation ship as empty state with a literal "XX"
 - Date: 2026-08-29
-- Status: Accepted
+- Status: Superseded by 2026-12-23-dashboard-solid-headline-hatch-and-donut.md
 - Area: dashboard
 
 ## Context
