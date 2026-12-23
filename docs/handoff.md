@@ -39,6 +39,11 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 22/12/2026: TESTE DE ATENDIMENTO CORRIGIDO E REPETIDO (commit local, push com o ok do dono)
+
+- O teste lê uma planilha só (`dados-reais/teste-atendimento.xlsx`, fora do git) e roda clínica e escritório no núcleo: `node scripts/teste-atendimento.mjs --seco` é de graça; a rodada paga de 22/12/2026 (US$ 1,69) aprovou 39 das 83 situações; depois das correções, 77 de 83 (693 de 700 conversas), nas mesmas frases usadas para corrigir. Com 249 frases novas, que não serviram para corrigir nada: 232 certas (93%), 66 de 83 situações; os 17 erros foram corrigidos e repetidos (17 de 17). Regressão completa: 13 dos 17 casos perfeitos de primeira, 3 corrigidos e repetidos (5 de 5), C25 em 3 de 5 só por redação. A migração `20261223021755` (pedido aberto pela IA vira do cliente) já está em produção; o código não. Nada disso atende cliente: o núcleo só observa.
+- Cinco mudanças no núcleo (preço cadastrado, pessoa em risco, cancelar em cima da hora, aviso de cancelamento, modelo de advocacia) e dois agendamentos errados corrigidos. ADRs de 22/12/2026; pendências no fim de `docs/nucleo-progresso.md`.
+
 ### 21/12/2026: THE TWO 04/12 BRANCHES MERGED AND SENT TO MAIN ON 22/12/2026
 
 - `claude/seguranca-lgpd-4e41b1` (`docs/relatorio-seguranca-lgpd-2026-12-04.md`) and `claude/busy-mcnulty-59489a` (entry below) merged over main. No migration and no new environment variable.

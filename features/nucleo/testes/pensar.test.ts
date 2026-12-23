@@ -216,7 +216,7 @@ describe("pensar", () => {
       "Assunto que o time já respondeu: não abra pedido novo por ele. Se a pessoa perguntar o que ficou combinado, responda com o que o time escreveu, com as palavras do time quando forem o combinado. Se a pessoa pergunta o que ficou combinado ou o que o time disse, responda na mesma resposta com o conteúdo do histórico; não chame o time para perguntar o que já está na conversa nem diga que vai verificar.",
     );
     expect(pedidas[0].nucleo?.regras).toContain(
-      "Preço que a pessoa citou e que não está nas informações da empresa: não repita o número na resposta, nem para negar nem para confirmar (diga \"não é esse o valor\", sem repetir o número; se ela perguntar de novo sobre esse valor, trate-o só como \"esse valor\", sem o número).",
+      "Preço que a pessoa citou e que não está nas informações da empresa: não repita o número na resposta; trate-o só como \"esse valor\". Se o valor certo está nas informações, diga o certo. Se não está, não diga que é nem que não é esse: diga que vai confirmar o valor com o time e use chamar_pessoa.",
     );
     expect(pedidas[0].nucleo?.regras).toContain(
       "Se a pessoa pediu para falar com uma pessoa do time, use chamar_pessoa com cliente_pediu true; nunca diga que já chamou alguém sem a ferramenta ter respondido.",
@@ -232,14 +232,20 @@ describe("pensar", () => {
     );
   });
 
-  test("decisões do dono (2026-12-15): pedir um horário é escolher esse horário; nunca citar preço, exceto o da orientação do time", async () => {
+  test("decisões do dono (2026-12-15): pedir um horário é escolher esse horário", async () => {
     const { pedidas } = await rodar([fala()], { regras: REGRAS_DO_NUCLEO });
     expect(pedidas[0].nucleo?.regras).toContain(
       "Na agenda, pedir é escolher: quando a pessoa nomeia o horário do atendimento, ela já escolheu esse horário; se ele estiver livre, marque com marcar nesta mesma resposta, sem oferecer outros horários nem perguntar se confirma, mesmo que ela tenha perguntado se consegue.",
     );
-    expect(pedidas[0].nucleo?.regras).toContain(
-      "Não cite preço, valor ou mensalidade em nenhuma resposta, mesmo que esse valor esteja nas informações da empresa; fale só do teste grátis e de como funciona. Exceção: um valor que o time mandou dizer numa orientação deste turno.",
-    );
+  });
+
+  test("decisões do dono (2026-12-22): diz o preço cadastrado, pessoa em risco recebe ajuda na hora", async () => {
+    const { pedidas } = await rodar([fala()], { regras: REGRAS_DO_NUCLEO });
+    const regras = pedidas[0].nucleo?.regras ?? "";
+    expect(regras).not.toContain("Não cite preço");
+    expect(regras).toContain("se a pessoa perguntar e o valor estiver nas informações da empresa, diga o valor na hora, sem chamar o time, a não ser que a empresa peça para não falar preço");
+    expect(regras).toContain("Pessoa em risco agora vem antes de tudo");
+    for (const numero of ["192", "188", "190", "180"]) expect(regras).toContain(numero);
   });
 
   test("C06/C17 agenda: hora exata entre as opções marca na hora; dentro da antecedência segura com chamar_pessoa", () => {

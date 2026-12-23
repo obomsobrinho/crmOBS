@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { horarioPedido } from "./horario-pedido";
+import { horarioPedido, horaSozinha, pedidoAberto } from "./horario-pedido";
 
 // Sao Paulo is UTC-3 all year.
 const em = (s: string) => Date.parse(`${s}-03:00`);
@@ -39,9 +39,25 @@ describe("horarioPedido (C06)", () => {
     expect(horarioPedido([m("sexta às 14h não dá")], QUINTA)).toEqual({ tipo: "nenhum" });
   });
 
+  it("a newer message that changes the day never books the older one (attendance sheet, 12)", () => {
+    expect(horarioPedido([m("marca segunda 9h pfv"), m("opa, segunda não posso, terça 9h")], QUINTA)).toMatchObject({ tipo: "dia_e_hora", inicio: em("2026-12-22T09:00:00") });
+    expect(horarioPedido([m("marca segunda 9h pfv"), m("opa, segunda não posso")], QUINTA)).toEqual({ tipo: "nenhum" });
+    expect(horarioPedido([m("segunda às 9h"), m("não, melhor terça às 9h")], QUINTA)).toMatchObject({ dia: "2026-12-22" });
+    expect(horarioPedido([m("segunda 9h"), m("melhor semana que vem")], QUINTA)).toEqual({ tipo: "nenhum" });
+    expect(horarioPedido([m("segunda 9h"), m("obrigada")], QUINTA)).toMatchObject({ tipo: "dia_e_hora", dia: "2026-12-21" });
+  });
+
+  it("a weekday that does not match the date is a question, never a booking (attendance sheet, 40)", () => {
+    // 2026-12-22 is a Tuesday.
+    expect(horarioPedido([m("pode marcar seg 22/12 14h?")], QUINTA)).toEqual({ tipo: "nao_bate", dia: "2026-12-22", outro: "2026-12-21" });
+    expect(horarioPedido([m("pode marcar terça 22/12 14h?")], QUINTA)).toMatchObject({ tipo: "dia_e_hora", dia: "2026-12-22" });
+    expect(horarioPedido([m("vai ter horário 21/12 às 14h?")], QUINTA)).toMatchObject({ tipo: "dia_e_hora", dia: "2026-12-21" });
+  });
+
   it("day only: offer the periods", () => {
     expect(horarioPedido([m("pode ser segunda?")], QUINTA)).toEqual({ tipo: "so_dia", dia: "2026-12-21" });
-    expect(horarioPedido([m("segunda de tarde")], QUINTA)).toEqual({ tipo: "so_dia", dia: "2026-12-21" });
+    expect(horarioPedido([m("segunda de tarde")], QUINTA)).toEqual({ tipo: "so_dia", dia: "2026-12-21", periodo: "tarde" });
+    expect(horarioPedido([m("seg cedo")], QUINTA)).toEqual({ tipo: "so_dia", dia: "2026-12-21", periodo: "manha" });
   });
 
   it("time only, or neither: nothing", () => {
@@ -75,8 +91,55 @@ describe("horarioPedido (C06)", () => {
     expect(horarioPedido([m("Médico dela é 8:15"), m("sexta")], QUINTA)).toEqual({ tipo: "so_dia", dia: "2026-12-18" });
   });
 
-  it("two different days: ambiguous", () => {
-    expect(horarioPedido([m("não posso amanhã, pode ser segunda às 14h?")], QUINTA)).toEqual({ tipo: "nenhum" });
+  it("a day that is out never makes the other one ambiguous (attendance sheet, 12)", () => {
+    expect(horarioPedido([m("não posso amanhã, pode ser segunda às 14h?")], QUINTA)).toMatchObject({ dia: "2026-12-21", inicio: em("2026-12-21T14:00:00") });
+    expect(horarioPedido([m("amanhã não consigo")], QUINTA)).toEqual({ tipo: "nenhum" });
+  });
+
+  it("the ways people write an hour (attendance sheet, 7, 22, 77)", () => {
+    for (const [texto, hora] of [
+      ["seg 15hrs", "15:00"], ["segunda 3 da tarde", "15:00"], ["segunda às 9 da manhã", "09:00"], ["segunda às 14 e meia", "14:30"], ["segunda duas da tarde", "14:00"],
+      ["segunda meio dia", "12:00"], ["segunda às 16hs", "16:00"], ["segunda 2h30 da tarde", "14:30"], ["segunda quinze horas", "15:00"],
+    ]) expect(horarioPedido([m(texto)], QUINTA), texto).toMatchObject({ tipo: "dia_e_hora", inicio: em(`2026-12-21T${hora}:00`) });
+    expect(horarioPedido([m("quem está marcado segunda às 11h?")], QUINTA)).toEqual({ tipo: "nenhum" });
+  });
+
+  it("hours and days in words, as an audio is written (new phrases of 2026-12-22)", () => {
+    for (const [texto, hora] of [
+      ["segunda às oito", "08:00"], ["então segunda às quinze né", "15:00"], ["segunda lá pelas nove", "09:00"], ["dá segunda às treze e trinta?", "13:30"],
+      ["segunda às quatorze horas e quinze minutos", "14:15"], ["segunda dez pras nove", "08:50"], ["segunda às nove e quarenta e cinco", "09:45"], ["dia vinte e um às dezesseis", "16:00"],
+      ["dia vinte e um de dezembro às nove", "09:00"], ["dia 21, segunda, às dezessete", "17:00"],
+    ]) expect(horarioPedido([m(texto)], QUINTA), texto).toMatchObject({ tipo: "dia_e_hora", inicio: em(`2026-12-21T${hora}:00`) });
+    for (const t of ["segunda às nove ou às dez", "segunda das nove às onze", "segunda das 9 às 11", "segunda depois das três", "n posso segunda às nove", "segunda às nove, depois eu confirmo"]) {
+      expect(horarioPedido([m(t)], QUINTA), t).toEqual({ tipo: "nenhum" });
+    }
+    // A count or a length of time is not a clock time.
+    for (const t of ["segunda as duas opções", "segunda umas três pessoas", "segunda demora uma hora?"]) expect(horarioPedido([m(t)], QUINTA), t).toMatchObject({ tipo: "so_dia" });
+  });
+
+  it("the weekday and the date that do not match, in any order and in words", () => {
+    for (const t of ["segunda agora dia vinte e dois às dez", "segunda no dia 22, 14h", "dia 22 que é segunda, às 9h", "dia vinte e dois, segunda, às nove"]) {
+      expect(horarioPedido([m(t)], QUINTA), t).toEqual({ tipo: "nao_bate", dia: "2026-12-22", outro: "2026-12-21" });
+    }
+  });
+
+  it("only the hour, with what is said around it", () => {
+    const so = (t: string) => horaSozinha([m(t)]);
+    expect(so("ah então às dez né")).toBe(600);
+    expect(so("Bom dia! Pode ser às nove, por favor")).toBe(540);
+    expect(so("tipo as 15 horas pra mim tá bom")).toBe(900);
+    expect(so("às duas")).toBe(120);
+    // Without the accent it may be both of the times offered.
+    expect(so("pode ser as duas")).toBeNull();
+  });
+
+  it("any day will do (attendance sheet, 5, 21, 24)", () => {
+    const aberto = (t: string) => pedidoAberto([m(t)], QUINTA);
+    expect(aberto("qual o próximo horário livre?")).toEqual({ de: "2026-12-17", ate: null, periodo: "" });
+    expect(aberto("tem vaga essa semana?")).toMatchObject({ de: "2026-12-17", ate: "2026-12-20" });
+    expect(aberto("semana que vem de tarde, qualquer dia")).toMatchObject({ de: "2026-12-21", periodo: "tarde" });
+    expect(aberto("quero o quanto antes, de manhã")).toMatchObject({ ate: null, periodo: "manha" });
+    for (const t of ["vou ver na semana que vem e te aviso", "qual dia vocês abrem?", "boa tarde, tudo bem?", "não posso essa semana"]) expect(aberto(t), t).toBeNull();
   });
 
   it("next week and an unclear date are not read by this rule", () => {

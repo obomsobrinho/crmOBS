@@ -141,6 +141,25 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: ferramentas contra o banco", () => {
     expect(await agendamentos()).toMatchObject([{ status: "cancelado" }]);
   });
 
+  it("a move under 24 hours says so to the team (owner, 2026-12-22)", async () => {
+    await ambiente()("marcar", { opcao: null, servico: "Corte", inicio: iso });
+    // A move writes a new row, so the one still standing is read again each time.
+    const mover = async (periodo: string, horasAntes: number, versao: number) => {
+      const g = await um<{ id: string; inicio: Date }>(pool, "select id, inicio from public.agendamentos where client_id = $1 and status = 'confirmado'", [c]);
+      const agora = g.inicio.getTime() - horasAntes * 3600_000;
+      const oferta = await ambiente({ versao, agora })("ver_horarios", { servico: "Corte", dia: diaIsoSP(inicio), periodo });
+      const opcao = Number(/opção (\d+)/.exec(oferta.texto)![1]);
+      const meus = [{ id: Number(g.id), inicio: g.inicio.getTime() }];
+      const r = await ambiente({ versao: versao + 1, agora }, meus)("remarcar", { agendamento: "A1", opcao, inicio: null });
+      expect(r.estado).toBe("feita");
+      return r.saida?.summary ?? "";
+    };
+    const cedo = await mover("tarde", 30, 1);
+    expect(cedo).toContain("Remarcou Corte de ");
+    expect(cedo).not.toContain("menos de 24 horas");
+    expect(await mover("manha", 23, 3)).toContain("menos de 24 horas");
+  });
+
   it("D11 D14 a request holds the slot; the team's answer confirms it", async () => {
     const pedido = await ambiente()("chamar_pessoa", { resumo: "Quer às 10h", cliente_pediu: false, horario: { servico: "Corte", inicio: iso } });
     expect(pedido.estado).toBe("feita");
@@ -222,6 +241,16 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: ferramentas contra o banco", () => {
     await ex3("chamar_pessoa", { resumo: "Preciso de nota fiscal", cliente_pediu: false, horario: null });
     const origens = (await pool.query("select origem from public.handoffs where client_id = $1 order by id", [c])).rows.map((r) => r.origem);
     expect(origens).toEqual(["cliente", "ia"]);
+
+    // C25: the person asks for someone about a request the AI had opened: it is theirs now, and stays theirs.
+    const nota = await um<{ id: string }>(pool, "select id from public.handoffs where client_id = $1 and origem = 'ia'", [c]);
+    const origemDaNota = async () => (await um<{ origem: string }>(pool, "select origem from public.handoffs where id = $1", [nota.id])).origem;
+    const ex4 = ambiente({}, [], { pedidos: [{ id: Number(nota.id), summary: "Preciso de nota fiscal", motivo: null }] });
+    await ex4("chamar_pessoa", { resumo: "Preciso de nota fiscal e quer falar com uma pessoa", cliente_pediu: true, horario: null });
+    expect(await origemDaNota()).toBe("cliente");
+    await pool.query("update public.handoffs set origem = 'falha' where id = $1", [nota.id]);
+    await ex4("chamar_pessoa", { resumo: "Preciso de nota fiscal hoje, com uma pessoa", cliente_pediu: true, horario: null });
+    expect(await origemDaNota()).toBe("falha");
   });
 
   it("D17 aviso na hora: outside business hours the notice still goes out at once", async () => {
@@ -263,9 +292,9 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: ferramentas contra o banco", () => {
     const oferta = await ambiente({}, meus)("ver_horarios", { servico: "Corte", dia: diaIsoSP(inicio), periodo: "manha" });
     const opcaoId = Number(/opção (\d+)/.exec(oferta.texto)![1]);
     // Before the customer's new message (same version the offer was made at), nothing moves.
-    const antes = await ambiente({}, meus)("remarcar", { agendamento: "A2", opcao: opcaoId });
+    const antes = await ambiente({}, meus)("remarcar", { agendamento: "A2", opcao: opcaoId, inicio: null });
     expect(antes.estado).toBe("recusada");
-    const depois = await ambiente({ versao: 2 }, meus)("remarcar", { agendamento: "A2", opcao: opcaoId });
+    const depois = await ambiente({ versao: 2 }, meus)("remarcar", { agendamento: "A2", opcao: opcaoId, inicio: null });
     expect(depois.estado).toBe("feita");
     const finais = (await pool.query("select inicio, status from public.agendamentos where client_id = $1 and status = 'confirmado' order by inicio", [c])).rows as { inicio: Date; status: string }[];
     // The named appointment (A2, the later one) is the one that moved to the offered slot; A1 stayed.

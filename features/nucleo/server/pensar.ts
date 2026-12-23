@@ -92,6 +92,8 @@ export async function pensar(p: {
    * done, unless `sempre`). The D19 sentence the tool answers is added to the reply by code if the model did not write it.
    */
   preparo?: { sistema?: string; chamada?: { nome: NomeDaFerramenta; args: Argumentos }; sempre?: boolean } | null;
+  /** What the model has to know before its first call whatever `preparo` did. */
+  avisos?: string | null;
   modelo: Modelo;
   agora?: () => number;
 }): Promise<Pensado> {
@@ -171,6 +173,7 @@ export async function pensar(p: {
     if (r.estado === "feita" || r.estado === "faria") fraseDaReserva = r.resposta ?? null;
   }
   if (p.preparo?.sistema && (!p.preparo.chamada || p.preparo.sempre || fraseDaReserva)) extras.push({ role: "system", content: p.preparo.sistema });
+  if (p.avisos) extras.push({ role: "system", content: p.avisos });
 
   for (;;) {
     const gasto = agora() - inicio;
@@ -179,7 +182,8 @@ export async function pensar(p: {
     if (custo >= LIMITE_DE_CUSTO_USD) return noLimite("custo");
 
     const r = await p.modelo({
-      ...p.chamada,      // The model's own timeout applies per call, never past what is left of the message's budget.
+      ...p.chamada,
+      // The model's own timeout applies per call, never past what is left of the message's budget.
       timeoutMs: Math.min(p.chamada.timeoutMs ?? LIMITE_DE_TEMPO_MS, LIMITE_DE_TEMPO_MS - gasto),
       nucleo: { regras: p.regras },
       ferramentas: { definicoes },

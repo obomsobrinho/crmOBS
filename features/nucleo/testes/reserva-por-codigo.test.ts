@@ -57,19 +57,27 @@ describe("prepararReserva", () => {
     expect(r?.sistema).toContain("Não ofereça outros horários");
   });
 
-  test("slot taken: today's flow", async () => {
-    expect(await pedir("amanha 14h", [{ inicio: em("2026-12-18T14:00:00"), fim: em("2026-12-18T14:30:00") }])).toBeNull();
+  test("slot taken: says so and reads the ones near it, never books another (attendance sheet, 4)", async () => {
+    const r = await pedir("amanha 14h", [{ inicio: em("2026-12-18T14:00:00"), fim: em("2026-12-18T14:30:00") }]);
+    expect(r?.chamada).toEqual({ nome: "ver_horarios", args: { servico: "Reunião com cliente", dia: "2026-12-18", periodo: "tarde", hora: "14:00" } });
+    expect(r?.sistema).toContain("não está livre");
+    expect(r?.naoMarcar).toBeTruthy();
   });
 
-  test("inside the minimum notice: today's flow", async () => {
+  test("inside the minimum notice: the team is called and the slot held (attendance sheet, 7)", async () => {
     // 13:00 is 60 min after 12:00 (minimum 120 min).
     const meioDia = em("2026-12-18T12:00:00");
-    expect(await pedir("hoje 13h", [], contexto(), { agora: meioDia, mensagens: [{ texto: "hoje 13h", em: meioDia }] })).toBeNull();
-    expect(await pedir("hoje 15h", [], contexto(), { agora: meioDia, mensagens: [{ texto: "hoje 15h", em: meioDia }] })).not.toBeNull();
+    const perto = await pedir("hoje 13h", [], contexto(), { agora: meioDia, mensagens: [{ texto: "hoje 13h", em: meioDia }] });
+    expect(perto?.chamada).toMatchObject({ nome: "chamar_pessoa", args: { cliente_pediu: false, horario: { inicio: new Date(em("2026-12-18T13:00:00")).toISOString() } } });
+    const c17 = { ...contexto(), pedidos: [{ id: 1, summary: "x", motivo: null, avisado_em: null }] };
+    expect(await pedir("hoje 13h", [], c17, { agora: meioDia, mensagens: [{ texto: "hoje 13h", em: meioDia }] })).toBeNull();
+    expect((await pedir("hoje 15h", [], contexto(), { agora: meioDia, mensagens: [{ texto: "hoje 15h", em: meioDia }] }))?.chamada?.nome).toBe("marcar");
   });
 
-  test("outside the hours: today's flow", async () => {
-    expect(await pedir("amanha 20h")).toBeNull();
+  test("outside the hours: says the hours and offers inside them", async () => {
+    const r = await pedir("amanha 20h");
+    expect(r?.chamada).toMatchObject({ nome: "ver_horarios", args: { periodo: "tarde", hora: "20:00" } });
+    expect(r?.sistema).toContain("atende das 13h às 18h");
   });
 
   test("two services and none named: today's flow; one named books", async () => {
@@ -88,9 +96,16 @@ describe("prepararReserva", () => {
     expect(await pedir("vou precisar cancelar a reuniao de sexta", [], c)).toBeNull();
   });
 
-  test("words about cancelling or moving keep the model's flow even with no booking on file", async () => {
+  test("cancelling or moving with no booking on file: says there is none (attendance sheet, 73, 74)", async () => {
     expect(await pedir("preciso remarcar para sexta 14h")).toBeNull();
-    expect(await pedir("quero cancelar sexta")).toBeNull();
+    for (const t of ["quero cancelar sexta", "preciso trocar meu horário", "que horas é minha reunião?"]) {
+      const r = await pedir(t);
+      expect(r?.sistema, t).toContain("não encontrou horário marcado");
+      expect(r?.chamada).toBeUndefined();
+      expect(r?.naoMarcar).toBeTruthy();
+    }
+    // A time that is gone goes to a person, not to this answer (81).
+    expect(await pedir("não consegui ir na minha reunião de ontem, quero remarcar")).toBeNull();
   });
 
   test("a range or a time with no day: today's flow", async () => {

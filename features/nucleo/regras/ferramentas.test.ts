@@ -34,7 +34,7 @@ describe("tool registry (T2-04)", () => {
     ["ver_horarios", { servico: "Corte", dia: null, periodo: "tarde", hora: null }],
     ["ver_horarios", { servico: "Corte", dia: "2026-12-18", periodo: "manha", hora: "09:30" }],
     ["marcar", { opcao: 2, servico: null, inicio: null }],
-    ["remarcar", { agendamento: "A1", opcao: 2 }],
+    ["remarcar", { agendamento: "A1", opcao: 2, inicio: null }],
     ["cancelar", { agendamento: "A1" }],
     ["confirmar_presenca", { agendamento: "A1" }],
     ["chamar_pessoa", { resumo: "desconto", cliente_pediu: false, horario: null }],

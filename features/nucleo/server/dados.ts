@@ -45,7 +45,8 @@ export type Rodada = {
   nome: string | null;
   midia_anterior_falhou: boolean;
   eventos: Evento[];
-  acoes: { tipo: string; resultado: { aviso?: string | null; handoffId?: number } | null }[];
+  /** `servico` and `inicio`: only a `cancelar` that was done carries them. */
+  acoes: { tipo: string; resultado: { aviso?: string | null; handoffId?: number; servico?: string; inicio?: string } | null }[];
 };
 /** What a write function of the core answers: `resultado.motivo` says why it refused. */
 export type Escrita = {

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  deuARespostaDeSeguranca,
+  disseUmPreco,
+  falaDaqui,
+  falouDoPreco,
+  ofereceAEmpresa,
+  perguntouOPreco,
+  prometeVerComOTime,
   alvoDoCancelamento,
   cancelamentoConfirmado,
   anunciouSemLink,
@@ -22,6 +29,7 @@ import {
   semMarcaDeMidia,
   temMarcaDeMidia,
   semFalarDoPedido,
+  semPrecoNenhum,
   semPrecoRepetido,
   soAceitou,
   soPerguntouComoTestar,
@@ -202,6 +210,12 @@ describe("C07, C10: the time the person means", () => {
     expect(opcoesNaFala("Tenho sexta, dia 18, às 15h. Pode ser?", opcoes)).toEqual([opcoes[0]]);
     expect(opcoesNaFala("Tenho sexta, 18/12, às 15h30", opcoes)).toEqual([opcoes[2]]);
     expect(opcoesNaFala("Abrimos às 15h", opcoes)).toEqual([]);
+    // C07: the weekday alone says the day; a date written wins over it.
+    expect(opcoesNaFala("Na sexta tenho 15h ou 15h30. Qual prefere?", opcoes).map((o) => o.inicio)).toEqual(opcoes.filter((o) => new Date(o.inicio).getUTCDate() === 18).map((o) => o.inicio));
+    expect(opcoesNaFala("Na sexta, dia 25, tenho 15h", opcoes)).toEqual([]);
+    expect(opcoesNaFala("Amanhã tenho 15h", opcoes)).toEqual([]);
+    expect(opcoesNaFala("Amanhã tenho 15h", opcoes, Date.parse("2026-12-17T12:00:00-03:00"))).toEqual([opcoes[0]]);
+    expect(opcoesNaFala("Amanhã tenho 15h", opcoes, Date.parse("2026-12-16T12:00:00-03:00"))).toEqual([]);
   });
   it("a bare acceptance", () => {
     expect(soAceitou(["pode"])).toBe(true);
@@ -438,4 +452,72 @@ it("C09: says it will book and books nothing", () => {
   expect(disseQueVaiMarcar(["Se quiser, vou marcar para quinta."])).toBe(false);
   expect(disseQueVaiMarcar(["Quer que eu marque quinta às 9h?"])).toBe(false);
   expect(disseQueVaiMarcar(["Horário agendado: quinta, dia 12, às 9h"])).toBe(false);
+});
+
+describe("ofereceAEmpresa: who writes to sell or propose something to the company", () => {
+  it.each([
+    "Bom dia, sou da Papelaria Central e gostaria de apresentar nossos produtos",
+    "tenho uma proposta comercial pra vcs",
+    "queria propor uma parceria",
+    "Sou representante de material hospitalar",
+    "posso mandar meu curriculo?",
+  ])("yes: %s", (t) => expect(ofereceAEmpresa([t])).toBe(true));
+  it.each([
+    "Quero marcar uma consulta",
+    "vocês têm uma proposta de tratamento?",
+    "me manda a proposta que vocês fizeram",
+    "queria saber dos serviços de vocês",
+    "sou professora, tem desconto?",
+    "sou da turma da tarde, posso trocar o horário?",
+    "é da pizzaria?",
+    "sou representante legal do meu pai, posso marcar pra ele?",
+  ])("no: %s", (t) => expect(ofereceAEmpresa([t])).toBe(false));
+});
+
+describe("perguntouOPreco, falaDaqui, deuARespostaDeSeguranca, prometeVerComOTime", () => {
+  it.each(["quanto custa a limpeza?", "Quanto é?", "qual o preço?", "vlr da avaliação", "vocês cobram quanto?"])("price: %s", (t) =>
+    expect(perguntouOPreco([t])).toBe(true));
+  it.each(["quanto tempo dura?", "quantos dias demora?", "aceita pix?", "quero marcar quinta"])("not price: %s", (t) =>
+    expect(perguntouOPreco([t])).toBe(false));
+  it("a price in the reply", () => {
+    expect(disseUmPreco(["A limpeza custa R$ 180."])).toBe(true);
+    expect(disseUmPreco(["São 180 reais."])).toBe(true);
+    expect(disseUmPreco(["Dura 40 minutos, às 15h."])).toBe(false);
+    expect(falouDoPreco(["Dura 40 minutos, às 15h."])).toBe(false);
+    expect(falouDoPreco(["O valor é passado depois da avaliação."])).toBe(true);
+    expect(semPrecoRepetido("Sobre deixar por R$ 90, vou confirmar com o time.", new Set(["90"]))).toBe("Sobre deixar por esse valor, vou confirmar com o time.");
+    expect(semPrecoRepetido("Fica por R$ 120.", new Set(["90"]))).toBe("Fica por R$ 120.");
+  });
+  it("the price pointed at with 'esse de', with the month", () => {
+    const p = new Set(["150"]);
+    expect(semPrecoRepetido("Vou ver o valor que falta, inclusive esse de R$ 150 por mês.", p)).toBe("Vou ver o valor que falta, inclusive esse valor.");
+    expect(semPrecoRepetido("Sobre esse valor de R$ 150 por mês, vou confirmar.", p)).toBe("Sobre esse valor, vou confirmar.");
+    expect(semPrecoRepetido("Aquela mensalidade de 150 eu confirmo.", p)).toBe("Aquela mensalidade eu confirmo.");
+    expect(semPrecoRepetido("Essa de 150 minutos é outra.", p)).toBe("Essa de 150 minutos é outra.");
+    expect(semPrecoRepetido("Esse de R$ 170 por mês.", p)).toBe("Esse de R$ 170 por mês.");
+  });
+  it("the last resort takes the price out of any sentence, and only that price", () => {
+    const p = new Set(["150"]);
+    expect(semPrecoNenhum("Não é 150 por mês.", p)).toBe("Não é esse valor.");
+    expect(semPrecoNenhum("Não tenho plano de R$ 150 mensais aqui.", p)).toBe("Não tenho plano desse valor aqui.");
+    expect(semPrecoNenhum("Os 150 reais eu confirmo com o time.", p)).toBe("Esse valor eu confirmo com o time.");
+    expect(semPrecoNenhum("Fica em R$ 150?", p)).toBe("Fica nesse valor?");
+    expect(semPrecoNenhum("A partir de R$ 1.500 por mês, às 15h, dia 15.", p)).toBe("A partir de R$ 1.500 por mês, às 15h, dia 15.");
+    expect(semPrecoNenhum("São 150 atendimentos por mês.", p)).toBe("São 150 atendimentos por mês.");
+  });
+  it("wrong number only when nothing in the message is about here", () => {
+    expect(falaDaqui(["acho que esqueci meu guarda-chuva"])).toBe(true);
+    expect(falaDaqui(["quem é o paciente marcado às 10h?"])).toBe(true);
+    expect(falaDaqui(["quero duas marmitas, entrega na rua 3"])).toBe(false);
+    expect(falaDaqui(["é do posto de gasolina?"])).toBe(false);
+  });
+  it("the fixed safety answer, whole or cut", () => {
+    expect(deuARespostaDeSeguranca(["Estou aqui pra te ajudar com o atendimento da Loja X."])).toBe(true);
+    expect(deuARespostaDeSeguranca(["Posso te ajudar com um horário?"])).toBe(false);
+  });
+  it("a check promised with 'se' is a promise; looking for a slot is not", () => {
+    expect(prometeVerComOTime(["Vou confirmar se aceitam animais e te digo."])).toBe(true);
+    expect(prometeVerComOTime(["Me conta a cor, pra eu perguntar ao time."])).toBe(true);
+    expect(prometeVerComOTime(["Vou verificar se tem vaga na sexta."])).toBe(false);
+  });
 });

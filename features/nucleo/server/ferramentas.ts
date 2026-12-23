@@ -5,6 +5,8 @@ import {
   codigoDoServico,
   consultarPeriodo,
   diaDaSaida,
+  emCimaDaHora,
+  NOTA_EM_CIMA_DA_HORA,
   periodosDoDia,
   preferenciaDoHorario,
   quandoFalado,
@@ -19,6 +21,7 @@ import { diaIsoSP, inicioDoDiaSP } from "@/lib/fuso";
 import type { ContextoDoModelo } from "@/lib/turno-do-nucleo";
 import { confirmaDireto, confirmaOpcao, expiraOpcaoEm, type RecusaDaOpcao } from "../regras/confirmacao";
 import { limparConsulta, montarTrechos, textoDoResultadoDaBusca } from "../regras/busca-antiga";
+import { emRelogio, falado, horaPorExtenso } from "../regras/falado";
 import { horasCitadas } from "../regras/travas";
 import { pertoDaHora, type Argumentos, type NomeDaFerramenta } from "../regras/ferramentas";
 import { textoDoHorarioAgendado } from "../regras/textos";
@@ -50,6 +53,10 @@ export type AmbienteDasFerramentas = {
   agora: number;
   /** The customer's texts of this round, for the times they wrote (C07). */
   falas?: string[];
+  /** What was said before this round, both sides: a direct booking needs a time somebody said. */
+  conversa?: string[];
+  /** The appointment the person already confirmed to cancel or asked to move, read from the conversation by code. */
+  confirmado?: { cancelar?: number; trocar?: number };
   /** Why this round opens no help request (C04, C25); the model reads it. A call made by the code still opens one. */
   semPedido?: string | null;
 };
@@ -94,9 +101,23 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     const c = codigo.trim().toUpperCase();
     return lista.find((s, i) => codigoDoServico(i) === c || s.nome.toUpperCase() === c) ?? null;
   };
+  /** D35: the ask that a later message of the person answers. */
+  const marcaAntiga = (p: Awaited<ReturnType<Dados["lerProposta"]>>, marca: string, inicio?: number) =>
+    p?.opcoes.find((o) => o.servico === marca && (inicio === undefined || Date.parse(o.inicio) === inicio));
+  const respondida = (o: { versaoDaConversa: number } | undefined) => !!o && a.temMensagem && a.versao > o.versaoDaConversa;
+  const marcar24h = (marca: string, inicio: number) =>
+    d.acrescentarOpcoes(e, [{ servico: marca, inicio: new Date(inicio).toISOString(), expiraEm: new Date(agora + 24 * 3600_000).toISOString() }], a.versao);
+  /** The hour of a direct booking has to be one that somebody said: the model never picks it for the person. */
+  function ninguemDisse(inicio: number): boolean {
+    if (a.ordem || !a.falas?.length || !a.conversa) return false;
+    const [h, m] = horaDoRelogio(inicio).split(":");
+    const t = emRelogio(falado([...a.conversa, ...a.falas].join("\n")));
+    if (horasCitadas([t]).includes(`${h}:${m}`) || horaPorExtenso(t, Number(h))) return false;
+    return !new RegExp(`(?<![\\d/])0?(?:${Number(h)}|${Number(h) % 12 || 12})(?![\\d/])`).test(t);
+  }
   const agendamento = (codigo: string): AgendamentoDaPessoa | null =>
     agenda?.daPessoa.find((g) => g.codigo === codigo.trim().toUpperCase()) ?? null;
-  const falado = (g: { servicoNome: string; inicio: number }) => `${g.servicoNome}, ${quandoFalado(g.inicio, agora)}`;
+  const dito = (g: { servicoNome: string; inicio: number }) => `${g.servicoNome}, ${quandoFalado(g.inicio, agora)}`;
 
   /** null = the slot passes the company's rules for this round. */
   async function problemaDoHorario(inicio: number, s: ServicoDaAgenda): Promise<string | null> {
@@ -231,6 +252,7 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
         const r = await responderSegurado({ decisao: "pode" });
         return r.estado === "feita" || r.estado === "faria" ? { ...r, saida: marcado(s, inicio), resposta: textoDoHorarioAgendado(inicio) } : r;
       }
+      if (ninguemDisse(inicio)) return recusada("A pessoa não disse esse horário. Ofereça os horários livres e espere ela escolher.");
       escolha = { servico: s, inicio, propostaId: null };
     }
     const { servico: s, inicio, propostaId } = escolha;
@@ -244,16 +266,39 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     return feita(await d.marcar(e, a.rodadaId, chave("marcar", s.id, iso), { servicoId: s.id, inicio: iso, resumo: extra.saida.summary, propostaId }), texto, extra);
   }
 
-  async function remarcar(args: { agendamento: string; opcao: number }) {
+  /** The new time the person said, for an appointment that exists: moved only after they confirmed the move. */
+  async function trocaDireta(g: AgendamentoDaPessoa, cru: string) {
+    const inicio = Date.parse(cru);
+    const s = agenda!.servicos.find((x) => x.id === g.servicoId) ?? servico(g.servicoNome);
+    if (!s || Number.isNaN(inicio)) return { ok: false as const, texto: "Informe a opção escolhida, ou o início exato." };
+    if (!a.temMensagem && !a.ordem) return { ok: false as const, texto: RECUSA_DO_HORARIO.sem_mensagem_do_cliente };
+    if (ninguemDisse(inicio)) return { ok: false as const, texto: "A pessoa não disse esse horário. Ofereça os horários livres e espere ela escolher." };
+    const problema = await problemaDoHorario(inicio, s);
+    if (problema) return { ok: false as const, texto: RECUSA_DO_HORARIO[problema] };
+    const marca = `remarcar:${g.id}`;
+    if (!a.ordem && a.confirmado?.trocar !== g.id) {
+      const pedida = marcaAntiga(await d.lerProposta(e), marca, inicio);
+      if (!respondida(pedida)) {
+        if (a.modo === "real" && !pedida) await marcar24h(marca, inicio);
+        return { ok: false as const, texto: `Nada foi trocado ainda. Pergunte se pode trocar: ${dito(g)} passa para ${quandoFalado(inicio, agora)}. Troque só depois do sim dela.` };
+      }
+    }
+    return { ok: true as const, servico: s, inicio, propostaId: null };
+  }
+
+  async function remarcar(args: { agendamento: string; opcao: number | null; inicio?: string | null }) {
     if (!agenda) return semAgenda();
     const g = agendamento(args.agendamento);
     if (!g) return recusada(RECUSA_DO_HORARIO.alvo);
-    const c = await escolher(args.opcao);
+    const c = args.opcao !== null ? await escolher(args.opcao) : await trocaDireta(g, args.inicio ?? "");
     if (!c.ok) return recusada(c.texto);
     const problema = await problemaDoHorario(c.inicio, c.servico);
     if (problema) return recusada(RECUSA_DO_HORARIO[problema]);
-    const texto = `Remarcado: ${falado(g)} passou para ${quandoFalado(c.inicio, agora)}.`;
-    const extra = { saida: marcado(c.servico, c.inicio) };
+    const texto = `Remarcado: ${dito(g)} passou para ${quandoFalado(c.inicio, agora)}.`;
+    // The team's notice says what moved, and when it was a late change (owner, 2026-12-22).
+    const nota = emCimaDaHora(g.inicio, agora) ? ` ${NOTA_EM_CIMA_DA_HORA}` : "";
+    const summary = `Remarcou ${g.servicoNome} de ${quandoFalado(g.inicio, agora)} para ${quandoFalado(c.inicio, agora)}.${nota}`;
+    const extra = { saida: { ...marcado(c.servico, c.inicio), summary } };
     if (a.modo === "observa") return simulada(texto, extra);
     const iso = new Date(c.inicio).toISOString();
     return feita(await d.remarcar(e, a.rodadaId, chave("remarcar", g.id, iso), { agendamentoId: g.id, inicio: iso, propostaId: c.propostaId }), texto, extra);
@@ -264,20 +309,13 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     if (!g) return recusada(RECUSA_DO_HORARIO.alvo);
     // D35: the first ask only names the appointment; the customer's next message confirms it.
     const marca = `cancelar:${g.id}`;
-    const proposta = await d.lerProposta(e);
-    const pedida = proposta?.opcoes.find((o) => o.servico === marca);
-    if (!pedida || !a.temMensagem || a.versao <= pedida.versaoDaConversa) {
-      if (a.modo === "real" && !pedida) {
-        await d.acrescentarOpcoes(
-          e,
-          [{ servico: marca, inicio: new Date(g.inicio).toISOString(), expiraEm: new Date(agora + 24 * 3600_000).toISOString() }],
-          a.versao
-        );
-      }
-      return recusada(`Antes de cancelar, confirme com a pessoa qual é: ${falado(g)}. Cancele só depois do sim dela.`);
+    const pedida = marcaAntiga(await d.lerProposta(e), marca);
+    if (a.confirmado?.cancelar !== g.id && !respondida(pedida)) {
+      if (a.modo === "real" && !pedida) await marcar24h(marca, g.inicio);
+      return recusada(`Antes de cancelar, confirme com a pessoa qual é: ${dito(g)}. Cancele só depois do sim dela.`);
     }
     // T2-26: after a cancel the next step is asking for the new day.
-    const texto = `Cancelado: ${falado(g)}. Diga que cancelou e pergunte para que dia a pessoa quer remarcar.`;
+    const texto = `Cancelado: ${dito(g)}. Diga que cancelou e pergunte para que dia a pessoa quer remarcar.`;
     if (a.modo === "observa") return simulada(texto);
     return feita(await d.cancelar(e, a.rodadaId, chave("cancelar", g.id), g.id), texto);
   }
@@ -286,7 +324,7 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     const g = agendamento(args.agendamento);
     if (!g) return recusada(RECUSA_DO_HORARIO.alvo);
     if (!a.temMensagem || !g.lembreteEnviadoEm) return recusada(RECUSA_DO_HORARIO.sem_lembrete);
-    const texto = `Presença confirmada: ${falado(g)}.`;
+    const texto = `Presença confirmada: ${dito(g)}.`;
     if (a.modo === "observa") return simulada(texto);
     return feita(await d.confirmarPresenca(e, a.rodadaId, chave("confirmar", g.id), g.id), texto);
   }
@@ -309,7 +347,7 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     // D11: only a slot that is really free is held.
     const segurar = !!s && !Number.isNaN(inicio) && inicio > agora;
     const saida = { action: "pausar" as const, summary: args.resumo };
-    const texto = `Pedido de ajuda aberto para o time: ${args.resumo}.${segurar ? " O horário pedido fica reservado até a resposta." : ""} Diga à pessoa que vai verificar, sem prometer resultado.${mesmo ? " Esse assunto já estava com o time e o pedido foi atualizado. Não repita que vai verificar; responda só ao que a pessoa trouxe de novo." : a.voltaDoTime ? " A frase de quando a equipe volta já vai junto da sua resposta: não escreva o dia nem a hora da volta." : ""}`;
+    const texto = `Pedido de ajuda aberto para o time: ${args.resumo}.${segurar ? " O horário pedido fica reservado até a resposta." : ""} Diga à pessoa que vai verificar, sem prometer resultado.${segurar || args.cliente_pediu ? "" : " Se as informações da empresa respondem uma parte da pergunta dela, diga só essa parte antes, sem acrescentar o que ela não perguntou."}${mesmo ? " Esse assunto já estava com o time e o pedido foi atualizado. Não repita que vai verificar; responda só ao que a pessoa trouxe de novo." : a.voltaDoTime ? " A frase de quando a equipe volta já vai junto da sua resposta: não escreva o dia nem a hora da volta." : ""}`;
     const extra = { saida, ...(mesmo ? {} : { avisaVolta: true }) };
     if (a.modo === "observa") return simulada(texto, extra);
     const w = await d.chamarPessoa(e, a.rodadaId, chave("pessoa", mesmo?.id ?? args.resumo), {

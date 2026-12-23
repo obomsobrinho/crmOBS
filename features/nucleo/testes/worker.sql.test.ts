@@ -292,6 +292,33 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: da entrada ao envio", () => {
     expect(aviso?.texto).toContain("https://app.test/inbox/");
   });
 
+  it("cancelamento feito pela IA: a empresa é avisada, com a nota quando foi com menos de 24 horas", async () => {
+    const cancelou = (chave: string, estado: string, resultado: object) => async (p: { rodadaId: string }) => {
+      await f.portas.rpc("nucleo_anotar_acao", {
+        p_client_id: clientId, p_phone: FONE, p_rodada_id: p.rodadaId, p_chave: chave, p_tipo: "cancelar",
+        p_estado: estado, p_resultado: resultado, p_alvo: "1",
+      });
+      return { mensagens: ["cancelei, quer outro dia?"] };
+    };
+    const daqui = (horas: number) => new Date(Date.now() + horas * 3600_000).toISOString();
+    const avisos = () => f.enviadas.filter((e) => e.destino === AVISOS).map((e) => e.texto);
+    f.cerebro(cancelou("c1", "feita", { id: 1, servico: "Consulta", inicio: daqui(5) }));
+    await chegou("isso, pode cancelar");
+    await rodada();
+    expect(avisos()).toHaveLength(1);
+    expect(avisos()[0]).toContain("cancelou Consulta");
+    expect(avisos()[0]).toContain("menos de 24 horas");
+    f.cerebro(cancelou("c2", "feita", { id: 2, servico: "Consulta", inicio: daqui(72) }));
+    await chegou("cancela a outra também");
+    await rodada();
+    expect(avisos()).toHaveLength(2);
+    expect(avisos()[1]).not.toContain("menos de 24 horas");
+    f.cerebro(cancelou("c3", "recusada", { motivo: "alvo" }));
+    await chegou("e a de ontem");
+    await rodada();
+    expect(avisos()).toHaveLength(2);
+  });
+
   it("envio sem resposta: achado na instância vira aceito, não achado nunca é reenviado", async () => {
     f.envio(() => ({ resultado: "desconhecida" }));
     await chegou("oi");

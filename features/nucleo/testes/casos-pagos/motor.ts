@@ -5,7 +5,7 @@
 // simulation behind the real `criarDados` (so the argument names of the SQL functions are the real ones),
 // and every write it receives is kept in `mundo.acoes`, the record the graders read (O13).
 import type { AgentOutput, ChatTurn } from "@/lib/agent";
-import { horarioDaAgenda, type AgendaConfig, type AgendamentoDaPessoa, type Intervalo, type ServicoDaAgenda } from "@/lib/agenda";
+import { horarioDaAgenda, textoDoAvisoDaAgenda, type AgendaConfig, type AgendamentoDaPessoa, type Intervalo, type ServicoDaAgenda } from "@/lib/agenda";
 import type { BusinessHours } from "@/lib/agent-prompt";
 import { custoEstimadoUsd } from "@/lib/custo-ia";
 import { diaMesHoraSP } from "@/lib/fuso";
@@ -61,6 +61,9 @@ export type AgendamentoSim = {
   inicio: number;
   fim: number;
   status: "confirmado" | "cancelado" | "segurado";
+  /** Reminder sent and presence confirmed, as `AgendamentoDaPessoa` carries them. */
+  lembreteEnviadoEm?: number | null;
+  confirmadoEm?: number | null;
 };
 export type AcaoSim = { turno: string; tipo: string; dados: Record<string, unknown> };
 export type Mundo = {
@@ -72,6 +75,8 @@ export type Mundo = {
   naoSimulado: string[];
   versao: number;
   turnoAtual: string;
+  /** Clock of the turn, for what the worker writes from an action (the cancel notice). */
+  agora: number;
   seq: { pedido: number; agendamento: number; proposta: number };
 };
 
@@ -89,6 +94,7 @@ export type ResultadoDoTurno = {
   parouDePuxar: boolean;
   /** Key of the media the turn sends ("" = none). */
   midia?: string;
+  /** Calls of the model, plus the agenda reading the code made on its own (`porCodigo`). */
   chamadas: { nome: string; argumentos: unknown }[];
   /** One entry per tool run of the loop; `feita` of a simulated write is reported as `faria`. */
   estados: { nome: string; estado: string }[];
@@ -156,7 +162,12 @@ function rpcSimulado(m: Mundo, servicos: () => ServicoDaAgenda[]): Rpc {
         const novas = a.p_opcoes as { servico: string; inicio: string; expiraEm: string }[];
         const p = m.proposta ?? (m.proposta = { id: ++m.seq.proposta, estado: "aberta", expiraEm: novas[0]?.expiraEm ?? new Date(0).toISOString(), opcoes: [] });
         let id = Math.max(0, ...p.opcoes.map((o) => o.id));
-        for (const o of novas) p.opcoes.push({ id: ++id, ...o, versaoDaConversa: Number(a.p_versao) });
+        for (const o of novas) {
+          // As the SQL function does: the same slot offered again keeps its number and only lasts longer.
+          const mesma = p.opcoes.find((x) => x.servico === o.servico && Date.parse(x.inicio) === Date.parse(o.inicio));
+          if (mesma) mesma.expiraEm = o.expiraEm;
+          else p.opcoes.push({ id: ++id, ...o, versaoDaConversa: Number(a.p_versao) });
+        }
         p.expiraEm = new Date(Math.max(...p.opcoes.map((o) => Date.parse(o.expiraEm)))).toISOString();
         return p;
       }
@@ -186,11 +197,14 @@ function rpcSimulado(m: Mundo, servicos: () => ServicoDaAgenda[]): Rpc {
         if (!g) return guardar(recusada("alvo"));
         g.status = "cancelado";
         anotar("cancelar", { id: g.id, inicio: g.inicio });
+        // The worker turns this action into the notice of the team (`server/worker.ts`), same text.
+        anotar("aviso_agenda", { texto: textoDoAvisoDaAgenda({ nome: "", servico: g.servicoNome, antes: g.inicio, agora: m.agora, comNota: true }) });
         return guardar(feita(g.id));
       }
       case "nucleo_confirmar_presenca": {
         const g = m.agendamentos.find((x) => x.id === Number(a.p_agendamento_id) && x.status === "confirmado");
         if (!g) return guardar(recusada("alvo"));
+        g.confirmadoEm = m.agora;
         anotar("confirmar_presenca", { id: g.id });
         return guardar(feita(g.id));
       }
@@ -200,6 +214,12 @@ function rpcSimulado(m: Mundo, servicos: () => ServicoDaAgenda[]): Rpc {
         const existente = atualizar === null ? null : m.pedidos.find((p) => p.id === atualizar && !p.fechado);
         if (existente) {
           existente.resumo = resumo;
+          // As the SQL function does since 20261223: a request the AI opened becomes the customer's when they ask for a person.
+          if (a.p_origem === "cliente" && existente.origem === "ia") {
+            existente.origem = "cliente";
+            const aberto = m.acoes.find((x) => x.tipo === "pedido_novo" && x.dados.id === existente.id);
+            if (aberto) aberto.dados.origem = "cliente";
+          }
           anotar("pedido_atualizado", { id: existente.id, resumo, origem: a.p_origem });
           return guardar(feita(existente.id, { handoffId: existente.id, novo: false, segurado: !!existente.segurado }));
         }
@@ -253,6 +273,7 @@ export function criarMotor(o: OpcoesDoMotor) {
     naoSimulado: [],
     versao: 0,
     turnoAtual: "",
+    agora: 0,
     seq: { pedido: 0, agendamento: 200, proposta: 0 },
   };
   const rpc = rpcSimulado(mundo, () => agenda?.servicos ?? []);
@@ -275,11 +296,21 @@ export function criarMotor(o: OpcoesDoMotor) {
       .filter((g) => g.status === "confirmado" && g.inicio > agora)
       .sort((x, y) => x.inicio - y.inicio)
       .slice(0, 5)
-      .map((g, i) => ({ codigo: `A${i + 1}`, id: g.id, servicoId: g.servicoId, servicoNome: g.servicoNome, inicio: g.inicio, fim: g.fim }));
+      .map((g, i) => ({
+        codigo: `A${i + 1}`,
+        id: g.id,
+        servicoId: g.servicoId,
+        servicoNome: g.servicoNome,
+        inicio: g.inicio,
+        fim: g.fim,
+        lembreteEnviadoEm: g.lembreteEnviadoEm ?? null,
+        confirmadoEm: g.confirmadoEm ?? null,
+      }));
 
   async function rodar(a: { id: string; em: string; ordem?: { texto: string; pedidoId?: number } }): Promise<ResultadoDoTurno> {
     const agora = sp(a.em);
     mundo.turnoAtual = a.id;
+    mundo.agora = agora;
     const retomada = a.ordem !== undefined;
     const linhas = pendentes.map((x) => `${marcaDaHoraEscrita(x.escritaMs, agora)}${x.texto}`);
     const lote = retomada ? "" : juntarLote(linhas);
@@ -380,6 +411,11 @@ export function criarMotor(o: OpcoesDoMotor) {
     });
     const saida: AgentOutput = guarded.output;
     await run.fechar(saida, guarded.guardrail.blocked);
+
+    // An agenda reading made by the code before the model is a reading of the round like any other.
+    const lidasPeloModelo = chamadas.filter((c) => c.nome === "ver_horarios").length;
+    const lidas = (colhido?.passos ?? []).filter((p) => p.tipo === "ferramenta" && p.dados.nome === "ver_horarios" && p.dados.estado === "lido").length;
+    if (lidas > 0 && lidasPeloModelo === 0) chamadas.unshift({ nome: "ver_horarios", argumentos: { porCodigo: true } });
 
     const tokens = {
       entrada: run.usage?.inputTokens ?? 0,

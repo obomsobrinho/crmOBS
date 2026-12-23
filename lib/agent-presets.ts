@@ -39,7 +39,7 @@ export const AGENT_PRESETS: AgentPreset[] = [
       ],
       escalateWhen: [
         "quando pedirem análise de um caso ou de um documento",
-        "quando quiserem falar de valores e contratação",
+        "quando quiserem negociar valor ou contratar",
       ],
       details:
         "Áreas de atuação:\n\nComo funciona a primeira conversa com o advogado:\n\nDocumentos que a pessoa costuma precisar levar:\n\nFormas de pagamento:",

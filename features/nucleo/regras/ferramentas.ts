@@ -51,8 +51,8 @@ export const FERRAMENTAS = {
     true,
   ),
   remarcar: def(
-    "Troca um horário marcado (`agendamento` = código da lista, por exemplo A1) por uma opção já oferecida e aceita pelo contato.",
-    z.strictObject({ agendamento: codigo, opcao: inteiro }),
+    "Troca um horário marcado (`agendamento` = código da lista, por exemplo A1). Com opção já oferecida e aceita pelo contato, preencha `opcao`. Se o contato disse o dia e a hora novos, preencha `inicio` (ISO com fuso).",
+    z.strictObject({ agendamento: codigo, opcao: inteiro.nullable(), inicio: z.string().nullable() }),
     "escreve",
     true,
   ),
@@ -69,7 +69,7 @@ export const FERRAMENTAS = {
     true,
   ),
   chamar_pessoa: def(
-    "Pede ajuda de uma pessoa do time. `cliente_pediu` é true só quando o contato pediu uma pessoa com palavras. Preencha `horario` {servico, inicio ISO com fuso} somente quando a pessoa pediu um horário específico dentro da antecedência mínima que você não pode marcar: ele fica reservado até o time responder. Nos outros casos, `horario` é null.",
+    "Pede ajuda de uma pessoa do time, quando só ela pode resolver ou responder; nunca para o que já está respondido nas informações da empresa. `cliente_pediu` é true só quando o contato pediu uma pessoa com palavras. Preencha `horario` {servico, inicio ISO com fuso} somente quando a pessoa pediu um horário específico dentro da antecedência mínima que você não pode marcar: ele fica reservado até o time responder. Nos outros casos, `horario` é null.",
     z.strictObject({ resumo: z.string(), cliente_pediu: z.boolean(), horario: horario.nullable() }),
     "escreve",
   ),
@@ -115,6 +115,9 @@ export function lerArgumentos(nome: string, cru: string): { ok: true; nome: Nome
   const args = r.data as Argumentos;
   if (nome === "marcar" && args.opcao === null && !(args.servico && args.inicio)) {
     return { ok: false, erro: "argumentos_invalidos", detalhe: "informe opcao, ou servico e inicio" };
+  }
+  if (nome === "remarcar" && args.opcao === null && !args.inicio) {
+    return { ok: false, erro: "argumentos_invalidos", detalhe: "informe opcao, ou inicio" };
   }
   return { ok: true, nome, args };
 }

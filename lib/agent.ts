@@ -66,6 +66,8 @@ export interface AgentOutput {
   resposta_automatica?: boolean;
   /** D10, agent core only: the person asked not to be approached again. */
   parou_de_puxar?: boolean;
+  /** Agent core only: what the person asked that the company's information does not answer; absent = nothing. */
+  so_o_time?: string;
 }
 
 export interface ChatTurn {
@@ -271,10 +273,18 @@ function esquemaDaSaida(comAgenda: boolean, chavesDeMidia: string[] = [], campan
   if (!nucleo) return comMidia;
   return {
     ...comMidia,
-    properties: { ...comMidia.properties, parou_de_puxar: CAMPO_PAROU_DE_PUXAR },
-    required: [...comMidia.required, "parou_de_puxar"],
+    // First on purpose: the model reads the company's information for the answer before it writes one.
+    properties: { so_o_time: CAMPO_SO_O_TIME, ...comMidia.properties, parou_de_puxar: CAMPO_PAROU_DE_PUXAR },
+    required: ["so_o_time", ...comMidia.required, "parou_de_puxar"],
   };
 }
+
+/** Agent core only (attendance test of 2026-12-22): a question with no registered answer goes to the team, never to a guess. */
+const CAMPO_SO_O_TIME = {
+  type: "string",
+  description:
+    'Preencha antes de escrever a resposta. Procure nas informações da empresa e nos resultados das ferramentas a resposta para o que a pessoa perguntou ou pediu nesta mensagem. Se ela, ou uma parte dela, não estiver escrita lá, escreva aqui o que falta em poucas palavras. Exemplos do que costuma não estar escrito: se atende online ou por vídeo, estacionamento, Instagram, se atende uma especialidade, área ou público, preço de algo sem preço, resultado de exame, andamento de processo, se pode chegar atrasado, proposta de parceria ou de fornecedor. Responder que tem, que não tem ou mudar de assunto é inventar: só o time sabe. Escreva só "engano" quando a mensagem era para outro lugar e não tem nada a ver com a empresa (número errado, pedido de comida); quem quer vender, propor ou oferecer algo à empresa não é engano. Dado de outra pessoa (se tem horário, dia, contato, se é cliente) não é falta de informação: não escreva aqui, diga na resposta que não pode passar. Vazio ("") quando a resposta está escrita lá, quando a empresa já diz como tratar esse assunto ou quando a pessoa só cumprimenta, agradece ou quer marcar, trocar ou cancelar horário.',
+} as const;
 
 /** D10, agent core only: the customer asked not to be approached. */
 const CAMPO_PAROU_DE_PUXAR = {
@@ -543,6 +553,7 @@ export function normalizeOutput(raw: Partial<AgentOutput>): AgentOutput {
     midia: midiaDaSaida(raw.midia),
     ...(raw.resposta_automatica === true ? { resposta_automatica: true } : {}),
     ...(raw.parou_de_puxar === true ? { parou_de_puxar: true } : {}),
+    ...(typeof raw.so_o_time === "string" && raw.so_o_time.trim() !== "" ? { so_o_time: raw.so_o_time.trim().slice(0, 200) } : {}),
   };
 }
 

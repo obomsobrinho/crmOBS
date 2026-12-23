@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AGENDA_PADRAO, consultarPeriodo, hhmm, type AgendaConfig } from "./agenda";
+import { AGENDA_PADRAO, consultarPeriodo, emCimaDaHora, hhmm, textoDoAvisoDaAgenda, type AgendaConfig } from "./agenda";
 import type { BusinessHours } from "./agent-prompt";
 import { inicioDoDiaSP } from "./fuso";
 
@@ -22,6 +22,17 @@ const HORAS: BusinessHours = {
 const CFG: AgendaConfig = { ...AGENDA_PADRAO, ativa: true, antecedenciaMin: 120, intervaloMin: 0, inicio: "meia" };
 const base = { agora: AGORA, hours: HORAS, ocupados: [] as never[], config: CFG, duracaoMin: 30 };
 const lista = (r: ReturnType<typeof consultarPeriodo>) => (r.tipo === "ofertas" || r.tipo === "antecedencia" ? r.inicios.map(hhmm) : r.tipo);
+
+describe("aviso de cancelamento", () => {
+  const a = { nome: "Ana", servico: "Consulta", agora: AGORA };
+  it("só diz que foi em cima da hora com menos de 24 horas, e só quando pedido", () => {
+    const [perto, exato] = [em("2026-10-29", "07:59"), em("2026-10-29", "08:00")];
+    expect([emCimaDaHora(perto, AGORA), emCimaDaHora(exato, AGORA)]).toEqual([true, false]);
+    expect(textoDoAvisoDaAgenda({ ...a, antes: perto, comNota: true })).toContain("menos de 24 horas");
+    expect(textoDoAvisoDaAgenda({ ...a, antes: exato, comNota: true })).not.toContain("menos de 24 horas");
+    expect(textoDoAvisoDaAgenda({ ...a, antes: perto })).toBe("Agenda: Ana cancelou Consulta de amanhã, quinta, 29/10, às 7h59. O horário ficou livre.");
+  });
+});
 
 describe("consultarPeriodo perto", () => {
   it("sem perto, as primeiras do período, como antes", () => {

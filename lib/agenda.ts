@@ -1126,9 +1126,19 @@ export function textoDoLembrete(a: { nome?: string | null; empresa: string; serv
   return `${oi} Seu horário de ${a.servico} na ${a.empresa} está reservado para você ${quandoFalado(a.inicio, a.agora)}. Pode confirmar respondendo SIM? Se precisar mudar, é só me dizer um novo dia que eu remarco por aqui.`;
 }
 
-/** O aviso ao time de um cancelamento feito pela IA. */
-export function textoDoAvisoDaAgenda(a: { nome: string; servico: string; antes: number; agora: number }): string {
-  return `Agenda: ${a.nome || "Um contato"} cancelou ${a.servico} de ${quandoFalado(a.antes, a.agora)}. O horário ficou livre.`;
+/**
+ * Em cima da hora (decisão do dono, 22/12/2026): a IA cancela ou troca do mesmo
+ * jeito, e o aviso ao time diz que foi com menos disto. Se conta como falta,
+ * quem decide é o time.
+ */
+export const EM_CIMA_DA_HORA_MIN = 24 * 60;
+export const NOTA_EM_CIMA_DA_HORA = "Avisou com menos de 24 horas de antecedência: vejam se conta como falta.";
+export const emCimaDaHora = (inicio: number, agora: number) => inicio - agora < EM_CIMA_DA_HORA_MIN * MIN;
+
+/** O aviso ao time de um cancelamento feito pela IA. `comNota` (núcleo): diz quando foi em cima da hora. */
+export function textoDoAvisoDaAgenda(a: { nome: string; servico: string; antes: number; agora: number; comNota?: boolean }): string {
+  const nota = a.comNota && emCimaDaHora(a.antes, a.agora) ? ` ${NOTA_EM_CIMA_DA_HORA}` : "";
+  return `Agenda: ${a.nome || "Um contato"} cancelou ${a.servico} de ${quandoFalado(a.antes, a.agora)}. O horário ficou livre.${nota}`;
 }
 
 /** A segunda-feira da semana de um dia (a grade da agenda começa na segunda). */

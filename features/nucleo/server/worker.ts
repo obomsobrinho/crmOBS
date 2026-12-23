@@ -1,5 +1,5 @@
 // The worker (spec 4.1, 6, 10.2): claim a conversation, run one round, close it in one SQL call.
-import { quandoFalado } from "@/lib/agenda";
+import { quandoFalado, textoDoAvisoDaAgenda } from "@/lib/agenda";
 import { JANELA_DA_CONVERSA_RECENTE_MS, PEDIDO_VENCEU_PASSA_NO_GATE, TETO_DIARIO_DE_PUXADAS } from "../regras/constantes";
 import { listaDoDia, textoDaListaDoDia } from "../regras/lista-do-dia";
 import { efeitoDaOrdem } from "../regras/ordem-do-time";
@@ -269,9 +269,25 @@ async function umaRodada(
   // "Conversa marcada" (Q7): kept as an action of the round, so a restart does not lose the notice.
   const avisos = rodada.acoes.flatMap((a) => (a.tipo === "marcar" && a.resultado?.aviso ? [a.resultado.aviso] : []));
   // The requests the tools opened in this round, read again because they were written after the first read.
-  const pedidos = (await d.lerRodada(e, pega.rodada_id)).acoes.flatMap((a) =>
+  const daRodada = (await d.lerRodada(e, pega.rodada_id)).acoes;
+  const pedidos = daRodada.flatMap((a) =>
     a.tipo === "abrir_pedido" && a.resultado?.aviso ? [{ aviso: a.resultado.aviso, handoffId: a.resultado.handoffId }] : [],
   );
+  // A cancel made by the AI is told to the team, as today's engine does (owner, 2026-12-22).
+  if (!telefoneImpossivel(e.phone) && empresa.avisos) {
+    for (const a of daRodada) {
+      if (a.tipo !== "cancelar" || !a.resultado?.inicio) continue;
+      avisos.push(
+        textoDoAvisoDaAgenda({
+          nome: rodada.nome ?? "",
+          servico: a.resultado.servico ?? "um horário",
+          antes: Date.parse(a.resultado.inicio),
+          agora: p.agora(),
+          comNota: true,
+        }),
+      );
+    }
+  }
   if (resp.action === "agendar" && !telefoneImpossivel(e.phone) && empresa.avisos) {
     const aviso = textoDaConversaMarcada({
       nome: rodada.nome,

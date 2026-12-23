@@ -136,6 +136,26 @@ describe("locks in the turn", () => {
     expect((await m.turno("t2", "2026-12-14 10:02")).mensagens).toEqual(["Entendi. Vou ver isso também com a equipe."]);
   });
 
+  test("C17: the team's plain yes books the held slot before the model writes, and a customer who gave up is left to the model", async () => {
+    const roteiro = () => [{ messages: ["Vou verificar esse horário."], action: "pausar" as const }, { messages: ["Deu certo, hoje às 10h."] }, { messages: ["Deu certo, hoje às 10h."] }];
+    const { m, pedidos } = abrir(roteiro(), { agenda: AGENDA() });
+    m.cliente("quero hoje às 10h");
+    await m.turno("t1", "2026-12-14 09:00");
+    expect(m.mundo.agendamentos.map((g) => g.status)).toEqual(["segurado"]);
+    const t = await m.ordem("t2", "2026-12-14 09:05", "Pode encaixar hoje às 10h");
+    expect(m.mundo.agendamentos.map((g) => g.status)).toEqual(["confirmado"]);
+    expect(t.mensagens.join(" ")).toContain("10h");
+    expect(pedidos).toHaveLength(2);
+
+    const outro = abrir([...roteiro().slice(0, 1), { messages: ["Tudo bem."] }, { messages: ["Tudo bem."] }, { messages: ["Tudo bem."] }], { agenda: AGENDA() });
+    outro.m.cliente("quero hoje às 10h");
+    await outro.m.turno("t1", "2026-12-14 09:00");
+    outro.m.cliente("deixa pra lá, não vou conseguir");
+    await outro.m.turno("t2", "2026-12-14 09:03");
+    await outro.m.ordem("t3", "2026-12-14 09:05", "Pode encaixar hoje às 10h");
+    expect(outro.m.mundo.agendamentos.some((g) => g.status === "confirmado")).toBe(false);
+  });
+
   test("C17: booking the held slot on the team's yes confirms that same row", async () => {
     const { m } = abrir(
       [
@@ -145,11 +165,11 @@ describe("locks in the turn", () => {
       ],
       { agenda: AGENDA() },
     );
-    m.cliente("consigo hoje no fim da manhã, umas dez?");
+    m.cliente("consegue me encaixar às dez?");
     await m.turno("t1", "2026-12-14 09:00");
     const id = m.mundo.agendamentos[0]?.id;
     expect(m.mundo.agendamentos[0]?.status).toBe("segurado");
-    const t = await m.ordem("t2", "2026-12-14 09:05", "pode encaixar");
+    const t = await m.ordem("t2", "2026-12-14 09:05", "pode encaixar, é paciente antiga nossa");
     expect(m.mundo.agendamentos.map((g) => [g.id, g.status])).toEqual([[id, "confirmado"]]);
     expect(t.mensagens).toEqual(["Horário agendado: segunda, dia 14, às 10h"]);
   });
@@ -166,9 +186,9 @@ describe("locks in the turn", () => {
       ],
       { agenda: AGENDA() },
     );
-    m.cliente("consigo hoje no fim da manhã, umas dez?");
+    m.cliente("consegue me encaixar às dez?");
     await m.turno("t1", "2026-12-14 09:00");
-    await m.ordem("t2", "2026-12-14 09:05", "pode encaixar");
+    await m.ordem("t2", "2026-12-14 09:05", "pode encaixar, é paciente antiga nossa");
     expect(m.mundo.agendamentos.map((g) => g.status)).toEqual(["confirmado"]);
     expect(m.mundo.pedidos).toHaveLength(1);
   });
@@ -184,9 +204,9 @@ describe("locks in the turn", () => {
       ],
       { agenda: AGENDA() },
     );
-    m.cliente("consigo hoje no fim da manhã, umas dez?");
+    m.cliente("consegue me encaixar às dez?");
     await m.turno("t1", "2026-12-14 09:00");
-    await m.ordem("t2", "2026-12-14 09:05", "pode encaixar");
+    await m.ordem("t2", "2026-12-14 09:05", "pode encaixar, é paciente antiga nossa");
     expect(String(pedidos[3].extras?.at(-1)?.content)).toContain("responder_horario_segurado");
     expect(m.mundo.agendamentos.map((g) => g.status)).toEqual(["confirmado"]);
   });
