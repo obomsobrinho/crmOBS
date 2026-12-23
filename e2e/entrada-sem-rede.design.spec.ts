@@ -17,6 +17,8 @@ async function responder(page: import("@playwright/test").Page, status: number, 
 }
 
 async function entrar(page: import("@playwright/test").Page) {
+  // Antes de o React assumir o formulário, o clique recarregaria a página sem chamar nada.
+  await page.waitForLoadState("networkidle");
   await page.getByLabel("E-mail").fill("teste@exemplo.com");
   await page.getByLabel("Senha").fill("qualquer-coisa");
   await page.getByRole("button", { name: "Entrar" }).click();
