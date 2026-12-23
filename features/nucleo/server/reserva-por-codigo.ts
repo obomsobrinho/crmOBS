@@ -42,6 +42,7 @@ import {
   foraDoExpediente,
   jaPassou,
   perguntouDaPropriaConsulta,
+  perguntouQuandoFicou,
   soQuerMarcar,
 } from "../regras/leitura-da-agenda";
 import {
@@ -233,8 +234,9 @@ async function sobreOAgendamento(a: Ambiente, textos: string[]): Promise<Preparo
       sistema: `A pessoa está falando do horário que ela JÁ TEM marcado (${jaTem.servicoNome}, ${quandoFalado(jaTem.inicio, agora)}), e ele continua valendo. Diga em uma frase curta que está confirmado, com o dia e a hora. Não diga que está ocupado, não consulte a agenda, não marque de novo e não ofereça outro horário. ${RESPONDA_TUDO}`,
     };
   }
-  if (perguntouDaPropriaConsulta(textos)) {
+  if (perguntouDaPropriaConsulta(textos) || perguntouQuandoFicou(textos)) {
     return {
+      naoMarcar: "A pessoa só perguntou quando é. Não marque nem troque nada.",
       sistema: `Os agendamentos desta pessoa são: ${agenda.daPessoa.map((g) => `${g.servicoNome}, ${quandoFalado(g.inicio, agora)}`).join("; ")}. Diga agora o dia da semana, a data e a hora, sem perguntar qual é.`,
     };
   }

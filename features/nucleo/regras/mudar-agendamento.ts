@@ -119,6 +119,10 @@ const frases = (t: string) => t.match(/[^.!?\n]+[.!?]*/g) ?? [];
 /** A line of ours that says the change was made. */
 export const disseQueMudou = (fala: string) => frases(falado(fala)).some((f) => FEITO.test(f) && !f.includes("?") && !/\bnao\b/.test(f));
 
+const FICOU = /\b(?:ficou|passou|foi)\s+(?:(?:marcad|agendad|confirmad|remarcad)[oa]\s+)?(?:pra|para)\s+(?:a |o )?(?:domingo|segunda|terca|quarta|quinta|sexta|sabado|hoje|amanha|dia \d|\d{1,2}\/\d)/;
+/** "Pronto, a reunião ficou para terça": the change asked before is done, whatever the verb. */
+const dissePraQuandoFicou = (fala: string) => frases(falado(fala)).some((f) => FICOU.test(f) && !f.includes("?") && !/\bnao\b/.test(f));
+
 /** The change (move or cancel) the person asked for in an EARLIER message and that was not made yet; null = none. */
 export function mudancaEmAberto<T extends Marcado>(
   historia: { role: string; content: string }[],
@@ -128,7 +132,7 @@ export function mudancaEmAberto<T extends Marcado>(
   for (let i = historia.length - 1; i >= Math.max(0, historia.length - LINHAS); i--) {
     const { role, content } = historia[i];
     if (role === "assistant") {
-      if (disseQueMudou(content)) return null;
+      if (disseQueMudou(content) || dissePraQuandoFicou(content)) return null;
       continue;
     }
     if (DESISTIU.test(falado(content))) return null;

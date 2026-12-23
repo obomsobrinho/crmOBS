@@ -53,3 +53,8 @@ Outside git, in `features/nucleo/testes/bancada/dados-reais/`: `motor-antigo-con
 - `trocaPedida` now also reads: her own day cited, another day asked, "no mesmo horário". She still confirms first.
 - `jaPerguntouSeTroca` accepts "no lugar de" and "em vez de" in our question. The rule is unchanged: the new day and hour
   are in it and no third time is.
+- Repeating the conversation showed a worse one: after "Pronto, a reunião ficou para terça", "que dia ficou mesmo?" was
+  answered with "a troca não foi possível". The model asked to move to the slot she already had and the tool said it was
+  taken, by herself. `marcar` and `remarcar` now answer that she is already booked there and that it stands.
+- "Que dia ficou?" from someone with an appointment is read by code (`perguntouQuandoFicou`), and "ficou para terça" in our
+  line closes the change asked before, so a later yes moves nothing.

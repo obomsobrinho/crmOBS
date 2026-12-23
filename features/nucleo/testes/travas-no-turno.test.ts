@@ -117,6 +117,30 @@ describe("locks in the turn", () => {
     expect(duas.m.mundo.agendamentos).toHaveLength(0);
   });
 
+  test("her own slot is never 'ocupado': moving or booking to the time she already has says it stands (2026-12-23)", async () => {
+    const inicio = "2026-12-18T09:00:00-03:00";
+    const { m, pedidos } = abrir(
+      [
+        ver("09:00"),
+        { messages: ["Tenho sexta, dia 18, às 9h. Pode ser?"] },
+        { messages: ["Fechado!"] },
+        { nome: "remarcar", args: { agendamento: "A1", opcao: null, inicio } },
+        { nome: "marcar", args: { opcao: null, servico: "V1", inicio } },
+        { messages: ["Está marcado: sexta, 18/12, às 9h."] },
+      ],
+      { agenda: AGENDA() },
+    );
+    m.cliente("tem horário?");
+    await m.turno("t1", "2026-12-14 14:42");
+    m.cliente("pode");
+    await m.turno("t2", "2026-12-14 14:44");
+    m.cliente("me explica de novo, fiquei perdido");
+    const t = await m.turno("t3", "2026-12-14 14:46");
+    expect(t.mensagens).toEqual(["Está marcado: sexta, 18/12, às 9h."]);
+    for (const p of [pedidos[4], pedidos[5]]) expect(String(p.extras?.at(-1)?.content)).toContain("JÁ está marcada");
+    expect(m.mundo.agendamentos.map((g) => g.status)).toEqual(["confirmado"]);
+  });
+
   test("C11: refused and said goodbye gets the fixed line", async () => {
     const { m } = abrir([{ messages: ["Que pena! Conhece nosso outro serviço?"] }]);
     m.cliente("não queremos não");

@@ -239,6 +239,12 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     }
   }
 
+  /** Her own slot is taken by herself: "ocupado" would tell her the booking she has did not work (2026-12-23). */
+  const jaEDela = (inicio: number) => {
+    const g = agenda?.daPessoa.find((x) => x.inicio === inicio);
+    return g ? recusada(`Nada a mudar: a pessoa JÁ está marcada nesse horário (${dito(g)}) e ele continua valendo. Diga que está marcado, com o dia e a hora, e não ofereça outro horário.`) : null;
+  };
+
   async function marcar(args: { opcao: number | null; servico: string | null; inicio: string | null }) {
     if (!agenda) return semAgenda();
     let escolha: { servico: ServicoDaAgenda; inicio: number; propostaId: number | null };
@@ -261,6 +267,8 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
       escolha = { servico: s, inicio, propostaId: null };
     }
     const { servico: s, inicio, propostaId } = escolha;
+    const dela = jaEDela(inicio);
+    if (dela) return dela;
     const problema = await problemaDoHorario(inicio, s);
     if (problema) return recusada(RECUSA_DO_HORARIO[problema]);
     const texto = `Horário marcado: ${s.nome}, ${quandoFalado(inicio, agora)}.`;
@@ -296,6 +304,8 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     if (!agenda) return semAgenda();
     const g = agendamento(args.agendamento);
     if (!g) return recusada(RECUSA_DO_HORARIO.alvo);
+    const dela = args.opcao === null ? jaEDela(Date.parse(args.inicio ?? "")) : null;
+    if (dela) return dela;
     const c = args.opcao !== null ? await escolher(args.opcao) : await trocaDireta(g, args.inicio ?? "");
     if (!c.ok) return "esperaSim" in c && c.esperaSim ? espera(c.texto) : recusada(c.texto);
     const problema = await problemaDoHorario(c.inicio, c.servico);

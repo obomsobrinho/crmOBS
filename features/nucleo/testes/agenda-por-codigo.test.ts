@@ -57,6 +57,21 @@ describe("move asked with no move word (production conversation, 2026-12-23)", (
   test.each(["pode ser sexta no mesmo horário pra minha irmã?", "quero sexta no mesmo horário da de quinta também"])("not a move: %s", async (t) => {
     expect((await pedir(t, { daPessoa: [QUI] }))?.chamada?.nome).not.toBe("remarcar");
   });
+  test("once moved, the old ask is over: asking when it is reads the agenda, and a later yes moves nothing", async () => {
+    const SEX = g(1, "2027-03-05T15:00");
+    const historia = [
+      { role: "user", content: pedido },
+      { role: "assistant", content: "Posso passar de quinta, 04/03, às 15h, para sexta, 05/03, às 15h?" },
+      { role: "user", content: "isso" },
+      { role: "assistant", content: "Pronto, a consulta ficou para sexta, 05/03, às 15h." },
+    ];
+    const r = await pedir("que dia ficou mesmo?", { daPessoa: [SEX], historia });
+    expect(r?.chamada).toBeUndefined();
+    expect(r?.sistema).toContain("sexta");
+    expect(r?.naoMarcar).toBeTruthy();
+    expect((await pedir("pode ser no mesmo horário", { daPessoa: [SEX], historia }))?.chamada?.nome).not.toBe("remarcar");
+    expect(await pedir("que dia ficou mesmo?", { historia: [{ role: "assistant", content: "Tenho sexta às 9h ou 10h." }] })).toBeNull();
+  });
   test("our question may say it without a move word", () => {
     const fala = "Você quis dizer sexta, 05/03, às 15h, no lugar da consulta de quinta?";
     expect(jaPerguntouSeTroca(fala, QUI.inicio, em("2027-03-05T15:00"), ["isso, pode trocar"])).toBe(true);
