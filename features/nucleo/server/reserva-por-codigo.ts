@@ -28,6 +28,7 @@ import type { ContextoDoModelo } from "@/lib/turno-do-nucleo";
 import { falado, limpo } from "../regras/falado";
 import {
   horarioPedido,
+  horasDoTexto,
   horaSozinha,
   pediuUrgencia,
   pedidoAberto,
@@ -421,11 +422,15 @@ async function semHora(a: Ambiente, pedido: Exclude<HorarioPedido, { tipo: "dia_
   if (pedido.tipo !== "so_dia") return null;
   const { agora } = a;
   const { dia, periodo } = pedido;
+  // Nobody named an hour, not even our last line: whatever the model books now is its own pick.
+  const ditas = [...(a.historia ?? []).filter((t) => t.role === "user").map((t) => t.content), ...a.mensagens.map((m) => m.texto), a.ultimaFala ?? ""];
+  const semHoraDita = ditas.some((t) => horasDoTexto(t).tipo !== "nenhuma") ? {} : { naoMarcar: "A pessoa ainda não disse a hora. Ofereça os horários livres e espere ela escolher." };
   const doDia = await a.leitor.livres(dia, s);
   if (periodo && doDia.includes(periodo)) return ofertaDoPeriodo(s, dia, periodo, `A pessoa já disse o dia e o período (${falarDoDia(dia, agora)}, ${nomes([periodo])}).`, mais);
   if (doDia.length > 0) {
     const sem = periodo ? ` O período que ela pediu (${nomes([periodo])}) não tem horário livre nesse dia: diga isso.` : "";
     return {
+      ...semHoraDita,
       sistema: `A pessoa pediu só o dia (${falarDoDia(dia, agora)}), sem hora.${sem} Segundo a agenda, esse dia tem horário livre ${nomes(doDia)}. Ofereça só ${doDia.length > 1 ? "esses períodos" : "esse período"} e deixe a pessoa escolher; não diga horários específicos nem ofereça outro período. Se ela já escolheu um desses períodos, consulte ver_horarios para ele.${mais ? ` ${mais}` : ""} ${RESPONDA_TUDO}`,
     };
   }
@@ -443,6 +448,7 @@ async function semHora(a: Ambiente, pedido: Exclude<HorarioPedido, { tipo: "dia_
     const ps = await a.leitor.livres(outro, s);
     if (ps.length > 0) {
       return {
+        ...semHoraDita,
         sistema: `A pessoa pediu só o dia (${falarDoDia(dia, agora)}), mas a agenda não tem horário livre nele. O próximo dia com horário livre é ${falarDoDia(outro, agora)}, ${nomes(ps)}. Diga que esse dia não tem horário e ofereça esse próximo dia com ${ps.length > 1 ? "esses períodos" : "esse período"}, sem horários específicos.${mais ? ` ${mais}` : ""} ${foraDaAgenda(a)}`.trim(),
       };
     }

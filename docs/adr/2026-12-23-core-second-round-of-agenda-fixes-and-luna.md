@@ -58,3 +58,12 @@ Outside git, in `features/nucleo/testes/bancada/dados-reais/`: `motor-antigo-con
   taken, by herself. `marcar` and `remarcar` now answer that she is already booked there and that it stands.
 - "Que dia ficou?" from someone with an appointment is read by code (`perguntouQuandoFicou`), and "ficou para terça" in our
   line closes the change asked before, so a later yes moves nothing.
+
+## Addendum, same night: "hoje" as nowadays, and a booking nobody asked for
+- "queria um sistema pra minha oficina, hoje é tudo no caderno" was read as a request for a slot today, so the code told
+  the model to say today is full and offer the next day. `semCostume` (`horario-pedido.ts`) drops the word when its
+  clause asks for no slot; an hour or a period keeps it a day.
+- In one rehearsal of five the model then booked Thursday 13h with no hour ever said. The guard `ninguemDisse` had read
+  "uma conversa" as one o'clock. `horaSolta` (`falado.ts`) counts a bare number or word as an hour only when no noun
+  follows it, and a day with no hour named by anyone now refuses any booking in that round (`naoMarcar`).
+- After the fix: 0 early offers and 0 ghost bookings in 3 rehearsals of 7 conversations.

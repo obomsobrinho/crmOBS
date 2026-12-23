@@ -21,7 +21,7 @@ import { diaIsoSP, inicioDoDiaSP } from "@/lib/fuso";
 import type { ContextoDoModelo } from "@/lib/turno-do-nucleo";
 import { confirmaDireto, confirmaOpcao, expiraOpcaoEm, type RecusaDaOpcao } from "../regras/confirmacao";
 import { limparConsulta, montarTrechos, textoDoResultadoDaBusca } from "../regras/busca-antiga";
-import { emRelogio, falado, horaPorExtenso } from "../regras/falado";
+import { emRelogio, falado, horaSolta } from "../regras/falado";
 import { horasCitadas, jaPerguntouSeCancela, jaPerguntouSeTroca } from "../regras/travas";
 import { pertoDaHora, type Argumentos, type NomeDaFerramenta } from "../regras/ferramentas";
 import { textoDoHorarioAgendado } from "../regras/textos";
@@ -117,8 +117,7 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     if (a.ordem || !a.falas?.length || !a.conversa) return false;
     const [h, m] = horaDoRelogio(inicio).split(":");
     const t = emRelogio(falado([...a.conversa, ...a.falas].join("\n")));
-    if (horasCitadas([t]).includes(`${h}:${m}`) || horaPorExtenso(t, Number(h))) return false;
-    return !new RegExp(`(?<![\\d/])0?(?:${Number(h)}|${Number(h) % 12 || 12})(?![\\d/])`).test(t);
+    return !horasCitadas([t]).includes(`${h}:${m}`) && !horaSolta(t, Number(h));
   }
   const agendamento = (codigo: string): AgendamentoDaPessoa | null =>
     agenda?.daPessoa.find((g) => g.codigo === codigo.trim().toUpperCase()) ?? null;

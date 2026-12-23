@@ -44,6 +44,17 @@ function pedir(texto: string | string[], x: Extra = {}) {
 const opcao = (inicio: string) => ({ servico: "Consulta", inicio: iso(inicio), expiraEm: iso("2027-03-02T10:00") });
 const marca = (tipo: string, a: AgendamentoDaPessoa, inicio = a.inicio) => ({ servico: `${tipo}:${a.id}`, inicio: new Date(inicio).toISOString(), expiraEm: iso("2027-03-02T10:00") });
 
+describe("a day with no hour never books (rehearsal of 2026-12-23)", () => {
+  test("nobody named an hour: the model cannot pick one", async () => {
+    expect((await pedir("pode ser quinta"))?.naoMarcar).toContain("não disse a hora");
+    expect(await pedir("queria um sistema pra oficina, hoje é tudo no caderno")).toBeNull();
+  });
+  test("an hour said before, or in our last line, still lets the day settle it", async () => {
+    expect((await pedir("pode ser quinta", { historia: [{ role: "user", content: "queria às 15h" }, { role: "assistant", content: "Que dia?" }] }))?.naoMarcar).toBeUndefined();
+    expect((await pedir("quinta", { ultima: "Às 15h tenho quinta ou sexta. Qual dia?" }))?.naoMarcar).toBeUndefined();
+  });
+});
+
 describe("move asked with no move word (production conversation, 2026-12-23)", () => {
   const pedido = "ih, quinta tenho que levar o carro na revisão. pode ser sexta no mesmo horário?";
   test("her day is out and another day at the same hour is asked: asks once, and the yes moves", async () => {

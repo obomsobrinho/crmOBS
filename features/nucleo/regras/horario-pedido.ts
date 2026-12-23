@@ -117,6 +117,21 @@ function semImpedimento(t: string): { texto: string; cortou: boolean } {
   return ficam.length > 0 && ficam.length < partes.length ? { texto: ficam.join(" "), cortou: true } : { texto: t, cortou: false };
 }
 
+/** What a clause about TODAY says when it asks for a slot; "hoje é tudo no caderno" says how things are nowadays. */
+const PEDE_HOJE = /\b(?:tem|teria|da|daria|rola|pode|podia|posso|poderia|consig\w*|consegu\w*|marc\w*|agend\w*|horarios?|vagas?|encaix\w*|livres?|disponiv\w*|quero|queria|gostaria|preciso|precisava|vou|passo|passar|urgen\w*|atendid[oa]|atende\w*|serve|prefiro|melhor)\b/;
+const E_COSTUME = /\bem dia\b|\b(?:tudo|sempre|ainda|us\w+|vend\w+|control\w+|anot\w+|caderno|papel|planilha|manual\w*|sistema|site|instagram|clientes?)\b/;
+/** Letters left in a clause that is only the day ("hoje mesmo", "pra hoje então"). */
+const SO_O_DIA = 12;
+
+/** "hoje" as "nowadays" is no day: the word goes, the rest of the clause stays. An hour or a period keeps it a day. */
+function semCostume(t: string): string {
+  return t.replace(/[^,.;!?\n]*\bhoje\b[^,.;!?\n]*/g, (parte) => {
+    if (horasDoTexto(parte).tipo !== "nenhuma" || /\b(?:manha|tarde|noite)\b/.test(parte)) return parte;
+    const resto = semEnfeite(parte.replace(/\bhoje\b/g, " ").replace(/\s+/g, " "));
+    return resto.length <= SO_O_DIA || (PEDE_HOJE.test(resto) && !E_COSTUME.test(resto)) ? parte : parte.replace(/\bhoje\b/g, " ");
+  });
+}
+
 /** "quinta no mesmo horário": the hour was said before, never "no mesmo horário que a minha irmã". */
 const MESMA_HORA = /\bmesm[oa] (?:horario|hora|horinha)\b(?!\s+(?:que|d[aeo]s? (?:minhas?|meus?|outr[oa]|el[ea]s?))\b)/;
 export const pediuMesmaHora = (texto: string) => MESMA_HORA.test(falado(texto));
@@ -128,7 +143,7 @@ export const pediuMesmaHora = (texto: string) => MESMA_HORA.test(falado(texto));
  */
 export function horarioPedido(mensagens: MensagemEscrita[], agora: number, mesmaHora: number | null = null): HorarioPedido {
   const lidas = mensagens.map((m) => {
-    const t = falado(m.texto);
+    const t = semCostume(falado(m.texto));
     return t.length > TAMANHO_MAXIMO || NAO_E_PEDIDO.test(t) ? null : { ...semImpedimento(t), inteiro: t, em: m.em };
   });
   for (let i = lidas.length - 1; i >= 0; i--) {
