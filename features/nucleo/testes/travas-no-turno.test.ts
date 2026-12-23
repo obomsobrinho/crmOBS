@@ -140,6 +140,21 @@ describe("locks in the turn", () => {
     expect((await m.turno("t2", "2026-12-13 18:59")).mensagens).toEqual(["Obrigada por avisar, isso ajuda bastante."]);
   });
 
+  test("a new question that went to the team keeps the promise to check it, next to any other sentence (long conversation, 2026-12-23)", async () => {
+    const promessa = "Vou confirmar com o time se roda no celular.";
+    const horario = "Para terça, ainda falta escolher o horário: 13h, 14h ou 15h.";
+    const { m } = abrir([
+      chamar("quer saber o valor do sistema"),
+      { messages: ["Vou confirmar o valor com o time."], action: "pausar" },
+      chamar("quer saber o valor do sistema e se roda no celular"),
+      { messages: [`${promessa} O time já está vendo o valor.`, horario], action: "pausar" },
+    ]);
+    m.cliente("quanto fica o sistema?");
+    await m.turno("t1", "2026-12-16 11:00");
+    m.cliente("ah e o sistema roda no celular?");
+    expect((await m.turno("t2", "2026-12-16 11:02")).mensagens).toEqual([promessa, horario]);
+  });
+
   test("C02: with a new question, 'vou ver com a equipe' may be the whole answer and stays", async () => {
     const { m } = abrir([chamar("recurso da multa"), { messages: ["Vou verificar com a equipe."], action: "pausar" }, { messages: ["Entendi. Vou ver isso também com a equipe."] }]);
     m.cliente("levei uma multa");

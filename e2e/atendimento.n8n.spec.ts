@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import { FONE_TESTE, NOME_TESTE, servico, tenantDeTeste } from "./semente";
-import { FUSO } from "../lib/fuso";
+import { feriadoDoDia } from "../lib/feriados";
+import { diaIsoSP, FUSO } from "../lib/fuso";
 
 // Esta suíte roda no relógio REAL (o n8n não aceita `agoraTeste`). "Amanhã às 15h"
 // falhou numa sexta (16/10/2026): amanhã era sábado, a OBM não abre, e a IA acertou
@@ -12,7 +13,8 @@ function diaUtilAFrente(): string {
   const idx = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   for (let d = 2; d <= 6; d++) {
     const dia = idx.indexOf(curto.format(new Date(Date.now() + d * 86_400_000)));
-    if (dia >= 1 && dia <= 5) return nomes[dia];
+    // 23/12/2026: "sexta" was Christmas and the agenda rightly refused it.
+    if (dia >= 1 && dia <= 5 && feriadoDoDia(diaIsoSP(Date.now() + d * 86_400_000))?.tipo !== "nacional") return nomes[dia];
   }
   return "terça";
 }
@@ -112,7 +114,16 @@ async function respostaUnica(folgaMs = 25_000): Promise<Linha[]> {
     .toBeGreaterThanOrEqual(1);
   await espera(folgaMs);
   const l = await linhas();
-  expect(respostas(l).map((x) => x.bot_message), "uma resposta só para o lote").toHaveLength(1);
+  // O núcleo grava uma linha por balão (23/12/2026): uma resposta só = uma rodada que enviou, não um balão.
+  const { data, error } = await servico()
+    .from("nucleo_execucoes")
+    .select("resultado")
+    .eq("client_id", clientId)
+    .like("phone", `${FONE_TESTE}%`)
+    .gte("inicio", new Date(desde).toISOString())
+    .in("resultado", ["enviou", "pediu_pessoa"]);
+  expect(error).toBeNull();
+  expect(data ?? [], `uma resposta só para o lote: ${respostas(l).map((x) => x.bot_message).join(" / ")}`).toHaveLength(1);
   return l;
 }
 
@@ -363,7 +374,8 @@ test.describe("conversa de campanha", () => {
       .select("silenced, messages_sent, origem_erro, robo")
       .eq("client_id", clientId)
       .like("phone", `${FONE_TESTE}%`)
-      .eq("dry_run", false);
+      .eq("dry_run", false)
+      .order("created_at", { ascending: true });
     return data ?? [];
   }
 

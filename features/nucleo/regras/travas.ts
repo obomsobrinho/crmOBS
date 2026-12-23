@@ -146,6 +146,13 @@ const falaDoPedido = (frase: string) => {
   return FALA_DO_PEDIDO.some((re) => re.test(t));
 };
 
+/** "Vou confirmar com o time se roda no celular": a promise about now, not the progress of the old request. */
+const PROMESSA_AO_TIME = new RegExp(String.raw`\b(?:vou|irei)\b.*${TIME}`);
+const prometeAoTime = (frase: string) => {
+  const t = limpo(frase);
+  return PROMESSA_AO_TIME.test(t) && !/\b(?:ja|seguir|continuar|pedido)\b/.test(t);
+};
+
 /** The person asked to talk to someone, in their own words: the request is theirs, whoever opens it (C25). */
 export const pediuUmaPessoa = (mensagem: string) =>
   limpo(mensagem)
@@ -162,12 +169,14 @@ const NAO_RESPONDE = /\?\s*$|^(?:se (?:voce )?(?:quiser|preferir|puder|tiver)|as
  * With a request already open and not asked about: the messages without the sentences that narrate it, and
  * whether something of substance is left. `null` when the reply does not narrate it. When the round brings a
  * question (C02), only a sentence that answers counts: "vou ver com a equipe" may be the whole answer.
+ * `foiAoTime`: this very question went to the team, so the promise to check it is the answer and stays.
  */
-export function semFalarDoPedido(mensagens: string[], pergunta = false): { mensagens: string[]; temConteudo: boolean } | null {
-  if (!mensagens.some((m) => frases(m).some(falaDoPedido) || m.search(DEPOIS_DO_TIME) >= 0)) return null;
+export function semFalarDoPedido(mensagens: string[], pergunta = false, foiAoTime = false): { mensagens: string[]; temConteudo: boolean } | null {
+  const sobra = (f: string) => falaDoPedido(f) && !(pergunta && foiAoTime && prometeAoTime(f));
+  if (!mensagens.some((m) => frases(m).some(sobra) || m.search(DEPOIS_DO_TIME) >= 0)) return null;
   const restam = mensagens
     // A link has dots inside: a part with one is kept or dropped whole.
-    .map((m) => (TEM_URL.test(m) ? m : frases(m.replace(DEPOIS_DO_TIME, "")).filter((f) => !falaDoPedido(f)).join("").trim()))
+    .map((m) => (TEM_URL.test(m) ? m : frases(m.replace(DEPOIS_DO_TIME, "")).filter((f) => !sobra(f)).join("").trim()))
     .filter(Boolean);
   const conteudo = (t: string) => t.length >= TAMANHO_DE_CONTEUDO;
   const temConteudo = pergunta

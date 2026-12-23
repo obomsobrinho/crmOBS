@@ -1,4 +1,4 @@
-# ADR index (docs/adr/, 187 files)
+# ADR index (docs/adr/, 188 files)
 
 | File | Area | Status | Title |
 |---|---|---|---|
@@ -207,3 +207,4 @@
 | 2026-12-23-knowledge-by-subject-and-whole-small-base.md | agent-ai, data | Accepted | Documents are split by subject and replaced in one transaction; the core reads a small base whole and searches a big one by meaning and word, switched off per company until the paid regression |
 | 2026-12-23-core-second-round-of-agenda-fixes-and-luna.md | agent-ai, testing | Accepted | The yes to a cancel or move is read from the question we asked, most errors of the core were our own rules, and gpt-6-luna was measured against gpt-5.4-mini and picked by the owner |
 | 2026-12-23-one-engine-for-everyone.md | agent-ai, n8n, data | Accepted | Every company answers through the core, the old engine and `/api/agent` are removed, the test screen runs the core in memory, the model is gpt-6-luna |
+| 2026-12-23-promise-about-a-new-question-is-the-answer.md | agent-ai | Accepted | With a request open, the promise to check a NEW question that went to the team stays in the reply; only the narration of the old request is cut |

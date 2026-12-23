@@ -8,6 +8,7 @@ import type { Dados } from "../server/dados";
 import { agendaDoNucleo, REGRAS_DO_NUCLEO } from "../regras/regras-do-prompt";
 import { AGENDA_PADRAO } from "@/lib/agenda";
 import type { BusinessHours } from "@/lib/agent-prompt";
+import { falhaPassageira } from "../regras/falhas";
 import { AGRADECE_O_RETORNO, VOU_CHAMAR_ALGUEM } from "../regras/textos";
 
 vi.mock("server-only", () => ({}));
@@ -160,6 +161,13 @@ describe("pensar", () => {
 
     test("the second failure of the same message goes to the queue", async () => {
       expect(await comFalhas([caiu, caiu])).toEqual({ r: caiu, vezes: 2 });
+    });
+
+    test("an empty answer is tried again at once, and the queue still sees it as it was", async () => {
+      const vazia = new AgentError("o modelo não retornou resposta (stop)", false, true);
+      expect((await comFalhas([vazia])).r).toMatchObject({ output: { messages: ["Temos sim"] } });
+      expect(await comFalhas([vazia, vazia])).toEqual({ r: vazia, vezes: 2 });
+      expect(falhaPassageira(vazia)).toBe(false);
     });
 
     test("a refusal or a wrong format is not repeated", async () => {

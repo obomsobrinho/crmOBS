@@ -223,6 +223,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
     const semPedido = soOrdem && a.ordem?.segurado == null ? ORDEM_E_A_RESPOSTA : deRobo ? SEM_PEDIDO_PARA_ROBO : roboDoSistema ? ROBO_SEM_PEDIDO : doContato ? doContato : jaCombinado ? JA_COMBINADO : comoTestar && soPerguntouComoTestar(lote) ? comoTestar : null;
     const pedidoCalado = contexto.pedidos.length > 0 && falas.length > 0 && !perguntouDoPedido(lote);
     const pergunta = trazPergunta(lote);
+    const foiAoTime = (saida: AgentOutput, feitas: string[]) => saida.action === "pausar" || feitas.includes("chamar_pessoa");
     const temAgendamento = !!contexto.agenda?.daPessoa.length;
     // Whoever has an appointment here may be sending back our own reminder.
     const alheio = !temAgendamento && lembreteDeOutraEmpresa(falas);
@@ -344,7 +345,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       if (proibidos.size > 0) messages = messages.map((m) => (ultima ? semPrecoNenhum(semPrecoRepetido(m, proibidos), proibidos) : semPrecoRepetido(m, proibidos)));
       // An open request is told once: what is left of the reply goes out without it.
       if (pedidoCalado) {
-        const r = semFalarDoPedido(messages, pergunta);
+        const r = semFalarDoPedido(messages, pergunta, foiAoTime(saida, feitas));
         if (r && (r.temConteudo || (ultima && r.mensagens.length > 0 && !pergunta))) messages = r.mensagens;
       }
       if (temMarcaDeMidia(messages)) messages = semMarcaDeMidia(messages);
@@ -421,7 +422,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       }
       if (doContato === SO_CONFIRMOU && prometeVerificar(texto)) return `prometeu verificar sem ninguém ter perguntado nada. ${SO_CONFIRMOU}`;
       if (jaCombinado && prometeVerificar(texto)) return `prometeu verificar o que já está respondido. ${JA_COMBINADO}`;
-      const pedido = pedidoCalado ? semFalarDoPedido(saida.messages, pergunta) : null;
+      const pedido = pedidoCalado ? semFalarDoPedido(saida.messages, pergunta, foiAoTime(saida, feitas)) : null;
       if (pedidoCalado && pergunta && soDisseQueJaEstaComOTime(saida.messages)) {
         return "não respondeu à pergunta da pessoa, só disse que o assunto está com o time; responda à pergunta com o que as informações da empresa dizem, sem citar o time nem a equipe";
       }

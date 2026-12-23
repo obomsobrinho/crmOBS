@@ -86,6 +86,12 @@ describe("C16, C17, C25: the open request is told once", () => {
     ]);
     expect(semFalarDoPedido(["Entendi. Vou verificar com a equipe e te retorno."])).toEqual({ mensagens: ["Entendi."], temConteudo: false });
   });
+  it("keeps the promise about a question that went to the team, and only that", () => {
+    const m = ["Isso depende do sistema. Vou incluir essa dúvida na confirmação com o time.", "O time já está vendo o valor."];
+    expect(semFalarDoPedido(m, true, true)?.mensagens).toEqual([m[0]]);
+    expect(semFalarDoPedido(m, true, false)?.mensagens).toEqual(["Isso depende do sistema."]);
+    expect(semFalarDoPedido(m, false, true)?.mensagens).toEqual(["Isso depende do sistema."]);
+  });
   it("never touches the product text or the return sentence", () => {
     expect(semFalarDoPedido(["O Atenda chama alguém do time quando precisa."])).toBeNull();
     expect(semFalarDoPedido(["A equipe volta amanhã, segunda, às 8h."])).toBeNull();

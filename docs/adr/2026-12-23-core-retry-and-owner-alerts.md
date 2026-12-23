@@ -22,3 +22,9 @@
 ## Consequences
 - With the app itself down there is no alert: the one who measures is the app.
 - The backup vendor and the circuit breaker wait for the owner to choose the vendor and create the key.
+
+## Addendum, same day: the empty answer
+- With `gpt-6-luna` the provider sometimes answers 200 with no text and no tool: 1 of 37 production rounds and 1 of 24
+  rehearsals after the switch. It was not `passageira`, so the message waited for the queue (40 s instead of 27).
+- `AgentError.vazia` marks it, and `valeRepetirNoTurno` gives it the same single retry inside the turn. The queue's
+  judgement (`falhaPassageira`, `classeDaFalha`) is unchanged. The error text now carries `finish_reason`.

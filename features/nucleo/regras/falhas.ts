@@ -17,6 +17,9 @@ export function falhaPassageira(e: unknown): boolean {
   return erro?.passageira === true || erro?.name === "TimeoutError" || erro?.name === "AbortError";
 }
 
+/** One more try inside the turn: the provider failed, or answered with nothing. The queue still judges by `falhaPassageira`. */
+export const valeRepetirNoTurno = (e: unknown) => falhaPassageira(e) || (e as { vazia?: boolean } | null)?.vazia === true;
+
 export type AposFalha = { acao: "tentar" | "desistir"; esperaMs: number; abrirPedido: boolean };
 
 export function aposFalha(f: {

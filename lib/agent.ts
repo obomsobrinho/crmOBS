@@ -306,7 +306,8 @@ const CAMPO_DO_ROBO = {
 
 /** `passageira`: the provider was down or busy, the same call may work in a moment. */
 export class AgentError extends Error {
-  constructor(message: string, readonly passageira = false) {
+  /** `vazia`: answered with no text and no tool; the same call is worth one more try in the turn. */
+  constructor(message: string, readonly passageira = false, readonly vazia = false) {
     super(message);
     // Read by `classeDaFalha` (features/nucleo/server/worker.ts).
     this.name = "AgentError";
@@ -494,6 +495,7 @@ export async function runAgent(params: {
 
   const data = (await res.json()) as {
     choices?: {
+      finish_reason?: string;
       message?: { content?: string; tool_calls?: { id: string; function?: { name?: string; arguments?: string } }[] };
     }[];
     usage?: {
@@ -504,7 +506,9 @@ export async function runAgent(params: {
   };
   const pedidas = params.ferramentas ? data.choices?.[0]?.message?.tool_calls ?? [] : [];
   const content = data.choices?.[0]?.message?.content;
-  if (!content && pedidas.length === 0) throw new AgentError("o modelo não retornou resposta");
+  if (!content && pedidas.length === 0) {
+    throw new AgentError(`o modelo não retornou resposta (${data.choices?.[0]?.finish_reason ?? "sem motivo"})`, false, true);
+  }
 
   let parsed: Partial<AgentOutput> = {};
   if (pedidas.length === 0) {

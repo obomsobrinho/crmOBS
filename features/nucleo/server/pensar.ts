@@ -12,7 +12,7 @@ import {
   type Argumentos,
   type NomeDaFerramenta,
 } from "../regras/ferramentas";
-import { falhaPassageira } from "../regras/falhas";
+import { valeRepetirNoTurno } from "../regras/falhas";
 import { AGRADECE_O_RETORNO, VOU_CHAMAR_ALGUEM } from "../regras/textos";
 
 export type Modelo = typeof runAgent;
@@ -200,7 +200,7 @@ export async function pensar(p: {
       r = await p.modelo(pedido);
     } catch (e) {
       // 15.1: one more try in the same message; after that the queue takes over (regras/falhas.ts).
-      if (repetida || !falhaPassageira(e) || LIMITE_DE_TEMPO_MS - (agora() - inicio) < TEMPO_MINIMO_DA_REPETICAO_MS) throw e;
+      if (repetida || !valeRepetirNoTurno(e) || LIMITE_DE_TEMPO_MS - (agora() - inicio) < TEMPO_MINIMO_DA_REPETICAO_MS) throw e;
       repetida = true;
       continue;
     }
