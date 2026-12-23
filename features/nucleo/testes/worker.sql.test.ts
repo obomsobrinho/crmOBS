@@ -1,6 +1,7 @@
 // The path entrada -> worker -> outbox -> sender on the real SQL, with a fake brain and Evolution.
 import type pg from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { AgentError } from "@/lib/agent";
 import { enviarPendentes, resolverDesconhecidas } from "../server/enviar";
 import { receberEntrada, type CorpoDaEntrada } from "../server/entrada";
 import { reconciliar } from "../server/reconciliar";
@@ -10,6 +11,8 @@ import { PEDE_DE_NOVO, textoDaMidiaQueFalhou } from "../regras/textos";
 import { criarEmpresa, novoPool, URL_DE_TESTE } from "./banco";
 import { falsos, type Falsos } from "./falsos";
 import { amadurecer, um } from "./fila";
+
+vi.mock("server-only", () => ({}));
 
 const FONE = "5511900000001@s.whatsapp.net";
 const AVISOS = "120363000000000000@g.us";
@@ -217,7 +220,7 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: da entrada ao envio", () => {
 
   it("F5: falha de fora insiste, na 3ª abre um pedido e avisa; quando volta, responde", async () => {
     f.cerebro(() => {
-      throw Object.assign(new Error("fora do ar"), { name: "AgentError" });
+      throw new AgentError("fora do ar", true);
     });
     await chegou("preciso de ajuda");
     for (let i = 0; i < 4; i++) {
@@ -235,7 +238,7 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: da entrada ao envio", () => {
 
   it("mensagem nova durante a espera leva a pendente junto, numa resposta só", async () => {
     f.cerebro(() => {
-      throw Object.assign(new Error("fora do ar"), { name: "AgentError" });
+      throw new AgentError("fora do ar", true);
     });
     await chegou("primeira");
     await rodada();

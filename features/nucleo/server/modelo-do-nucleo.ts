@@ -19,6 +19,9 @@ import { pensar, type Modelo, type Pensado } from "./pensar";
 import { prepararReserva, type Preparo } from "./reserva-por-codigo";
 import {
   disseQueVaiMudar,
+  naoDisseQual,
+  simSemDizerOQue,
+  reclamouDoAtendimento,
   anunciouSemLink,
   disseAVolta,
   falouDeRespostaAnterior,
@@ -100,6 +103,11 @@ const JA_COMBINADO =
   "O time já respondeu esse assunto nesta conversa: não chame o time nem diga que vai verificar. Releia as mensagens anteriores e diga à pessoa, com as palavras de lá, tudo o que a empresa respondeu sobre o assunto: como vai ser feito e o que ficou faltando, e de quem. Use action none.";
 
 const SO_REMARCAR = "A pessoa está trocando o horário que já tem: não marque outro. Use remarcar no agendamento dela, com a opção escolhida ou com o início que ela disse.";
+const NAO_DISSE_QUAL = "Você ofereceu mais de um horário e a pessoa aceitou sem dizer qual. Não escolha por ela: pergunte qual deles, repetindo os que ofereceu, com action none.";
+const CANCELAR_OU_TROCAR = "Você perguntou se a pessoa quer cancelar ou trocar e ela só disse que sim. Pergunte qual dos dois ela quer, com action none.";
+/** The subject of a request to the team that is only the cancel or the move the AI itself does. */
+const MUDANCA_NO_RESUMO = /cancel|desmarc|remarc|reagend|troc|mudar|passar/i;
+const RECLAMACAO = "A pessoa está reclamando de como foi atendida: chame chamar_pessoa agora com a reclamação no resumo. Na resposta, reconheça o problema em uma frase, sem discutir nem se justificar, e diga que vai passar para o time.";
 const OFERECE_A_EMPRESA =
   "Quem escreve quer oferecer algo à empresa: não é cliente e não se enganou de número. Se as informações da empresa dizem como tratar esse caso, siga o que está lá. Se não dizem, chame chamar_pessoa agora e diga em uma frase que vai passar para o time. Não ofereça consulta nem horário e não pergunte como pode ajudar.";
 const VOU_VER_COM_O_TIME = "Vou ver isso com o time e te respondo por aqui.";
@@ -154,7 +162,8 @@ const ESCRITAS_DA_AGENDA = new Set<string>(["marcar", "remarcar", "responder_hor
 const MUDANCAS_DA_AGENDA = new Set<string>([...ESCRITAS_DA_AGENDA, "cancelar"]);
 
 const nomesDoTurno = (c: ContextoDoModelo, comOrdem: boolean, temAntigas = false): NomeDaFerramenta[] => [
-  "buscar_conhecimento",
+  // The whole base is already in the prompt: there is nothing to search.
+  ...(c.conhecimento?.modo === "inteiro" ? [] : (["buscar_conhecimento"] as const)),
   // TD12: offered only when the contact has messages older than the window or a summary.
   ...(temAntigas ? (["buscar_conversa_antiga"] as const) : []),
   ...(c.agenda ? (["ver_horarios", "marcar"] as const) : []),
@@ -214,6 +223,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
     const semPedido = soOrdem && a.ordem?.segurado == null ? ORDEM_E_A_RESPOSTA : deRobo ? SEM_PEDIDO_PARA_ROBO : roboDoSistema ? ROBO_SEM_PEDIDO : doContato ? doContato : jaCombinado ? JA_COMBINADO : comoTestar && soPerguntouComoTestar(lote) ? comoTestar : null;
     const pedidoCalado = contexto.pedidos.length > 0 && falas.length > 0 && !perguntouDoPedido(lote);
     const pergunta = trazPergunta(lote);
+    const foiAoTime = (saida: AgentOutput, feitas: string[]) => saida.action === "pausar" || feitas.includes("chamar_pessoa");
     const temAgendamento = !!contexto.agenda?.daPessoa.length;
     // Whoever has an appointment here may be sending back our own reminder.
     const alheio = !temAgendamento && lembreteDeOutraEmpresa(falas);
@@ -278,6 +288,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       ...a,
       falas,
       conversa: conversa.map((t) => t.content),
+      ultimaFala: historia.findLast((t) => t.role === "assistant")?.content ?? "",
       confirmado: preparo?.confirmado,
       contexto,
       agora,
@@ -299,9 +310,23 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
           : nome === "marcar" && trocando
             ? SO_REMARCAR
             : null;
+    const oferecidas = async () => {
+      const p = await a.d.lerProposta(a.e);
+      return p?.estado === "aberta" ? p.opcoes.filter((o) => !/^(?:cancelar|remarcar):\d+$/.test(o.servico) && (!o.expiraEm || Date.parse(o.expiraEm) > agora)) : [];
+    };
+    const ultimaFala = historia.findLast((t) => t.role === "assistant")?.content ?? "";
+    /** A cancel or a move waits for the person's yes: the next line is a question to them, not a request to the team. */
+    let esperaSim: string | null = null;
     const executar: typeof executarTudo = async (nome, args, porFalha) => {
-      const motivo = naoPode(nome);
-      return motivo ? { estado: "recusada", texto: JSON.stringify({ erro: "recusada", detalhe: motivo }) } : executarTudo(nome, args, porFalha);
+      let motivo = naoPode(nome);
+      if (!motivo && (nome === "marcar" || nome === "remarcar") && a.temMensagem && !a.ordem && naoDisseQual(falas, ultimaFala, await oferecidas(), agora)) motivo = NAO_DISSE_QUAL;
+      if (!motivo && nome === "cancelar" && a.temMensagem && !preparo?.confirmado?.cancelar && simSemDizerOQue(falas, ultimaFala)) motivo = CANCELAR_OU_TROCAR;
+      if (!motivo && nome === "chamar_pessoa" && !porFalha && esperaSim && MUDANCA_NO_RESUMO.test(String(args.resumo)) && !pediuUmaPessoa(lote)) motivo = esperaSim;
+      if (motivo) return { estado: "recusada", texto: JSON.stringify({ erro: "recusada", detalhe: motivo }) };
+      const r = await executarTudo(nome, args, porFalha);
+      if (r.esperaSim) esperaSim = r.texto;
+      else if (MUDANCAS_DA_AGENDA.has(nome) && (r.estado === "feita" || r.estado === "faria")) esperaSim = null;
+      return r;
     };
     const conhecimento = chamada.knowledge ?? [];
     const digitados = a.aceitos.filter((v) => v.origem === "pessoa").map((v) => v.valor);
@@ -320,7 +345,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       if (proibidos.size > 0) messages = messages.map((m) => (ultima ? semPrecoNenhum(semPrecoRepetido(m, proibidos), proibidos) : semPrecoRepetido(m, proibidos)));
       // An open request is told once: what is left of the reply goes out without it.
       if (pedidoCalado) {
-        const r = semFalarDoPedido(messages, pergunta);
+        const r = semFalarDoPedido(messages, pergunta, foiAoTime(saida, feitas));
         if (r && (r.temConteudo || (ultima && r.mensagens.length > 0 && !pergunta))) messages = r.mensagens;
       }
       if (temMarcaDeMidia(messages)) messages = semMarcaDeMidia(messages);
@@ -380,6 +405,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       if (!campanha && !feitas.includes("chamar_pessoa") && perguntouAGarantia(falas) && !falouDaGarantia(saida.messages)) {
         return "a pessoa perguntou se o resultado é garantido e a resposta não falou disso. Se as informações da empresa dizem como tratar, siga o que está lá. Se não dizem, diga em uma frase que não dá para prometer resultado, porque depende de cada caso, sem estimar chance, prazo nem número de consultas";
       }
+      if (podeAbrir && saida.action === "none" && !feitas.includes("chamar_pessoa") && reclamouDoAtendimento(falas)) return `não chamou o time. ${RECLAMACAO}`;
       if (precoRepetido(texto, precosSoDoCliente(fontes))) {
         return "repetiu um valor que só a pessoa citou; fale dele como \"esse valor\", sem escrever o número";
       }
@@ -396,7 +422,7 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       }
       if (doContato === SO_CONFIRMOU && prometeVerificar(texto)) return `prometeu verificar sem ninguém ter perguntado nada. ${SO_CONFIRMOU}`;
       if (jaCombinado && prometeVerificar(texto)) return `prometeu verificar o que já está respondido. ${JA_COMBINADO}`;
-      const pedido = pedidoCalado ? semFalarDoPedido(saida.messages, pergunta) : null;
+      const pedido = pedidoCalado ? semFalarDoPedido(saida.messages, pergunta, foiAoTime(saida, feitas)) : null;
       if (pedidoCalado && pergunta && soDisseQueJaEstaComOTime(saida.messages)) {
         return "não respondeu à pergunta da pessoa, só disse que o assunto está com o time; responda à pergunta com o que as informações da empresa dizem, sem citar o time nem a equipe";
       }
@@ -406,7 +432,11 @@ export function criarModeloDoNucleo(a: Ambiente): NonNullable<NucleoDoTurno["mod
       if (contexto.agenda && !alheio && saida.action === "none" && !feitas.some((f) => ESCRITAS_DA_AGENDA.has(f)) && disseQueVaiMarcar(saida.messages)) {
         return "disse que vai marcar e nada foi marcado; se a pessoa já disse o dia e a hora, chame marcar agora; se falta algum dos dois, pergunte só o que falta";
       }
-      if (temAgendamento && saida.action === "none" && !feitas.some((f) => MUDANCAS_DA_AGENDA.has(f)) && disseQueVaiMudar(saida.messages)) {
+      if (temAgendamento && !feitas.includes("chamar_pessoa") && !feitas.some((f) => MUDANCAS_DA_AGENDA.has(f))) {
+        // It asked nothing, or handed to the team, what only waits for the person's yes.
+        if (esperaSim && (saida.action === "pausar" || !texto.includes("?"))) return `a troca ou o cancelamento só espera o sim da pessoa, e o time não precisa ser chamado. ${esperaSim}`;
+      }
+      if (temAgendamento && !feitas.includes("chamar_pessoa") && !feitas.some((f) => MUDANCAS_DA_AGENDA.has(f)) && disseQueVaiMudar(saida.messages)) {
         return "disse que vai cancelar ou trocar e nada foi feito; se a pessoa já confirmou qual é, chame a ferramenta agora; se não, pergunte só o que falta";
       }
       if (contexto.agenda && !campanha && !alheio && saida.action === "none" && feitas.length === 0 && ofereceuOlharSemOlhar(falas, saida.messages)) {

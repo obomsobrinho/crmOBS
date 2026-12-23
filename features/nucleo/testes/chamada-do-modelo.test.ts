@@ -23,7 +23,7 @@ describe("runAgent with tools", () => {
   test("today's request has no tools and no core field", async () => {
     modelo({ content: JSON.stringify({ messages: ["Oi"] }) });
     const r = await runAgent(BASE);
-    expect(Object.keys(corpos[0]).sort()).toEqual(["messages", "model", "response_format"]);
+    expect(Object.keys(corpos[0]).sort()).toEqual(["messages", "model", "reasoning_effort", "response_format"]);
     expect(esquema().required).not.toContain("parou_de_puxar");
     expect(r.chamadas).toBeUndefined();
     expect(r.output.parou_de_puxar).toBeUndefined();

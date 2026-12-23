@@ -17,7 +17,7 @@
 
 import { DAY_LABEL, normalizeHours, type BusinessHours, type DayKey } from "./agent-prompt";
 import { diaIsoSP, diaMes, inicioDoDiaSP, somarDias } from "./fuso";
-import { horariosCitados, horaTexto, minutosAgoraSP } from "./horarios";
+import { horaTexto, minutosAgoraSP } from "./horarios";
 import { feriadoDoDia, type Feriado } from "./feriados";
 
 const MIN = 60_000;
@@ -578,10 +578,6 @@ export function rotuloDoDia(dia: string, hoje: string): string {
   return nome.charAt(0).toUpperCase() + nome.slice(1);
 }
 
-function listaFalada(itens: string[]): string {
-  return itens.length <= 1 ? itens.join("") : `${itens.slice(0, -1).join(", ")} ou ${itens[itens.length - 1]}`;
-}
-
 function nomeDoPeriodo(p: PeriodoDaAgenda): string {
   return PERIODOS_DA_AGENDA.find((x) => x.chave === p)!.nome;
 }
@@ -728,169 +724,6 @@ export function pedidoDeHorario(mensagem: string, agora: number): { dia: string;
   return { dia, periodo };
 }
 
-/**
- * A PESSOA fala em marcar: pede para marcar, agendar, reservar ou uma consulta,
- * pergunta se tem horário livre, ou fala de período ("manhã ou tarde"). A palavra
- * "horário" sozinha NÃO conta (04/11/2026, ensaio com lead simulado: "fora do
- * horário ninguém responde", "qual o horário de vocês hoje?" viravam lista de
- * horários). Saudação ("bom dia", "boa tarde") também não, nem aqui nem em
- * `pedidoDeHorario`. "Agendamento" e "agenda" como assunto também não: só o
- * verbo ("agendar", "agenda pra mim"); "Hoje aqui chega mais pedido de
- * agendamento" era conversa sobre o produto e virava lista de horários.
- */
-export function falaEmMarcar(mensagem: string): boolean {
-  return /\bmarc(ar|o|amos|ação|ado|ada)\b|\bmarca (pra|para|um|uma|a[ií])\b|\bmarque\b|\bagend(ar|e|o|amos|ou|ado|ada)\b|\bagenda (pra|para|um|uma|a[ií])\b|reserv|consulta|hor[aá]rios? (livres?|dispon[ií]ve(l|is)|vagos?)|\b(tem|ter[aá]|algum|outro|h[aá]) hor[aá]rio|per[ií]odo|manh[ãa] ou (à |a )?tarde/i.test(mensagem);
-}
-
-/**
- * REDE DO CÓDIGO (29/10/2026, teste do dono na OBS): com a agenda ligada, a
- * pessoa disse um dia e o modelo NÃO consultou (perguntou "manhã ou tarde?"
- * seguindo o texto da empresa, ou passou para o time "para ver os horários").
- * Se a pessoa fala em marcar, ou o modelo perguntou o período ou pediu ajuda
- * para ver horário, o código consulta no lugar dele. Nunca passa por cima de um
- * pedido de ajuda de outro motivo (pessoa, reclamação, manipulação...).
- */
-export function consultaDeSeguranca(a: {
-  mensagem: string | null;
-  resposta: string;
-  action: string;
-  motivo: string;
-  acao: string;
-  /** O dia e o período que o modelo pôs (quando ele consultou E pediu ajuda junto). */
-  dia?: string;
-  periodo?: string;
-  agora: number;
-}): { dia: string; periodo: PeriodoDaAgenda | "" } | null {
-  if (!a.mensagem || a.action === "agendar") return null;
-  // Pedido de ajuda só para "ver horário" (o modelo marca fechar ou falta de informação);
-  // pessoa, reclamação, urgência, preço e manipulação ficam com o time.
-  if (a.action === "pausar" && !["", "fechar", "falta_info"].includes(a.motivo)) return null;
-  // Sem pedido de ajuda, o modelo que já consultou (ou marcou) segue o caminho normal.
-  if (a.action !== "pausar" && a.acao !== "") return null;
-  // Com pedido de ajuda, só a consulta é refeita (cancelar e confirmar ficam com o time).
-  if (a.action === "pausar" && a.acao !== "" && a.acao !== "consultar") return null;
-  const sobreHorario = /hor[aá]rio|per[ií]odo|marcar|agend|reserv|manh[ãa] ou (à |a )?tarde|consulta/i;
-  // ⚠️ 04/11/2026, ensaio com lead simulado: a resposta do PRÓPRIO modelo
-  // ("posso agendar uma demonstração") bastava para o código consultar quem só
-  // disse "hoje to sem tempo, me explica". Agora a resposta só conta nos dois
-  // casos de 29/10: o modelo perguntou "manhã ou tarde?" ou pediu ajuda para ver
-  // horário (fechar/falta_info, já filtrado acima).
-  const perguntouPeriodo = /manh[ãa] ou (à |a )?tarde/i.test(a.resposta);
-  if (!falaEmMarcar(a.mensagem) && !perguntouPeriodo && !(a.action === "pausar" && sobreHorario.test(a.resposta))) return null;
-  const daMensagem = pedidoDeHorario(a.mensagem, a.agora);
-  if (daMensagem) return daMensagem;
-  // O dia dito antes na conversa, que o modelo já pôs na consulta.
-  const doModelo = a.acao === "consultar" && a.dia ? diaDaSaida(a.dia, a.agora) : null;
-  return doModelo ? { dia: doModelo, periodo: a.periodo && ehPeriodo(a.periodo) ? a.periodo : "" } : null;
-}
-
-/**
- * ABERTURA DE CAMPANHA (04/11/2026, ensaio com lead simulado): na PRIMEIRA
- * resposta a quem recebeu uma mensagem de prospecção, a pessoa ainda não pediu
- * nada; o modelo (ou a rede acima) consultava a agenda e o sistema trocava a
- * resposta por uma lista de horários para quem só disse "bom dia, me explica
- * por aqui". Barra o `consultar` nesse turno, a menos que a mensagem da pessoa
- * fale em marcar ou traga um dia com período ou hora.
- */
-export function consultaBarradaNaAbertura(a: {
-  /** A conversa nasceu de uma campanha (`origemDaCampanha`). */
-  daCampanha: boolean;
-  /** Respostas da empresa no histórico, sem contar o envio da campanha. */
-  respostasAntes: number;
-  mensagem: string | null;
-  agora: number;
-}): boolean {
-  if (!a.daCampanha || a.respostasAntes > 0 || !a.mensagem) return false;
-  if (falaEmMarcar(a.mensagem)) return false;
-  // Um dia solto não basta ("hoje depende da recepção", a resposta natural à
-  // pergunta da campanha): só com período ou hora ("pode ser amanhã às 10").
-  const p = pedidoDeHorario(a.mensagem, a.agora);
-  return !(p && (p.periodo !== "" || horariosCitados(a.mensagem).length > 0));
-}
-
-/**
- * O dia que a PESSOA disse vale mais que a conta do modelo (29/10/2026: ela
- * disse "segunda", feriado, e o modelo consultou a terça sem avisar). Só quando
- * a mensagem traz UM dia claro; o período dela entra quando o modelo não pôs.
- */
-export function saidaComODiaDaPessoa(saida: SaidaDaAgenda, mensagem: string | null, agora: number): SaidaDaAgenda {
-  if (!mensagem || (saida.acao !== "consultar" && saida.acao !== "marcar" && saida.acao !== "remarcar")) return saida;
-  const p = pedidoDeHorario(mensagem, agora);
-  if (!p) return saida;
-  return { ...saida, dia: p.dia, periodo: ehPeriodo(saida.periodo) ? saida.periodo : p.periodo };
-}
-
-/**
- * `### AGENDA` do turno: os serviços (com código quando há mais de um), os
- * agendamentos futuros da pessoa e o contrato. Vai DEPOIS do AGORA e do
- * CALENDÁRIO (`runAgent`): muda a cada marcação e não pode mexer no prefixo do
- * cache. Os horários NÃO vão aqui: quem os escreve, no máximo 3, é o código,
- * depois que a pessoa diz o dia e o período.
- */
-export function blocoDaAgenda(a: {
-  agora: number;
-  daPessoa: AgendamentoDaPessoa[];
-  servicos: ServicoDaAgenda[];
-  config: AgendaConfig;
-  /** O horário da agenda (para dizer em que períodos ela atende). */
-  hours: BusinessHours;
-}): string {
-  const varios = a.servicos.length > 1;
-  const linhas = [
-    "### AGENDA",
-    "A empresa marca horários pela conversa, e o sistema confere a agenda. Você não sabe quais horários estão livres: nunca diga um horário por conta própria.",
-    // ⚠️ 04/11/2026, ensaio com lead simulado (6 de 48 conversas): com a agenda
-    // ligada, o modelo consultava já na primeira resposta a quem só cumprimentou
-    // ou pediu explicação ("pode me explicar por aqui? não tenho tempo pra
-    // ligação"), e o sistema trocava a resposta dele por uma lista de horários.
-    'Os passos abaixo só valem quando a pessoa quer marcar: ela pediu para marcar, remarcar ou ver horário, ou aceitou um convite seu para marcar. Cumprimento, pergunta sobre como funciona, preço, pedido de explicação pela conversa ou recusa de ligação NUNCA é agenda.acao "consultar": responda o que ela perguntou, com agenda.acao vazia. Nunca escolha o dia por ela. Saudação ("bom dia", "boa tarde", "boa noite") não é a pessoa dizendo um dia ou período, nem uma palavra de tempo no meio de outro assunto ("hoje a gente usa outro sistema", "fora do horário ninguém responde").',
-    varios
-      ? "1. Se ainda não sabe o serviço, pergunte qual é (lista abaixo)."
-      : "1. Só há um serviço: não pergunte qual.",
-    // ⚠️ 29/10/2026, teste do dono na OBS: a regra antiga pedia "dia E período"
-    // e a data "pelo CALENDÁRIO", que não tem ano. A IA perguntava "manhã ou
-    // tarde?" numa agenda que só atende à tarde, devolvia um dia que o código
-    // não aceitava e repetia a pergunta. Agora a data completa vem na lista
-    // DIAS DA AGENDA abaixo, e o período o sistema completa quando só há um.
-    '2. Você NUNCA pergunta o período (manhã, tarde ou noite): quando o dia tem mais de um, quem pergunta é o sistema. Se a pessoa ainda não disse o dia, pergunte só o dia, dizendo em que período a agenda atende (veja os DIAS DA AGENDA). Assim que ela disser o dia (agora ou antes, na conversa), use agenda.acao "consultar", mesmo que a lista diga "sem horário" naquele dia (o sistema responde; nunca passe para o time só para ver horário), e agenda.dia com a data AAAA-MM-DD da lista DIAS DA AGENDA (data fora da lista: escreva como a pessoa disse, por exemplo "5 de dezembro", que o sistema entende)' +
-      (varios ? " e agenda.servico com o código" : "") +
-      '; agenda.periodo (manha, tarde ou noite) só quando a pessoa pediu um. Sem período, o sistema usa o único do dia ou pergunta entre os que existem. O sistema escreve a resposta com até 3 horários; a sua é descartada.',
-    '3. Quando a pessoa escolher um dos horários que o sistema ofereceu, confirme o dia e a hora, use action agendar, agenda.acao "marcar", agenda.dia e agenda.hora (HH:MM)' +
-      (varios ? " e agenda.servico" : "") +
-      ". O sistema confere antes de gravar.",
-    `Horário com menos de ${textoDeDuracao(a.config.antecedenciaMin)} de antecedência o sistema não marca: ele chama o time.`,
-    `Períodos em que a agenda atende: ${resumoDosPeriodos(a.hours)}. Ofereça só esses; se a pessoa pedir outro, diga quais existem. Feriado nacional a agenda não atende, a menos que o sistema ofereça horário.`,
-    "",
-    "### DIAS DA AGENDA",
-    ...diasDaAgenda(a.agora, a.hours, a.config),
-  ];
-  if (varios) {
-    linhas.push("Serviços:");
-    a.servicos.forEach((s, i) => linhas.push(`- [${codigoDoServico(i)}] ${s.nome} (${s.duracaoMin} min)`));
-  }
-  if (a.daPessoa.length > 0) {
-    linhas.push("", "### AGENDAMENTOS DESTA PESSOA");
-    for (const g of a.daPessoa) {
-      const estado = g.confirmadoEm
-        ? " (confirmado pelo contato)"
-        : g.lembreteEnviadoEm
-          ? " (lembrete enviado, aguardando confirmação)"
-          : "";
-      linhas.push(`- [${g.codigo}] ${g.servicoNome}, ${quandoFalado(g.inicio, a.agora)}${estado}`);
-    }
-    linhas.push(
-      'Remarcar: siga os passos 2 e 3 com agenda.acao "remarcar" e agenda.agendamento com o código (ex.: "A1").',
-      'Cancelar: confirme com a pessoa uma vez; confirmado, action none, agenda.acao "cancelar" e agenda.agendamento com o código.'
-    );
-    if (a.daPessoa.some((g) => g.lembreteEnviadoEm && !g.confirmadoEm)) {
-      linhas.push(
-        'Confirmar presença: se a pessoa confirmar (sim, confirmo, ok, estarei lá) um horário com "lembrete enviado, aguardando confirmação", use action none, agenda.acao "confirmar" e agenda.agendamento com o código, e responda curto com o dia e a hora (ex.: "Perfeito, te espero amanhã às 10h30!"). Qualquer outra mensagem você atende normal, sabendo do lembrete.'
-      );
-    }
-  }
-  return linhas.join("\n");
-}
-
 // ————————————————————————————————————————————————————————————————
 // Decisão do turno (o que o código faz com a saída do modelo)
 // ————————————————————————————————————————————————————————————————
@@ -907,7 +740,7 @@ export function acoesDoTurno(comAgenda: boolean): string[] {
 /**
  * A TRAVA de quando o modelo escapa do esquema (o enum já tira `agendar` sem
  * agenda): `agendar` sem agenda ligada vira pedido de ajuda (`pausar`, pedido
- * novo). Com a agenda ligada não mexe (quem decide é `decidirAgenda`).
+ * novo). Com a agenda ligada não mexe (quem marca são as ferramentas do núcleo).
  */
 export function travaSemAgenda<T extends { action: string; pedido_novo: boolean }>(output: T, comAgenda: boolean): T {
   if (comAgenda || output.action !== "agendar") return output;
@@ -935,180 +768,9 @@ export const SAIDA_DA_AGENDA_VAZIA: SaidaDaAgenda = {
   agendamento: "",
 };
 
-export type DecisaoDaAgenda =
-  | { tipo: "nada" }
-  /** O código responde com até 3 horários (ou diz que não há). */
-  | { tipo: "consultar"; servico: ServicoDaAgenda; dia: string; periodo: PeriodoDaAgenda; resultado: ResultadoDaConsulta }
-  | { tipo: "marcar"; servico: ServicoDaAgenda; inicio: number; fim: number }
-  | { tipo: "remarcar"; servico: ServicoDaAgenda; inicio: number; fim: number; agendamento: AgendamentoDaPessoa }
-  | { tipo: "cancelar"; agendamento: AgendamentoDaPessoa }
-  /** O contato confirmou presença (normalmente depois do lembrete). */
-  | { tipo: "confirmar"; agendamento: AgendamentoDaPessoa }
-  /** Horário escolhido dentro da antecedência mínima: pedido de ajuda ao time. */
-  | { tipo: "escalar"; servico: ServicoDaAgenda; inicio: number }
-  /** O horário escolhido não vale (ocupado, fora da grade): o código oferece outros do período. */
-  | { tipo: "indisponivel"; servico: ServicoDaAgenda; dia: string; periodo: PeriodoDaAgenda; resultado: ResultadoDaConsulta }
-  /** A pessoa quer horário, mas ainda não disse o dia: o código pergunta só o dia. */
-  | { tipo: "pedeDia" }
-  /** O dia tem mais de um período e a pessoa não escolheu: o código pergunta entre os que existem. */
-  | { tipo: "pedePeriodo"; dia: string; periodos: PeriodoDaAgenda[] }
-  /** O modelo quis marcar sem serviço válido (vários serviços, código errado). */
-  | { tipo: "invalido" };
-
-function servicoDaSaida(codigo: string, servicos: ServicoDaAgenda[]): ServicoDaAgenda | null {
-  if (servicos.length === 1) return servicos[0];
-  const i = servicos.findIndex((_, j) => codigoDoServico(j) === codigo.trim().toUpperCase());
-  return i >= 0 ? servicos[i] : null;
-}
-
-function inicioDaSaida(dia: string, hora: string): number | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || !/^\d{1,2}:\d{2}$/.test(hora)) return null;
-  const m = minutosDe(hora);
-  if (m < 0 || m >= 24 * 60) return null;
-  return inicioDoDiaSP(dia) + m * MIN;
-}
-
-function ehPeriodo(p: string): p is PeriodoDaAgenda {
-  return PERIODOS_DA_AGENDA.some((x) => x.chave === p);
-}
-
-/**
- * Regra pura do turno. Com a agenda ligada, `action: agendar` sem dia, hora e
- * serviço válidos nunca vira "marcado", e um horário só é gravado depois de
- * `validarHorario`.
- */
-export function decidirAgenda(a: {
-  action: string;
-  saida: SaidaDaAgenda;
-  agora: number;
-  hours: BusinessHours;
-  ocupados: Intervalo[];
-  config: AgendaConfig;
-  servicos: ServicoDaAgenda[];
-  daPessoa: AgendamentoDaPessoa[];
-  /**
-   * O time já autorizou (turno de retomada, depois de responder um pedido de
-   * ajuda): marcar ou remarcar ignora a antecedência mínima, porque escalar de
-   * novo seria pedir ao time o que ele acabou de responder (caso das 13h,
-   * 11/12/2026). Grade, expediente e horário ocupado continuam valendo, e a
-   * consulta continua oferecendo só horários fora da antecedência.
-   */
-  liberadoPeloTime?: boolean;
-}): DecisaoDaAgenda {
-  const agendamento = a.daPessoa.find((g) => g.codigo === a.saida.agendamento.trim().toUpperCase()) ?? null;
-  if (a.saida.acao === "cancelar") return agendamento ? { tipo: "cancelar", agendamento } : { tipo: "nada" };
-  // Confirmação de presença (depois do lembrete): só grava, a resposta é da IA.
-  if (a.saida.acao === "confirmar") return agendamento ? { tipo: "confirmar", agendamento } : { tipo: "nada" };
-
-  const servico = servicoDaSaida(a.saida.servico, a.servicos);
-  const diaPedido = diaDaSaida(a.saida.dia, a.agora);
-  if (a.saida.acao === "consultar") {
-    if (!servico) return { tipo: "invalido" };
-    if (!diaPedido) return { tipo: "pedeDia" };
-    // Sem período escolhido: o único do dia, ou a pergunta entre os que existem
-    // (decisão do dono: nunca oferecer período que a agenda não tem).
-    let periodo: PeriodoDaAgenda;
-    if (ehPeriodo(a.saida.periodo)) periodo = a.saida.periodo;
-    else {
-      const doDia = feriadoQueFecha(diaPedido, a.config) ? [] : periodosDoDia(diaPedido, a.hours);
-      if (doDia.length > 1) return { tipo: "pedePeriodo", dia: diaPedido, periodos: doDia };
-      // Um período só, ou nenhum (a consulta responde que o dia não tem horário).
-      periodo = doDia[0] ?? "manha";
-    }
-    // Na remarcação o horário antigo da pessoa não conta como ocupado.
-    const ocupados = agendamento ? a.ocupados.filter((o) => o.inicio !== agendamento.inicio) : a.ocupados;
-    const resultado = consultarPeriodo({ ...a, ocupados, dia: diaPedido, periodo, duracaoMin: servico.duracaoMin });
-    return { tipo: "consultar", servico, dia: diaPedido, periodo, resultado };
-  }
-
-  const querMarcar = a.action === "agendar" || a.saida.acao === "marcar" || a.saida.acao === "remarcar";
-  if (!querMarcar) return { tipo: "nada" };
-  if (!servico) return { tipo: "invalido" };
-  const inicio = diaPedido ? inicioDaSaida(diaPedido, a.saida.hora) : null;
-  // Quis marcar sem hora válida: com o dia, vira consulta (oferece os horários); sem dia, pergunta o dia.
-  if (inicio === null) {
-    if (!diaPedido) return { tipo: "pedeDia" };
-    return decidirAgenda({ ...a, action: "none", saida: { ...a.saida, acao: "consultar", dia: diaPedido } });
-  }
-  const ocupados = agendamento ? a.ocupados.filter((o) => o.inicio !== agendamento.inicio) : a.ocupados;
-  const v = validarHorario({ ...a, ocupados, inicio, duracaoMin: servico.duracaoMin });
-  const vale = v === "ok" || (v === "antecedencia" && a.liberadoPeloTime === true);
-  if (v === "antecedencia" && !vale) return { tipo: "escalar", servico, inicio };
-  if (!vale) {
-    const dia = diaIsoSP(inicio);
-    const periodo = periodoDe(inicio);
-    const resultado = consultarPeriodo({ ...a, ocupados, dia, periodo, duracaoMin: servico.duracaoMin });
-    return { tipo: "indisponivel", servico, dia, periodo, resultado };
-  }
-  const fim = inicio + servico.duracaoMin * MIN;
-  if (a.saida.acao === "remarcar" && agendamento) return { tipo: "remarcar", servico, inicio, fim, agendamento };
-  return { tipo: "marcar", servico, inicio, fim };
-}
-
 // ————————————————————————————————————————————————————————————————
 // Respostas escritas pelo CÓDIGO
 // ————————————————————————————————————————————————————————————————
-
-/** A oferta (no máximo 3) ou o "não tenho", para um dia e período. */
-export function textoDaConsulta(a: {
-  dia: string;
-  periodo: PeriodoDaAgenda;
-  resultado: ResultadoDaConsulta;
-  agora: number;
-  antecedenciaMin: number;
-  /** O horário pedido não estava livre. */
-  indisponivel?: boolean;
-}): string {
-  const quando = `${diaFaladoDoIso(a.dia, diaIsoSP(a.agora))}, ${nomeDoPeriodo(a.periodo)}`;
-  const abre = a.indisponivel ? "Esse horário não está livre. " : "";
-  if (a.resultado.tipo === "ofertas") {
-    const hs = a.resultado.inicios.map((t) => horaTexto(minutosNoDia(t)));
-    const p = `${quando.charAt(0).toUpperCase()}${quando.slice(1)}`;
-    return `${abre}${p}, tenho ${listaFalada(hs)}. Qual fica melhor?`;
-  }
-  if (a.resultado.tipo === "antecedencia") {
-    return `${abre}Para ${quando} os horários livres estão muito em cima. Vou confirmar com a equipe e já te retorno.`;
-  }
-  if (a.resultado.tipo === "fechado") {
-    const dia = diaFaladoDoIso(a.dia, diaIsoSP(a.agora));
-    const d = `${dia.charAt(0).toUpperCase()}${dia.slice(1)}`;
-    return a.resultado.feriado
-      ? `${abre}${d} é feriado (${a.resultado.feriado}) e não temos horário. Prefere outro dia?`
-      : `${abre}${d} não temos horário. Prefere outro dia?`;
-  }
-  if (a.resultado.tipo === "semPeriodo") {
-    const dia = diaFaladoDoIso(a.dia, diaIsoSP(a.agora));
-    const nomes = a.resultado.periodos.map(nomeDoPeriodo);
-    return `${abre}${dia.charAt(0).toUpperCase()}${dia.slice(1)} só temos horário ${listaFalada(nomes)}. Pode ser?`;
-  }
-  return `${abre}Para ${quando} não tenho horário livre. Prefere outro período ou outro dia?`;
-}
-
-/** Quando o modelo quis marcar com o serviço errado (vários serviços): pede o dia e o serviço de novo. */
-export const TEXTO_PEDE_DIA_E_PERIODO = "Pra eu ver os horários livres, me diz qual serviço e qual dia ficam melhores pra você.";
-
-/** Falta o dia: pergunta só o dia, dizendo em que períodos a agenda atende. */
-export function textoPedeDia(hours: BusinessHours): string {
-  const r = resumoDosPeriodos(hours);
-  return r === "nenhum" ? "Qual dia fica melhor pra você?" : `Qual dia fica melhor pra você? A agenda atende ${r}.`;
-}
-
-/** O dia tem mais de um período: pergunta entre os que existem. */
-export function textoPedePeriodo(dia: string, periodos: PeriodoDaAgenda[], agora: number): string {
-  const d = diaFaladoDoIso(dia, diaIsoSP(agora));
-  return `${d.charAt(0).toUpperCase()}${d.slice(1)} tenho horários ${listaFalada(periodos.map(nomeDoPeriodo))}. Qual prefere?`;
-}
-
-/** Escalada por antecedência: a mensagem ao contato e o resumo para o time. */
-export function textosDaEscalada(a: { servico: string; inicio: number; agora: number; antecedenciaMin: number }): {
-  mensagem: string;
-  resumo: string;
-} {
-  return {
-    mensagem: "Esse horário é bem em cima. Vou confirmar com a equipe se dá para encaixar e já te retorno.",
-    resumo: `Quer ${a.servico} ${quandoFalado(a.inicio, a.agora)}, com menos de ${textoDeDuracao(a.antecedenciaMin)} de antecedência. O horário está livre na agenda; confirmar se dá para encaixar.`,
-  };
-}
 
 /** `preferencia_horario` gravado e lido pelo "Notifica grupo" do n8n. */
 export function preferenciaDoHorario(servico: string, inicio: number, agora: number): string {

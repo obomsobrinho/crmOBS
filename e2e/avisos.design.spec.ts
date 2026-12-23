@@ -90,7 +90,8 @@ test.describe("Bloco de avisos na montagem (/design/montagem)", () => {
     await page.goto("/design/montagem?passo=conectar");
     await expect(page.locator('[data-slot="montagem-avisos"]')).toHaveCount(0);
 
-    await page.goto("/design/montagem?passo=avisos");
+    // Horário já conferido: aqui só o destino dos avisos segura o Ativar.
+    await page.goto("/design/montagem?passo=avisos&horario=1");
     const bloco = page.locator('[data-slot="montagem-avisos"]');
     await expect(bloco).toBeVisible();
     const ativar = page.getByRole("button", { name: "Ativar o agente" });
@@ -112,7 +113,7 @@ test.describe("Bloco de avisos na montagem (/design/montagem)", () => {
   });
 
   test("grupo é escolhido numa lista, nunca digitado", async ({ page }) => {
-    await page.goto("/design/montagem?passo=avisos");
+    await page.goto("/design/montagem?passo=avisos&horario=1");
     const bloco = page.locator('[data-slot="montagem-avisos"]');
     await bloco.getByRole("tab", { name: "Um grupo" }).click();
     await expect(bloco.locator('[data-slot="avisos-numero"]')).toHaveCount(0);

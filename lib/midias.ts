@@ -191,8 +191,8 @@ export function blocoDeMidias(disponiveis: MidiaDoCatalogo[], enviadas: Iterable
 
 /**
  * A mídia que o turno manda, ou null. O código decide, não o prompt: chave fora
- * do catálogo, já enviada, guardrail barrando ou turno de retomada (a resposta
- * sai pelo "CRM Envio IA", que não manda mídia) = nada.
+ * do catálogo, já enviada, guardrail barrando ou turno de retomada (a IA só
+ * cumpre a orientação do time) = nada.
  */
 export function escolherMidia(a: {
   escolhida: string;

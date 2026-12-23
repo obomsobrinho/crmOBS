@@ -26,7 +26,8 @@ import {
 // palavras; o que falta diz só "Recomendado" e oferece o botão. Os porquês e os
 // exemplos moram nos passos, não aqui.
 //
-// ⚠️ NÃO BLOQUEIA: quem trava o Ativar é `publishBlockers` (só os avisos).
+// ⚠️ NÃO BLOQUEIA: quem trava o Ativar é `publishBlockers` (os avisos e, desde
+// 23/12/2026, o horário conferido).
 
 export type PainelDaRevisao = "limites" | "horario";
 
@@ -78,7 +79,7 @@ export default function MontagemRevisao({
         : documentos.dados === 0
           ? "Recomendado"
           : `${documentos.dados} ${documentos.dados === 1 ? "documento" : "documentos"}`,
-    horario: estado.horario === "nao_conferido" ? "Não conferido" : "Conferido",
+    horario: estado.horario === "nao_conferido" ? "Falta conferir" : "Conferido",
     mensagem: estado.mensagem === "padrao" ? "Padrão" : "Personalizada",
   };
 

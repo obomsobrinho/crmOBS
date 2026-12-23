@@ -347,7 +347,7 @@ export function Hint({ children }: { children: React.ReactNode }) {
  * "Detalhes do negócio", no avançado é a própria textarea.
  *
  * O limiar é `CACHE_SAFE_TOKENS` (2.048) e não o piso de 1.024 de propósito:
- * `gpt-5.4-mini` cai na faixa em que a OpenAI diz que o mínimo varia de 1.024 a
+ * o `gpt-5.4-mini` (modelo até 23/12/2026) cai na faixa em que a OpenAI diz que o mínimo varia de 1.024 a
  * 2.048 e o cache é inconsistente pouco acima do piso. Prometer economia que não
  * vem é pior que avisar de um risco que não se concretizou.
  */

@@ -4,7 +4,7 @@ import type { createServiceClient } from "@/lib/supabase/service";
 
 type Svc = ReturnType<typeof createServiceClient>;
 
-const RPC_DE_LEITURA = /^(match_|painel_|inbox_|chat_resumo_|tenant_members)/;
+const RPC_DE_LEITURA = /^(match_|painel_|inbox_|chat_resumo_|tenant_members|nucleo_conhecimento_)/;
 
 /** Accepts any filter chain and answers as a write that worked. */
 function respostaFalsa() {

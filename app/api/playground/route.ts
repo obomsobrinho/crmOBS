@@ -12,12 +12,17 @@ import { normalizarConfigDaAgenda, problemaDosServicos } from "@/lib/agenda";
 import { compilePersona, normalizarRegras, type BusinessHours } from "@/lib/agent-prompt";
 import { horarioCadastrado } from "@/lib/horarios";
 import { envDoServidor } from "@/lib/env";
+import { lerConversaDeTeste } from "@/features/nucleo/regras/conversa-de-teste";
+import { nucleoDaBancada } from "@/features/nucleo/server/bancada";
+import { rpcDoSupabase } from "@/features/nucleo/server/deps";
 
 // Bancada de teste (playground), dono-only. Fala direto com o cérebro REAL
-// (processTurn, o mesmo do /api/agent) em modo dryRun: não persiste nada (nem
-// chat_messages, nem qualificação, nem move o card) e o histórico/estágio/
-// orientação vêm do corpo. Autenticado pela sessão do dono, então NÃO usa o
-// segredo do n8n (que nunca vai ao browser). client_id sempre vem da sessão.
+// (processTurn com o núcleo, o mesmo que atende no WhatsApp) em modo dryRun: não
+// persiste nada (nem chat_messages, nem qualificação, nem move o card) e o histórico,
+// o estágio e a orientação vêm do corpo. O que o núcleo gravaria (pedido, horário
+// marcado, oferta) vai para uma conversa em memória (features/nucleo/server/bancada.ts)
+// que volta na resposta (`conversa`) e vem de novo no próximo turno. Autenticado pela
+// sessão do dono, então NÃO usa segredo de máquina. client_id sempre vem da sessão.
 //
 // PERSONA EM EDIÇÃO: o corpo pode trazer a configuração que a pessoa está mexendo
 // no `/agente` (`mode` mais `config` ou `persona`), e aí o teste roda contra ela
@@ -31,7 +36,7 @@ import { envDoServidor } from "@/lib/env";
 // recola o rabo invariante). Se o browser pudesse mandar a persona final, o teste
 // poderia rodar sem o contrato de saída e mentiria sobre o agente real.
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 export async function POST(req: NextRequest) {
   const r = await sessaoDaRota({ dono: "acesso negado" });
@@ -154,9 +159,22 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const result = await processTurn({
+    const svcDoTurno = createServiceClient();
+    const phone = `playground:${client.userId}`;
+    const bancada = nucleoDaBancada({
+      svc: svcDoTurno,
+      rpc: rpcDoSupabase(svcDoTurno),
+      apiKey,
       clientId: client.id,
-      phone: `playground:${client.userId}`,
+      phone,
+      conversa: lerConversaDeTeste(body.conversa, textos(body.pedidosAbertos)),
+      retomada: retomada ? { pedidoId: typeof body.pedidoId === "number" ? body.pedidoId : null } : null,
+      mensagem: retomada ? null : message,
+    });
+    const result = await processTurn({
+      nucleo: bancada.nucleo,
+      clientId: client.id,
+      phone,
       message,
       apiKey,
       // dryRun travado em true: esta rota nunca escreve conversa, nunca move
@@ -168,7 +186,6 @@ export async function POST(req: NextRequest) {
       stageSource: body.stageSource ?? null,
       instruction: body.instruction ?? null,
       retomada,
-      pedidosAbertos: Array.isArray(body.pedidosAbertos) ? body.pedidosAbertos : [],
       personaOverride,
       agoraTeste: typeof body.agoraTeste === "string" ? body.agoraTeste : null,
       horarioOverride,
@@ -195,7 +212,7 @@ export async function POST(req: NextRequest) {
         console.error("falha ao marcar o teste do onboarding:", markErr.message);
     }
 
-    return NextResponse.json(result);
+    return NextResponse.json({ ...result, conversa: bancada.conversa() });
   } catch (e) {
     if (e instanceof AgentError) {
       return NextResponse.json({ error: e.message }, { status: 502 });
@@ -207,6 +224,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "erro inesperado no agente" }, { status: 500 });
   }
 }
+
+const textos = (v: unknown): string[] => (Array.isArray(v) ? v.filter((t): t is string => typeof t === "string") : []);
 
 /** A agenda de teste do corpo, normalizada pelas regras da agenda, ou undefined. */
 function agendaDoCorpo(raw: { config?: unknown; servicos?: unknown } | undefined) {

@@ -17,6 +17,12 @@ export const perguntouDaPropriaConsulta = (textos: string[]) => {
   return t.length <= 200 && PERGUNTA_QUANDO.test(t) && new RegExp(String.raw`\b${MINHA}\b`).test(t) && !/\bpronto\b|\bresultado\b/.test(t);
 };
 
+/** "Que dia ficou mesmo?" of someone who HAS an appointment; with none booked the model answers from the conversation. */
+export const perguntouQuandoFicou = (textos: string[]) => {
+  const t = junto(textos);
+  return t.length <= 60 && /\b(?:que dia|que horas?|quando|qual (?:o )?(?:dia|horario|hora|data))\b[^.!?\n]{0,20}\b(?:ficou|ficamos|marcou|marcamos|marcad[oa]|combinad[oa]|combinamos)\b/.test(t);
+};
+
 const CONFIRMA = /\bconfirm(?:o|ad[oa]|ando)\b|\bpode confirmar\b|\b(?:estarei|estaremos|irei|iremos|comparecerei)\b|\bvou (?:sim|estar|ir)\b|\bto indo\b/;
 /** The yes to our reminder: our last line is about that appointment and asks for the confirmation. */
 export function confirmouPresenca(textos: string[], ultimaFala: string, inicio: number): boolean {

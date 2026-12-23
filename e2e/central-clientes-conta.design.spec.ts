@@ -644,6 +644,9 @@ test.describe("Exportação: nada some em silêncio", () => {
       const cols = colunasDe(tabela);
       for (const c of leitura.ordem) expect(cols, `${tabela}.${c}`).toContain(c);
       expect(leitura.ordem[leitura.ordem.length - 1]).toBe("id");
+      // Só ["id"] quebra a passada das linhas nulas em `admin_exportar_lote` (tira a única coluna):
+      // a chave primária já é a leitura de quem não tem `ordem`.
+      expect(leitura.ordem.length, tabela).toBeGreaterThan(1);
     }
     expect(LEITURA_DA_EXPORTACAO.knowledge_chunks?.lote).toBe(200);
   });

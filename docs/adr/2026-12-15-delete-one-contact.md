@@ -20,8 +20,8 @@ Nothing deletes ONE contact today (the browser cannot delete `dados_cliente`; on
 - Irreversible and wide: own migration, abort guard, typed confirmation, two-company test (same phone in both companies).
 - A customer asking to be forgotten still goes to a person first (prompt rule, business row 3 recommendation); the owner then deletes here.
 
-## Privacy text draft (owner approves before any `real`; NOT published)
+## Privacy text draft (approved by the owner and published on 2026-12-23)
 
-Draft paragraph for the privacy policy, for the owner's approval only. The policy file (`features/legal/politica-de-privacidade.ts`) is not edited until he approves this text (spec 16: before turning on).
+Draft paragraph the owner approved. The published wording is in `features/legal/politica-de-privacidade.ts` (section 3, "Memória do atendimento").
 
 > Quando o núcleo novo está ligado, a IA mantém, para cada conversa, um resumo automático, uma lista do que ficou pendente e lembranças do que você disse (como uma preferência de horário), para não perguntar de novo o que você já respondeu. Essas lembranças ficam na conta da empresa enquanto ela existir. Dados de saúde só são guardados se a empresa ligar essa opção; desligada, nenhum detalhe de saúde fica no resumo, nas pendências ou nas lembranças, e as lembranças de saúde já guardadas são apagadas. Você pode pedir à empresa para ver ou apagar o que foi guardado sobre você e para apagar seu contato: o dono da conta apaga as lembranças e o contato inteiro, com as mensagens, o resumo e as pendências, e isso não tem volta. Preço ou regra nunca são guardados como lembrança: valem as informações atuais da empresa.

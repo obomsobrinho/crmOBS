@@ -16,7 +16,7 @@ import { envDoServidor } from "@/lib/env";
 // Sem mídia, responde { path: null } e o n8n segue igual. NUNCA quebra o fluxo:
 // em qualquer falha responde 200 com path null, para o n8n (que chama com
 // onError=continua) salvar a mensagem mesmo assim.
-// Protegido pelo mesmo segredo compartilhado do /api/agent.
+// Protegido pelo mesmo segredo compartilhado do /api/nucleo/entrada.
 
 export const runtime = "nodejs";
 export const maxDuration = 30;

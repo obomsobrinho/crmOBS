@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { emRelogio, falado, horaSolta } from "./falado";
 import { horarioPedido, horaSozinha, pedidoAberto } from "./horario-pedido";
 
 // Sao Paulo is UTC-3 all year.
@@ -6,6 +7,30 @@ const em = (s: string) => Date.parse(`${s}-03:00`);
 // Thursday 2026-12-17.
 const QUINTA = em("2026-12-17T10:00:00");
 const m = (texto: string, quando: number | null = QUINTA) => ({ texto, em: quando });
+
+describe("\"hoje\" as nowadays is no day (production conversation, 2026-12-23)", () => {
+  it.each([
+    "queria um sistema pra minha oficina, hoje é tudo no caderno",
+    "é pra minha loja de roupa, hoje só vendo no instagram",
+    "hoje a gente anota os pedidos numa planilha",
+    "hoje em dia eu atendo todo mundo sozinha",
+    "hj uso o whatsapp normal e perco cliente",
+    "hoje tenho um site mas é antigo",
+  ])("%s", (t) => expect(horarioPedido([m(t)], QUINTA)).toEqual({ tipo: "nenhum" }));
+  it.each(["hoje", "pode ser hoje?", "tem horário hoje?", "consigo hoje?", "preciso ser atendida hoje", "hoje mesmo, por favor", "vcs atendem hoje?", "tem vaga pra hoje", "queria marcar pra hoje", "hoje dá?"])("still a day: %s", (t) =>
+    expect(horarioPedido([m(t)], QUINTA)).toMatchObject({ tipo: "so_dia", dia: "2026-12-17" }));
+  it("the other day in the message is the one asked", () => {
+    expect(horarioPedido([m("hoje é tudo no caderno, pode ser segunda às 14h?")], QUINTA)).toMatchObject({ tipo: "dia_e_hora", inicio: em("2026-12-21T14:00:00") });
+    expect(horarioPedido([m("hoje à tarde")], QUINTA)).toMatchObject({ tipo: "so_dia", periodo: "tarde" });
+    expect(horarioPedido([m("hoje às 15h")], QUINTA)).toMatchObject({ tipo: "dia_e_hora", inicio: em("2026-12-17T15:00:00") });
+  });
+});
+
+describe("horaSolta: an hour with no clock mark", () => {
+  const dita = (t: string, h: number) => horaSolta(emRelogio(falado(t)), h);
+  it.each([["depois de uma conversa gratuita com o time", 13], ["tenho 3 lojas", 15], ["são duas perguntas", 14], ["quero mais uma", 13], ["planos para 3 pessoas", 15]] as const)("a count: %s", (t, h) => expect(dita(t, h)).toBe(false));
+  it.each([["pode ser 15", 15], ["quinze fica bom", 15], ["3 pra mim tá ótimo", 15], ["às 14", 14], ["lá pelas quinze", 15], ["9 ou 10", 9]] as const)("an hour: %s", (t, h) => expect(dita(t, h) || /:00/.test(emRelogio(falado(t)))).toBe(true));
+});
 
 describe("horarioPedido (C06)", () => {
   it("day and exact time: book", () => {

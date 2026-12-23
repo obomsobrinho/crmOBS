@@ -28,19 +28,22 @@ import type { ContextoDoModelo } from "@/lib/turno-do-nucleo";
 import { falado, limpo } from "../regras/falado";
 import {
   horarioPedido,
+  horasDoTexto,
   horaSozinha,
   pediuUrgencia,
   pedidoAberto,
+  pediuMesmaHora,
   type HorarioPedido,
   type MensagemEscrita,
   type PedidoAberto,
 } from "../regras/horario-pedido";
-import { ACAO_DE_TROCA, diaDaNossaFala, disseQueMudou, disseQueNaoVem, mudancaEmAberto, pediuMaisUma, querMaisUma, TROCAR, trocaPedida } from "../regras/mudar-agendamento";
+import { ACAO_DE_TROCA, diaDaNossaFala, disseQueMudou, disseQueNaoVem, mudancaEmAberto, pediuMaisUma, querMaisUma, semOQueJaTem, TROCAR, trocaPedida } from "../regras/mudar-agendamento";
 import {
   confirmouPresenca,
   foraDoExpediente,
   jaPassou,
   perguntouDaPropriaConsulta,
+  perguntouQuandoFicou,
   soQuerMarcar,
 } from "../regras/leitura-da-agenda";
 import {
@@ -213,9 +216,13 @@ async function sobreOAgendamento(a: Ambiente, textos: string[]): Promise<Preparo
   }
   const faltosa = disseQueNaoVem(mensagens, agenda.daPessoa, agora);
   if (faltosa) {
+    // Our question names the appointment, so the first `cancelar` (which only marks it as asked) runs by code: the
+    // answer to it is then enough, in whatever words. With a mark already there it would really cancel.
+    const marcar = !!a.todas && !marcas.some((o) => o.servico === `cancelar:${faltosa.id}`);
     return {
+      ...(marcar ? { chamada: { nome: "cancelar" as const, args: { agendamento: faltosa.codigo } }, sempre: true } : {}),
       naoMarcar: "A pessoa ainda não disse se quer cancelar ou trocar. Pergunte antes.",
-      sistema: `A pessoa disse que não vai conseguir ir ao horário que tem (${faltosa.servicoNome}, ${quandoFalado(faltosa.inicio, agora)}) e não disse o que quer fazer. Acolha em poucas palavras e pergunte só se ela prefere cancelar ou passar para outro dia. Não cancele nada, não ofereça horário agora e não fale em falta, multa nem cobrança. ${RESPONDA_TUDO}`,
+      sistema: `A pessoa disse que não vai conseguir ir ao horário que tem (${faltosa.servicoNome}, ${quandoFalado(faltosa.inicio, agora)}) e não disse o que quer fazer. Acolha em poucas palavras e pergunte só se ela prefere cancelar ou passar para outro dia, dizendo na pergunta o dia da semana, a data e a hora desse horário. Nada foi cancelado ainda: não diga que cancelou, não ofereça horário agora e não fale em falta, multa nem cobrança. ${RESPONDA_TUDO}`,
     };
   }
   // C07: "amanhã vou aí 9:30" about the time she already has: the agenda shows it taken, by herself.
@@ -228,13 +235,22 @@ async function sobreOAgendamento(a: Ambiente, textos: string[]): Promise<Preparo
       sistema: `A pessoa está falando do horário que ela JÁ TEM marcado (${jaTem.servicoNome}, ${quandoFalado(jaTem.inicio, agora)}), e ele continua valendo. Diga em uma frase curta que está confirmado, com o dia e a hora. Não diga que está ocupado, não consulte a agenda, não marque de novo e não ofereça outro horário. ${RESPONDA_TUDO}`,
     };
   }
-  if (perguntouDaPropriaConsulta(textos)) {
+  if (perguntouDaPropriaConsulta(textos) || perguntouQuandoFicou(textos)) {
     return {
+      naoMarcar: "A pessoa só perguntou quando é. Não marque nem troque nada.",
       sistema: `Os agendamentos desta pessoa são: ${agenda.daPessoa.map((g) => `${g.servicoNome}, ${quandoFalado(g.inicio, agora)}`).join("; ")}. Diga agora o dia da semana, a data e a hora, sem perguntar qual é.`,
     };
   }
   // One more, with day and hour named: nothing to choose (attendance test, 78).
-  if (pediuMaisUma(textos) && horarioPedido(mensagens, agora).tipo === "dia_e_hora") return undefined;
+  if (pediuMaisUma(textos)) {
+    if (horarioPedido(mensagens, agora, mesmaHoraDita(a)).tipo === "dia_e_hora") return undefined;
+    // "sexta às 9h, mantendo a de quinta": the day of the one she keeps is not the day she asks.
+    const soANova = semOQueJaTem(mensagens, agenda.daPessoa, agora);
+    if (horarioPedido(soANova, agora).tipo === "dia_e_hora") {
+      a.mensagens = soANova;
+      return undefined;
+    }
+  }
   // C09: "pode ser dia 10 às 15h" right after we said it was cancelled and asked the new day is a new booking,
   // whatever other appointment is there. Otherwise a new one by code would duplicate (C09, C10).
   return disseQueMudou(a.ultimaFala ?? "") && /\?/.test(a.ultimaFala ?? "") && !SOBRE_AGENDAMENTO_EXISTENTE.test(limpo(textos.join(" "))) ? undefined : null;
@@ -272,7 +288,9 @@ async function trocar(a: Ambiente, textos: string[], historia: { role: string; c
 
 /** What the answer to our line about the move picks; null = nothing readable. */
 async function respostaDaTroca(a: Ambiente, textos: string[], alvo: AgendamentoDaPessoa, dia: string | null, vivas: Opcao[]): Promise<HorarioPedido | null> {
-  const direto = horarioPedido(a.mensagens, a.agora);
+  // "pode ser sexta no mesmo horário": the hour she has today, unless another one was named since.
+  const outraHora = horasCitadas([a.ultimaFala ?? ""]).some((h) => h !== relogio(minutosDe(alvo.inicio)));
+  const direto = horarioPedido(a.mensagens, a.agora, outraHora ? null : minutosDe(alvo.inicio));
   if (direto.tipo !== "nenhum") return direto.tipo === "dia_e_hora" && direto.inicio === alvo.inicio ? null : direto;
   const exato = (inicio: number): HorarioPedido => ({ tipo: "dia_e_hora", dia: diaIsoSP(inicio), inicio });
   // "sim, pode trocar": the time we asked about.
@@ -314,7 +332,7 @@ async function novaReserva(a: Ambiente, textos: string[]): Promise<Preparo | nul
       sistema: `A pessoa escolheu ${quandoFalado(inicio, agora)}, de uma oferta que já venceu. Antes de responder, chame ver_horarios com o serviço "${citada.servico}", dia "${diaIsoSP(inicio)}" e hora "${relogio(minutosDe(inicio))}". Se estiver livre, pergunte se pode ser esse horário, com action none; se não, ofereça os que vierem.`,
     };
   }
-  let pedido = horarioPedido(mensagens, agora);
+  let pedido = horarioPedido(mensagens, agora, mesmaHoraDita(a));
   let s = servicoDoPedido(agenda.servicos, mensagens);
   if (pedido.tipo === "nao_bate") {
     return {
@@ -354,6 +372,20 @@ async function novaReserva(a: Ambiente, textos: string[]): Promise<Preparo | nul
   return outroHorario(a, inicio, s, v);
 }
 
+/**
+ * The hour "no mesmo horário" points to when the message itself does not say: the last one she named, or the one of
+ * our last line, or the one she has booked. Two different candidates, or none, is null: the model asks.
+ */
+function mesmaHoraDita(a: Ambiente): number | null {
+  if (!a.mensagens.some((m) => pediuMesmaHora(m.texto))) return null;
+  const dela = (a.historia ?? []).findLast((t) => t.role === "user" && horasCitadas([t.content]).length > 0)?.content ?? "";
+  const horas = new Set([...horasCitadas([dela]), ...horasCitadas([a.ultimaFala ?? ""])]);
+  if (horas.size === 0) for (const g of a.agenda.daPessoa) horas.add(relogio(minutosDe(g.inicio)));
+  if (horas.size !== 1) return null;
+  const [h, m] = [...horas][0].split(":").map(Number);
+  return h * 60 + m;
+}
+
 /** "sexta às 3" where the agenda opens at 8h is three in the afternoon. */
 function daTarde(a: Ambiente, dia: string, minutos: number): number {
   const exp = expedienteDoDia(dia, a.agenda.hours);
@@ -381,7 +413,7 @@ async function outroHorario(a: Ambiente, inicio: number, s: ServicoDaAgenda, v: 
     chamada: { nome: "ver_horarios", args: { servico: s.nome, dia, periodo, hora: relogio(minutosDe(inicio)) } },
     sempre: true,
     naoMarcar: "O horário que a pessoa pediu não pode ser marcado. Ofereça os que estão livres e espere ela escolher.",
-    sistema: `${porque} Comece dizendo isso à pessoa e, na mesma resposta, ofereça os horários do resultado acima, para ela escolher. Não marque outro por conta própria. ${mais} ${RESPONDA_TUDO}`,
+    sistema: `${porque} Comece dizendo isso à pessoa, com o motivo, e, na mesma resposta, ofereça os horários do resultado acima, para ela escolher. Não marque outro por conta própria. ${mais} ${RESPONDA_TUDO}`,
   };
 }
 
@@ -390,11 +422,15 @@ async function semHora(a: Ambiente, pedido: Exclude<HorarioPedido, { tipo: "dia_
   if (pedido.tipo !== "so_dia") return null;
   const { agora } = a;
   const { dia, periodo } = pedido;
+  // Nobody named an hour, not even our last line: whatever the model books now is its own pick.
+  const ditas = [...(a.historia ?? []).filter((t) => t.role === "user").map((t) => t.content), ...a.mensagens.map((m) => m.texto), a.ultimaFala ?? ""];
+  const semHoraDita = ditas.some((t) => horasDoTexto(t).tipo !== "nenhuma") ? {} : { naoMarcar: "A pessoa ainda não disse a hora. Ofereça os horários livres e espere ela escolher." };
   const doDia = await a.leitor.livres(dia, s);
   if (periodo && doDia.includes(periodo)) return ofertaDoPeriodo(s, dia, periodo, `A pessoa já disse o dia e o período (${falarDoDia(dia, agora)}, ${nomes([periodo])}).`, mais);
   if (doDia.length > 0) {
     const sem = periodo ? ` O período que ela pediu (${nomes([periodo])}) não tem horário livre nesse dia: diga isso.` : "";
     return {
+      ...semHoraDita,
       sistema: `A pessoa pediu só o dia (${falarDoDia(dia, agora)}), sem hora.${sem} Segundo a agenda, esse dia tem horário livre ${nomes(doDia)}. Ofereça só ${doDia.length > 1 ? "esses períodos" : "esse período"} e deixe a pessoa escolher; não diga horários específicos nem ofereça outro período. Se ela já escolheu um desses períodos, consulte ver_horarios para ele.${mais ? ` ${mais}` : ""} ${RESPONDA_TUDO}`,
     };
   }
@@ -412,6 +448,7 @@ async function semHora(a: Ambiente, pedido: Exclude<HorarioPedido, { tipo: "dia_
     const ps = await a.leitor.livres(outro, s);
     if (ps.length > 0) {
       return {
+        ...semHoraDita,
         sistema: `A pessoa pediu só o dia (${falarDoDia(dia, agora)}), mas a agenda não tem horário livre nele. O próximo dia com horário livre é ${falarDoDia(outro, agora)}, ${nomes(ps)}. Diga que esse dia não tem horário e ofereça esse próximo dia com ${ps.length > 1 ? "esses períodos" : "esse período"}, sem horários específicos.${mais ? ` ${mais}` : ""} ${foraDaAgenda(a)}`.trim(),
       };
     }

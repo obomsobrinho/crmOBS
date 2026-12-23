@@ -26,7 +26,7 @@ type Resultado = {
   midia?: string;
   avisos?: number;
   marcasDeAviso?: number;
-  pedidoAtualizado?: boolean;
+  pedidoNaFila?: boolean;
   chamadasAoModelo?: number;
   duracaoMs?: number;
 };
@@ -79,7 +79,8 @@ test.describe("A: cada falha do turno degrada de propósito e fica gravada", () 
       const r = resultados.find((x) => x.etapa === etapa);
       expect(r, `cenário de ${etapa}`).toBeTruthy();
       expect(r!.lancou, "a falha nunca derruba o turno").toBeUndefined();
-      expect(r!.mensagens).toBe(1);
+      // No teto por hora a conversa vai para o time, sem resposta da IA.
+      expect(r!.mensagens).toBe(r!.silenced === "teto_por_hora" ? 0 : 1);
       if (DEPOIS_DA_RESPOSTA.has(etapa)) {
         // Depois da resposta: a linha do turno (já gravada) recebe a falha.
         expect(r!.tardias?.map((f) => f.etapa)).toContain(etapa);
@@ -220,39 +221,39 @@ test.describe("C: teto de respostas por hora (rede alta de 30, dono, 01/12/2026)
   });
 });
 
-test.describe("Aviso de pedido de ajuda: tentativas, pendente e atualização (dono, 06/12/2026)", () => {
+test.describe("Portas do turno: silêncio antes do modelo", () => {
+  for (const [nome, silenced] of [
+    ["a conversa é o número de avisos: silêncio", "numero_de_avisos"],
+    ["conta desativada: silêncio", "desativada"],
+    ["teto de IA do mês: silêncio", "limite_ia"],
+  ] as const) {
+    test(nome, () => {
+      const x = resultados.find((y) => y.nome === nome)!;
+      expect(x.lancou).toBeUndefined();
+      expect(x.mensagens).toBe(0);
+      expect(x.chamadasAoModelo).toBe(0);
+      expect(x.silenced).toBe(silenced);
+      expect(x.pedidoNaFila).toBe(false);
+    });
+  }
+});
+
+test.describe("Aviso do pedido que o teto por hora abre", () => {
   const r = (nome: string) => resultados.find((x) => x.nome === nome)!;
+  test("no teto: sem modelo, um pedido na fila, um aviso e a marca avisado_em", () => {
+    const x = r("teto por hora: um pedido, um aviso, sem modelo");
+    expect(x.chamadasAoModelo).toBe(0);
+    expect(x.silenced).toBe("teto_por_hora");
+    expect(x.pedidoNaFila).toBe(true);
+    expect(x.avisos).toBe(1);
+  });
   test("recusado pela Evolution: 3 tentativas, o motivo vai para falhas sem o telefone", () => {
-    const x = r("aviso de pedido recusado (depois da resposta)");
+    const x = r("teto por hora: aviso recusado (depois da resposta)");
     expect(x.avisos).toBe(3);
     const f = x.tardias?.find((t) => t.etapa === "aviso_pedido");
     expect(f?.erro).toContain("HTTP 400");
     expect(f?.erro).toContain("3 tentativas");
     expect(JSON.stringify(x.tardias)).not.toMatch(/5531999990000|@s\.whatsapp\.net/);
-  });
-  test("pedido aberto sem aviso: sai no próximo turno do contato e grava avisado_em", () => {
-    const x = r("pedido aberto sem aviso: sai no próximo turno do contato");
-    expect(x.avisos).toBe(1);
-    expect(x.marcasDeAviso).toBe(1);
-  });
-  test("pendente recusado de novo: continua pendente (sem avisado_em)", () => {
-    const x = r("pedido aberto sem aviso, recusado de novo: continua pendente");
-    expect(x.avisos).toBe(3);
     expect(x.marcasDeAviso).toBe(0);
-    expect(x.tardias?.some((t) => t.etapa === "aviso_pedido")).toBe(true);
-  });
-  test("pedido já avisado e o contato só agradece: nenhum aviso", () => {
-    const x = r("pedido já avisado e o contato só agradece: nenhum aviso");
-    expect(x.avisos).toBe(0);
-  });
-  test("atualização: dentro dos 30 minutos não avisa; depois avisa e grava avisado_em", () => {
-    const dentro = r("pedido atualizado 10 min depois do aviso: sem aviso");
-    expect(dentro.pedidoAtualizado).toBe(true);
-    expect(dentro.avisos).toBe(0);
-    expect(dentro.marcasDeAviso).toBe(0);
-    const fora = r("pedido atualizado 40 min depois do aviso: avisa de novo");
-    expect(fora.pedidoAtualizado).toBe(true);
-    expect(fora.avisos).toBe(1);
-    expect(fora.marcasDeAviso).toBe(1);
   });
 });

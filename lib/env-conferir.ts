@@ -16,7 +16,6 @@ export const OBRIGATORIAS_DO_SERVIDOR = [
   "EVOLUTION_API_KEY",
   "N8N_BOT_WEBHOOK_URL",
   "N8N_SEND_WEBHOOK_URL",
-  "N8N_IA_SEND_WEBHOOK_URL",
   "N8N_LOOKUP_SECRET",
   "N8N_WEBHOOK_SECRET",
   "OPENAI_API_KEY",
@@ -29,7 +28,7 @@ export const OBRIGATORIAS_DO_SERVIDOR = [
 
 export const OPCIONAIS_DO_SERVIDOR = [
   "VERCEL_GIT_COMMIT_SHA",
-  // Default `gpt-5.4-mini` (lib/agent.ts).
+  // Default `gpt-6-luna` (lib/agent.ts).
   "OPENAI_AGENT_MODEL",
   // Bench only (`--modelo` of the nucleus bench, T3B-27): production never warns for its absence.
   "OPENROUTER_API_KEY",

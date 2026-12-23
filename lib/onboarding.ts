@@ -278,11 +278,15 @@ export function montagemState(input: OnboardingInput): MontagemState {
  * não ao conectar. Por isso a rota de publicação confere também o estado real
  * na Evolution, na primeira ativação (24/09/2026). Isso fica lá, e não aqui,
  * porque este módulo é puro e não faz rede.
+ *
+ * `hasHours` (23/12/2026, D18 do núcleo): existe horário que VALE, pela regra de
+ * `horarioCadastrado` (lib/horarios.ts). A sugestão que ninguém conferiu não conta.
  */
-export function publishBlockers(input: OnboardingInput): string[] {
+export function publishBlockers(input: OnboardingInput & { hasHours: boolean }): string[] {
   const faltas: string[] = [];
   if (!input.hasInstance) faltas.push("conectar o WhatsApp");
   if (!input.agentConfigured) faltas.push("configurar o agente");
   if (!input.hasNotify) faltas.push("definir para onde vão os avisos");
+  if (!input.hasHours) faltas.push("conferir o horário de atendimento");
   return faltas;
 }

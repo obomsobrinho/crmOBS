@@ -25,8 +25,11 @@ repositório e o diff da sua mudança vai sair mentiroso.
 
 ## O que tirar do JSON antes de gravar
 
-1. **`x-lookup-secret`**, que aparece em **DOIS** nós do OBS Atendimento: `Atendente` e
-   `Sobe mídia recebida`. Nos dois, o valor vira o marcador `{{N8N_LOOKUP_SECRET}}`.
+1. **`x-lookup-secret`**, que aparece em todo nó do OBS Atendimento que chama o CRM. Em 23/12/2026 são
+   **OITO**: `Atendente`, `Sobe mídia recebida`, `Núcleo: entrada`, `Núcleo: sobe mídia`,
+   `Núcleo: entrada (mídia)`, `Núcleo: cópia (cliente)`, `Núcleo: cópia (IA pausada)` e
+   `Núcleo: cópia (time)`. Não confie na lista: troque o valor onde ele aparecer no JSON inteiro, e em
+   todos ele vira o marcador `{{N8N_LOOKUP_SECRET}}`.
    Nunca escrever o valor real em arquivo, commit ou resposta.
 2. **`pinData`** do `Webhook EVO`: carrega a apikey da Evolution e um telefone real.
 3. Metadados que só sujam o diff: `versionId`, `activeVersionId`, `versionCounter`, `updatedAt`,

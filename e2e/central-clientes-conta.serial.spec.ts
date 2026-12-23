@@ -1,6 +1,6 @@
 import { inflateRawSync } from "node:zlib";
 import { test, expect, type APIRequestContext } from "@playwright/test";
-import { segredoDoAgente, servico, tenantDeTeste } from "./semente";
+import { servico, tenantDeTeste } from "./semente";
 import { SEM_ATENDENTE, TEM_ATENDENTE } from "./atendente-de-teste";
 import { TABELAS_DA_EXPORTACAO, TABELAS_DO_CLIENTE, TABELAS_MANTIDAS } from "../lib/admin-purga";
 
@@ -125,13 +125,13 @@ test("OBS: estender o teste é recusado quando não há teste com prazo", async 
   expect((await acao(request, obs, { acao: "mudar_plano", plano: "inventado" })).status()).toBe(400);
 });
 
-test("OBS: desativar barra o atendente (tela clara, 403) e silencia a IA; reativar devolve", async ({ request, browser }) => {
+test("OBS: desativar barra o atendente (tela clara, 403); reativar devolve", async ({ request, browser }) => {
   // Sem atendente, a parte dele não roda: o relatório diz, em vez de passar calado.
   if (!TEM_ATENDENTE) test.info().annotations.push({ type: "parcial", description: SEM_ATENDENTE });
   const des = await acao(request, obs, { acao: "desativar" });
   expect(des.status(), await des.text()).toBe(200);
   try {
-    // Sem atendente de teste (e2e/atendente-de-teste.ts), a tela dele não é provada; a IA e a purga são.
+    // Sem atendente de teste (e2e/atendente-de-teste.ts), a tela dele não é provada; a purga é.
     if (TEM_ATENDENTE) {
       const ctx = await browser.newContext({ storageState: "e2e/.auth/atendente.json" });
       try {
@@ -147,16 +147,7 @@ test("OBS: desativar barra o atendente (tela clara, 403) e silencia a IA; reativ
         await ctx.close();
       }
     }
-    // A IA silencia antes do modelo (bancada, nada gasto, nada enviado).
-    const turno = await request.post("/api/agent", {
-      headers: { "x-lookup-secret": segredoDoAgente() },
-      data: { client_id: obs, phone: "playground:e2e-desativada", message: "Oi", dryRun: true },
-      timeout: 60_000,
-    });
-    expect(turno.status()).toBe(200);
-    const t = (await turno.json()) as { output: { messages: string[] }; diagnostics: { contaDesativada?: boolean } };
-    expect(t.diagnostics.contaDesativada).toBe(true);
-    expect(t.output.messages).toEqual([]);
+    // Que a IA fica muda é provado em `falhas-do-turno.design.spec.ts`.
     // Apagar de vez continua exigindo o nome certo, mesmo desativado (nada é apagado aqui).
     const errado = await request.post(`/api/admin/empresas/${obs}/apagar`, { data: { nome: "nome que não é" } });
     expect(errado.status()).toBe(400);

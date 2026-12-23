@@ -1,4 +1,5 @@
 import type { TurnDiagnostics } from "@/lib/agent-diagnostics";
+import type { ConversaDeTeste } from "@/features/nucleo/regras/conversa-de-teste";
 import type { AgentConfig } from "@/lib/agent-prompt";
 import type { Handoff } from "../HandoffCard";
 
@@ -54,4 +55,6 @@ export interface ApiResult {
     pedido_novo?: boolean;
   };
   diagnostics: TurnDiagnostics;
+  /** O que a conversa de teste guarda, para mandar de volta no próximo turno. */
+  conversa?: ConversaDeTeste;
 }

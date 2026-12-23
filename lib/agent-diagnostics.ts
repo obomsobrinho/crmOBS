@@ -1,7 +1,6 @@
-// Diagnóstico de um turno do agente. Preenchido pelo /api/agent (via
-// lib/agent-turn) e consumido pelo playground (bancada de teste). Módulo puro
-// (sem server-only): pode ser importado num client component para tipar a
-// resposta. É aditivo ao contrato do n8n (que só lê `output`).
+// Diagnóstico de um turno do agente. Preenchido por lib/agent-turn e consumido pelo
+// núcleo e pelo playground (bancada de teste). Módulo puro (sem server-only): pode ser
+// importado num client component para tipar a resposta.
 
 import type { DecisaoDoRobo } from "./resposta-automatica";
 import type { MotivoDoAgente } from "./agente-do-turno";
@@ -56,13 +55,10 @@ export interface TurnDiagnostics {
    */
   midia?: { pedida: string; enviada: string | null };
   handoffOpened: boolean; // o turno abriu handoff (pausar/agendar ou guardrail)
-  // O turno pôs um pedido NA FILA (29/09/2026). É a MESMA regra do atendimento
-  // (`entraNaFila` em lib/agent-turn.ts, com a rede de segurança), calculada
-  // também no dryRun para a bancada mostrar o pedido como ele apareceria.
+  // O turno pôs um pedido NA FILA (29/09/2026): a ferramenta `chamar_pessoa` do núcleo
+  // abriu um. Na bancada, sobre a simulação (`features/nucleo/server/bancada.ts`).
   pedidoNaFila?: boolean;
-  // true = o turno reescreveu o resumo de um pedido EM ABERTO (08/10/2026,
-  // `atualizacaoDoPedido`, lib/fila-de-pedidos.ts; no dryRun, só diria).
-  // Ausente = nada a atualizar. Nunca gera aviso.
+  // true = o turno reescreveu o resumo de um pedido EM ABERTO (só a bancada diz).
   pedidoAtualizado?: boolean;
   // true = o agente não está publicado, então o turno foi silenciado sem chamar
   // o modelo (a mensagem do cliente continua sendo gravada pelo n8n).
@@ -110,18 +106,9 @@ export interface TurnDiagnostics {
   // true = o turno abriu pedido de ajuda e o aviso ao time foi AGENDADO (sai
   // depois da resposta, por `after`). Se a mensagem saiu mesmo, só o log diz.
   avisoAgendado?: boolean;
-  // AGENDA PRÓPRIA (28/10/2026, lib/agenda.ts): quantos horários o turno
-  // ofereceu, o que o código decidiu com a saída do modelo e o resultado. No
-  // dryRun só diz o que marcaria. Ausente = agenda desligada nesta conversa.
-  agenda?: {
-    /** Quantos horários o código ofereceu neste turno (consulta). */
-    ofertas?: number;
-    decisao: "nada" | "consultar" | "marcar" | "remarcar" | "cancelar" | "confirmar" | "escalar" | "indisponivel" | "pedeDia" | "pedePeriodo" | "invalido";
-    /** "quinta, 30/10, às 10h30 (Avaliação)" quando marcou (ou marcaria). */
-    marcado?: string;
-    /** O horário não valia mais (conflito) ou o banco falhou: a resposta foi trocada. */
-    falhou?: "conflito" | "erro";
-  };
+  // As ferramentas que o núcleo rodou, na ordem (`ver_horarios`, `marcar`...), com o estado
+  // de cada uma: lido, feita, recusada, desconhecida, erro. Na bancada nada é gravado.
+  ferramentas?: { nome: string; estado: string }[];
 }
 
 /**

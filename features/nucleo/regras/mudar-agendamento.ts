@@ -4,24 +4,32 @@
 import { diaDaSaida } from "../../../lib/agenda";
 import { diaIsoSP, inicioDoDiaSP } from "../../../lib/fuso";
 import { emRelogio, falado } from "./falado";
-import { horarioPedido, horasDoTexto, type HorarioPedido, type MensagemEscrita } from "./horario-pedido";
+import { horarioPedido, horasDoTexto, pediuMesmaHora, type HorarioPedido, type MensagemEscrita } from "./horario-pedido";
 import { AINDA_NAO, ALGUM_DIA, alvoDoCancelamento, CANCELAR, citaODia, PERGUNTA_COMO } from "./travas";
 
 type Marcado = { id: number; inicio: number };
+const minutosDoDia = (ms: number) => Math.round((ms - inicioDoDiaSP(diaIsoSP(ms))) / 60_000);
 
 const OBJETO = String.raw`(?:consulta|horario|reuniao|atendimento|agendamento|sessao|visita|avaliacao|retorno|exame|data)`;
 const PARA_QUANDO = String.raw`(?:pra|para)\s+(?:a |o |as )?(?:domingo|segunda|terca|quarta|quinta|sexta|sabado|hoje|amanha|dia \d|\d{1,2}\/\d|\d{1,2}\s*h|outr[oa] (?:dia|data|horario)|semana que vem|proxima)`;
+const DIA_NOVO = String.raw`(?:pra|para|na|no)\s+(?:a |o )?(?:domingo|segunda|terca|quarta|quinta|sexta|sabado|dia \d|\d{1,2}\/\d)`;
 const VERBO = String.raw`(?:troc(?:ar|a|o)|troque|mud(?:ar|a|e|o)|pass(?:ar|a|e)|transfer(?:ir|e)|transfira)`;
+/** Everyday words for the same thing: a move only next to the new day ("joga minha consulta pra sexta"). */
+const VERBO_SOLTO = String.raw`(?:jog(?:ar|a|ue)|bot(?:ar|a|e)|coloc(?:ar|a)|coloque|pux(?:ar|a|e)|empurr(?:ar|a|e))`;
+const O_QUE_MUDA = String.raw`(?:me|ela|ele|isso|(?:(?:a|o|ess[ea]) )?(?:(?:minha|meu) )?(?:${OBJETO}|nome))\b[^.!?\n]{0,30}`;
 /** Move words. "passar" alone is not one ("vou passar aí 9:30"): it needs the appointment or the new day. */
 export const TROCAR = new RegExp(
-  String.raw`\b(?:remarc(?:ar|a|o)|remarque|reagend(?:ar|a|e|o)|adiar|adia|antecip(?:ar|a|e|o))\b|\b${VERBO}\b[^.!?\n]{0,60}\b${OBJETO}\b|\b${VERBO}\b[^.!?\n]{0,40}\b${PARA_QUANDO}`,
+  String.raw`\b(?:remarc(?:ar|a|o)|remarque|reagend(?:ar|a|e|o)|adiar|adia|antecip(?:ar|a|e|o))\b|\b${VERBO}\b[^.!?\n]{0,60}\b${OBJETO}\b|\b${VERBO}\b[^.!?\n]{0,40}\b${PARA_QUANDO}|\b${VERBO_SOLTO}\s+(?:${O_QUE_MUDA})?\b${DIA_NOVO}`,
 );
 /** The same words alone, as an answer ("sim, pode trocar"). */
-export const ACAO_DE_TROCA = /^(?:troc(?:ar|a|o)|troque|mud(?:ar|a|e)|pass(?:ar|a|e)|remarc(?:ar|a)|remarque|reagend(?:ar|a|e)|transferir)$/;
+export const ACAO_DE_TROCA = /^(?:troc(?:ar|a|o)|troque|mud(?:ar|a|e)|pass(?:ar|a|e)|remarc(?:ar|a)|remarque|reagend(?:ar|a|e)|transferir|transfere|jog(?:ar|a|ue)|bot(?:ar|a|e)|coloc(?:ar|a)|coloque|pux(?:ar|a|e)|empurr(?:ar|a|e))$/;
 const NEGOU_TROCAR = /\bnao\s+(?:(?:quero|queria|preciso|precisa|vou|e|era|pode|para|pra|mais|vai)\s+){0,3}(?:remarc|reagend|troc|mud|adi|passar)/;
 const IMPEDIDO = /\bimprevisto\b|\bnao\b[^.!?\n]{0,20}\b(?:poss\w*|consig\w*|consegu\w*|poder|da|dar)\b/;
 /** One more appointment, not a move ("marca outra, além da de quinta"). */
 const MAIS_UMA = /\bmais uma?\b|\boutra (?:consulta|reuniao|sessao|visita)\b|\balem d[aeo]\b|\bmarca outr[ao]\b|\btambem\b/;
+/** "mais uma na sexta às 9h, mantendo a de quinta": the messages without the mention of what she already has. */
+export const semOQueJaTem = (mensagens: MensagemEscrita[], agendamentos: Marcado[], agora: number): MensagemEscrita[] =>
+  mensagens.map((m) => ({ ...m, texto: agendamentos.reduce((t, g) => semOrigem(t, g.inicio, diaIsoSP(m.em ?? agora)), emRelogio(falado(m.texto))) }));
 export const querMaisUma = (textos: string[]) => MAIS_UMA.test(falado(textos.join("\n")));
 /** "quero encaixar mais uma sexta às 9h", with nothing said against the one she has. */
 export const pediuMaisUma = (textos: string[]) => {
@@ -31,7 +39,7 @@ export const pediuMaisUma = (textos: string[]) => {
 const TAMANHO_MAXIMO = 240;
 
 /** The message without the first mention of the appointment's own day (and hour): what is left is the new time. */
-function semOrigem(t: string, inicio: number, hojeIso: string): string {
+export function semOrigem(t: string, inicio: number, hojeIso: string): string {
   const iso = diaIsoSP(inicio);
   const [, mes, dia] = iso.split("-").map(Number);
   const semana = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"][new Date(`${iso}T12:00:00Z`).getUTCDay()];
@@ -52,14 +60,15 @@ export type Troca<T extends Marcado> = { alvo: T; pedido: HorarioPedido };
 
 /**
  * The appointment the person wants to move and the new time they named. It takes a move word, or the
- * appointment's day being out and another one being asked ("imprevisto quinta, consigo ir sexta?").
+ * appointment's day being out and another one being asked ("imprevisto quinta, consigo ir sexta?", "segunda tenho
+ * que buscar peça, pode ser terça no mesmo horário?").
  */
 export function trocaPedida<T extends Marcado>(mensagens: MensagemEscrita[], agendamentos: T[], agora: number): Troca<T> | null {
   const t = emRelogio(falado(mensagens.map((m) => m.texto).join(". ")));
   if (agendamentos.length === 0 || t.length > TAMANHO_MAXIMO) return null;
   if (NEGOU_TROCAR.test(t) || AINDA_NAO.test(t) || PERGUNTA_COMO.test(t) || MAIS_UMA.test(t)) return null;
   const explicita = TROCAR.test(t);
-  if (!explicita && !IMPEDIDO.test(t)) return null;
+  if (!explicita && !IMPEDIDO.test(t) && !pediuMesmaHora(t)) return null;
   const em = mensagens.at(-1)?.em ?? agora;
   const hoje = diaIsoSP(em);
   const cita = (g: T) => citaODia(t, g.inicio) || semOrigem(t, g.inicio, hoje) !== t;
@@ -67,7 +76,7 @@ export function trocaPedida<T extends Marcado>(mensagens: MensagemEscrita[], age
   const alvo = agendamentos.length === 1 ? agendamentos[0] : citados.length === 1 ? citados[0] : null;
   if (!alvo || (!explicita && !cita(alvo))) return null;
   const resto = semOrigem(t, alvo.inicio, hoje);
-  let pedido = horarioPedido([{ texto: resto, em }], agora);
+  let pedido = horarioPedido([{ texto: resto, em }], agora, minutosDoDia(alvo.inicio));
   if (pedido.tipo === "nenhum" && explicita && !ALGUM_DIA.test(resto)) {
     // "muda a de quinta das 14h pras 16h": same day, another hour.
     const horas = horasDoTexto(resto);
@@ -110,6 +119,10 @@ const frases = (t: string) => t.match(/[^.!?\n]+[.!?]*/g) ?? [];
 /** A line of ours that says the change was made. */
 export const disseQueMudou = (fala: string) => frases(falado(fala)).some((f) => FEITO.test(f) && !f.includes("?") && !/\bnao\b/.test(f));
 
+const FICOU = /\b(?:ficou|passou|foi)\s+(?:(?:marcad|agendad|confirmad|remarcad)[oa]\s+)?(?:pra|para)\s+(?:a |o )?(?:domingo|segunda|terca|quarta|quinta|sexta|sabado|hoje|amanha|dia \d|\d{1,2}\/\d)/;
+/** "Pronto, a reunião ficou para terça": the change asked before is done, whatever the verb. */
+const dissePraQuandoFicou = (fala: string) => frases(falado(fala)).some((f) => FICOU.test(f) && !f.includes("?") && !/\bnao\b/.test(f));
+
 /** The change (move or cancel) the person asked for in an EARLIER message and that was not made yet; null = none. */
 export function mudancaEmAberto<T extends Marcado>(
   historia: { role: string; content: string }[],
@@ -119,7 +132,7 @@ export function mudancaEmAberto<T extends Marcado>(
   for (let i = historia.length - 1; i >= Math.max(0, historia.length - LINHAS); i--) {
     const { role, content } = historia[i];
     if (role === "assistant") {
-      if (disseQueMudou(content)) return null;
+      if (disseQueMudou(content) || dissePraQuandoFicou(content)) return null;
       continue;
     }
     if (DESISTIU.test(falado(content))) return null;

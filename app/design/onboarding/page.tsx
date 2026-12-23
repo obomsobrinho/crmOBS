@@ -27,6 +27,7 @@ const INPUT = {
   tested: false,
   published: false,
   hasNotify: true,
+  hasHours: true,
 };
 
 export default function DesignOnboardingPage() {

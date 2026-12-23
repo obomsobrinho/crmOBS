@@ -32,6 +32,11 @@ test.describe("Custo estimado (lib/custo-ia.ts)", () => {
     expect(PRECOS_POR_MODELO["gpt-5.4-mini"]).toEqual({ entrada: 0.75, entradaCache: 0.075, saida: 4.5 });
   });
 
+  test("o Luna, modelo desde 23/12/2026, tem o preço oficial lido nesse dia", () => {
+    expect(PRECOS_POR_MODELO["gpt-6-luna"]).toEqual({ entrada: 0.1, entradaCache: 0.01, saida: 0.5 });
+    expect(custoEstimadoUsd({ entrada: 1_000_000, cache: 0, saida: 1_000_000 }, "gpt-6-luna")).toBeCloseTo(0.6, 10);
+  });
+
   test("o turno medido na OBM custa ~US$ 0,0023 (cache pago a preço de cache)", () => {
     const c = custoEstimadoUsd({ entrada: 4683, cache: 2304, saida: 83 }, "gpt-5.4-mini");
     // (2379 * 0,75 + 2304 * 0,075 + 83 * 4,5) / 1e6

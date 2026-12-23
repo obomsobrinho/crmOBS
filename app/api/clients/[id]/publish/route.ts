@@ -4,6 +4,7 @@ import { corpoDoPublicar } from "@/lib/agent-schemas";
 import { createServiceClient } from "@/lib/supabase/service";
 import type { TablesUpdate } from "@/lib/database.types";
 import { publishBlockers } from "@/lib/onboarding";
+import { horarioCadastrado } from "@/lib/horarios";
 import { connectionState, ownerNumber } from "@/lib/evolution";
 import { digitosDoJid, ehGrupo, mesmoTelefone } from "@/lib/avisos";
 
@@ -26,7 +27,7 @@ async function estadoDaInstancia(instancia: string): Promise<string | null> {
 }
 
 // Liga e desliga o agente do tenant logado. É o interruptor real: desligado, o
-// /api/agent responde em silêncio e nenhum cliente recebe mensagem da IA (as
+// o turno responde em silêncio e nenhum cliente recebe mensagem da IA (as
 // mensagens continuam sendo gravadas para a equipe responder na mão).
 //
 // DUAS COLUNAS, DOIS PAPÉIS:
@@ -64,12 +65,22 @@ export async function PUT(
   // não existirem duas opiniões sobre quando dá para ativar. Vale só na primeira
   // ativação: religar depois não exige nada.
   if (body.enabled && primeiraVez) {
+    // O horário é lido só aqui: `agent_config` nunca entra em `getMyClient`.
+    const { data: config, error: erroDoHorario } = await createServiceClient()
+      .from("clients")
+      .select("hours:agent_config->hours, hoursConfirmed:agent_config->hoursConfirmed")
+      .eq("id", id)
+      .maybeSingle();
+    if (erroDoHorario) {
+      return NextResponse.json({ error: "não foi possível conferir o horário de atendimento. Tente de novo." }, { status: 500 });
+    }
     const faltas = publishBlockers({
       hasInstance: !!mine.evolution_instance,
       agentConfigured: mine.montagem.feito.configurar,
       tested: mine.montagem.feito.testar,
       published: !!mine.agentPublishedAt,
       hasNotify: !!mine.avisos,
+      hasHours: horarioCadastrado(config) !== null,
     });
     if (faltas.length > 0) {
       return NextResponse.json(

@@ -1,15 +1,14 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
-import { chunkText, embedTexts, extractText } from "@/lib/rag";
+import { embedTexts, extractText } from "@/lib/rag";
+import { dividirPorAssunto, MAX_TRECHOS } from "@/lib/trechos";
 
 // RAG DO ENSAIO (`--documentos`): a base de conhecimento candidata vive só na
-// memória. Mesma ingestão de `knowledge/process` (extractText, chunkText, até 400
+// memória. Mesma ingestão de `knowledge/process` (extractText, dividirPorAssunto, até 400
 // trechos por documento, embedTexts) e o mesmo retrieval de `match_knowledge_chunks`
 // (similaridade = 1 - distância de cosseno, os 5 melhores). Ligado, o serviço
 // somente-leitura responde `knowledge_chunks` e `match_knowledge_chunks` daqui e
 // ignora os trechos gravados da empresa: nada é misturado, nada é enviado ao banco.
-
-const MAX_CHUNKS = 400; // o mesmo de app/api/clients/[id]/knowledge/process/route.ts
 
 interface Trecho {
   documento: string;
@@ -33,7 +32,8 @@ export async function carregarDocumentos(arquivos: string[], apiKey: string): Pr
   for (const arquivo of arquivos) {
     const nome = basename(arquivo);
     const texto = await extractText(readFileSync(arquivo), nome);
-    const pedacos = chunkText(texto).slice(0, MAX_CHUNKS);
+    const pedacos = dividirPorAssunto(texto, nome);
+    if (pedacos.length > MAX_TRECHOS) throw new Error(`${nome}: grande demais para a base de conhecimento`);
     const vetores = await embedTexts(apiKey, pedacos);
     pedacos.forEach((content, i) => todos.push({ documento: nome, content, embedding: vetores[i] }));
     resumo.push(`${nome}: ${pedacos.length} trechos`);

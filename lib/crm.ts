@@ -18,7 +18,7 @@ export interface ConversationNote {
   createdAt: string;
 }
 
-// Qualificação produzida pela IA (gravada por /api/agent em
+// Qualificação produzida pela IA (gravada pelo turno em
 // conversation_qualifications). O CRM só lê. Usada para explicar por que a
 // conversa caiu em "Precisa de você" e mostrar o resumo do caso.
 export type QualAction = "none" | "agendar" | "pausar";

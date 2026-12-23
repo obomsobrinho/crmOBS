@@ -1,5 +1,6 @@
 import "server-only";
 import type { NucleoDoTurno } from "@/lib/turno-do-nucleo";
+import type { Conhecimento } from "@/features/nucleo/regras/conhecimento";
 import { createServiceClient } from "@/lib/supabase/service";
 import { type BusinessHours } from "@/lib/agent-prompt";
 import {
@@ -14,13 +15,8 @@ import {
 import { agenteNoAviso } from "@/lib/agentes";
 import { horarioCadastrado } from "@/lib/horarios";
 import { motivoDoPedido, rotuloDoMotivo } from "@/lib/motivos";
-import { atualizacaoDoPedido, avisoDoPedidoAberto, entraNaFila, type PedidoEmAberto } from "@/lib/fila-de-pedidos";
-import {
-  runAgent,
-  type AgentOutput,
-  type ChatTurn,
-  type TurnUsage,
-} from "@/lib/agent";
+import type { PedidoEmAberto } from "@/lib/fila-de-pedidos";
+import type { AgentOutput, ChatTurn, runAgent, TurnUsage } from "@/lib/agent";
 import { applyGuardrail } from "@/lib/guardrail";
 import { embedTexts, toVector } from "@/lib/rag";
 import { nextIaStage } from "@/lib/pipeline";
@@ -58,35 +54,12 @@ import {
 } from "@/lib/mensagem";
 import {
   SAIDA_DA_AGENDA_VAZIA,
-  TEXTO_PEDE_DIA_E_PERIODO,
-  textoPedeDia,
-  textoPedePeriodo,
   travaSemAgenda,
-  blocoDaAgenda,
-  consultaDeSeguranca,
-  consultaBarradaNaAbertura,
-  saidaComODiaDaPessoa,
-  decidirAgenda,
   horarioDaAgenda,
-  diaDaSaida,
-  diaFalado,
-  periodoDe,
-  preferenciaDoHorario,
-  quandoFalado,
-  textoDaConsulta,
-  textoDoAvisoDaAgenda,
-  textosDaEscalada,
   type AgendaConfig,
-  type AgendamentoDaPessoa,
   type ServicoDaAgenda,
 } from "@/lib/agenda";
-import {
-  agendaDoTurno,
-  cancelarAgendamento,
-  marcarAgendamento,
-  ocupadosDoDia,
-  remarcarAgendamento,
-} from "@/lib/agenda-servidor";
+import { agendaDoTurno } from "@/lib/agenda-servidor";
 import type {
   TurnDiagnostics,
   RagMatchDiag,
@@ -124,9 +97,11 @@ import {
   type AnotarFalhaTardia,
 } from "@/lib/falhas-do-turno";
 
-// Orquestração de um turno do agente. STATELESS por turno; reaproveitável pelas
-// duas rotas: /api/agent (n8n, autenticado pelo segredo) e a bancada de teste
-// (playground, dono-only) em modo dryRun. Devolve { output, diagnostics }.
+// Orquestração de um turno do agente. STATELESS por turno. Quem chama é o núcleo de
+// atendimento (`features/nucleo/server/deps.ts`) e a bancada de teste (playground,
+// dono-only) em modo dryRun, os dois com o MESMO laço de modelo e ferramentas
+// (`params.nucleo`). Desde 23/12/2026 não há outro motor
+// (docs/adr/2026-12-23-one-engine-for-everyone.md). Devolve { output, diagnostics }.
 //
 // dryRun = true: não persiste NADA (nem chat_messages, nem qualificação, nem
 // move o card). O histórico e o estágio atual vêm do chamador (o playground os
@@ -154,8 +129,8 @@ export class TurnError extends Error {
 }
 
 export interface ProcessTurnParams {
-  /** Only the agent core passes this (lib/turno-do-nucleo.ts). */
-  nucleo?: NucleoDoTurno;
+  /** The agent core (lib/turno-do-nucleo.ts): the model loop, the tools and what they write. */
+  nucleo: NucleoDoTurno;
   clientId: string;
   phone: string;
   message: string;
@@ -215,11 +190,6 @@ export interface ProcessTurnParams {
    * conversa de teste e deixa o dono orientar como faria no atendimento.
    */
   retomada?: { instruction: string } | null;
-  /**
-   * Só no dryRun: os pedidos de ajuda ainda abertos NA CONVERSA DE TESTE (a
-   * bancada guarda do lado dela). Em produção a lista sai da tabela `handoffs`.
-   */
-  pedidosAbertos?: string[];
   /**
    * Só no dryRun: a origem de campanha da conversa de teste (o script de ensaio
    * do prompt, `scripts/ensaio-do-prompt.mjs`), para a seção ORIGEM DESTE
@@ -299,7 +269,7 @@ export async function processTurn(
   output: AgentOutput;
   diagnostics: TurnDiagnostics;
   midia?: MidiaDoTurno | null;
-  /** Only for the agent core: what the model call cost. */
+  /** What the model calls cost; absent in a silent turn. */
   uso?: { model: string; usage: Awaited<ReturnType<typeof runAgent>>["usage"] };
 }> {
   const { clientId, phone, apiKey } = params;
@@ -307,7 +277,7 @@ export async function processTurn(
   const retomada = params.retomada?.instruction?.trim() ? params.retomada : null;
   const message = retomada ? "" : params.message;
   const nucleo = params.nucleo;
-  const svc = nucleo?.svc ?? createServiceClient();
+  const svc = nucleo.svc ?? createServiceClient();
   const t0 = Date.now();
   // FALHAS DO TURNO (01/12/2026, agente sólido A, lib/falhas-do-turno.ts): cada etapa
   // que degrada de propósito anota aqui; `registrarTurno` grava em `agent_turns.falhas`
@@ -340,7 +310,7 @@ export async function processTurn(
     svc
       .from("clients")
       .select(
-        "persona, agent_config, agenda_config, prompt_mode, regras_salvas, name, subscription_status, trial_ends_at, grace_until, agent_published_at, agent_enabled, notify_group_jid, evolution_instance, ia_limite_tokens, billing_plan, vitalicio_desde, bloqueado_em, desativada_em"
+        "persona, agent_config, agenda_config, prompt_mode, regras_salvas, name, subscription_status, trial_ends_at, grace_until, agent_published_at, agent_enabled, notify_group_jid, evolution_instance, ia_limite_tokens, billing_plan, vitalicio_desde, bloqueado_em, desativada_em, nucleo_conhecimento_novo"
       )
       .eq("id", clientId)
       .maybeSingle(),
@@ -553,7 +523,7 @@ export async function processTurn(
     // O aviso de 100% PENDENTE sai também daqui (cobre o teto que o admin
     // BAIXOU abaixo do uso, e a bancada que cruzou a linha sem poder avisar).
     // Já avisado, nada é escrito: a marca veio na leitura.
-    if (avisoPendente("parado", doMes) && !nucleo?.semAvisos) {
+    if (avisoPendente("parado", doMes) && !nucleo.semAvisos) {
       agendarAvisoDeConsumo({
         clientId,
         empresa: texto(client.name) ?? "",
@@ -663,6 +633,8 @@ export async function processTurn(
   // O lote de agora tem áudio? (a frase "não entendi" vale para áudio: é sempre pessoa)
   let audioNoLote = /\[Áudio/.test(message);
   if (dryRun) {
+    // Os pedidos abertos da conversa de teste estão na simulação do núcleo (`bancada.ts`), que os
+    // põe no lugar da lista vazia daqui.
     // O histórico do chamador já traz o envio (o script de ensaio o põe primeiro).
     origem = params.origemOverride ?? null;
     history = sanitizeHistory(params.history);
@@ -677,10 +649,6 @@ export async function processTurn(
       : typeof params.instruction === "string" && params.instruction.trim()
         ? params.instruction.trim()
         : null;
-    abertos = (Array.isArray(params.pedidosAbertos) ? params.pedidosAbertos : [])
-      .filter((t): t is string => typeof t === "string" && t.trim() !== "")
-      .slice(0, 10)
-      .map((summary, i) => ({ id: -1 - i, summary: summary.slice(0, 500), motivo: null }));
   } else {
     // As leituras do turno de uma vez: histórico, conversa, pedidos já fechados
     // (`pedidosResolvidos`, best-effort), a fila aberta e a origem de campanha
@@ -697,7 +665,7 @@ export async function processTurn(
       // Phase 3 (TD6): with a summary the core history is every message newer
       // than the summary watermark, capped; absent the hook, today's 24 rows.
       (() => {
-        const janela = nucleo?.janelaDoHistorico;
+        const janela = nucleo.janelaDoHistorico;
         if (!janela) {
           return svc
             .from("chat_messages")
@@ -743,7 +711,7 @@ export async function processTurn(
         ? origemP.then(({ o }) => (o ? jaPediuPessoaDesde(svc, clientId, phone, o.enviadoEm, anotar) : false))
         : Promise.resolve(false),
       !retomada && TETO_DE_RESPOSTAS_POR_HORA !== null
-        ? (nucleo?.respostasNaHora?.() ?? respostasNaUltimaHora(svc, clientId, phone, anotar))
+        ? (nucleo.respostasNaHora?.() ?? respostasNaUltimaHora(svc, clientId, phone, anotar))
         : Promise.resolve(null),
     ]);
     jaPediuLido = jaPediu;
@@ -759,7 +727,7 @@ export async function processTurn(
     // O envio da campanha não é linha de chat_messages (o cron manda direto pela
     // Evolution): entra no histórico no lugar dele, para a IA ver o que a empresa disse.
     const linhas = origem
-      ? comEnvioDaCampanha(rows ?? [], origem, nucleo?.janelaDoHistorico?.limite ?? HISTORY_ROWS)
+      ? comEnvioDaCampanha(rows ?? [], origem, nucleo.janelaDoHistorico?.limite ?? HISTORY_ROWS)
       : (rows ?? []);
     // As mensagens do lote que está sendo respondido já estão gravadas e vêm no
     // `message`: sem o corte a IA leria cada uma duas vezes (`semLoteAtual`).
@@ -774,7 +742,7 @@ export async function processTurn(
     }
     audioNoLote ||= linhas.slice(0, linhas.length - passado.length).some((l) => "message_type" in l && l.message_type === "audio");
     history = buildHistory(passado, doCatalogo);
-    const preparar = nucleo?.prepararTexto;
+    const preparar = nucleo.prepararTexto;
     if (preparar) history = history.map((t) => ({ ...t, content: preparar(t.content) }));
     resolvidos = pedidosResolvidos(rows, pedidos);
     abertos = fila ?? [];
@@ -860,7 +828,7 @@ export async function processTurn(
         }
         t.diagnostics.handoffOpened = true;
         t.diagnostics.pedidoNaFila = true;
-        t.diagnostics.avisoAgendado = !nucleo?.semAvisos && agendarAviso({
+        t.diagnostics.avisoAgendado = !nucleo.semAvisos && agendarAviso({
           anotar,
           tarde,
           clientId,
@@ -871,7 +839,6 @@ export async function processTurn(
           instancia: (client.evolution_instance as string | null) ?? null,
           destino: avisos,
           agenteId: agenteDoTurno.id,
-          tipo: "novo",
         });
       }
       await logTurn(svc, {
@@ -894,41 +861,50 @@ export async function processTurn(
   let ragSearched = false;
   let ragMatches: RagMatchDiag[] = [];
   let knowledge: string[] = [];
+  let conhecimento: Conhecimento | null = null;
+  // Na retomada não há mensagem do cliente: o que diz o assunto é a orientação.
+  const consulta = (retomada ? retomada.instruction : message).slice(0, MAX_TURN_CHARS);
   try {
-    // QUEM PODE USAR CADA DOCUMENTO (01/12/2026, lib/acesso-do-agente.ts): a contagem dos
-    // documentos restritos corre JUNTO com a dos trechos (nenhuma ida e volta a mais). Sem
-    // nenhum restrito na empresa, o caminho é o de sempre (`match_knowledge_chunks`); com
-    // algum, a busca do agente do turno. Sem saber se há restrito, nenhum trecho: um
-    // documento de outro agente nunca vaza.
-    const [{ count, error: contErr }, { count: restritos, error: restErr }] = await Promise.all([
-      svc.from("knowledge_chunks").select("id", { count: "exact", head: true }).eq("client_id", clientId),
-      svc
-        .from("knowledge_documents")
-        .select("id", { count: "exact", head: true })
-        .eq("client_id", clientId)
-        .eq("todos_os_agentes", false),
-    ]);
-    if (contErr) throw contErr;
-    if (restErr) throw restErr;
-    if ((count ?? 0) > 0) {
-      ragSearched = true;
-      // Na retomada não há mensagem do cliente: o que diz o assunto é a orientação.
-      const consulta = retomada ? retomada.instruction : message;
-      const [queryVec] = await embedTexts(apiKey, [consulta.slice(0, MAX_TURN_CHARS)], undefined, nucleo?.buscaTimeoutMs);
-      const busca = { p_client_id: clientId, p_query_embedding: toVector(queryVec), p_match_count: 5 };
-      const { data: matches, error: matchErr } =
-        (restritos ?? 0) > 0
-          ? await svc.rpc("match_knowledge_chunks_do_agente", { ...busca, p_agente_id: agenteDoTurno.id ?? undefined })
-          : await svc.rpc("match_knowledge_chunks", busca);
-      if (matchErr) throw matchErr;
-      const rows = (matches ?? []).filter(
-        (m) => typeof m.content === "string" && m.content.trim() !== ""
-      );
-      knowledge = rows.map((m) => m.content);
-      ragMatches = rows.map((m) => ({
-        similarity: typeof m.similarity === "number" ? m.similarity : 0,
-        preview: m.content.trim().slice(0, RAG_PREVIEW_CHARS),
-      }));
+    if (nucleo.lerConhecimento && client.nucleo_conhecimento_novo) {
+      conhecimento = await nucleo.lerConhecimento(consulta, agenteDoTurno.id);
+      knowledge = conhecimento.textos;
+      // A base inteira no prompt não é busca: a medição do turno só conta trecho buscado.
+      ragSearched = conhecimento.modo === "busca";
+      ragMatches = conhecimento.similaridades.map((similarity, i) => ({ similarity, preview: knowledge[i].slice(0, RAG_PREVIEW_CHARS) }));
+    } else {
+      // QUEM PODE USAR CADA DOCUMENTO (01/12/2026, lib/acesso-do-agente.ts): a contagem dos
+      // documentos restritos corre JUNTO com a dos trechos (nenhuma ida e volta a mais). Sem
+      // nenhum restrito na empresa, o caminho é o de sempre (`match_knowledge_chunks`); com
+      // algum, a busca do agente do turno. Sem saber se há restrito, nenhum trecho: um
+      // documento de outro agente nunca vaza.
+      const [{ count, error: contErr }, { count: restritos, error: restErr }] = await Promise.all([
+        svc.from("knowledge_chunks").select("id", { count: "exact", head: true }).eq("client_id", clientId),
+        svc
+          .from("knowledge_documents")
+          .select("id", { count: "exact", head: true })
+          .eq("client_id", clientId)
+          .eq("todos_os_agentes", false),
+      ]);
+      if (contErr) throw contErr;
+      if (restErr) throw restErr;
+      if ((count ?? 0) > 0) {
+        ragSearched = true;
+        const [queryVec] = await embedTexts(apiKey, [consulta], undefined, nucleo.buscaTimeoutMs);
+        const busca = { p_client_id: clientId, p_query_embedding: toVector(queryVec), p_match_count: 5 };
+        const { data: matches, error: matchErr } =
+          (restritos ?? 0) > 0
+            ? await svc.rpc("match_knowledge_chunks_do_agente", { ...busca, p_agente_id: agenteDoTurno.id ?? undefined })
+            : await svc.rpc("match_knowledge_chunks", busca);
+        if (matchErr) throw matchErr;
+        const rows = (matches ?? []).filter(
+          (m) => typeof m.content === "string" && m.content.trim() !== ""
+        );
+        knowledge = rows.map((m) => m.content);
+        ragMatches = rows.map((m) => ({
+          similarity: typeof m.similarity === "number" ? m.similarity : 0,
+          preview: m.content.trim().slice(0, RAG_PREVIEW_CHARS),
+        }));
+      }
     }
   } catch (e) {
     // Sem os trechos o modelo responde só com o prompt (a regra de honestidade vale).
@@ -950,41 +926,39 @@ export async function processTurn(
   const chamada: Parameters<typeof runAgent>[0] = {
     persona,
     history,
-    // The core cuts at 4,000 for the model (F11); the current engine at MAX_TURN_CHARS.
-    message: retomada ? null : nucleo?.prepararTexto ? nucleo.prepararTexto(message) : message.slice(0, MAX_TURN_CHARS),
-    timeoutMs: nucleo?.modeloTimeoutMs,
+    // The core cuts at 4,000 for the model (F11).
+    message: retomada ? null : nucleo.prepararTexto ? nucleo.prepararTexto(message) : message.slice(0, MAX_TURN_CHARS),
+    timeoutMs: nucleo.modeloTimeoutMs,
     apiKey,
     knowledge,
+    blocoDoConhecimento: conhecimento?.bloco,
     operatorInstruction: instruction,
     pedidosResolvidos: resolvidos,
     pedidosAbertos: listaDoModelo.map((p) => (p.summary ?? "").trim()),
     now: agoraDoTurno,
     hours: horasDoTurno,
-    agenda: agenda
-      ? blocoDaAgenda({ agora: agoraMsAgenda, daPessoa: agenda.daPessoa, servicos: agenda.servicos, config: agenda.config, hours: agenda.hours })
-      : null,
+    // The core writes its own agenda section (`agendaDoNucleo`).
+    agenda: null,
     origem: origem ? blocoDeOrigem(origem) : null,
     // Só em campanha: a IA diz se é robô e, se for, pede uma pessoa (`blocoDoRobo`).
     robo: origem && !retomada ? blocoDoRobo(robo !== "atender") : null,
-    // Na retomada a resposta sai pelo "CRM Envio IA", que não manda mídia.
+    // Na retomada não há mídia (`escolherMidia`).
     midias: blocoMidias ? { bloco: blocoMidias, chaves: chavesParaOModelo(disponiveis) } : null,
   };
-  const doNucleo = nucleo?.modelo
-    ? await nucleo.modelo(chamada, {
-        agenda,
-        pedidos: listaDoModelo,
-        midias: disponiveis,
-        agoraMs: agoraMsAgenda,
-        agenteId: agenteDoTurno.id,
-      })
-    : null;
-  const run = doNucleo ?? (await runAgent(chamada));
+  const run = await nucleo.modelo(chamada, {
+    agenda,
+    pedidos: listaDoModelo,
+    midias: disponiveis,
+    agoraMs: agoraMsAgenda,
+    agenteId: agenteDoTurno.id,
+    conhecimento,
+  });
   const raw = run.output;
 
   // Guardrail: checa a resposta pronta antes de sair. Se reprovar, degrada com
   // segurança (pausar) e marca o diagnóstico. Nunca lança. A orientação do
   // operador também vale como fonte autorizada deste turno.
-  const guarded = applyGuardrail(raw, { persona, knowledge: doNucleo ? [...knowledge, ...doNucleo.fontes] : knowledge, instruction, nucleo: doNucleo?.acoes });
+  const guarded = applyGuardrail(raw, { persona, knowledge: [...knowledge, ...run.fontes], instruction, nucleo: run.acoes });
   const guardrail = guarded.guardrail;
   if (guarded.erro) anotar("guardrail", guarded.erro);
 
@@ -1045,7 +1019,7 @@ export async function processTurn(
   // dono. Desde 01/12/2026 só DEPOIS do modelo: um robô que a IA reconheceu não avisa.
   // Só em produção (o ramo do dryRun nunca liga `primeiraAoEnvio`), nunca DDD 00.
   let avisoLeadAgendado = false;
-  if (primeiraAoEnvio && origem && !nucleo?.semAvisos) {
+  if (primeiraAoEnvio && origem && !nucleo.semAvisos) {
     const empresaDoLead = origem.empresa ?? null;
     avisoLeadAgendado = avisarLeadDaCampanha({
       anotar,
@@ -1090,64 +1064,6 @@ export async function processTurn(
   // Sem agenda ligada ninguém marca: `agendar` que escapar vira pedido de ajuda.
   let output = travaSemAgenda(guarded.output, agenda !== null);
 
-  // AGENDA PRÓPRIA: o código marca, remarca ou cancela ANTES de responder,
-  // então a resposta nunca afirma um horário que não ficou gravado. A regra é
-  // `decidirAgenda` (lib/agenda.ts); aqui só banco e aviso.
-  let diagAgenda: TurnDiagnostics["agenda"];
-  let agendou = false;
-  // A pessoa disse o dia e o modelo não consultou (perguntou o período ou
-  // passou para o time "para ver horário"): o código consulta no lugar dele
-  // (`consultaDeSeguranca`, lib/agenda.ts). Nunca com o guardrail barrando.
-  if (agenda && !guardrail.blocked && !doNucleo) {
-    // Primeira resposta a um lead de campanha que não pediu horário: nada de
-    // lista de horários (`consultaBarradaNaAbertura`, lib/agenda.ts). Decidido
-    // ANTES da rede, para um pedido de ajuda do modelo seguir intacto.
-    const barrada = consultaBarradaNaAbertura({
-      daCampanha: origem !== null,
-      // O envio da campanha entra no histórico como fala da empresa (`comEnvioDaCampanha`).
-      respostasAntes: Math.max(0, history.filter((t) => t.role === "assistant").length - 1),
-      mensagem: retomada ? null : message || null,
-      agora: agoraMsAgenda,
-    });
-    const rede = !barrada && consultaDeSeguranca({
-      mensagem: message || null,
-      resposta: output.messages.join(" "),
-      action: output.action,
-      motivo: output.motivo,
-      acao: output.agenda.acao,
-      dia: output.agenda.dia,
-      periodo: output.agenda.periodo,
-      agora: agoraMsAgenda,
-    });
-    if (rede) {
-      output = { ...output, action: "none", summary: "", agenda: { ...output.agenda, acao: "consultar", dia: rede.dia, periodo: rede.periodo } };
-    }
-    output = { ...output, agenda: saidaComODiaDaPessoa(output.agenda, message || null, agoraMsAgenda) };
-    if (barrada && output.agenda.acao === "consultar") output = { ...output, agenda: { ...output.agenda, acao: "" } };
-  }
-  // Pedido de ajuda (do modelo ou do guardrail que barrou) ganha da agenda: o
-  // turno segue como pausar, sem marcar nem oferecer, e o time assume.
-  if (agenda && output.action !== "pausar" && !guardrail.blocked && !doNucleo) {
-    const r = await aplicarAgenda({
-      svc,
-      semAvisos: nucleo?.semAvisos,
-      clientId,
-      phone,
-      dryRun,
-      retomada: !!retomada,
-      agora: agoraMsAgenda,
-      output,
-      agenda,
-      instancia: (client.evolution_instance as string | null) ?? null,
-      destino: avisos,
-      anotar,
-      tarde,
-    });
-    output = r.output;
-    diagAgenda = r.diag;
-    agendou = r.agendou;
-  }
-
   // Consumo único: em produção, limpa a orientação depois de usada (best-effort;
   // um erro aqui não pode derrubar a resposta).
   // Na retomada a orientação não veio da coluna, e o pedido já foi fechado por
@@ -1170,71 +1086,16 @@ export async function processTurn(
     // era antes da fila, resolveria de brinde pedidos que ninguém respondeu.
   }
 
-  // FILA DE PEDIDOS (27/09/2026, decisão do dono). Sem pedido aberto, este
-  // abre o primeiro e marca `handoff_at` (a espera conta dele). Com pedido
-  // aberto, só entra na fila se a IA disse que o assunto é NOVO
-  // (`pedido_novo`, que ela decide vendo a lista PEDIDOS DE AJUDA EM
-  // ABERTO); o cliente insistindo no mesmo assunto não gera pedido repetido.
-  // O guardrail que degrada para `pausar` só abre quando não há nenhum.
-  // ⚠️ REDE DE SEGURANÇA (28/09/2026, teste ao vivo): a IA às vezes dizia
-  // "mesmo pedido" para assunto novo (orçamento do site com a nota fiscal
-  // aberta), e o pedido sumia sem ninguém ver. Se o resumo não divide
-  // nenhuma palavra de assunto com os pedidos abertos, entra na fila mesmo
-  // assim. Errar para o lado da duplicata é de propósito: pedido repetido o
-  // time fecha em um clique, pedido engolido ninguém vê.
-  // Calculado FORA do ramo de produção porque a bancada (dryRun) mostra o
-  // pedido pela mesma regra; regra copiada nos dois lugares divergiria.
-  // "Sem pedido aberto": no dryRun só existe a lista que a bancada mandou
-  // (`handoff_at` é da conversa de verdade e não vale para o teste).
-  const semPedido = dryRun ? abertos.length === 0 : !handoffAt || abertos.length === 0;
-  // ⚠️ A RETOMADA NUNCA ABRE PEDIDO (29/09/2026, achado do dono): ela é a IA
-  // cumprindo a orientação que acabou de fechar o pedido, sem mensagem nova do
-  // cliente. Num assunto sério ela ainda devolve `pausar`, e como a fila tinha
-  // acabado de esvaziar, o mesmo assunto voltava como pedido novo na hora.
-  // ⚠️ SÓ PEDIDO DE AJUDA ENTRA NA FILA (30/09/2026, achado do dono: "agendou
-  // mas abriu um handoff"). Conversa marcada (`agendar`) não é a IA precisando
-  // do time: quem avisa é o "Notifica grupo" do n8n, e se o horário não servir o
-  // dono entra em contato. Antes, todo `agendar` virava pedido aberto também.
-  // A regra (com a rede e a exceção do pedido apontado pelo modelo) é pura e
-  // testada: `entraNaFila`, lib/fila-de-pedidos.ts.
-  // The core's tools already wrote what there was to write; here the turn writes no request.
-  const doFim = doNucleo ? await doNucleo.fechar(output, guardrail.blocked) : null;
-  if (doFim?.agendou) agendou = true;
-  const naFila = entraNaFila({
-    retomada: !!retomada || !!doNucleo,
-    action: output.action,
-    guardrailBarrou: guardrail.blocked,
-    semPedido,
-    pedidoNovo: output.pedido_novo,
-    summary: output.summary,
-    abertos,
-    pedidoAberto: output.pedido_aberto,
-    informacaoNova: output.informacao_nova,
-    listaDoModelo,
-  });
+  // Os pedidos, os horários e os avisos são das ferramentas do núcleo: aqui o turno não
+  // grava nenhum deles, só sabe o que aconteceu.
+  const { agendou, pedidoNaFila, pedidoAtualizado } = await run.fechar(output, guardrail.blocked);
 
   // Estágio que a IA moveria; em produção, também aplica (best-effort).
   let stageWouldMove: string | null = null;
-  let avisoAgendado = false;
   // POR QUE a IA chamou o time (lib/motivos.ts). Só existe quando a ação é
   // pausar; o guardrail que barrou ganha de tudo ("seguranca").
   const motivo =
     output.action === "pausar" ? motivoDoPedido(output.motivo, guardrail.blocked) : null;
-  // PEDIDO EM ABERTO ATUALIZADO (08/10/2026, pedido do dono): o cliente
-  // trouxe informação nova para um pedido que ainda espera. O MODELO diz qual
-  // (`pedido_aberto`) e se é informação nova (`informacao_nova`); a regra pura
-  // (lib/fila-de-pedidos.ts) só valida. NUNCA avisa no WhatsApp: só pedido novo.
-  const atualizacao = atualizacaoDoPedido({
-    retomada: !!retomada || !!doNucleo,
-    action: output.action,
-    guardrailBarrou: guardrail.blocked,
-    entraNaFila: naFila,
-    summary: output.summary,
-    motivo,
-    pedidoAberto: output.pedido_aberto,
-    informacaoNova: output.informacao_nova,
-    abertos: listaDoModelo,
-  });
   if (output.action !== "none") {
     if (dryRun) {
       const canonical = await loadCanonical(svc, clientId).catch((e: unknown) => {
@@ -1249,108 +1110,17 @@ export async function processTurn(
         agendou,
       });
     } else {
-      // Persiste a qualificação (alimenta a lista "Precisa de você" e o resumo
-      // da IA) e, em paralelo, atualiza o pedido aberto (`atualizacao`): só um
-      // aberto (`closed_at is null`), pedido fechado nunca muda, e sem aviso.
-      // Best-effort os dois: um erro aqui não derruba a resposta ao cliente.
-      const [{ error: qErr }, uErr] = await Promise.all([
-        svc.from("conversation_qualifications").insert({
-          client_id: clientId,
-          phone,
-          action: output.action,
-          summary: output.summary,
-          preferencia_horario: output.preferencia_horario,
-        }),
-        atualizacao.tipo === "atualizar"
-          ? svc
-              .from("handoffs")
-              .update({
-                summary: atualizacao.summary,
-                atualizado_em: new Date().toISOString(),
-                ...(atualizacao.motivo ? { motivo: atualizacao.motivo } : {}),
-              })
-              .eq("id", atualizacao.id)
-              .eq("client_id", clientId)
-              .eq("phone", phone)
-              .is("closed_at", null)
-              .then((r) => r.error)
-          : Promise.resolve(null),
-      ]);
+      // Persiste a qualificação (alimenta a lista "Precisa de você" e o resumo da IA).
+      // Best-effort: um erro aqui não derruba a resposta ao cliente.
+      const { error: qErr } = await svc.from("conversation_qualifications").insert({
+        client_id: clientId,
+        phone,
+        action: output.action,
+        summary: output.summary,
+        preferencia_horario: output.preferencia_horario,
+      });
       if (qErr) anotar("qualificacao", qErr);
-      if (uErr) anotar("pedido_atualizar", uErr);
       stageWouldMove = await advanceStage(svc, clientId, phone, output.action, agendou, anotar);
-
-      // A fila (`entraNaFila`, calculada acima). Best-effort: um erro aqui não
-      // pode derrubar a resposta ao cliente.
-      if (naFila) {
-        const abertoEm = new Date().toISOString();
-        // O id volta porque o link do aviso abre ESTE pedido na página.
-        const { data: novoPedido, error: rErr } = await svc
-          .from("handoffs")
-          .insert({ client_id: clientId, phone, opened_at: abertoEm, summary: output.summary, motivo, agente_id: agenteDoTurno.id })
-          .select("id")
-          .maybeSingle();
-        // Sem a linha, o aviso ao time sai mesmo assim (link para a página de pedidos).
-        if (rErr) anotar("pedido_abrir", rErr);
-
-        // AVISO NO WHATSAPP DO TIME (29/09/2026). Só pedido de ajuda entra na
-        // fila; a reunião marcada (`agendar`) é avisada pelo "Notifica grupo"
-        // do n8n, para o MESMO destino.
-        {
-          avisoAgendado = !nucleo?.semAvisos && agendarAviso({
-            anotar,
-            tarde,
-            clientId,
-            phone,
-            pedidoId: (novoPedido?.id as number | undefined) ?? null,
-            resumo: output.summary,
-            motivo,
-            instancia: (client.evolution_instance as string | null) ?? null,
-            destino: avisos,
-            agenteId: agenteDoTurno.id,
-            tipo: "novo",
-          });
-        }
-        if (!handoffAt) {
-          const { error: hErr } = await svc
-            .from("conversations")
-            .update({ handoff_at: abertoEm })
-            .eq("client_id", clientId)
-            .eq("phone", phone);
-          if (hErr) anotar("handoff_at", hErr);
-        }
-      }
-    }
-  }
-
-  // AVISO DE PEDIDO JÁ ABERTO (06/12/2026, pedido do dono): o aviso que a Evolution recusou
-  // (`avisado_em` nulo) sai no próximo turno do contato, e um pedido que ganhou informação nova
-  // avisa de novo, no máximo uma vez a cada 30 minutos (`avisoDoPedidoAberto`). Só turno real do
-  // cliente (nem dryRun nem retomada) que não abriu pedido novo (esse já avisou).
-  if (!dryRun && !retomada && !naFila && !doNucleo) {
-    const devido = avisoDoPedidoAberto({
-      abertos,
-      atualizadoId: atualizacao.tipo === "atualizar" ? atualizacao.id : null,
-      agora: agoraMsAgenda,
-    });
-    const alvo = devido ? abertos.find((p) => p.id === devido.id) : undefined;
-    // O pedido que este turno acabou de reescrever (o aviso leva o resumo novo).
-    const reescrito = atualizacao.tipo === "atualizar" && atualizacao.id === alvo?.id ? atualizacao : null;
-    if (devido && alvo && !nucleo?.semAvisos) {
-      avisoAgendado =
-        agendarAviso({
-          anotar,
-          tarde,
-          clientId,
-          phone,
-          pedidoId: alvo.id,
-          resumo: (reescrito?.summary ?? alvo.summary) ?? "",
-          motivo: alvo.motivo ?? reescrito?.motivo ?? null,
-          instancia: (client.evolution_instance as string | null) ?? null,
-          destino: avisos,
-          agenteId: agenteDoTurno.id,
-          tipo: devido.tipo,
-        }) || avisoAgendado;
     }
   }
 
@@ -1382,10 +1152,11 @@ export async function processTurn(
     stageWouldMove,
     guardrail,
     handoffOpened: output.action === "pausar" || guardrail.blocked,
-    pedidoNaFila: naFila || (doFim?.pedidoNaFila ?? false),
-    ...(atualizacao.tipo === "atualizar" ? { pedidoAtualizado: true } : {}),
-    ...(avisoAgendado ? { avisoAgendado: true } : {}),
-    ...(diagAgenda ? { agenda: diagAgenda } : {}),
+    pedidoNaFila,
+    ...(pedidoAtualizado ? { pedidoAtualizado: true } : {}),
+    ferramentas: run.passos
+      .filter((p) => p.tipo === "ferramenta")
+      .map((p) => ({ nome: String(p.dados.nome), estado: String(p.dados.estado) })),
     ...(origemErro ? { origemErro } : {}),
     ...(avisoLeadAgendado ? { avisoLeadDaCampanha: true } : {}),
     agente: agenteDoTurno,
@@ -1409,7 +1180,7 @@ export async function processTurn(
   });
   const usados = total ? tokensUsados(total) : 0;
   const pendente = total ? avisoPendente(estadoDoConsumo(usados, limite), total) : null;
-  if (pendente && !nucleo?.semAvisos) {
+  if (pendente && !nucleo.semAvisos) {
     agendarAvisoDeConsumo({
       clientId,
       empresa: texto(client.name) ?? "",
@@ -1425,7 +1196,7 @@ export async function processTurn(
     });
   }
 
-  return { output, diagnostics, midia, ...(nucleo ? { uso: { model: run.model, usage: run.usage } } : {}) };
+  return { output, diagnostics, midia, uso: { model: run.model, usage: run.usage } };
 }
 
 const BUCKET_DAS_MIDIAS = "whatsapp-media";
@@ -1593,10 +1364,9 @@ function avisarLeadDaCampanha(a: {
 }
 
 /**
- * Agenda o aviso de pedido de ajuda para DEPOIS da resposta (`after`, do
- * next/server). O aviso nasce dentro do `/api/agent`, que o n8n espera
- * responder para mandar a resposta ao cliente: chamar a Evolution antes disso
- * atrasaria o cliente pelo tempo de um envio que não é para ele.
+ * Agenda o aviso do pedido de ajuda que o TETO de respostas abre, para DEPOIS do
+ * turno (`after`, do next/server). Os outros pedidos e avisos são das ferramentas e
+ * da fila de saída do núcleo.
  * Devolve se agendou (há destino e instância). Se a mensagem de fato saiu só se
  * sabe depois da resposta, então o resultado vai para o log do servidor.
  * NUNCA lança: aviso que falha não pode derrubar o atendimento.
@@ -1613,8 +1383,6 @@ function agendarAviso(a: {
   destino: string | null;
   /** O agente extra que atendia (null = o padrão). */
   agenteId: string | null;
-  /** `novo` (pedido aberto agora), `pendente` (o aviso anterior falhou) ou `atualizacao` (pedido que ganhou informação). */
-  tipo: "novo" | "pendente" | "atualizacao";
 }): boolean {
   if (!a.instancia || !a.destino) return false;
   // A conversa de teste da suíte (DDD 00) nunca avisa ninguém (ver
@@ -1645,16 +1413,15 @@ function agendarAviso(a: {
               resumo: a.resumo,
               motivo: a.motivo ? rotuloDoMotivo(a.motivo) : null,
               abrir: linkDoPedido(a.pedidoId),
-              atualizacao: a.tipo === "atualizacao",
             }),
             agente
           )
         );
         if (!envio.ok) {
-          // Depois das tentativas: o pedido fica sem `avisado_em` (pendente) e o aviso sai no próximo turno do contato.
+          // Depois das tentativas: o pedido fica sem `avisado_em` (pendente).
           await a.tarde("aviso_pedido", envio.erro ?? "recusado pela Evolution");
         } else if (a.pedidoId !== null) {
-          // `avisado_em` só existe quando o aviso SAIU: é ele que segura o pendente e o intervalo de 30 minutos.
+          // `avisado_em` só existe quando o aviso SAIU.
           const { error } = await svc
             .from("handoffs")
             .update({ avisado_em: new Date().toISOString() })
@@ -2038,272 +1805,6 @@ async function advanceStage(
 }
 
 /**
- * AGENDA PRÓPRIA (28/10/2026): aplica a decisão do turno (`decidirAgenda`,
- * lib/agenda.ts). Consultar: o CÓDIGO escreve a resposta com até 3 horários do
- * dia e período pedidos. Marcar e remarcar: gravados ANTES de a resposta sair;
- * se o horário não vale mais, o código oferece outros do mesmo período. Dentro
- * da antecedência mínima: pedido de ajuda ao time (action pausar), nunca
- * marcado. O aviso de marcar e remarcar continua sendo o "Notifica grupo" do
- * n8n (action agendar); só o cancelamento avisa daqui. No dryRun nada é
- * gravado nem avisado: o diagnóstico diz o que aconteceria. NUNCA lança.
- */
-async function aplicarAgenda(a: {
-  svc: ReturnType<typeof createServiceClient>;
-  semAvisos?: boolean;
-  clientId: string;
-  phone: string;
-  dryRun: boolean;
-  /** Turno de retomada: o time autorizou, a antecedência mínima não barra a marcação. */
-  retomada: boolean;
-  agora: number;
-  output: AgentOutput;
-  agenda: {
-    config: AgendaConfig;
-    servicos: ServicoDaAgenda[];
-    daPessoa: AgendamentoDaPessoa[];
-    hours: BusinessHours;
-    atendimento: BusinessHours | null;
-  };
-  instancia: string | null;
-  destino: string | null;
-  anotar: AnotarFalha;
-  tarde: AnotarFalhaTardia;
-}): Promise<{ output: AgentOutput; diag: NonNullable<TurnDiagnostics["agenda"]>; agendou: boolean }> {
-  const { config, servicos, daPessoa, hours } = a.agenda;
-  const saida = a.output.agenda;
-  const responder = (texto: string, extra: Partial<AgentOutput> = {}): AgentOutput => ({
-    ...a.output,
-    messages: [texto],
-    action: "none",
-    summary: "",
-    preferencia_horario: "",
-    ...extra,
-  });
-  const diag: NonNullable<TurnDiagnostics["agenda"]> = { decisao: "nada" };
-
-  try {
-    // Só lê a agenda do dia em jogo (sem limite de dias à frente).
-    const diaEmJogo = diaDaSaida(saida.dia, a.agora);
-    const ocupados = diaEmJogo ? await ocupadosDoDia(a.svc, a.clientId, diaEmJogo) : [];
-    if (ocupados === null) {
-      diag.falhou = "erro";
-      a.anotar("agenda", "os horários ocupados do dia não foram lidos");
-      return { output: a.output, diag, agendou: false };
-    }
-    const decisao = decidirAgenda({
-      action: a.output.action,
-      saida,
-      agora: a.agora,
-      hours,
-      ocupados,
-      config,
-      servicos,
-      daPessoa,
-      liberadoPeloTime: a.retomada,
-    });
-    diag.decisao = decisao.tipo;
-
-    switch (decisao.tipo) {
-      case "nada":
-        return { output: a.output, diag, agendou: false };
-      case "invalido":
-        return { output: responder(TEXTO_PEDE_DIA_E_PERIODO), diag, agendou: false };
-      case "pedeDia":
-        return { output: responder(textoPedeDia(hours)), diag, agendou: false };
-      case "pedePeriodo":
-        return { output: responder(textoPedePeriodo(decisao.dia, decisao.periodos, a.agora)), diag, agendou: false };
-      case "consultar":
-      case "indisponivel": {
-        const texto = textoDaConsulta({
-          dia: decisao.dia,
-          periodo: decisao.periodo,
-          resultado: decisao.resultado,
-          agora: a.agora,
-          antecedenciaMin: config.antecedenciaMin,
-          indisponivel: decisao.tipo === "indisponivel",
-        });
-        if (decisao.resultado.tipo === "antecedencia") {
-          // Livre só em cima da hora: o time decide (pedido de ajuda).
-          const e = textosDaEscalada({
-            servico: decisao.servico.nome,
-            inicio: decisao.resultado.inicios[0],
-            agora: a.agora,
-            antecedenciaMin: config.antecedenciaMin,
-          });
-          return {
-            output: responder(texto, { action: "pausar", summary: e.resumo, motivo: "fechar", pedido_novo: true }),
-            diag,
-            agendou: false,
-          };
-        }
-        diag.ofertas = decisao.resultado.tipo === "ofertas" ? decisao.resultado.inicios.length : 0;
-        return { output: responder(texto), diag, agendou: false };
-      }
-      case "escalar": {
-        const e = textosDaEscalada({
-          servico: decisao.servico.nome,
-          inicio: decisao.inicio,
-          agora: a.agora,
-          antecedenciaMin: config.antecedenciaMin,
-        });
-        diag.marcado = `${quandoFalado(decisao.inicio, a.agora)} (${decisao.servico.nome})`;
-        return {
-          output: responder(e.mensagem, { action: "pausar", summary: e.resumo, motivo: "fechar", pedido_novo: true }),
-          diag,
-          agendou: false,
-        };
-      }
-      case "confirmar": {
-        const g = decisao.agendamento;
-        diag.marcado = `${quandoFalado(g.inicio, a.agora)} (${g.servicoNome})`;
-        if (a.dryRun) return { output: a.output, diag, agendou: false };
-        // Só grava; a resposta curta ("Perfeito, te espero...") é da IA.
-        const { error } = await a.svc
-          .from("agendamentos")
-          .update({ confirmado_em: new Date().toISOString() })
-          .eq("id", g.id)
-          .eq("client_id", a.clientId)
-          .eq("status", "confirmado")
-          .is("confirmado_em", null);
-        if (error) {
-          diag.falhou = "erro";
-          a.anotar("agenda", error);
-        }
-        return { output: a.output, diag, agendou: false };
-      }
-      case "cancelar": {
-        const g = decisao.agendamento;
-        diag.marcado = `${quandoFalado(g.inicio, a.agora)} (${g.servicoNome})`;
-        if (a.dryRun) return { output: a.output, diag, agendou: false };
-        const ok = await cancelarAgendamento(a.svc, a.clientId, g.id, "cliente");
-        if (!ok) {
-          diag.falhou = "erro";
-          a.anotar("agenda", "o cancelamento não foi gravado");
-          return {
-            output: responder("Não consegui cancelar agora. Vou pedir para alguém do time confirmar com você."),
-            diag,
-            agendou: false,
-          };
-        }
-        if (!a.semAvisos) avisarAgenda({
-          ...a,
-          texto: (nome) => textoDoAvisoDaAgenda({ nome, servico: g.servicoNome, antes: g.inicio, agora: a.agora }),
-        });
-        return { output: a.output, diag, agendou: false };
-      }
-      case "marcar":
-      case "remarcar": {
-        const { servico, inicio, fim } = decisao;
-        diag.marcado = `${quandoFalado(inicio, a.agora)} (${servico.nome})`;
-        const remarcando = decisao.tipo === "remarcar" ? decisao.agendamento : null;
-        const resumo = remarcando
-          ? `Remarcou ${remarcando.servicoNome} de ${quandoFalado(remarcando.inicio, a.agora)} para ${quandoFalado(inicio, a.agora)}. ${a.output.summary}`.trim()
-          : a.output.summary;
-        const certo: AgentOutput = {
-          ...a.output,
-          action: "agendar",
-          preferencia_horario: preferenciaDoHorario(servico.nome, inicio, a.agora),
-          summary: resumo,
-        };
-        if (a.dryRun) return { output: certo, diag, agendou: true };
-        const res = remarcando
-          ? await remarcarAgendamento(a.svc, {
-              clientId: a.clientId,
-              id: remarcando.id,
-              inicio,
-              fim,
-              servicoId: servico.id,
-              servicoNome: servico.nome,
-              origem: "ia",
-              por: "cliente",
-              resumo,
-            })
-          : await marcarAgendamento(a.svc, {
-              clientId: a.clientId,
-              phone: a.phone,
-              // O nome só serve à marcação nova (remarcar copia o da linha antiga).
-              nome: await nomeDoTelefone(a.svc, a.clientId, a.phone),
-              servicoId: servico.id,
-              servicoNome: servico.nome,
-              inicio,
-              fim,
-              origem: "ia",
-              resumo,
-            });
-        if (res.ok) return { output: certo, diag, agendou: true };
-        diag.falhou = res.motivo;
-        // Conflito é a agenda funcionando (outro levou o horário); erro é falha.
-        if (res.motivo === "erro") a.anotar("agenda", "a marcação não foi gravada");
-        // Outra conversa levou o horário no mesmo instante: oferece outros do período.
-        const outros = (diaEmJogo && (await ocupadosDoDia(a.svc, a.clientId, diaEmJogo))) || ocupados;
-        const nova = decidirAgenda({
-          action: "none",
-          saida: { ...saida, acao: "consultar", periodo: saida.periodo || periodoDe(inicio) },
-          agora: a.agora,
-          hours,
-          ocupados: outros,
-          config,
-          servicos,
-          daPessoa,
-        });
-        const texto =
-          nova.tipo === "consultar"
-            ? textoDaConsulta({
-                dia: nova.dia,
-                periodo: nova.periodo,
-                resultado: nova.resultado,
-                agora: a.agora,
-                antecedenciaMin: config.antecedenciaMin,
-                indisponivel: true,
-              })
-            : `Esse horário acabou de ser preenchido. Quer que eu veja outro horário para ${diaFalado(inicio, a.agora)}?`;
-        return { output: responder(texto), diag, agendou: false };
-      }
-    }
-  } catch (e) {
-    a.anotar("agenda", e);
-    diag.falhou = "erro";
-    const queriaMarcar = saida.acao === "marcar" || saida.acao === "remarcar" || a.output.action === "agendar";
-    return queriaMarcar
-      ? {
-          output: responder("Não consegui confirmar o horário agora. Vou pedir para alguém do time falar com você."),
-          diag,
-          agendou: false,
-        }
-      : { output: a.output, diag, agendou: false };
-  }
-}
-
-/** Aviso ao time de um cancelamento feito na conversa. Mesmo cano do pedido de ajuda. */
-function avisarAgenda(a: {
-  clientId: string;
-  phone: string;
-  instancia: string | null;
-  destino: string | null;
-  texto: (nome: string) => string;
-  anotar: AnotarFalha;
-  tarde: AnotarFalhaTardia;
-}): void {
-  if (!a.instancia || !a.destino) return;
-  // A conversa de teste (DDD 00) nunca avisa ninguém.
-  if (telefoneImpossivel(a.phone)) return;
-  const { instancia, destino } = a;
-  try {
-    after(async () => {
-      try {
-        const nome = await nomeDoTelefone(createServiceClient(), a.clientId, a.phone);
-        const envio = await enviarAvisoAoTime(instancia, destino, a.texto(nome ?? ""));
-        if (!envio.ok) await a.tarde("aviso_agenda", envio.erro ?? "recusado pela Evolution");
-      } catch (e) {
-        await a.tarde("aviso_agenda", e);
-      }
-    });
-  } catch (e) {
-    a.anotar("aviso_agenda", e);
-  }
-}
-
-/**
  * Quantas respostas da IA esta conversa recebeu na última hora (`JANELA_DO_TETO_MS`),
  * pela regra de `respostaDaIa` (lib/mensagem.ts, o filtro `OR_DO_TIPO_DA_RESPOSTA_DA_IA`
  * mora ao lado dela). Uma contagem
@@ -2359,17 +1860,3 @@ async function jaPediuPessoaDesde(
   return (data ?? []).length > 0;
 }
 
-/** O nome do contato (`nomeDoContato`) pelo telefone, para a agenda; null sem nome. */
-async function nomeDoTelefone(
-  svc: ReturnType<typeof createServiceClient>,
-  clientId: string,
-  phone: string
-): Promise<string | null> {
-  const { data } = await svc
-    .from("dados_cliente")
-    .select("display_name, nomewpp")
-    .eq("client_id", clientId)
-    .eq("telefone", phone)
-    .maybeSingle();
-  return nomeDoContato(data);
-}

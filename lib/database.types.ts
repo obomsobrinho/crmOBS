@@ -641,6 +641,7 @@ export type Database = {
           imported_at: string | null
           name: string
           notify_group_jid: string | null
+          nucleo_conhecimento_novo: boolean
           nucleo_modo: string
           nucleo_real_desde: string | null
           onboarding_tested_at: string | null
@@ -685,6 +686,7 @@ export type Database = {
           imported_at?: string | null
           name: string
           notify_group_jid?: string | null
+          nucleo_conhecimento_novo?: boolean
           nucleo_modo?: string
           nucleo_real_desde?: string | null
           onboarding_tested_at?: string | null
@@ -728,6 +730,7 @@ export type Database = {
           imported_at?: string | null
           name?: string
           notify_group_jid?: string | null
+          nucleo_conhecimento_novo?: boolean
           nucleo_modo?: string
           nucleo_real_desde?: string | null
           onboarding_tested_at?: string | null
@@ -1178,6 +1181,7 @@ export type Database = {
       }
       knowledge_chunks: {
         Row: {
+          busca: unknown
           chunk_index: number
           client_id: string
           content: string
@@ -1189,6 +1193,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          busca?: unknown
           chunk_index: number
           client_id: string
           content: string
@@ -1199,6 +1204,7 @@ export type Database = {
           token_count?: number | null
         }
         Update: {
+          busca?: unknown
           chunk_index?: number
           client_id?: string
           content?: string
@@ -1366,6 +1372,22 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      nucleo_alertas: {
+        Row: {
+          enviado_em: string
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          enviado_em?: string
+          tipo: string
+        }
+        Update: {
+          enviado_em?: string
+          tipo?: string
+        }
+        Relationships: []
       }
       nucleo_consolidacoes: {
         Row: {
@@ -3096,6 +3118,27 @@ export type Database = {
         }
         Returns: Json
       }
+      nucleo_conhecimento_buscar: {
+        Args: {
+          p_agente_id?: string
+          p_client_id: string
+          p_embedding?: string
+          p_pergunta: string
+          p_quantos?: number
+        }
+        Returns: {
+          documento_id: string
+          pos_palavra: number
+          pos_sentido: number
+          similaridade: number
+          titulo: string
+          trecho: string
+        }[]
+      }
+      nucleo_conhecimento_inteiro: {
+        Args: { p_agente_id: string; p_client_id: string; p_limite: number }
+        Returns: Json
+      }
       nucleo_consolidacoes_devidas: {
         Args: { p_limite?: number }
         Returns: {
@@ -3160,6 +3203,10 @@ export type Database = {
       nucleo_contexto_da_memoria: {
         Args: { p_client_id: string; p_embedding?: string; p_phone: string }
         Returns: Json
+      }
+      nucleo_documentos_do_agente: {
+        Args: { p_agente_id: string; p_client_id: string }
+        Returns: string[]
       }
       nucleo_empresa: {
         Args: { p_client_id?: string; p_instancia?: string }
@@ -3248,6 +3295,7 @@ export type Database = {
         Args: { p_client_id: string; p_phone: string; p_rodada_id: string }
         Returns: Json
       }
+      nucleo_liberar_alerta: { Args: { p_tipo: string }; Returns: undefined }
       nucleo_liberar_segurado: {
         Args: { p_client_id: string; p_handoff_id: number }
         Returns: Json
@@ -3302,6 +3350,7 @@ export type Database = {
           estado: string
         }[]
       }
+      nucleo_medir_alertas: { Args: Record<PropertyKey, never>; Returns: Json }
       nucleo_memorias_contar: {
         Args: { p_client_id: string; p_phone: string }
         Returns: number
@@ -3516,6 +3565,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      nucleo_reivindicar_alerta: { Args: { p_tipo: string }; Returns: boolean }
       nucleo_relogio: { Args: Record<PropertyKey, never>; Returns: number }
       nucleo_remarcar: {
         Args: {
@@ -4161,6 +4211,10 @@ export type Database = {
           p_persona_antes: string
         }
         Returns: boolean
+      }
+      trocar_trechos_do_documento: {
+        Args: { p_client_id: string; p_documento_id: string; p_trechos: Json }
+        Returns: number
       }
     }
     Enums: {

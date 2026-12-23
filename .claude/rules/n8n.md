@@ -1,7 +1,7 @@
 ---
 paths:
   - "n8n/**"
-  - "app/api/agent/**"
+  - "app/api/nucleo/**"
   - "app/api/inbound-media/**"
   - "app/api/send/**"
   - "lib/evolution.ts"
@@ -11,7 +11,7 @@ paths:
 - NEVER modify or activate n8n workflows live without explicit user confirmation. Use `validateOnly` before applying.  (why: docs/adr/undated-n8n-live-changes-need-explicit-confirmation.md)
 - Workflows are versioned in `n8n/` (`obs-atendimento.json`, `crm-envio-manual.json`, `crm-envio-ia.json`); `n8n/README.md` explains restore. `x-lookup-secret` is plain text in TWO nodes (`Atendente`, `Sobe mídia recebida`); on export it MUST become `{{N8N_LOOKUP_SECRET}}`. Use the `exportar-n8n` skill before committing any n8n change. Never paste secret values in repo or chat.  (why: docs/adr/2026-09-17-n8n-workflows-versioned-secret-placeholder.md)
 - The three n8n webhook paths are SECRET UUIDs (like a password) and the two app-called flows (`Webhook CRM`, `Webhook IA`) require header auth `x-webhook-secret` (credential "CRM webhook secret"). The app sends it through `headersN8n` (`lib/n8n.ts`) from `N8N_WEBHOOK_SECRET`. On export, `parameters.path` and `webhookId` become `{{N8N_WEBHOOK_PATH_*}}` / `{{N8N_WEBHOOK_ID_*}}`; real values live only in env/Vercel/the n8n credential, never in repo or chat. `npm run checar` fails otherwise.  (why: docs/adr/2026-10-02-n8n-webhooks-secret-path-and-header-auth.md)
-- The brain is `POST /api/agent` (header `x-lookup-secret`, env only; 501 without `OPENAI_API_KEY`). n8n is only the pipe: no business logic in n8n.  (why: docs/adr/2026-09-17-ai-brain-in-api-agent-n8n-is-the-pipe.md)
+- n8n hands each message to `POST /api/nucleo/entrada` (header `x-lookup-secret`, env only); the app thinks and sends. `/api/agent` no longer exists: the branch "Atendente" and the flow "CRM Envio IA" have no caller. n8n is only the pipe: no business logic in n8n.  (why: docs/adr/2026-09-17-ai-brain-in-api-agent-n8n-is-the-pipe.md)
 - Deploy order when app and n8n change together: APP before n8n.  (why: docs/adr/2026-09-30-n8n-one-row-per-received-message.md)
 - Changing the app domain requires editing n8n: `Atendente` and `Sobe mídia recebida` call the app URL. `git grep` the old domain to find every place.  (why: docs/adr/2026-09-17-domain-change-silent-outage.md)
 - Channel guards must stay: `Rotas` refuses `@g.us`; `Dedupe (Redis)` (TTL 300s) where an EMPTY `messageId` PASSES (OR condition, never "fix" it); the error output of `Atendente` goes to `Salva user (IA falhou)` + `Fallback ao cliente` + `Avisa falha no grupo`, so a customer message is never lost.  (why: docs/adr/2026-09-17-n8n-channel-hardening.md)
@@ -23,4 +23,5 @@ paths:
 - A test phone (digits start with `5500`, DDD 00) NEVER reaches Evolution: every Evolution node is reached only through the TRUE output of an IF named `Telefone real? ...` (same rule as `telefoneImpossivel`, `lib/avisos.ts`); the FALSE output skips only the call and the flow goes on (save, loop). `npm run checar` fails the export otherwise. The test number was restricted by WhatsApp (403) on 03/10/2026 after the battery sent real replies to `5500000000001`.  (why: docs/adr/2026-10-03-test-phone-never-reaches-evolution.md)
 - `Pausa IA (handoff)` and `Pausa IA (agendado)` stay DISABLED (`disableNode` = pass-through; `Notifica grupo` still runs). `Pausar IA (Franck digitou)` stays active (human took over); messages sent through the Evolution API (AI replies, reminders, campaigns) never reach the webhook, so it only fires for typed messages (checked in the executions, docs/adr/2026-11-03-campaign-origin-in-agent-turn.md). `enableNode` on the two brings back "AI muted forever".  (why: docs/adr/2026-08-20-handoff-no-pause-n8n-pause-nodes-disabled.md)
 - The CRM does not talk to Evolution day to day (only onboarding: create instance, QR). It reads Supabase with the user session and sends manual messages through an n8n webhook. n8n writes conversation tables with service_role.  (why: docs/adr/undated-crm-reads-only-n8n-writes-conversations.md)
-- `n8n/proposto/` holds flows not yet in production (the agent core branches); `n8n/` stays the mirror of what runs. For a company in `real` n8n only hands the message to `/api/nucleo/entrada`.  (why: docs/adr/2026-12-12-agent-core-sends-from-the-app.md)
+- Every Redis key of `OBS Atendimento` carries the instance before the phone or the message id (`msgs:{instance}:{phone}`, `dedupe:{instance}:{messageId}`): a key with the phone alone mixes two companies that talk to the same person.  (why: docs/adr/2026-12-23-redis-keys-carry-the-instance.md)
+- `n8n/` is the mirror of what runs; the agent core branches are in it since 23/12/2026. For a company in `real` n8n only hands the message to `/api/nucleo/entrada`.  (why: docs/adr/2026-12-12-agent-core-sends-from-the-app.md)

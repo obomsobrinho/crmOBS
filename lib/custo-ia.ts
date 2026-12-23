@@ -29,12 +29,14 @@ export function podeAvisarConsumo(t: { dryRun: boolean; phone: string }): boolea
 
 /**
  * Preço oficial por 1 milhão de tokens, em US$. Fonte:
- * https://developers.openai.com/api/docs/pricing, lida em 13/10/2026.
+ * https://developers.openai.com/api/docs/pricing, lida em 13/10/2026 (`gpt-5.4-mini`) e em
+ * 23/12/2026 (`gpt-6-luna`; gravar no cache dele custa 0,125 e a conta usa 0,10, porque o
+ * turno não guarda quanto foi gravado: o custo real pode ser um pouco maior).
  * Modelo novo só entra aqui com a fonte e a data; fora da tabela, o custo é `null`.
  */
 export const FONTE_DOS_PRECOS = {
   url: "https://developers.openai.com/api/docs/pricing",
-  lidoEm: "2026-10-13",
+  lidoEm: "2026-12-23",
 } as const;
 
 export interface PrecoPorMilhao {
@@ -44,6 +46,7 @@ export interface PrecoPorMilhao {
 }
 
 export const PRECOS_POR_MODELO: Readonly<Record<string, PrecoPorMilhao>> = {
+  "gpt-6-luna": { entrada: 0.1, entradaCache: 0.01, saida: 0.5 },
   "gpt-5.4-mini": { entrada: 0.75, entradaCache: 0.075, saida: 4.5 },
 };
 

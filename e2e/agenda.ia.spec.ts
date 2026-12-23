@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import type { AgentConfig } from "../lib/agent-prompt";
+import { FUSO } from "../lib/fuso";
 import { ofereceManha } from "./leitura-de-horario";
 
 // AGENDA CONVERSANDO DE VERDADE (29/10/2026). Nasceu do teste do dono na OBS:
@@ -64,7 +65,9 @@ const CONFIG: AgentConfig = {
 type Turno = { role: "user" | "assistant"; content: string };
 interface Resposta {
   output: { messages: string[]; action: string; summary: string };
-  diagnostics: { agenda?: { decisao: string; ofertas?: number; marcado?: string }; pedidoNaFila?: boolean; motivo?: string | null };
+  diagnostics: { ferramentas?: { nome: string; estado: string }[]; pedidoNaFila?: boolean; motivo?: string | null };
+  /** O que a conversa de teste guarda (a rota não guarda nada): vai de volta no turno seguinte. */
+  conversa: { agendamentos: { inicio: number; status: string }[]; proposta: { opcoes: { inicio: string }[] } | null };
 }
 
 const OBS = { mode: "avancado", persona: PERSONA_OBS, hours: ATENDIMENTO, regrasSalvas: [], agendaTeste: AGENDA_OBS };
@@ -74,17 +77,25 @@ const CLINICA = { mode: "guiado", config: CONFIG, regrasSalvas: [], agendaTeste:
 async function conversa(request: APIRequestContext, corpo: Record<string, unknown>, inicio: Turno[], mensagens: string[]) {
   const history: Turno[] = [...inicio];
   const respostas: Resposta[] = [];
+  let guardado: Resposta["conversa"] | undefined;
   for (const message of mensagens) {
-    const res = await request.post("/api/playground", { data: { ...corpo, history, message, agoraTeste: AGORA } });
+    const res = await request.post("/api/playground", { data: { ...corpo, history, message, conversa: guardado, agoraTeste: AGORA } });
     expect(res.status(), await res.text()).toBe(200);
     const r = (await res.json()) as Resposta;
     respostas.push(r);
+    guardado = r.conversa;
     history.push({ role: "user", content: message }, { role: "assistant", content: r.output.messages.join("\n") });
   }
   return respostas;
 }
 const texto = (r: Resposta) => r.output.messages.join(" ");
-const diag = (r: Resposta) => JSON.stringify({ acao: r.output.action, motivo: r.diagnostics.motivo, agenda: r.diagnostics.agenda, texto: texto(r) });
+const diag = (r: Resposta) => JSON.stringify({ acao: r.output.action, motivo: r.diagnostics.motivo, ferramentas: r.diagnostics.ferramentas, conversa: r.conversa, texto: texto(r) });
+/** Horários que o sistema ofereceu até aqui (a hora na resposta sai deles). */
+const ofertas = (r: Resposta) => r.conversa.proposta?.opcoes.length ?? 0;
+const marcados = (r: Resposta) =>
+  r.conversa.agendamentos
+    .filter((g) => g.status === "confirmado")
+    .map((g) => new Date(g.inicio).toLocaleString("pt-BR", { timeZone: FUSO, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }));
 
 // O começo real da conversa do dono (29/10), até a IA convidar para marcar.
 const INICIO_OBS: Turno[] = [
@@ -100,17 +111,14 @@ test.describe("Agenda ligada, a conversa do dono na OBS (só à tarde)", () => {
   test("\"sim, vamos marcar para amanhã\" já oferece horários da tarde, e escolher um marca", async ({ request }) => {
     const [r1, r2] = await conversa(request, OBS, INICIO_OBS, ["sim, vamos marcar para amanhã", "pode ser às 14h"]);
     // Turno 1: nada de "manhã ou tarde": a agenda só atende à tarde.
-    expect(r1.diagnostics.agenda?.decisao, diag(r1)).toBe("consultar");
-    expect(r1.diagnostics.agenda?.ofertas ?? 0, diag(r1)).toBeGreaterThan(0);
+    expect(ofertas(r1), diag(r1)).toBeGreaterThan(0);
     expect(texto(r1), diag(r1)).toMatch(/13h/);
     // Errado é OFERECER manhã ("manhã ou tarde?", um horário das 9h); dizer que de manhã não
     // tem passa (04/12/2026, aprovado pelo dono).
     expect(ofereceManha(texto(r1)), diag(r1)).toBe(false);
     expect(r1.output.action, diag(r1)).not.toBe("pausar");
     // Turno 2: escolheu um horário oferecido: marcado (no dryRun, só diz).
-    expect(r2.diagnostics.agenda?.decisao, diag(r2)).toBe("marcar");
-    expect(r2.output.action, diag(r2)).toBe("agendar");
-    expect(r2.diagnostics.agenda?.marcado ?? "", diag(r2)).toMatch(/14h/);
+    expect(marcados(r2), diag(r2)).toEqual([expect.stringMatching(/30\/10.*14:00/)]);
     expect(r2.diagnostics.pedidoNaFila, diag(r2)).toBe(false);
   });
 
@@ -145,9 +153,8 @@ test.describe("Agenda ligada, o dia do jeito que a pessoa fala", () => {
   for (const f of FORMATOS) {
     test(`"${f.dito}" oferece horários de ${f.data}`, async ({ request }) => {
       const [r] = await conversa(request, CLINICA, INICIO_CLINICA, [f.dito]);
-      expect(r.diagnostics.agenda?.decisao, diag(r)).toBe("consultar");
       expect(texto(r), diag(r)).toContain(f.data);
-      expect(r.diagnostics.agenda?.ofertas ?? 0, diag(r)).toBeGreaterThan(0);
+      expect(ofertas(r), diag(r)).toBeGreaterThan(0);
     });
   }
 
@@ -159,10 +166,9 @@ test.describe("Agenda ligada, o dia do jeito que a pessoa fala", () => {
 
   test("só o dia, numa agenda com manhã e tarde: pergunta qual período, entre os dois", async ({ request }) => {
     const [r1, r2] = await conversa(request, CLINICA, INICIO_CLINICA, ["amanhã", "à tarde"]);
-    expect(["pedePeriodo", "nada"], diag(r1)).toContain(r1.diagnostics.agenda?.decisao ?? "nada");
     expect(texto(r1), diag(r1)).toMatch(/tarde/i);
     // Respondeu o período: a IA lembra do dia dito antes e oferece os horários.
-    expect(r2.diagnostics.agenda?.decisao, diag(r2)).toBe("consultar");
+    expect(ofertas(r2), diag(r2)).toBeGreaterThan(0);
     expect(texto(r2), diag(r2)).toContain("30/10");
   });
 });

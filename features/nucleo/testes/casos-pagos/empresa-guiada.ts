@@ -3,7 +3,8 @@
 // behavior and identity only) with every fact (services, prices, hours, policies, FAQ) in an INVENTED knowledge
 // document searched through RAG. Nothing here is copied from a real tenant.
 //
-// The in-memory search mirrors production on purpose: same chunking (`chunkText`, `lib/rag.ts`), same embedding
+// The in-memory search mirrors production on purpose: the chunking every document had until
+// 2026-12-23 (`chunkText`, `lib/rag.ts`; kept so old and new runs compare), same embedding
 // (`embedTexts`, text-embedding-3-small), cosine similarity, the 5 best chunks, NO similarity threshold
 // (`match_knowledge_chunks` has none and `lib/agent-turn.ts` applies none, checked 2026-12-17), so a score here means
 // what it means in production. The embedding is paid (cents) and counted by the caller; the dry run answers nothing.

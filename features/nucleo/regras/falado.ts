@@ -26,6 +26,8 @@ const ABREVIACOES: [RegExp, string][] = [
   [/\bprimeira (?=opcao|alternativa|hora\b)/g, "1a "],
   [/\bsegunda (?=opcao|alternativa|hora\b)/g, "2a "],
   [/\bterceira (?=opcao|alternativa|hora\b)/g, "3a "],
+  // "já é a quarta mensagem", "pela segunda vez": a count, never a weekday.
+  [/\b(segunda|terceira|quarta|quinta|sexta) (?=(?:mensagem|vez|tentativa|ligacao|via|parcela|pessoa|semana|sessao)\b)/g, "outra "],
   // "amanhã cedo" is the morning; "o mais cedo" is not a period.
   [/(?<!\bmais |\bmuito |\btao )\bced(?:o|inho)\b/g, "de manha"],
 ];
@@ -90,5 +92,11 @@ const FIM = /(?:[\s,.!]*(?<![a-z])(?:por favor|por gentileza|pfvr?|pf|se possive
 /** What is said around an answer ("Bom dia, muito obrigada. ... por gentileza", "tipo ... né"), taken away from a clean text. */
 export const semEnfeite = (t: string) => t.trim().replace(COMECO, "").replace(FIM, "").trim();
 
-/** The hour written as a word anywhere ("lá pelas quinze"), 12-hour form included. */
-export const horaPorExtenso = (t: string, hora: number) => Object.entries(NUMEROS).some(([nome, n]) => (n === hora || n === hora - 12) && new RegExp(`\\b${nome}\\b`).test(t));
+/** What may come after an hour said with no "h": "quinze fica bom", "3 pra mim". A noun makes it a count: "uma conversa", "3 lojas". */
+const DEPOIS_DA_HORA = String.raw`(?=\s*(?:$|[^\sa-z\d/]|(?:em ponto|mesmo|entao|ta|fica|ficou|pode|serve|da|do|seria|e|eh|ok|blz|beleza|por|pra|para|ne|tambem|melhor|sim|ou|no|na|nao)\b))`;
+/** The hour said with no clock mark, as a word or a number ("lá pelas quinze", "pode ser 3"), 12-hour form included. */
+export function horaSolta(t: string, hora: number): boolean {
+  const nomes = Object.entries(NUMEROS).flatMap(([nome, n]) => (n === hora || n === hora - 12 ? [nome === "uma" ? String.raw`(?<!\b(?:mais|nem|so|cada) )uma` : nome] : []));
+  const numero = `(?:${[...nomes, `0?${hora}`, `0?${hora % 12 || 12}`].join("|")})`;
+  return new RegExp(String.raw`(?<![\w/:])${numero}${DEPOIS_DA_HORA}`).test(t) || new RegExp(String.raw`\b${ANTES_DA_HORA} ${numero}(?![\w/:])`).test(t);
+}

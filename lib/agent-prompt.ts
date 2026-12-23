@@ -108,8 +108,9 @@ export const DEFAULT_HANDOFF_NOTICE =
  * menos 1.024 tokens; modelos anteriores vão de 1.024 a 2.048, com cache
  * INCONSISTENTE para prompts pouco acima de 1.024").
  *
- * Por que dois números, e por que o aviso usa o de cima: o modelo que atende hoje
- * é `gpt-5.4-mini`, que cai na faixa "anterior ao 5.6", então o mínimo real dele
+ * Por que dois números, e por que o aviso usa o de cima: o `gpt-6-luna`, modelo desde
+ * 23/12/2026, pede 1.024, mas o env pode voltar para o `gpt-5.4-mini`, da faixa
+ * "anterior ao 5.6". O mínimo real dele
  * pode ser qualquer coisa entre 1.024 e 2.048 e a documentação não fecha o valor.
  * Avisar só abaixo de 1.024 diria "está cacheado" para uma persona de 1.500
  * tokens que talvez nunca seja. Entre errar prometendo economia e errar avisando

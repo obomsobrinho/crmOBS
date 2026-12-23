@@ -122,9 +122,15 @@ test.describe("Assistente de montagem (/design/montagem)", () => {
     await expect(ativar).toHaveAttribute("data-variant", "premium");
     await expect(ativar).toBeDisabled();
     await expect(ativar).toHaveAttribute("aria-describedby", "razao-avisos");
+    // Com destino e sem horário conferido continua travado (23/12/2026), com a razão escrita.
     await page.goto("/design/montagem?passo=avisos&avisos=1");
     await expect(page.getByText("Ao ativar, o que acontece")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Ativar o agente" })).toBeEnabled();
+    await expect(ativar).toBeDisabled();
+    await expect(ativar).toHaveAttribute("aria-describedby", "razao-horario");
+    await expect(page.locator("#razao-horario")).toBeVisible();
+    await page.goto("/design/montagem?passo=avisos&avisos=1&horario=1");
+    await expect(ativar).toBeEnabled();
+    await expect(page.locator("#razao-horario")).toHaveCount(0);
   });
 
   test("um contador só, e ele é este", async ({ page }) => {
@@ -431,7 +437,7 @@ test.describe("Montagem mais clara", () => {
   });
 
   test("o passo 5 tem o número E o grupo, e o teste, porque já está conectado", async ({ page }) => {
-    await page.goto("/design/montagem?passo=avisos");
+    await page.goto("/design/montagem?passo=avisos&horario=1");
     await page.waitForLoadState("networkidle");
     const bloco = page.locator('[data-slot="montagem-avisos"]');
     await bloco.getByRole("tab", { name: "Um grupo" }).click();
@@ -444,7 +450,7 @@ test.describe("Montagem mais clara", () => {
     await expect(page.getByRole("button", { name: "Ativar o agente" })).toBeEnabled();
   });
 
-  test("a revisão antes de ativar diz o que está valendo e não bloqueia", async ({ page }) => {
+  test("a revisão antes de ativar diz o que está valendo e só o horário bloqueia", async ({ page }) => {
     await page.goto("/design/montagem?passo=conectar&conectado=1");
     // Só no passo 5, onde a ativação mora.
     await expect(page.locator('[data-slot="montagem-revisao"]')).toHaveCount(0);
@@ -459,15 +465,15 @@ test.describe("Montagem mais clara", () => {
     await expect(item("documentos")).toHaveAttribute("data-estado", "vazio");
     // O horário pronto é sugestão: não conferido, ele não vale (hoursConfirmed).
     await expect(item("horario")).toHaveAttribute("data-estado", "nao_conferido");
-    await expect(item("horario")).toContainText("Não conferido");
+    await expect(item("horario")).toContainText("Falta conferir");
     await expect(item("horario").getByRole("button", { name: "Conferir" })).toBeVisible();
     await expect(item("mensagem")).toHaveAttribute("data-estado", "padrao");
     await expect(item("mensagem")).toContainText("Padrão");
     // Uma linha por item, sem porquê nem exemplo (dono, 26/10/2026).
     await expect(item("regras")).toContainText("Recomendado");
     await expect(item("regras")).not.toContainText("Exemplo");
-    // Não bloqueia: com os avisos salvos o Ativar libera, com tudo o resto vazio.
-    await expect(page.getByRole("button", { name: "Ativar o agente" })).toBeEnabled();
+    // Só o horário bloqueia: conferido no painel, o Ativar libera com tudo o resto vazio.
+    await expect(page.getByRole("button", { name: "Ativar o agente" })).toBeDisabled();
     // Ordem: avisos, revisão, o que acontece ao ativar.
     const ordem = await page.evaluate(() => {
       const a = document.querySelector('[data-slot="montagem-avisos"]')!;
@@ -501,8 +507,11 @@ test.describe("Montagem mais clara", () => {
     await page.locator('[data-item="horario"]').getByRole("button", { name: "Conferir" }).click();
     await expect(page.locator('[data-slot="sheet-content"]')).toHaveAttribute("data-painel", "horario");
     await expect(page.locator('[data-slot="sheet-content"]').getByText("Segunda a sexta")).toBeVisible();
+    await page.locator('[data-slot="sheet-content"] [data-slot="horario-confirmar"]').click();
     await page.keyboard.press("Escape");
     await expect(page.locator('[data-slot="sheet-content"]')).toHaveCount(0);
+    // Conferido aqui, o Ativar libera sem sair do passo.
+    await expect(page.getByRole("button", { name: "Ativar o agente" })).toBeEnabled();
     await page.locator('[data-item="documentos"]').getByRole("button", { name: "Adicionar" }).click();
     await expect(page.getByRole("heading", { name: "O que ele sabe" })).toBeVisible();
   });

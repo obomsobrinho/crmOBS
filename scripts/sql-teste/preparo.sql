@@ -210,3 +210,52 @@ language sql stable security invoker set search_path = '' as $$
 $$;
 revoke execute on function public.admin_lembretes_com_falha(uuid[]) from public, anon, authenticated;
 grant execute on function public.admin_lembretes_com_falha(uuid[]) to service_role;
+
+-- Knowledge tables the core reads (columns as in production). Without pgvector here, the embedding is
+-- text, the same swap preparar.mjs makes in the migrations.
+create schema if not exists extensions;
+grant usage on schema extensions to anon, authenticated, service_role;
+create extension if not exists unaccent with schema extensions;
+create function public.sem_acento(t text) returns text language sql immutable parallel safe set search_path = '' as
+  $$ select lower(extensions.unaccent('extensions.unaccent'::regdictionary, coalesce(t, ''))) $$;
+
+create table public.agentes (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.clients(id) on delete cascade,
+  padrao boolean not null default false,
+  unique (client_id, id)
+);
+create table public.knowledge_documents (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.clients(id),
+  title text not null,
+  status text not null default 'processing' check (status in ('processing', 'ready', 'error')),
+  error text,
+  chunk_count integer not null default 0,
+  todos_os_agentes boolean not null default true,
+  created_at timestamptz not null default now(),
+  unique (client_id, id)
+);
+create table public.knowledge_documento_agentes (
+  client_id uuid not null,
+  documento_id uuid not null,
+  agente_id uuid not null,
+  primary key (documento_id, agente_id),
+  foreign key (client_id, documento_id) references public.knowledge_documents (client_id, id) on delete cascade,
+  foreign key (client_id, agente_id) references public.agentes (client_id, id) on delete cascade
+);
+create table public.knowledge_chunks (
+  id bigint generated always as identity primary key,
+  client_id uuid not null references public.clients(id),
+  document_id uuid not null references public.knowledge_documents(id) on delete cascade,
+  chunk_index integer not null,
+  content text not null,
+  unique (document_id, chunk_index)
+);
+do $$
+begin
+  create extension if not exists vector with schema extensions;
+  alter table public.knowledge_chunks add column embedding extensions.vector(1536);
+exception when others then
+  alter table public.knowledge_chunks add column embedding text;
+end $$;

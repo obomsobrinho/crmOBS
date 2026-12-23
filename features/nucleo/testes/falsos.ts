@@ -53,6 +53,9 @@ export type Falsos = {
   pedidos: PedidoAoCerebro[];
   enviadas: Enviada[];
   avisos: string[];
+  /** Alerts to the product owner; `donoRecebe(false)` makes them fail. */
+  alertas: string[];
+  donoRecebe: (sim: boolean) => void;
   fechados: { handoffId: number; instrucao: string }[];
   consolidacoes: { clientId: string; phone: string; modo: string }[];
   /** Change what the fake consolidation model answers (T3-11). */
@@ -79,6 +82,8 @@ export function falsos(pool: pg.Pool): Falsos {
   const pedidos: PedidoAoCerebro[] = [];
   const enviadas: Enviada[] = [];
   const avisos: string[] = [];
+  const alertas: string[] = [];
+  let recebe = true;
   const fechados: Falsos["fechados"] = [];
   const portas: Portas = {
     rpc: rpcDoPg(pool),
@@ -103,6 +108,10 @@ export function falsos(pool: pg.Pool): Falsos {
     async avisar(_, texto) {
       avisos.push(texto);
       return true;
+    },
+    async avisarDono(texto) {
+      if (recebe) alertas.push(texto);
+      return recebe;
     },
     async fecharPedido(_, handoffId, instrucao) {
       fechados.push({ handoffId, instrucao });
@@ -152,6 +161,8 @@ export function falsos(pool: pg.Pool): Falsos {
     pedidos,
     enviadas,
     avisos,
+    alertas,
+    donoRecebe: (sim) => void (recebe = sim),
     fechados,
     consolidacoes,
     modeloMemoria: (f) => void (modeloMemoria = f),

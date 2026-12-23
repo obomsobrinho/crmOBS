@@ -479,3 +479,20 @@ Proof: `node --import <network logger> scripts/bancada-do-nucleo.mjs --seco --se
 - Waits on the owner: a cap and new phrases for the next honest measure; the cap for the judge; "pode apagar os 88" for the old files of `dados-reais`.
 - **OBS prompt without price talk published on 2026-12-22, 23h58** (owner: only remove it). Full regression run on it: C03 4 of 5 (fixed, then 5 of 5), C25 3 of 5 by wording, the other 15 perfect. Same ADR.
 - **`real` on OBS since 2026-12-23, 00h48**, with the owner's yes. Two slips found by the proof and fixed the same night (price asked with no product named; the team writing first to somebody new). ADR `2026-12-23-obs-on-the-core-in-real-mode.md`.
+
+### What was left of the spec, 2026-12-23 (`docs/plano-nucleo-restante.md`), no paid call
+- R1, R2 and R3 in production (`3075b8a`, migration `20261223044812`): business hours mandatory for the first activation, n8n keys with the instance, one retry inside the turn and three alerts to the owner.
+- R4: migration `20261223051918` applied; new ingestion for every new upload; new reading behind `clients.nucleo_conhecimento_novo`, off for every company. Measured on the 32 OBS questions with a document: full answer in the first chunk from 24 to 31, among the 5 it was and stays 32, with 62 percent less text. ADR `2026-12-23-knowledge-by-subject-and-whole-small-base.md`.
+- Not proven: what the model answers with the new reading (paid), a big base (no company has one), an upload through the screen in production.
+- Waits on the owner: section 6 of `docs/plano-nucleo-restante.md`.
+
+### Old engine against the core, second batch of fixes and Luna, 2026-12-23 (paid, about US$ 4.84 of US$ 5)
+- Old engine 76 of 120, core 101 of 120 (code and judge, same model). Most errors of the core came from our own rules and were fixed. ADR `2026-12-23-core-second-round-of-agenda-fixes-and-luna.md`.
+- New phrases after the fixes: `gpt-5.4-mini` 40 of 40, `gpt-6-luna` 91 of 92, at about a ninth of the cost.
+- The owner picked `gpt-6-luna` and ordered one single deploy.
+
+### One engine for everyone, 2026-12-23
+- Every company `real` (migration `20261223210126`), old engine and `/api/agent` removed, test screen on the core in memory, Luna, privacy text published. ADR `2026-12-23-one-engine-for-everyone.md`.
+- Proven the same evening through production n8n (OBS, DDD 00 phones): the `test:e2e:n8n` battery after fixing 7 defects of the test itself, a 20 message conversation, two book, move and cancel conversations, media resent on request. Four defects found and fixed: ADRs `2026-12-23-promise-about-a-new-question-is-the-answer.md`, `2026-12-23-core-retry-and-owner-alerts.md` and the addendum of `2026-12-23-core-second-round-of-agenda-fixes-and-luna.md`.
+- Not proven: arrival on a real phone, and `npm run test:e2e:ia`.
+- Waits on the owner: a backup AI provider, spending caps, the unused n8n branch and flow.

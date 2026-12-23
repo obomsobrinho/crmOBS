@@ -9,19 +9,6 @@ import { campo, corpoJson } from "@/lib/esquema";
 
 const textoComConteudo = z.string().trim().min(1);
 
-/** `POST /api/agent`: o turno do cérebro. Os três primeiros são os que a rota exige. */
-export const corpoDoAgente = z.object({
-  client_id: textoComConteudo,
-  phone: textoComConteudo,
-  message: textoComConteudo,
-  instance: z.string().optional(),
-  nomewpp: z.string().nullish(),
-  dryRun: z.boolean().optional(),
-  history: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string() })).optional(),
-  currentStage: z.string().nullish(),
-  stageSource: z.string().nullish(),
-});
-
 /** `POST /api/inbound-media`: a mídia que o contato mandou (`lib/midia-recebida.ts`). */
 export const corpoDaMidiaRecebida = z
   .object({

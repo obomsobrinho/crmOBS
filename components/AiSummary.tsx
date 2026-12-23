@@ -7,7 +7,7 @@ import { foneDoEvento, useCanalTenant } from "@/lib/use-canal-ao-vivo";
 import { qualReasonLabel, type Qualification, type QualAction } from "@/lib/crm";
 
 // "Entendimento": o que a IA entendeu desta conversa. Lê a qualificação mais
-// recente (conversation_qualifications, gravada por /api/agent). Só leitura.
+// recente (conversation_qualifications, gravada pelo turno do agente). Só leitura.
 //
 // Abre o painel de propósito, mesmo sem qualificação nenhuma: a primeira coisa
 // que a coluna responde é "o que essa pessoa quer". Antes isso era um cartão
@@ -113,7 +113,7 @@ export default function AiSummary({
   // (pelo `phone` do payload). Antes eram duas tabelas inteiras sem filtro e
   // duas consultas a cada mudança de QUALQUER conversa, em aba escondida também.
   // Agora o evento encaixa o que traz no estado, sem consulta nenhuma:
-  // - `conversations`: o handoff é aberto pelo /api/agent e fechado pela rota de
+  // - `conversations`: o handoff é aberto pelo núcleo e fechado pela rota de
   //   resolver, os dois fora desta tela, e a linha traz `handoff_at`;
   // - `conversation_qualifications` (só INSERT, é append-only): a linha nova é a
   //   mais recente, e traz as colunas que a faixa mostra.

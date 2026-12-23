@@ -1,13 +1,14 @@
 // T2-02, T2-08 to T2-11: the core's model loop, with a fake model and fake tools.
 import { describe, expect, test, vi } from "vitest";
 import type { AgentRun } from "@/lib/agent";
-import { normalizeOutput } from "@/lib/agent";
+import { AgentError, normalizeOutput } from "@/lib/agent";
 import { pensar, RESUMO_DA_FALHA, type Executar, type Modelo, type ParametrosDoModelo } from "../server/pensar";
 import { criarExecutar } from "../server/ferramentas";
 import type { Dados } from "../server/dados";
 import { agendaDoNucleo, REGRAS_DO_NUCLEO } from "../regras/regras-do-prompt";
 import { AGENDA_PADRAO } from "@/lib/agenda";
 import type { BusinessHours } from "@/lib/agent-prompt";
+import { falhaPassageira } from "../regras/falhas";
 import { AGRADECE_O_RETORNO, VOU_CHAMAR_ALGUEM } from "../regras/textos";
 
 vi.mock("server-only", () => ({}));
@@ -138,6 +139,46 @@ describe("pensar", () => {
     const custo = await rodar([caro], { voltaDoTime: "Volta" });
     expect(custo.r.limite).toBe("custo");
     expect(custo.r.output.messages).toEqual([VOU_CHAMAR_ALGUEM, "Volta"]);
+  });
+
+  describe("15.1: the provider fails", () => {
+    const comFalhas = async (falhas: unknown[], extra: Partial<Parameters<typeof pensar>[0]> = {}) => {
+      let vezes = 0;
+      const modelo: Modelo = async () => {
+        if (vezes++ < falhas.length) throw falhas[vezes - 1];
+        return fala();
+      };
+      const r = await rodar([], { modelo, ...extra }).then((x) => x.r, (e: unknown) => e);
+      return { r, vezes };
+    };
+    const caiu = new AgentError("o modelo respondeu com erro (503)", true);
+
+    test("one failure is tried again and the reply goes out", async () => {
+      const { r, vezes } = await comFalhas([caiu]);
+      expect(vezes).toBe(2);
+      expect(r).toMatchObject({ output: { messages: ["Temos sim"] } });
+    });
+
+    test("the second failure of the same message goes to the queue", async () => {
+      expect(await comFalhas([caiu, caiu])).toEqual({ r: caiu, vezes: 2 });
+    });
+
+    test("an empty answer is tried again at once, and the queue still sees it as it was", async () => {
+      const vazia = new AgentError("o modelo não retornou resposta (stop)", false, true);
+      expect((await comFalhas([vazia])).r).toMatchObject({ output: { messages: ["Temos sim"] } });
+      expect(await comFalhas([vazia, vazia])).toEqual({ r: vazia, vezes: 2 });
+      expect(falhaPassageira(vazia)).toBe(false);
+    });
+
+    test("a refusal or a wrong format is not repeated", async () => {
+      const formato = new AgentError("o modelo não seguiu o formato esperado");
+      expect(await comFalhas([formato])).toEqual({ r: formato, vezes: 1 });
+    });
+
+    test("with no time left it is not repeated", async () => {
+      let t = 0;
+      expect(await comFalhas([caiu], { agora: () => (t += 21_000) })).toEqual({ r: caiu, vezes: 1 });
+    });
   });
 
   test("a refused reply goes back once", async () => {

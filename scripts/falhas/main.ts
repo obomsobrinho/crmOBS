@@ -1,5 +1,6 @@
 // CONFERÊNCIA DAS FALHAS DO TURNO (01/12/2026, agente sólido A, B e C): roda
-// `processTurn` de verdade contra um banco, uma Evolution e um modelo de mentira
+// `processTurn` de verdade, com o núcleo sobre a conversa em memória
+// (features/nucleo/server/bancada.ts), contra um banco, uma Evolution e um modelo de mentira
 // (nada sai da máquina), um cenário por etapa que pode falhar, e imprime em JSON o
 // que o turno fez: as falhas no diagnóstico, as gravadas em `agent_turns`, quantas
 // mensagens saíram e o silêncio. Lido por `e2e/falhas-do-turno.design.spec.ts`.
@@ -11,6 +12,10 @@ import { consultas, definirRegra, type Consulta, type Resposta } from "./svc-fal
 import { rodarDepois } from "./next-server-falso";
 import { envio } from "./evolution-falsa";
 import { espera } from "@/lib/aviso-envio";
+import { TETO_DE_RESPOSTAS_POR_HORA } from "@/lib/teto-de-respostas";
+import { lerConversaDeTeste } from "@/features/nucleo/regras/conversa-de-teste";
+import { nucleoDaBancada } from "@/features/nucleo/server/bancada";
+import { createServiceClient } from "@/lib/supabase/service";
 
 // Sem espera de verdade entre as tentativas do aviso: a conferência roda em milissegundos.
 espera.ms = [0, 0];
@@ -90,15 +95,9 @@ const sequenciaSaindo = (mensagem: string, terminaNa?: number) => {
   };
 };
 
-// UM PEDIDO JÁ ABERTO (06/12/2026): a fila traz o pedido com o `avisado_em` dado e a conversa já tem
-// `handoff_at`. `avisadoHaMin` nulo = o aviso nunca saiu (pendente).
-const pedidoAberto = (avisadoHaMin: number | null) => (c: Consulta): Resposta | undefined => {
-  if (eh(c, "handoffs", "select", "avisado_em"))
-    return { data: [{ id: 5, summary: "Quer falar de preço.", motivo: null, avisado_em: avisadoHaMin === null ? null : new Date(Date.now() - avisadoHaMin * 60_000).toISOString() }] };
-  if (eh(c, "conversations", "select", "pending_instruction")) return { data: { pending_instruction: null, handoff_at: new Date(Date.now() - HORA).toISOString() } };
-  return undefined;
-};
-const ATUALIZAR: Partial<AgentOutput> = { messages: ["Anotei."], action: "pausar", summary: "Quer o preço até sexta.", pedido_novo: false, pedido_aberto: 1, informacao_nova: true, motivo: "preco" };
+// O TETO POR HORA (lib/teto-de-respostas.ts): o único pedido de ajuda que o próprio turno abre.
+const noTeto = (c: Consulta): Resposta | undefined =>
+  eh(c, "chat_messages", "select") && c.head ? { count: TETO_DE_RESPOSTAS_POR_HORA } : undefined;
 
 interface Cenario {
   nome: string;
@@ -147,18 +146,14 @@ const CENARIOS: Cenario[] = [
           : undefined,
   },
   { nome: "qualificação", etapa: "qualificacao", saida: PAUSAR, regra: (c) => (eh(c, "conversation_qualifications", "insert") ? erro("conversation_qualifications") : undefined) },
-  { nome: "pedido não gravado", etapa: "pedido_abrir", saida: PAUSAR, regra: (c) => (eh(c, "handoffs", "insert") ? erro("handoffs") : undefined) },
-  { nome: "espera não marcada", etapa: "handoff_at", saida: PAUSAR, regra: (c) => (eh(c, "conversations", "update", "handoff_at") ? erro("conversations") : undefined) },
+  { nome: "teto por hora: pedido não gravado", etapa: "pedido_abrir", regra: (c) => noTeto(c) ?? (eh(c, "handoffs", "insert") ? erro("handoffs") : undefined) },
+  { nome: "teto por hora: espera não marcada", etapa: "handoff_at", regra: (c) => noTeto(c) ?? (eh(c, "conversations", "update", "handoff_at") ? erro("conversations") : undefined) },
   { nome: "funil", etapa: "funil", saida: PAUSAR, regra: (c) => (eh(c, "pipeline_stages", "select") ? erro("pipeline_stages") : undefined) },
   { nome: "consumo do mês não lido", etapa: "consumo_leitura", regra: (c) => (eh(c, "consumo_ia_mensal", "select") ? erro("consumo_ia_mensal") : undefined) },
   { nome: "consumo do turno não somado", etapa: "consumo_soma", regra: (c) => (c.tabela === "rpc:somar_consumo_ia" ? erro("somar_consumo_ia") : undefined) },
   { nome: "registro do turno", etapa: "registro", regra: (c) => (eh(c, "agent_turns", "insert") ? erro("agent_turns") : undefined) },
-  { nome: "aviso de pedido recusado (depois da resposta)", etapa: "aviso_pedido", saida: PAUSAR, evolutionAceita: false },
-  { nome: "pedido aberto sem aviso: sai no próximo turno do contato", etapa: null, mensagem: "Obrigada!", regra: pedidoAberto(null) },
-  { nome: "pedido aberto sem aviso, recusado de novo: continua pendente", etapa: "aviso_pedido", mensagem: "Obrigada!", evolutionAceita: false, regra: pedidoAberto(null) },
-  { nome: "pedido já avisado e o contato só agradece: nenhum aviso", etapa: null, mensagem: "Obrigada!", regra: pedidoAberto(600) },
-  { nome: "pedido atualizado 10 min depois do aviso: sem aviso", etapa: null, saida: ATUALIZAR, regra: pedidoAberto(10) },
-  { nome: "pedido atualizado 40 min depois do aviso: avisa de novo", etapa: null, saida: ATUALIZAR, regra: pedidoAberto(40) },
+  { nome: "teto por hora: um pedido, um aviso, sem modelo", etapa: null, regra: noTeto },
+  { nome: "teto por hora: aviso recusado (depois da resposta)", etapa: "aviso_pedido", evolutionAceita: false, regra: noTeto },
   { nome: "aviso de lead da campanha recusado (depois da resposta)", etapa: "aviso_lead", evolutionAceita: false, mensagem: "Oi, quem fala?", regra: campanha },
   {
     nome: "aviso de uso de IA não reivindicado (depois da resposta)",
@@ -194,6 +189,14 @@ const CENARIOS: Cenario[] = [
     mensagem: "Oi, aqui é a Ana, dona da pousada. Pode falar.",
     regra: (c) => campanha(c) ?? (eh(c, "agent_turns", "select") ? { data: [{ id: 99 }] } : undefined),
   },
+  { nome: "a conversa é o número de avisos: silêncio", etapa: null, cliente: { notify_group_jid: FONE } },
+  { nome: "conta desativada: silêncio", etapa: null, cliente: { desativada_em: "2026-12-01T00:00:00Z" } as unknown as Partial<typeof CLIENTE> },
+  {
+    nome: "teto de IA do mês: silêncio",
+    etapa: null,
+    cliente: { ia_limite_tokens: 100 },
+    regra: (c) => (eh(c, "consumo_ia_mensal", "select") ? { data: { tokens_entrada: 100, tokens_cache: 0, tokens_saida: 0, aviso_80_em: null, aviso_100_em: null } } : undefined),
+  },
   { nome: "SAIR em campanha: silêncio sem modelo", etapa: null, mensagem: "Sair", regra: campanha },
   { nome: "SAIR fora de campanha: a IA responde", etapa: null, mensagem: "Sair" },
   {
@@ -212,10 +215,6 @@ const CENARIOS: Cenario[] = [
   { nome: "pessoa no meio da sequência: espera e atende", etapa: null, mensagem: PESSOA, regra: sequenciaSaindo(PESSOA, 2) },
 ];
 
-/** A query or a send as one line, without clock values. */
-const semRelogio = (v: unknown): string => JSON.stringify(v ?? null).replace(/\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})?/g, "T");
-const linhaDaConsulta = (q: Consulta) => `${q.tabela}:${q.op}:${q.colunas}:${q.head ? "head:" : ""}${q.unico ? "unico:" : ""}${semRelogio(q.filtros ?? [])}:${semRelogio(q.valores)}`;
-
 export async function conferir(): Promise<Record<string, unknown>[]> {
   const resultados: Record<string, unknown>[] = [];
   const fetchDeVerdade = globalThis.fetch;
@@ -223,9 +222,7 @@ export async function conferir(): Promise<Record<string, unknown>[]> {
     const cliente = { ...CLIENTE, ...c.cliente };
     const saida = { ...SAIDA, ...c.saida };
     let chamadasAoModelo = 0;
-    const pedidos: string[] = [];
-    globalThis.fetch = (async (url: unknown, init?: { body?: unknown }) => {
-      pedidos.push(`${String(url)} ${String(init?.body ?? "")}`);
+    globalThis.fetch = (async () => {
       chamadasAoModelo++;
       return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(saida) } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }), {
         status: 200,
@@ -243,29 +240,30 @@ export async function conferir(): Promise<Record<string, unknown>[]> {
       return undefined;
     });
     let r;
-    // Golden trace (docs/nucleo-plano-fase-1.md, C): what the turn did before the response, then each after() callback.
-    const depois: { consultas: string[]; envios: string[] }[] = [];
-    let antes = { consultas: [] as string[], envios: [] as string[] };
-    let lidas = 0;
-    let enviadas = 0;
-    const fatia = () => {
-      const parte = { consultas: consultas.slice(lidas).map(linhaDaConsulta), envios: envio.chamadas.slice(enviadas).map(semRelogio) };
-      lidas = consultas.length;
-      enviadas = envio.chamadas.length;
-      return parte;
-    };
     const inicio = Date.now();
     try {
-      r = await processTurn({
+      const svc = createServiceClient() as unknown as Parameters<typeof nucleoDaBancada>[0]["svc"];
+      const mensagem = c.mensagem ?? "Quanto custa o plano?";
+      const { nucleo } = nucleoDaBancada({
+        svc,
+        rpc: async () => null,
+        apiKey: "sk-falso",
         clientId: CID,
         phone: FONE,
-        message: c.mensagem ?? "Quanto custa o plano?",
+        conversa: lerConversaDeTeste(null),
+        retomada: null,
+        mensagem,
+      });
+      r = await processTurn({
+        nucleo,
+        clientId: CID,
+        phone: FONE,
+        message: mensagem,
         apiKey: "sk-falso",
         dryRun: c.dryRun,
         agenteDaBancada: c.agenteDaBancada,
       });
-      antes = fatia();
-      await rodarDepois(() => depois.push(fatia()));
+      await rodarDepois(() => {});
     } catch (e) {
       resultados.push({ nome: c.nome, etapa: c.etapa, lancou: e instanceof Error ? e.message : String(e) });
       continue;
@@ -285,11 +283,8 @@ export async function conferir(): Promise<Record<string, unknown>[]> {
       ...(r.output.midia ? { midia: r.output.midia } : {}),
       avisos: envio.enviados,
       marcasDeAviso: consultas.filter((q) => eh(q, "handoffs", "update", "avisado_em")).length,
-      pedidoAtualizado: r.diagnostics.pedidoAtualizado ?? false,
+      pedidoNaFila: r.diagnostics.pedidoNaFila ?? false,
       chamadasAoModelo,
-      ...(process.env.TRACO
-        ? { traco: { antes, depois, pedidos: pedidos.map((p) => p.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z?/g, "T")), retorno: { output: r.output, diagnostics: r.diagnostics, midia: r.midia ?? null } } }
-        : {}),
       duracaoMs: Date.now() - inicio,
     });
   }

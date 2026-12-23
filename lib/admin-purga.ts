@@ -86,7 +86,7 @@ export type TabelaDaExportacao = (typeof TABELAS_DA_EXPORTACAO)[number];
 /**
  * Como cada tabela e lida na exportacao (`admin_exportar_lote`): `ordem` = colunas
  * do keyset, a primeira coberta por um indice (client_id, <coluna>) que JA existe e
- * a ultima o id de desempate (nenhum indice novo em producao: criar indice em
+ * a ultima o id de desempate, sempre 2 ou mais (so `id` derruba a passada das linhas nulas) (nenhum indice novo em producao: criar indice em
  * `chat_messages` trava a escrita). Sem `ordem`, a chave primaria (tabelas
  * pequenas, ou com indice (client_id, id)). `lote`: 200 em `knowledge_chunks`
  * (cada linha leva o vetor de 1536 numeros), 2000 nas outras.
@@ -99,7 +99,6 @@ export const LEITURA_DA_EXPORTACAO: Partial<
   conversation_qualifications: { ordem: ["created_at", "id"] },
   handoffs: { ordem: ["opened_at", "id"] },
   agendamentos: { ordem: ["inicio", "id"] },
-  nucleo_propostas: { ordem: ["id"] },
   nucleo_execucoes: { ordem: ["inicio", "id"] },
   nucleo_eventos: { ordem: ["chave", "id"] },
   nucleo_acoes: { ordem: ["chave", "id"] },
@@ -166,5 +165,5 @@ export function nomeDoArquivo(nome: string): string {
  * uma coluna nova não some da exportação LGPD em silêncio).
  */
 export const COLUNAS_DO_CLIENTE =
-  "id, name, created_at, prompt_mode, persona, agent_config, agent_config_updated_at, agenda_config, agent_enabled, agent_published_at, nucleo_modo, nucleo_real_desde, onboarding_tested_at, regras_salvas, evolution_instance, notify_group_jid, imported_at, ia_limite_tokens, subscription_status, trial_ends_at, grace_until, billing_plan, billing_provider, billing_customer_id, billing_subscription_id, billing_seats, billing_updated_at, vitalicio_desde, bloqueado_em, desativada_em, avisos_falhando_desde, guarda_dado_de_saude, utm_source, utm_medium, utm_campaign, utm_content, utm_term, gclid, fbclid, origem_referrer, origem_em";
+  "id, name, created_at, prompt_mode, persona, agent_config, agent_config_updated_at, agenda_config, agent_enabled, agent_published_at, nucleo_conhecimento_novo, nucleo_modo, nucleo_real_desde, onboarding_tested_at, regras_salvas, evolution_instance, notify_group_jid, imported_at, ia_limite_tokens, subscription_status, trial_ends_at, grace_until, billing_plan, billing_provider, billing_customer_id, billing_subscription_id, billing_seats, billing_updated_at, vitalicio_desde, bloqueado_em, desativada_em, avisos_falhando_desde, guarda_dado_de_saude, utm_source, utm_medium, utm_campaign, utm_content, utm_term, gclid, fbclid, origem_referrer, origem_em";
 

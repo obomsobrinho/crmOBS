@@ -16,7 +16,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 // ⚠️ A CHAVE DE SERVIÇO SAI DO `.env.local`, só na máquina de quem roda a
 // suíte, e só este arquivo a usa. Ela existe aqui porque abrir um handoff é
 // escrita que o browser NÃO pode fazer (`handoff_at` não tem grant de UPDATE
-// para `authenticated`, de propósito), e é o `/api/agent` que abre.
+// para `authenticated`, de propósito), e é o núcleo que abre.
 //
 // LIMPAR (quando o dono pedir), no SQL Editor:
 //   delete from handoffs where phone = '5500000000001';
@@ -132,7 +132,7 @@ export async function semearConversa(svc: SupabaseClient, clientId: string) {
 }
 
 /**
- * Abre um handoff como o `/api/agent` abriria: `handoff_at` no passado (é ele
+ * Abre um handoff como o núcleo abriria: `handoff_at` no passado (é ele
  * que dá o "esperando há 6h") e uma qualificação `pausar` com o resumo do pedido.
  */
 export async function abrirHandoff(svc: SupabaseClient, clientId: string, resumo: string) {

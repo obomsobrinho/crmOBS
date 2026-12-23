@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import { FONE_TESTE, NOME_TESTE, servico, tenantDeTeste } from "./semente";
-import { FUSO } from "../lib/fuso";
+import { listaDeTabelasDoContato, TABELAS_MANTIDAS_DO_CONTATO } from "../lib/apagar-contato";
+import { feriadoDoDia } from "../lib/feriados";
+import { diaIsoSP, FUSO } from "../lib/fuso";
 
 // Esta suíte roda no relógio REAL (o n8n não aceita `agoraTeste`). "Amanhã às 15h"
 // falhou numa sexta (16/10/2026): amanhã era sábado, a OBM não abre, e a IA acertou
@@ -12,7 +14,8 @@ function diaUtilAFrente(): string {
   const idx = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   for (let d = 2; d <= 6; d++) {
     const dia = idx.indexOf(curto.format(new Date(Date.now() + d * 86_400_000)));
-    if (dia >= 1 && dia <= 5) return nomes[dia];
+    // 23/12/2026: "sexta" was Christmas and the agenda rightly refused it.
+    if (dia >= 1 && dia <= 5 && feriadoDoDia(diaIsoSP(Date.now() + d * 86_400_000))?.tipo !== "nacional") return nomes[dia];
   }
   return "terça";
 }
@@ -63,10 +66,16 @@ async function limpar() {
   // `agendamentos` (24/11/2026): o cenário de agendamento MARCA de verdade na agenda própria
   // do tenant de teste; sem apagar, a rodada seguinte no mesmo dia encontra o horário ocupado
   // e a IA oferece outro (o cenário falhou assim às 12h de 24/11 depois da rodada das 01h52).
-  for (const t of ["agendamentos", "handoffs", "conversation_qualifications", "agent_turns", "chat_messages", "conversations"]) {
-    await svc.from(t).delete().eq("client_id", clientId).like("phone", `${FONE_TESTE}%`);
-  }
-  await svc.from("dados_cliente").delete().eq("client_id", clientId).like("telefone", `${FONE_TESTE}%`);
+  // A função oficial de apagar um contato leva também a memória e as pendências do núcleo, que
+  // sobravam de um cenário para o outro (23/12/2026).
+  const { error } = await svc.rpc("apagar_contato", {
+    p_client_id: clientId,
+    p_phone: JID,
+    p_lista: listaDeTabelasDoContato(),
+    p_mantidas: [...TABELAS_MANTIDAS_DO_CONTATO],
+  });
+  expect(error, "limpou o contato de teste").toBeNull();
+  await svc.from("agent_turns").delete().eq("client_id", clientId).like("phone", `${FONE_TESTE}%`);
 }
 
 async function enviar(message: Record<string, unknown>, messageType: string, id?: string) {
@@ -103,7 +112,8 @@ async function linhas(): Promise<Linha[]> {
 
 const respostas = (l: Linha[]) =>
   l.filter((x) => x.bot_message?.trim() && Date.parse(x.created_at) >= desde);
-const recebidas = (l: Linha[]) => l.filter((x) => x.user_message?.trim() || x.media_url);
+/** O que a pessoa mandou: a mídia da IA também tem `media_url`, e nunca `user_message`. */
+const recebidas = (l: Linha[]) => l.filter((x) => x.user_message?.trim() && !x.user_message.startsWith("[Reação]"));
 
 /** Espera a primeira resposta da IA e depois mais um tempo, para pegar uma SEGUNDA que não devia existir. */
 async function respostaUnica(folgaMs = 25_000): Promise<Linha[]> {
@@ -112,7 +122,16 @@ async function respostaUnica(folgaMs = 25_000): Promise<Linha[]> {
     .toBeGreaterThanOrEqual(1);
   await espera(folgaMs);
   const l = await linhas();
-  expect(respostas(l).map((x) => x.bot_message), "uma resposta só para o lote").toHaveLength(1);
+  // O núcleo grava uma linha por balão (23/12/2026): uma resposta só = uma rodada que enviou, não um balão.
+  const { data, error } = await servico()
+    .from("nucleo_execucoes")
+    .select("resultado")
+    .eq("client_id", clientId)
+    .like("phone", `${FONE_TESTE}%`)
+    .gte("inicio", new Date(desde).toISOString())
+    .in("resultado", ["enviou", "pediu_pessoa"]);
+  expect(error).toBeNull();
+  expect(data ?? [], `uma resposta só para o lote: ${respostas(l).map((x) => x.bot_message).join(" / ")}`).toHaveLength(1);
   return l;
 }
 
@@ -204,7 +223,7 @@ test("reação no meio do lote não segura a resposta até o teto", async () => 
   const l = await respostaUnica(15_000);
   const resp = respostas(l)[0];
   expect(Date.parse(resp.created_at) - t0, "resposta antes do teto de espera").toBeLessThan(45_000);
-  // A reação não vira mensagem nem gera resposta.
+  // A reação fica guardada (o núcleo grava "[Reação]") e não gera resposta.
   expect(recebidas(l)).toHaveLength(2);
 });
 
@@ -363,7 +382,8 @@ test.describe("conversa de campanha", () => {
       .select("silenced, messages_sent, origem_erro, robo")
       .eq("client_id", clientId)
       .like("phone", `${FONE_TESTE}%`)
-      .eq("dry_run", false);
+      .eq("dry_run", false)
+      .order("created_at", { ascending: true });
     return data ?? [];
   }
 

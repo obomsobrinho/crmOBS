@@ -47,6 +47,7 @@ Se você conversou com uma empresa que usa o Atenda e quer exercer seus direitos
 - **Áudios e imagens:** áudios são transcritos em texto e imagens são descritas em uma frase, para que o atendimento automático entenda o que chegou.
 - **Agenda:** nome, telefone, horário, serviço e resumo de cada agendamento.
 - **Resumos do atendimento:** resumo, etapa do funil, preferência de horário e pedidos de ajuda para a equipe, gerados a partir da conversa.
+- **Memória do atendimento:** a inteligência artificial mantém, para cada conversa, um resumo automático, uma lista do que ficou pendente e lembranças do que a pessoa disse (como uma preferência de horário), para não perguntar de novo o que ela já respondeu. Essas lembranças ficam na conta da empresa enquanto ela existir. Dados de saúde só são guardados se a empresa ligar essa opção; desligada, nenhum detalhe de saúde fica no resumo, nas pendências ou nas lembranças, e as lembranças de saúde já guardadas são apagadas. A pessoa pode pedir à empresa para ver ou apagar o que foi guardado sobre ela e para apagar o seu contato: o dono da conta apaga as lembranças e o contato inteiro, com as mensagens, o resumo e as pendências, e isso não tem volta. Preço ou regra nunca são guardados como lembrança: valem as informações atuais da empresa.
 - **Base de conhecimento:** os documentos que a empresa cliente envia para o atendimento automático consultar.
 - **Dados sensíveis:** dependendo da atividade da empresa cliente, as conversas podem conter dados de saúde ou outros dados sensíveis, ou dados de crianças e adolescentes. O Atenda trata esses dados apenas como parte da conversa, com as mesmas medidas de segurança dos demais, e cabe à empresa cliente ter a base legal específica para tratá-los.
 
@@ -60,7 +61,7 @@ O Atenda depende de fornecedores para funcionar. Cada um recebe só o necessári
 |---|---|---|
 | Hospedagem | manter o aplicativo do Atenda no ar | Brasil (São Paulo) |
 | Banco de dados e login | guardar os dados, os arquivos e os logins | Brasil (São Paulo) |
-| Inteligência artificial | gerar as respostas automáticas, transcrever áudios, descrever imagens e indexar a base de conhecimento; recebe as mensagens recentes da conversa e trechos da base de conhecimento | Estados Unidos |
+| Inteligência artificial | gerar as respostas automáticas, transcrever áudios, descrever imagens e indexar a base de conhecimento; recebe as mensagens recentes da conversa, o resumo, as pendências e as lembranças dela e o conteúdo da base de conhecimento | Estados Unidos |
 | Pagamentos | cobrar a assinatura | Brasil |
 | Entrega das mensagens | ligar o Atenda ao WhatsApp e encaminhar as mensagens | Brasil |
 

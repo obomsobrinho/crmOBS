@@ -28,7 +28,7 @@ A antiga `Desktop/DesingSystem/` (obsoleta) foi para a Lixeira em 26/09/2026. O 
 CRM de WhatsApp com um agente de IA que atende, qualifica e passa para o humano quando precisa,
 para pequenos negócios locais. **Horizontal de propósito**: advogado, pediatra, barbeiro,
 engenheiro, clínica, comércio. Multi-tenant sobre Supabase com RLS. A Evolution API conecta o
-WhatsApp por QR, o n8n é só o cano, e o cérebro é `POST /api/agent` neste repositório.
+WhatsApp por QR, o n8n é só o cano, e o cérebro é o núcleo (`features/nucleo`) neste repositório.
 
 É um produto **pago**: toda empresa nova tem **teste de 7 dias** e depois escolhe um plano
 (Essencial, Profissional ou Avançado; preços e limites em `PLANS`, `lib/billing.ts`). **Vitalício**
@@ -39,12 +39,25 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 23/12/2026: UM MOTOR SÓ, MODELO `gpt-6-luna`
+
+- Toda empresa atende pelo núcleo (OBS, Giovanna e as novas); o motor antigo e a rota `/api/agent` saíram do código. A tela de teste usa o mesmo motor, sem gravar nada. ADR `2026-12-23-one-engine-for-everyone`.
+- O texto de privacidade sobre a memória do atendimento está publicado (`TERMOS_VERSAO` 2026-12-23).
+- **Provado em produção na noite de 23/12/2026** (n8n real, OBS, telefones DDD 00, depois da recarga da OpenAI): a bateria `test:e2e:n8n` (3 passaram na primeira rodada; os 7 que caíram eram defeito do teste e passaram depois de corrigidos), uma conversa de 20 mensagens, duas de marcar, trocar e cancelar, e o vídeo pedido de novo (saiu todas as vezes). Corrigido no caminho: resposta cortada com pedido aberto, resposta vazia do modelo, "sim" da troca perguntado de novo e "que dia ficou?" dizendo que a troca não foi feita. **Falta provar:** a chegada num celular de verdade (DDD 00 nunca chega ao WhatsApp) e o `npm run test:e2e:ia`.
+- Corrigida no mesmo dia: a exportação LGPD da central quebrava no meio desde 14/12/2026 (addendum em `2026-10-15-two-step-company-deletion`).
+- No n8n sobraram sem uso o ramo "Atendente" e o fluxo "CRM Envio IA"; na Vercel, a variável `N8N_IA_SEND_WEBHOOK_URL`.
+- Do dono: fornecedor de IA reserva (OpenRouter), tetos de gasto. A Giovanna precisa reconectar o WhatsApp dela.
+
+### 23/12/2026: O QUE FALTAVA DO NÚCLEO (`docs/plano-nucleo-restante.md`)
+
+- Em produção: horário conferido é obrigatório para ativar pela primeira vez; chaves do n8n por empresa; quando a OpenAI cai, uma nova tentativa na hora e depois a fila insiste por 30 minutos (antes desistia em menos de 3); três alertas ao dono (fila parada, falhas, envios sem resposta).
+- Base de conhecimento: documento novo é dividido por assunto e trocado de uma vez só. A leitura nova existe e está **desligada em todas as empresas** (`clients.nucleo_conhecimento_novo`): na busca ela acerta mais, mas falta a regressão paga para saber o que a IA responde com ela.
+
 ### 23/12/2026: A OBS RESPONDE PELO NÚCLEO (`nucleo_modo = real`)
 
 - Ligado às 00h48 só na OBS, com o sim do dono. Voltar: `update clients set nucleo_modo = 'observa'` na linha da OBS; vale na mensagem seguinte, sem deploy.
 - Provado pelo n8n de produção com telefones DDD 00: lead de campanha, robô, SAIR, áudio. Falta ver num telefone de verdade e o aviso "Lead da campanha respondeu". ADR `2026-12-23-obs-on-the-core-in-real-mode`.
 - Prompt da OBS (publicação 123): perguntou valor sem dizer de quê, a IA pergunta se é o Atenda ou um projeto sob medida; nunca diz preço.
-- Falta do dono: aprovar o texto de privacidade (rascunho em `2026-12-15-delete-one-contact`), antes de ligar em outra empresa.
 - Limpeza pedida pelo dono: registros de teste apagados e 11 empresas paradas apagadas de vez pela rotina da central (sem contato, mensagem nem assinatura; registro em `admin_acoes`). Ficam só OBS e Giovanna Karolynna. O WhatsApp da Giovanna está desconectado (última mensagem em 12/12/2026).
 
 ### 22/12/2026: TESTE DE ATENDIMENTO CORRIGIDO E REPETIDO (em produção desde 22/12/2026, `526a62e`)

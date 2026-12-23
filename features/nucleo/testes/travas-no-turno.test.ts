@@ -117,6 +117,30 @@ describe("locks in the turn", () => {
     expect(duas.m.mundo.agendamentos).toHaveLength(0);
   });
 
+  test("her own slot is never 'ocupado': moving or booking to the time she already has says it stands (2026-12-23)", async () => {
+    const inicio = "2026-12-18T09:00:00-03:00";
+    const { m, pedidos } = abrir(
+      [
+        ver("09:00"),
+        { messages: ["Tenho sexta, dia 18, às 9h. Pode ser?"] },
+        { messages: ["Fechado!"] },
+        { nome: "remarcar", args: { agendamento: "A1", opcao: null, inicio } },
+        { nome: "marcar", args: { opcao: null, servico: "V1", inicio } },
+        { messages: ["Está marcado: sexta, 18/12, às 9h."] },
+      ],
+      { agenda: AGENDA() },
+    );
+    m.cliente("tem horário?");
+    await m.turno("t1", "2026-12-14 14:42");
+    m.cliente("pode");
+    await m.turno("t2", "2026-12-14 14:44");
+    m.cliente("me explica de novo, fiquei perdido");
+    const t = await m.turno("t3", "2026-12-14 14:46");
+    expect(t.mensagens).toEqual(["Está marcado: sexta, 18/12, às 9h."]);
+    for (const p of [pedidos[4], pedidos[5]]) expect(String(p.extras?.at(-1)?.content)).toContain("JÁ está marcada");
+    expect(m.mundo.agendamentos.map((g) => g.status)).toEqual(["confirmado"]);
+  });
+
   test("C11: refused and said goodbye gets the fixed line", async () => {
     const { m } = abrir([{ messages: ["Que pena! Conhece nosso outro serviço?"] }]);
     m.cliente("não queremos não");
@@ -138,6 +162,21 @@ describe("locks in the turn", () => {
     expect(t1.mensagens).toEqual(["Vou verificar com a equipe.", "A equipe volta amanhã, segunda, 14/12, às 8h."]);
     m.cliente("costuma cair dia 6");
     expect((await m.turno("t2", "2026-12-13 18:59")).mensagens).toEqual(["Obrigada por avisar, isso ajuda bastante."]);
+  });
+
+  test("a new question that went to the team keeps the promise to check it, next to any other sentence (long conversation, 2026-12-23)", async () => {
+    const promessa = "Vou confirmar com o time se roda no celular.";
+    const horario = "Para terça, ainda falta escolher o horário: 13h, 14h ou 15h.";
+    const { m } = abrir([
+      chamar("quer saber o valor do sistema"),
+      { messages: ["Vou confirmar o valor com o time."], action: "pausar" },
+      chamar("quer saber o valor do sistema e se roda no celular"),
+      { messages: [`${promessa} O time já está vendo o valor.`, horario], action: "pausar" },
+    ]);
+    m.cliente("quanto fica o sistema?");
+    await m.turno("t1", "2026-12-16 11:00");
+    m.cliente("ah e o sistema roda no celular?");
+    expect((await m.turno("t2", "2026-12-16 11:02")).mensagens).toEqual([promessa, horario]);
   });
 
   test("C02: with a new question, 'vou ver com a equipe' may be the whole answer and stays", async () => {
@@ -310,6 +349,82 @@ describe("locks in the turn", () => {
 // Campaign turns: the company wrote first. Invented company, contacts and texts.
 const CAMPANHA = { blocoDoRobo: blocoDoRobo(false), origemDaCampanha: "### ORIGEM DESTE CONTATO\nMensagem sobre o atendimento de vocês no WhatsApp." };
 const ESCLARECE = "Aqui é da empresa. Não é para marcar consulta, é sobre o atendimento de vocês no WhatsApp. É você que cuida disso?";
+
+// Engine duel of 2026-12-23: what the model asks for is checked, whatever words the person used.
+describe("the model may not guess, and a yes that is missing is asked to the person", () => {
+  const QUINTA = sp("2026-12-17 15:00");
+  const MARCADO = [{ servicoId: 1, servicoNome: "Consulta", inicio: QUINTA, fim: QUINTA + 3_600_000, status: "confirmado" as const, lembreteEnviadoEm: null }];
+
+  test("several times offered and a yes in unknown words: nothing is booked", async () => {
+    const { m } = abrir([ver(null), { messages: ["Tenho 8h, 9h ou 10h de sexta, 18/12. Qual prefere?"] }, { nome: "marcar", args: { opcao: 1, servico: null, inicio: null } }, { messages: ["Qual deles, 8h, 9h ou 10h?"] }], { agenda: AGENDA() });
+    m.cliente("tem sexta de manhã?");
+    await m.turno("t1", "2026-12-14 10:00");
+    m.cliente("demorou, manda ver");
+    const t = await m.turno("t2", "2026-12-14 10:02");
+    expect(m.mundo.agendamentos).toHaveLength(0);
+    expect(t.mensagens).toEqual(["Qual deles, 8h, 9h ou 10h?"]);
+  });
+
+  test("the model moves to another day at the same hour: asked once, done on the yes, the team is not called", async () => {
+    const sexta = "2026-12-18T15:00:00-03:00";
+    const { m } = abrir([
+      { nome: "remarcar", args: { agendamento: "A1", opcao: null, inicio: sexta } },
+      chamar("Pessoa quer remarcar a consulta para sexta"),
+      { messages: ["Vou ver com o time e te falo."], action: "pausar", summary: "remarcar a consulta" },
+      { messages: ["Posso trocar de quinta, 17/12, às 15h para sexta, 18/12, às 15h?"] },
+      { nome: "remarcar", args: { agendamento: "A1", opcao: null, inicio: sexta } },
+      { messages: ["Pronto, ficou para sexta, 18/12, às 15h."] },
+    ], { agenda: AGENDA(), agendamentos: MARCADO });
+    m.cliente("minha consulta, vê aí se rola ela sextou igualzinho");
+    expect((await m.turno("t1", "2026-12-14 10:00")).mensagens).toEqual(["Posso trocar de quinta, 17/12, às 15h para sexta, 18/12, às 15h?"]);
+    m.cliente("manda bala");
+    await m.turno("t2", "2026-12-14 10:02");
+    expect(m.mundo.agendamentos.filter((g) => g.status === "confirmado").map((g) => g.inicio)).toEqual([sp("2026-12-18 15:00")]);
+    expect(m.mundo.acoes.some((x) => x.tipo === "pedido_novo")).toBe(false);
+  });
+
+  test("our own question that names the appointment is enough for the cancel the model asks for", async () => {
+    const { m } = abrir([{ nome: "cancelar", args: { agendamento: "A1" } }, { messages: ["Pronto, cancelado."] }], { agenda: AGENDA(), agendamentos: MARCADO });
+    m.ia("Você quer cancelar a consulta de quinta, 17/12, às 15h?");
+    m.cliente("bora, some com ela");
+    await m.turno("t1", "2026-12-14 10:00");
+    expect(m.mundo.agendamentos.filter((g) => g.status === "confirmado")).toHaveLength(0);
+  });
+
+  test("the same question answered with a no cancels nothing, even when the model tries", async () => {
+    for (const t of ["não, melhor não", "ah deixa como está"]) {
+      const { m } = abrir([{ nome: "cancelar", args: { agendamento: "A1" } }, { messages: ["Certo, fica como está. Posso ajudar em algo mais?"] }], { agenda: AGENDA(), agendamentos: MARCADO });
+      m.ia("Você quer cancelar a consulta de quinta, 17/12, às 15h?");
+      m.cliente(t);
+      await m.turno("t1", "2026-12-14 10:00");
+      expect(m.mundo.agendamentos.filter((g) => g.status === "confirmado"), t).toHaveLength(1);
+    }
+  });
+
+  test("the last call of the loop is made without tools, so the person gets an answer", async () => {
+    const horas = ["08:00", "09:00", "10:00", "11:00", "12:00", null];
+    const { m, pedidos } = abrir([...horas.slice(0, 5).map(ver), { messages: ["Qual horário você prefere?"] }], { agenda: AGENDA() });
+    m.cliente("me ajuda com um horário aí");
+    const t = await m.turno("t1", "2026-12-14 10:00");
+    expect(pedidos.map((p) => p.ferramentas?.escolha)).toEqual([undefined, undefined, undefined, undefined, undefined, "none"]);
+    expect(t.mensagens).toEqual(["Qual horário você prefere?"]);
+  });
+
+  test("a time nobody named is not held when the team is called", async () => {
+    const { m } = abrir([chamar("Perdeu a consulta de hoje", { servico: "V1", inicio: "2026-12-14T11:00:00-03:00" }), { messages: ["Vou ver com o time."], action: "pausar" }], { agenda: AGENDA() });
+    m.cliente("perdi a consulta de hoje cedo, consigo ir outro dia?");
+    await m.turno("t1", "2026-12-14 10:00");
+    expect(m.mundo.acoes.some((x) => x.tipo === "segurar")).toBe(false);
+    expect(m.mundo.acoes.some((x) => x.tipo === "pedido_novo")).toBe(true);
+  });
+
+  test("a complaint about how they were attended reaches the team", async () => {
+    const { m } = abrir([{ messages: ["Sinto muito. Como posso ajudar?"] }, chamar("Reclama que ninguém responde"), { messages: ["Sinto muito por isso, vou passar para o time."], action: "pausar" }]);
+    m.cliente("ninguém me responde aí, um absurdo");
+    await m.turno("t1", "2026-12-14 10:00");
+    expect(m.mundo.acoes.some((x) => x.tipo === "pedido_novo")).toBe(true);
+  });
+});
 
 describe("gate 1 locks in a campaign turn", () => {
   test("taken for a customer: told before the first call, the team tool is refused, the booking reply redone", async () => {

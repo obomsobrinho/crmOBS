@@ -2,7 +2,7 @@
 // the reply check, the clock and the model are injected.
 import type { AgentOutput, AgentRun, ChamadaDoModelo, MensagemExtra, TurnUsage, runAgent } from "@/lib/agent";
 import { custoEstimadoUsd } from "@/lib/custo-ia";
-import { LIMITE_DE_CHAMADAS, LIMITE_DE_CUSTO_USD, LIMITE_DE_TEMPO_MS } from "../regras/constantes";
+import { LIMITE_DE_CHAMADAS, LIMITE_DE_CUSTO_USD, LIMITE_DE_TEMPO_MS, TEMPO_MINIMO_DA_REPETICAO_MS } from "../regras/constantes";
 import {
   chaveDaChamada,
   FERRAMENTAS,
@@ -12,6 +12,7 @@ import {
   type Argumentos,
   type NomeDaFerramenta,
 } from "../regras/ferramentas";
+import { valeRepetirNoTurno } from "../regras/falhas";
 import { AGRADECE_O_RETORNO, VOU_CHAMAR_ALGUEM } from "../regras/textos";
 
 export type Modelo = typeof runAgent;
@@ -27,6 +28,8 @@ export type ResultadoDaFerramenta = {
   fontes?: string[];
   /** A fixed reply that ends the turn (D19). */
   resposta?: string;
+  /** Nothing was done because the person still has to confirm (cancel or move). */
+  esperaSim?: boolean;
   /** The fixed team return sentence goes out by code after the model reply (C02). */
   avisaVolta?: boolean;
   /** Fields of the final reply decided by the tool. */
@@ -110,6 +113,7 @@ export async function pensar(p: {
   let custo = 0;
   let chamadas = 0;
   let conferida = false;
+  let repetida = false;
   let modeloUsado = p.chamada.model ?? "";
   const definicoes = ferramentasDaChamada(p.nomes);
 
@@ -181,15 +185,25 @@ export async function pensar(p: {
     if (gasto >= LIMITE_DE_TEMPO_MS) return noLimite("tempo");
     if (custo >= LIMITE_DE_CUSTO_USD) return noLimite("custo");
 
-    const r = await p.modelo({
+    const pedido: ParametrosDoModelo = {
       ...p.chamada,
       // The model's own timeout applies per call, never past what is left of the message's budget.
       timeoutMs: Math.min(p.chamada.timeoutMs ?? LIMITE_DE_TEMPO_MS, LIMITE_DE_TEMPO_MS - gasto),
       nucleo: { regras: p.regras },
-      ferramentas: { definicoes },
+      // The last call has to answer: another tool there would end the turn with nothing said to the person.
+      ferramentas: { definicoes, ...(chamadas === LIMITE_DE_CHAMADAS - 1 ? { escolha: "none" as const } : {}) },
       extras: [...extras],
-    });
+    };
+    let r: AgentRun;
     chamadas++;
+    try {
+      r = await p.modelo(pedido);
+    } catch (e) {
+      // 15.1: one more try in the same message; after that the queue takes over (regras/falhas.ts).
+      if (repetida || !valeRepetirNoTurno(e) || LIMITE_DE_TEMPO_MS - (agora() - inicio) < TEMPO_MINIMO_DA_REPETICAO_MS) throw e;
+      repetida = true;
+      continue;
+    }
     modeloUsado = r.model;
     if (r.usage) {
       uso = {
