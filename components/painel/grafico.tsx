@@ -52,6 +52,7 @@ export function AreaDoGrafico({
   }, [foco]);
 
   function tecla(e: React.KeyboardEvent) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     const i = foco ?? quantos;
     const destino = { ArrowRight: foco === null ? 0 : i + 1, ArrowLeft: i - 1, Home: 0, End: quantos - 1 }[e.key];
     if (e.key === "Escape") setFoco(null);
