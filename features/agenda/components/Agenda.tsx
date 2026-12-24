@@ -24,6 +24,7 @@ import {
 import AvatarContato from "@/components/AvatarContato";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { CampoData } from "@/components/ui/campo-data";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -54,7 +55,7 @@ import {
 import { inicioDoDia, type BloqueioAgenda, type ContatoDaBusca, type FonteAgenda, type LinhaAgenda } from "@/features/agenda/api/fonte";
 import { useDebounce } from "@/lib/use-debounce";
 import { CampoBusca } from "@/components/ui/campo-busca";
-import { diaIsoSP, mesAnoDoDia, somarDias, somarMes } from "@/lib/fuso";
+import { diaIsoSP, mesAnoDoDia, semanasDoMes, somarDias, somarMes } from "@/lib/fuso";
 import { mascaraTelefoneBR, prettyPhone } from "@/lib/format";
 import { celularBR } from "@/lib/telefone-br";
 import { ROTULO_CHAVES, fillDoRotulo } from "@/lib/rotulos";
@@ -545,9 +546,6 @@ function MiniCalendario({ hoje, semana, onEscolher }: { hoje: string; semana: st
     setMes(somarDias(semana, 3).slice(0, 7));
   }
   const primeiro = `${mes}-01`;
-  const inicio = segundaDaSemana(primeiro);
-  const semanas = Array.from({ length: 6 }, (_, w) => Array.from({ length: 7 }, (_, d) => somarDias(inicio, w * 7 + d)));
-  const visiveis = semanas.filter((s) => s.some((d) => d.slice(0, 7) === mes));
   const trocar = (n: number) => setMes(somarMes(mes, n));
   return (
     <div data-agenda="minicalendario">
@@ -568,7 +566,7 @@ function MiniCalendario({ hoje, semana, onEscolher }: { hoje: string; semana: st
         ))}
       </div>
       <div className="space-y-0.5">
-        {visiveis.map((s) => {
+        {semanasDoMes(mes).map((s) => {
           const exibida = s[0] === semana;
           return (
             <div
@@ -809,24 +807,6 @@ function ForaDoExpediente({ valor, onMudar }: { valor: boolean; onMudar: (v: boo
   );
 }
 
-/** Campo de data que abre o calendário ao clicar em qualquer parte (não só no ícone). */
-function CampoData(props: Omit<React.ComponentProps<typeof Input>, "type">) {
-  return (
-    <Input
-      {...props}
-      type="date"
-      className={cn("w-full cursor-pointer", props.className)}
-      onClick={(e) => {
-        try {
-          e.currentTarget.showPicker?.();
-        } catch {
-          // Navegador sem showPicker: o clique segue o padrão dele.
-        }
-      }}
-    />
-  );
-}
-
 /**
  * Busca de contato do "Marcar horário" (ajuste do dono, 28/10/2026): por nome
  * ou telefone, no SERVIDOR (`fonte.buscarContatos`, a mesma busca da tela
@@ -1007,7 +987,7 @@ function DialogoMarcar({
                 ))}
               </SelectContent>
             </Select>
-            <CampoData value={dia} min={hoje} onChange={(e) => { setDia(e.target.value); setInicio(null); }} aria-label="Dia" />
+            <CampoData value={dia} min={hoje} onValueChange={(v) => { setDia(v); setInicio(null); }} aria-label="Dia" />
           </div>
           <ForaDoExpediente valor={fora} onMudar={(v) => { setFora(v); setInicio(null); }} />
           <EscolherHorario fonte={fonte} servicoId={servicoAtual} dia={dia} fora={fora} valor={inicio} onEscolher={setInicio} />
@@ -1067,7 +1047,7 @@ function DialogoRemarcar({ linha, onFechar, fonte, hoje, onFeito }: { linha: Lin
               {linha.nome || prettyPhone(linha.phone)}, {linha.servicoNome}. Hoje em {rotuloDoDia(diaIsoSP(linha.inicio), hoje).toLowerCase()}, {faixaHoraria(linha.inicio, linha.fim)}.
             </DialogDescription>
             <div className="space-y-3">
-              <CampoData value={dia} min={hoje} onChange={(e) => { setDia(e.target.value); setInicio(null); }} aria-label="Novo dia" />
+              <CampoData value={dia} min={hoje} onValueChange={(v) => { setDia(v); setInicio(null); }} aria-label="Novo dia" />
               <ForaDoExpediente valor={fora} onMudar={(v) => { setFora(v); setInicio(null); }} />
               <EscolherHorario fonte={fonte} servicoId={linha.servicoId ?? -1} dia={dia} ignorar={linha.id} fora={fora} valor={inicio} onEscolher={setInicio} />
             </div>
@@ -1128,12 +1108,12 @@ function DialogoBloquear({ aberto, onFechar, fonte, hoje, onFeito }: { aberto: b
           </label>
           {diasInteiros ? (
             <div className="grid grid-cols-2 gap-2">
-              <CampoData value={dia} min={hoje} onChange={(e) => { setDia(e.target.value); if (e.target.value > ateDia) setAteDia(e.target.value); }} aria-label="Do dia" />
-              <CampoData value={ateDia} min={dia} onChange={(e) => setAteDia(e.target.value)} aria-label="Até o dia" />
+              <CampoData value={dia} min={hoje} onValueChange={(v) => { setDia(v); if (v > ateDia) setAteDia(v); }} aria-label="Do dia" />
+              <CampoData value={ateDia} min={dia} onValueChange={(v) => setAteDia(v)} aria-label="Até o dia" />
             </div>
           ) : (
             <>
-              <CampoData value={dia} min={hoje} onChange={(e) => setDia(e.target.value)} aria-label="Dia do bloqueio" />
+              <CampoData value={dia} min={hoje} onValueChange={(v) => setDia(v)} aria-label="Dia do bloqueio" />
               <div className="grid grid-cols-2 gap-2">
                 <Input type="time" value={de} onChange={(e) => setDe(e.target.value)} aria-label="Das" />
                 <Input type="time" value={ate} onChange={(e) => setAte(e.target.value)} aria-label="Até" />

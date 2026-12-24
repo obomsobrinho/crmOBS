@@ -41,7 +41,6 @@ import {
   LogOut,
   ChevronRight,
   MessageSquarePlus,
-  PanelLeft,
   Ellipsis,
   Lock,
   type LucideIcon,
@@ -381,16 +380,8 @@ export default function NavRail({
           collapsed ? "w-16 items-center" : "w-[212px]",
         )}
       >
-        {/* Marca e botão de recolher separados (23/12/2026): o botão é visível, e recolhido
-            ele desce para baixo do selo. */}
-        <div className={cn("mb-2 flex w-full shrink-0 items-center", collapsed ? "flex-col gap-1.5" : "h-11 pl-1")}>
-          {collapsed ? (
-            <MarkOnly />
-          ) : (
-            <div className="min-w-0 flex-1">
-              <BrandMark size="sm" />
-            </div>
-          )}
+        {/* A marca É o botão de abrir e fechar o menu (dono, 24/12/2026): sem ícone ao lado. */}
+        <div className="mb-2 flex w-full shrink-0 items-center">
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -399,9 +390,9 @@ export default function NavRail({
                 onClick={toggle}
                 aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
                 aria-expanded={!collapsed}
-                className={cn("justify-center rounded-sm text-ink-3", collapsed ? "h-9 w-full" : "size-7")}
+                className={cn("h-11 w-full text-ink", collapsed ? "justify-center" : "justify-start px-1")}
               >
-                <PanelLeft size={16} strokeWidth={1.8} />
+                {collapsed ? <MarkOnly /> : <BrandMark size="sm" />}
               </Button>
             </TooltipTrigger>
             <TooltipContent side="right">{collapsed ? "Expandir menu" : "Recolher menu"}</TooltipContent>

@@ -12,7 +12,7 @@ The owner approved two reference screens (Conversas and the dashboard, v3) and a
 - One gray avatar for everybody. `avatarPair()` and `--av-1..8` are gone.
 - White on the new amber fails contrast (2.77), so `--warn-on` is dark ink.
 - Tabs lose the frame and the purple; a tab bar directly on the page background takes `data-on-canvas`, or the active one disappears.
-- The menu has a visible collapse button; collapsed it is 64px, icons only, with the name in the tooltip and counters over the icon. Only Pedidos has an amber counter.
+- The menu has a visible collapse button (since 2026-12-24 the brand itself is the button, `2026-12-24-own-date-field-and-audio-player.md`); collapsed it is 64px, icons only, with the name in the tooltip and counters over the icon. Only Pedidos has an amber counter.
 
 ## Consequences
 The owner gave up, knowingly, the weight and the dark gray support text he asked for on 2026-11-24. The solid headline, the tinted indicators and the team green are still the old ones until phases 2 and 3. This supersedes the type and avatar parts of `2026-11-24-light-weight-and-color-from-the-login.md`.

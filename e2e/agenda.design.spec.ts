@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { escolherDia } from "./campo-data";
 import { diaIsoSP } from "../lib/fuso";
 
 // AGENDA PRÓPRIA (docs/plano-agenda.md, revisão do dono de 28/10/2026): a tela
@@ -72,7 +73,7 @@ test.describe("Agenda: grade semanal (dados em memória)", () => {
     await d.locator('[data-agenda="resultados-contato"]').getByRole("button", { name: /Juliana Prado/ }).click();
     await expect(d.locator('[data-agenda="contato-escolhido"]')).toContainText("Juliana Prado");
     const amanha = diaIsoSP(Date.parse(AGORA_TESTE) + 86_400_000);
-    await d.getByLabel("Dia").fill(amanha);
+    await escolherDia(d.getByLabel("Dia"), amanha);
     const horarios = d.locator('[data-agenda="horarios"]');
     await expect(horarios.locator("button").first()).toBeVisible();
     await expect(horarios).not.toContainText("12:00");
@@ -264,7 +265,7 @@ test.describe("Agenda: decisões finais na grade e nas configurações", () => {
     await coluna.locator('[data-agenda="vazio"]').click({ position: { x: 10, y: 5 } });
     const d = page.locator('[data-agenda="marcar"]');
     await expect(d).toBeVisible();
-    await expect(d.getByLabel("Dia")).toHaveValue(dia!);
+    await expect(d.getByLabel("Dia")).toHaveAttribute("data-valor", dia!);
   });
 
   test("bloquear dias inteiros mostra o bloqueio em cada dia do período", async ({ page }) => {
@@ -275,8 +276,8 @@ test.describe("Agenda: decisões finais na grade e nas configurações", () => {
     const dias = page.locator('[data-agenda="coluna"]');
     const de = await dias.nth(5).getAttribute("data-dia");
     const ate = await dias.nth(6).getAttribute("data-dia");
-    await d.getByLabel("Do dia").fill(de!);
-    await d.getByLabel("Até o dia").fill(ate!);
+    await escolherDia(d.getByLabel("Do dia"), de!);
+    await escolherDia(d.getByLabel("Até o dia"), ate!);
     await d.getByLabel("Motivo").fill("Recesso");
     await d.getByRole("button", { name: "Bloquear", exact: true }).click();
     await expect(dias.nth(5).locator('[data-agenda="bloqueio"]', { hasText: "Recesso" })).toBeVisible();

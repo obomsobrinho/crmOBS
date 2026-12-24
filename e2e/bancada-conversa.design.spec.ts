@@ -93,6 +93,12 @@ test("áudio: grava, mostra a transcrição, e o agente responde", async ({
   await bancada.getByRole("button", { name: "Enviar áudio" }).click();
 
   await expect(bancada.locator('[data-slot="balao-audio"]')).toBeVisible();
+  // O player da casa: duração antes de tocar, velocidade que troca, e nada dos controles do navegador.
+  const player = bancada.locator('[data-slot="player-audio"]');
+  await expect(player.locator('[data-slot="player-tempo"]')).toHaveText(/^0:0[12]$/);
+  await player.getByRole("button", { name: /Velocidade 1x/ }).click();
+  await expect(player.getByRole("button", { name: /Velocidade 1,5x/ })).toBeVisible();
+  await expect(player.locator("audio[controls]")).toHaveCount(0);
   await expect(bancada.locator('[data-slot="transcricao"]')).toHaveText(
     "Transcrição: “vocês abrem no sábado?”"
   );

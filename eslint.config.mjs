@@ -209,6 +209,18 @@ const aparencia = {
     return {
       Literal: (node) => typeof node.value === "string" && conferir(node, node.value),
       TemplateElement: (node) => conferir(node, node.value.raw),
+      // What the browser draws by itself: the date popup and the audio bar.
+      JSXOpeningElement: (node) => {
+        const tem = (nome, valor) =>
+          node.attributes.some((a) => a.name?.name === nome && (valor === undefined || a.value?.value === valor));
+        const frase = tem("type", "date")
+          ? "Date field is CampoData (components/ui/campo-data.tsx), never the browser's"
+          : node.name.name === "audio" && tem("controls")
+            ? "Audio is PlayerAudio (components/ui/player-audio.tsx), never the browser's controls"
+            : null;
+        if (frase)
+          context.report({ node, message: `${frase} (docs/adr/2026-12-24-own-date-field-and-audio-player.md).` });
+      },
     };
   },
 };

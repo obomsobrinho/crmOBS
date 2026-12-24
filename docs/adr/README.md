@@ -214,3 +214,4 @@
 | 2026-12-23-conversas-one-card-and-four-groups.md | ui, agent-ai | Accepted | Conversas is one card with four groups; team in graphite, no texture, writing modes as tabs |
 | 2026-12-23-dashboard-solid-headline-hatch-and-donut.md | dashboard, ui | Accepted | One solid purple headline, hatch for the other side, balloons, donut of reasons; blocks without data are not rendered |
 | 2026-12-23-browser-bundle-diet-for-the-js-ceiling.md | performance, onboarding | Accepted | Every screen stops downloading Node Buffer, the Iceberg client and the cookie banner it does not use; B8 back under the ceiling |
+| 2026-12-24-own-date-field-and-audio-player.md | ui | Accepted | Own calendar and voice player instead of the browser ones, `pagina` tabs for Campanhas and Leads, the brand opens and closes the menu |

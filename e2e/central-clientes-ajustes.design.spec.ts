@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { test, expect, type Page } from "@playwright/test";
+import { escolherDia } from "./campo-data";
 import { idFalso } from "../app/design/clientes/dados";
 import {
   barrasComRitmo,
@@ -779,15 +780,15 @@ test.describe("Rodada de 16/10: horários de pico (variação A), seguindo o fil
     await expect(caixa).toBeVisible();
 
     // Datas invertidas: o aviso aparece e a caixa fica aberta.
-    await caixa.locator('[data-campo="intervalo-de"]').fill(dia(-5));
-    await caixa.locator('[data-campo="intervalo-ate"]').fill(dia(-9));
+    await escolherDia(caixa.locator('[data-campo="intervalo-de"]'), dia(-5));
+    await escolherDia(caixa.locator('[data-campo="intervalo-ate"]'), dia(-9));
     await caixa.locator('[data-slot="central-uso-intervalo-aplicar"]').click();
     await expect(caixa.locator('[data-slot="central-uso-intervalo-erro"]')).toContainText("Escolha duas datas válidas");
     await expect(caixa).toBeVisible();
 
     // Cinco dias: de 9 a 5 dias atrás.
-    await caixa.locator('[data-campo="intervalo-de"]').fill(dia(-9));
-    await caixa.locator('[data-campo="intervalo-ate"]').fill(dia(-5));
+    await escolherDia(caixa.locator('[data-campo="intervalo-de"]'), dia(-9));
+    await escolherDia(caixa.locator('[data-campo="intervalo-ate"]'), dia(-5));
     await caixa.locator('[data-slot="central-uso-intervalo-aplicar"]').click();
     await expect(caixa).toHaveCount(0);
 

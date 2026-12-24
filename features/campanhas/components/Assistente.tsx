@@ -4,6 +4,7 @@ import { memo, useState } from "react";
 import dynamic from "next/dynamic";
 import { Check, CircleCheck, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CampoData } from "@/components/ui/campo-data";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
@@ -300,16 +301,14 @@ function Assistente({
                         Agendar
                       </Button>
                       {campanha.agendadaPara !== null && (
-                        <Input
-                          type="date"
+                        <CampoData
                           className="w-44"
                           aria-label="Dia"
                           value={dataAgendada}
                           min={somarDias(diaIsoSP(agora), 1)}
-                          onChange={(e) =>
-                            e.target.value &&
+                          onValueChange={(dia) =>
                             aoMudar({
-                              agendadaPara: inicioDoDiaSP(e.target.value) + JANELA.inicioHora * HORA,
+                              agendadaPara: inicioDoDiaSP(dia) + JANELA.inicioHora * HORA,
                             })
                           }
                         />

@@ -171,6 +171,15 @@ export function horaNoDiaDe(iso: string, refIso: string): string {
   return mesmoDiaSP(iso, refIso) ? formatTime(iso) : diaMesCurtoHoraSP(iso);
 }
 
+/** As semanas (de segunda a domingo) que cobrem o mês civil `AAAA-MM`, com os dias vizinhos das pontas. */
+export function semanasDoMes(mes: string): string[][] {
+  const primeiro = `${mes}-01`;
+  const recuo = (new Date(`${primeiro}T12:00:00Z`).getUTCDay() + 6) % 7;
+  return Array.from({ length: Math.ceil((recuo + diasDoMes(mes)) / 7) }, (_, s) =>
+    Array.from({ length: 7 }, (_, d) => somarDias(primeiro, s * 7 + d - recuo)),
+  );
+}
+
 /** "outubro de 2026": mês e ano de um dia civil `AAAA-MM-DD` (título da agenda). */
 export function mesAnoDoDia(dia: string): string {
   const [a, m] = dia.split("-").map(Number);

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { FileText } from "lucide-react";
+import { PlayerAudio } from "@/components/ui/player-audio";
 import { urlAssinadaDaMidia, urlGuardadaDaMidia } from "@/lib/midia-url";
 
 // Renderiza a mídia da mensagem (imagem/áudio/vídeo/documento). O bucket
@@ -50,7 +51,7 @@ export function MediaView({ url, type }: { url: string; type: string | null }) {
     );
   }
   if (type === "audio") {
-    return <audio controls preload="none" src={resolved} className="mb-1 w-56 max-w-full" />;
+    return <PlayerAudio src={resolved} chave={url} className="mb-1" />;
   }
   if (type === "video") {
     return <video controls preload="metadata" src={resolved} className="mb-1 max-h-64 rounded-lg" />;

@@ -75,6 +75,14 @@ número.**
 ⚠️ A variante `elevado` existe porque no claro `--s-bloco` é igual ao `--canvas`: um cartão
 `bloco` sobre o canvas ficaria invisível.
 
+### `campo-data`
+
+Every date field. Never `type="date"`: the popup is drawn by the browser. Takes `value`, `onValueChange`, `min` and `max` as `YYYY-MM-DD`. In tests, use `escolherDia` (`e2e/campo-data.ts`).
+
+### `player-audio`
+
+Every voice message. Never `<audio controls>`. Pass `chave` (the storage path) when `src` is a signed URL, so the waveform is not read again.
+
 ### `tabs`
 `sublinhado` (padrão): barra sólida de 3px embaixo da ativa, sem fundo; a cor da barra chega por
 `barra` e vira `--aba-cor`. É a do composer e a do `/agente`.

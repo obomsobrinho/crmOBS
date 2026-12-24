@@ -253,14 +253,14 @@ export default function CentralDeCampanhas({
       value={tela.aba}
       onValueChange={(v) => (v === "leads" ? setTela({ aba: "leads", busca: null }) : irParaCampanhas())}
     >
-      <TabsList variant="painel" data-on-canvas="" aria-label="Seções">
-        <TabsTrigger value="campanhas" variant="painel" data-slot="campanhas-aba-campanhas">
+      <TabsList variant="pagina" aria-label="Seções">
+        <TabsTrigger value="campanhas" variant="pagina" data-slot="campanhas-aba-campanhas">
           Campanhas
-          {totais && <span className="ml-1.5 tabular-nums text-ink-3">{numeroBR(nCampanhas)}</span>}
+          {totais && <span className="text-apoio font-medium tabular-nums text-ink-3">{numeroBR(nCampanhas)}</span>}
         </TabsTrigger>
-        <TabsTrigger value="leads" variant="painel" data-slot="campanhas-aba-leads">
+        <TabsTrigger value="leads" variant="pagina" data-slot="campanhas-aba-leads">
           Leads
-          {totais && <span className="ml-1.5 tabular-nums text-ink-3">{numeroBR(totais.leads)}</span>}
+          {totais && <span className="text-apoio font-medium tabular-nums text-ink-3">{numeroBR(totais.leads)}</span>}
         </TabsTrigger>
       </TabsList>
     </Tabs>

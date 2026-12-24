@@ -67,6 +67,8 @@ const listaVariants = cva("flex items-center gap-1", {
        */
       painel:
         "group/lista w-fit gap-[2px]",
+      /** `pagina`: abas que são PÁGINAS (Campanhas e Leads), no tamanho de título. */
+      pagina: "gap-6",
       /** `filtro`: a fila de recortes da lista, sem moldura; no celular rola de lado. */
       filtro:
         "justify-between gap-1.5 max-md:justify-start max-md:gap-5 max-md:overflow-x-auto max-md:[scrollbar-width:none]",
@@ -119,6 +121,12 @@ const gatilhoVariants = cva(
           "h-7 items-center gap-1.5 rounded-[7px] px-[9px] text-apoio font-semibold max-md:h-9",
           "text-ink-2 hover:bg-[var(--active-bg)] hover:text-ink",
           "data-[state=active]:bg-[var(--chip-bg)] data-[state=active]:text-ink group-data-[on-canvas]/lista:data-[state=active]:bg-[var(--tab-on-canvas)]",
+        ],
+        /** `pagina`: o título da página como aba; a ativa em tinta cheia com a barra da marca. */
+        pagina: [
+          "relative items-baseline gap-2 pt-1 pb-2 text-pagina font-semibold text-ink-3 hover:text-ink-2 max-md:py-2.5",
+          "data-[state=active]:text-ink",
+          "after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:rounded-full data-[state=active]:after:bg-[var(--aba-cor)]",
         ],
         /** `chip`: a aba em pílula da faixa do celular; a ativa vira tinta cheia. */
         chip: [

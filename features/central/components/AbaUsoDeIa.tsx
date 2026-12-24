@@ -4,6 +4,7 @@ import { memo, useCallback, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Pie, PieChart, ReferenceLine, XAxis, YAxis } from "recharts";
 import { CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CampoData } from "@/components/ui/campo-data";
 import { Card } from "@/components/ui/card";
 import {
   ChartContainer,
@@ -32,7 +33,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
-import { Input } from "@/components/ui/input";
 import { diaIsoSP } from "@/lib/fuso";
 import { numeroBR, pct, plural } from "@/lib/format";
 import { ROTULO_ESTADO_DA_IA, tokensCurto } from "@/lib/custo-ia";
@@ -361,28 +361,26 @@ function DialogoDeIntervalo({
           <div className="grid grid-cols-2 gap-3">
             <label className="flex min-w-0 flex-col gap-1.5">
               <span className="text-legenda font-semibold text-ink-2">De</span>
-              <Input
-                type="date"
+              <CampoData
                 data-campo="intervalo-de"
                 value={de}
                 min={primeira ?? undefined}
                 max={hoje}
-                onChange={(e) => {
-                  setDe(e.target.value);
+                onValueChange={(dia) => {
+                  setDe(dia);
                   setErro(null);
                 }}
               />
             </label>
             <label className="flex min-w-0 flex-col gap-1.5">
               <span className="text-legenda font-semibold text-ink-2">Até</span>
-              <Input
-                type="date"
+              <CampoData
                 data-campo="intervalo-ate"
                 value={ate}
                 min={primeira ?? undefined}
                 max={hoje}
-                onChange={(e) => {
-                  setAte(e.target.value);
+                onValueChange={(dia) => {
+                  setAte(dia);
                   setErro(null);
                 }}
               />
