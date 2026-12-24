@@ -175,7 +175,7 @@ export default function AgentPromptDrawer({
           {/* Histórico. Sem versão salva ainda, a seção inteira some. */}
           {versoes !== null && versoes.length > 0 && (
             <div className="mt-6">
-              <div className="mb-2 flex items-center gap-1.5 text-rotulo uppercase text-ink-3">
+              <div className="mb-2 flex items-center gap-1.5 text-rotulo text-ink-3">
                 <History size={13} />
                 Versões salvas
               </div>

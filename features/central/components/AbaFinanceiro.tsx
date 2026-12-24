@@ -193,7 +193,7 @@ function AbaFinanceiro({
 
       <div className="grid gap-3 lg:grid-cols-2">
       <Card variant="secao" data-bloco="financeiro-assinatura">
-        <h2 className="text-rotulo uppercase text-ink-3">Prazos da assinatura</h2>
+        <h2 className="text-rotulo text-ink-3">Prazos da assinatura</h2>
         {datas.length === 0 ? (
           <p data-slot="financeiro-sem-prazos" className="mt-2 text-apoio text-ink-2">
             Nenhum prazo a acompanhar nesta situação.
@@ -211,7 +211,7 @@ function AbaFinanceiro({
 
       {financeiro.provedor && (
         <Card variant="secao" data-bloco="financeiro-gateway">
-          <h2 className="text-rotulo uppercase text-ink-3">Cobrança no provedor</h2>
+          <h2 className="text-rotulo text-ink-3">Cobrança no provedor</h2>
           <dl className="mt-1">
             <Dado rotulo="Provedor" slot="financeiro-provedor">
               {nomeDoProvedor(financeiro.provedor)}
@@ -242,7 +242,7 @@ function AbaFinanceiro({
       )}
 
       <Card variant="secao" data-bloco="financeiro-acoes">
-        <h2 className="text-rotulo uppercase text-ink-3">Ações</h2>
+        <h2 className="text-rotulo text-ink-3">Ações</h2>
         <ul className="mt-2 flex flex-col gap-3">
           {/* Só entra o que dá para fazer agora: ação travada não vira botão apagado, vira uma linha com a razão (abaixo). */}
           {controle.recusa === null && (
@@ -320,7 +320,7 @@ function AbaFinanceiro({
       </Card>
 
       <Card variant="secao" data-bloco="financeiro-cobrancas">
-        <h2 className="text-rotulo uppercase text-ink-3">Cobranças no Asaas</h2>
+        <h2 className="text-rotulo text-ink-3">Cobranças no Asaas</h2>
         {financeiro.temAssinatura ? (
           <Cobrancas id={empresa.id} fonte={fonte} />
         ) : (

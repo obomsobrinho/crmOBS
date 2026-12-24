@@ -185,9 +185,44 @@ const REFRESH_PERMITIDO = [
   "components/NavRail.tsx",
 ];
 
+// Loose looks (2026-12-23): sizes, corners and colors come from the tokens of app/globals.css.
+// A rule of its own, and not one more line of no-restricted-syntax, because that one is still a
+// warning in app, components and lib, and this one is born an ERROR.
+const APARENCIA_SOLTA = [
+  // `first-letter:uppercase` is a sentence that starts with a capital, not a shouted label.
+  [/(^|\s)(?!first-letter:)(\S+:)?uppercase(?=\s|$)/, "No uppercase labels: use text-rotulo as it is"],
+  [/(^|[\s:])text-\[[\d.]+px\]/, "No loose font size: use a type role (text-legenda, text-apoio, text-corpo...)"],
+  [/(^|[\s:])rounded(-[a-z]{1,2})?-\[\d/, "No loose corner: use a radius token (rounded-sm, rounded-md, rounded-lg...)"],
+  [/#[0-9a-fA-F]{6}\b/, "No loose hex color: use a token of app/globals.css"],
+];
+const aparencia = {
+  meta: { type: "problem", schema: [] },
+  create(context) {
+    const conferir = (node, texto) => {
+      for (const [padrao, frase] of APARENCIA_SOLTA)
+        if (padrao.test(texto))
+          context.report({
+            node,
+            message: `${frase} (.claude/rules/ui.md, docs/adr/2026-12-23-visual-standard-closed-by-lint.md).`,
+          });
+    };
+    return {
+      Literal: (node) => typeof node.value === "string" && conferir(node, node.value),
+      TemplateElement: (node) => conferir(node, node.value.raw),
+    };
+  },
+};
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    files: ["app/**/*.{ts,tsx}", "components/**/*.{ts,tsx}", "features/**/*.{ts,tsx}", "lib/**/*.{ts,tsx}"],
+    // The base layer and the catalog define the looks; the legal pages have reading sizes of their own.
+    ignores: ["components/ui/**", "app/design/**", "features/legal/**", "**/*.test.ts", "lib/database.types.ts"],
+    plugins: { atenda: { rules: { aparencia } } },
+    rules: { "atenda/aparencia": "error" },
+  },
   {
     files: ["app/**/*.{ts,tsx}", "components/**/*.{ts,tsx}", "lib/**/*.{ts,tsx}"],
     // database.types.ts is generated, never linted by these rules.

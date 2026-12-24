@@ -399,7 +399,7 @@ export default function NavRail({
                 onClick={toggle}
                 aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
                 aria-expanded={!collapsed}
-                className={cn("justify-center rounded-[7px] text-ink-3", collapsed ? "h-9 w-full" : "size-7")}
+                className={cn("justify-center rounded-sm text-ink-3", collapsed ? "h-9 w-full" : "size-7")}
               >
                 <PanelLeft size={16} strokeWidth={1.8} />
               </Button>
@@ -756,7 +756,7 @@ function BarraAbas({
             {itensMais.filter((n) => !n.doDono).map(linhaDoMais)}
             {itensMais.some((n) => n.doDono) && (
               <div role="group" aria-label={BRAND.secaoDoDono} data-slot="mais-secao-dono" className="my-1 border-y border-line py-1">
-                <p className="px-3 pb-1 pt-2 text-rotulo uppercase text-ink-3">{BRAND.secaoDoDono}</p>
+                <p className="px-3 pb-1 pt-2 text-rotulo text-ink-3">{BRAND.secaoDoDono}</p>
                 {itensMais.filter((n) => n.doDono).map(linhaDoMais)}
               </div>
             )}
@@ -783,7 +783,7 @@ function BarraAbas({
               <LogOut size={20} strokeWidth={1.8} className="text-ink-2" />
               Sair
             </Button>
-            <p className="mt-2 border-t border-line px-3 pb-1 pt-3 text-rotulo uppercase text-ink-3">
+            <p className="mt-2 border-t border-line px-3 pb-1 pt-3 text-rotulo text-ink-3">
               Em breve
             </p>
             {SOON.map((n) => {

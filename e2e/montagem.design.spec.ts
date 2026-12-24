@@ -394,13 +394,15 @@ test.describe("Montagem mais clara", () => {
     await expect(page.locator('[data-slot="montagem-abertura"]')).toHaveCount(0);
   });
 
-  test("a abertura tem um ícone colorido por passo", async ({ page }) => {
+  test("a abertura tem um ícone por passo, todos na mesma moldura lilás", async ({ page }) => {
     await page.goto("/design/montagem");
     const icones = page.locator('[data-slot="abertura-icone"]');
     await expect(icones).toHaveCount(5);
-    // Cores da paleta de rótulos, uma por passo, nenhuma repetida.
+    // A cor por passo saiu (23/12/2026): uma moldura só, e o que muda é o ícone.
     const fundos = await icones.evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
-    expect(new Set(fundos).size).toBe(5);
+    expect(new Set(fundos).size).toBe(1);
+    const desenhos = await icones.evaluateAll((els) => els.map((e) => e.innerHTML));
+    expect(new Set(desenhos).size).toBe(5);
     for (const f of fundos) expect(f).not.toBe("rgba(0, 0, 0, 0)");
   });
 

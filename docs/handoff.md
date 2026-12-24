@@ -39,6 +39,14 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 23/12/2026: O VISUAL NOVO EM TODAS AS TELAS (duas subidas)
+
+- **Primeira subida** (no ar às 22h05, `0f79bf4`): menu, entrada, Conversas, botão das grandes decisões e painel. Os números do painel foram comparados com os do ar antes da troca.
+- **Segunda subida**: as outras telas de cliente, Campanhas e a central. Nenhum número, texto ou disposição mudou. ADR `2026-12-23-visual-standard-closed-by-lint`.
+- O padrão agora é travado por lint (`atenda/aparencia`, erro): caixa alta, tamanho, canto e cor soltos não passam no CI.
+- Limites conhecidos, sem conserto de propósito: "Ninguém atendendo" sem número em lista longa; toda mensagem do time aparece como "Você"; "Trocar de plano" com fatura aberta não usa o botão premium.
+- O peso de Campanhas (teto 490 kB) e do Agente (360 kB) está quase no limite: antes de somar biblioteca ali, leia `2026-12-23-browser-bundle-diet-for-the-js-ceiling`.
+
 ### 23/12/2026: UM MOTOR SÓ, MODELO `gpt-6-luna`
 
 - Toda empresa atende pelo núcleo (OBS, Giovanna e as novas); o motor antigo e a rota `/api/agent` saíram do código. A tela de teste usa o mesmo motor, sem gravar nada. ADR `2026-12-23-one-engine-for-everyone`.

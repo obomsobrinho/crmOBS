@@ -17,6 +17,7 @@ import { Card } from "@/components/ui/card";
 import {
   ChartContainer,
   ChartLegenda,
+  ChartRisquinho,
   ChartTabela,
   ChartTooltip,
   ChartTooltipContent,
@@ -197,7 +198,7 @@ function Conteudo({ a }: { a: AtendimentoDoCliente }) {
           <GraficoDeMotivos a={a} />
         </Card>
         <Card variant="secao" data-bloco="atendimento-regras">
-          <h2 className="text-rotulo uppercase text-ink-3">Regras salvas pelo time</h2>
+          <h2 className="text-rotulo text-ink-3">Regras salvas pelo time</h2>
           <p data-slot="atendimento-regras" className="mt-1 text-corpo text-ink">
             {a.regrasSalvas === 0
               ? "Nenhuma regra salva ainda."
@@ -216,7 +217,7 @@ function Conteudo({ a }: { a: AtendimentoDoCliente }) {
 
 const CONFIG_RESPOSTAS: ChartConfig = {
   ia: { label: "IA", color: "var(--chart-1)" },
-  time: { label: "Time", color: "var(--chart-2)" },
+  time: { label: "Time", color: "var(--chart-hatch)" },
 };
 
 function GraficoDeRespostas({ a }: { a: AtendimentoDoCliente }) {
@@ -229,7 +230,7 @@ function GraficoDeRespostas({ a }: { a: AtendimentoDoCliente }) {
 
   return (
     <>
-      <h2 className="text-rotulo uppercase text-ink-3">{titulo}</h2>
+      <h2 className="text-rotulo text-ink-3">{titulo}</h2>
       <p className="mt-1 text-legenda text-ink-3">
         {porHora ? "Cada coluna é uma hora" : "Cada coluna é um dia"} (fuso de São Paulo), {a.legenda}. Quem respondeu:
         a IA ou o time.
@@ -240,6 +241,7 @@ function GraficoDeRespostas({ a }: { a: AtendimentoDoCliente }) {
         <>
           <ChartContainer config={CONFIG_RESPOSTAS} className="mt-3" role="img" aria-label={titulo}>
             <BarChart data={barras} margin={{ top: 16, right: 4, left: 0, bottom: 0 }} barCategoryGap="22%">
+              <ChartRisquinho id="risquinho-respostas" />
               <CartesianGrid vertical={false} stroke="var(--chart-grade)" />
               <XAxis
                 dataKey="eixo"
@@ -276,8 +278,8 @@ function GraficoDeRespostas({ a }: { a: AtendimentoDoCliente }) {
               <Bar
                 dataKey="time"
                 stackId="respostas"
-                fill="var(--color-time)"
-                stroke="var(--s-bloco)"
+                fill="url(#risquinho-respostas)"
+                stroke="var(--chart-hatch-line)"
                 strokeWidth={1}
                 radius={[4, 4, 0, 0]}
                 maxBarSize={24}
@@ -289,7 +291,7 @@ function GraficoDeRespostas({ a }: { a: AtendimentoDoCliente }) {
             className="mt-2"
             itens={[
               { chave: "ia", rotulo: "IA", cor: "var(--chart-1)", valor: numeroBR(somaIa) },
-              { chave: "time", rotulo: "Time", cor: "var(--chart-2)", valor: numeroBR(somaTime) },
+              { chave: "time", rotulo: "Time", cor: "var(--chart-hatch)", valor: numeroBR(somaTime) },
             ]}
           />
           <p className="mt-2 text-legenda text-ink-3">
@@ -327,7 +329,7 @@ function GraficoDeSolucoes({ a }: { a: AtendimentoDoCliente }) {
 
   return (
     <>
-      <h2 className="text-rotulo uppercase text-ink-3">Como os pedidos foram resolvidos</h2>
+      <h2 className="text-rotulo text-ink-3">Como os pedidos foram resolvidos</h2>
       <p className="mt-1 text-legenda text-ink-3">Pedidos que abriram em {a.legenda}.</p>
       {total === 0 ? (
         <EstadoVazio tamanho="compacto" texto="Nada a mostrar sem pedidos no período." />
@@ -450,7 +452,7 @@ function GraficoDeMotivos({ a }: { a: AtendimentoDoCliente }) {
 
   return (
     <>
-      <h2 className="text-rotulo uppercase text-ink-3">Por que a IA chamou o time</h2>
+      <h2 className="text-rotulo text-ink-3">Por que a IA chamou o time</h2>
       <p className="mt-1 text-legenda text-ink-3">
         {numeroBR(total)} {plural(total, "pedido", "pedidos")} de ajuda, {a.legenda}
       </p>

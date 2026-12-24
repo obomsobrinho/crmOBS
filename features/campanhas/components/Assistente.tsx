@@ -251,7 +251,7 @@ function Assistente({
       <div className="border-b border-line px-4 py-5 md:px-8">
         <div className={`mx-auto flex w-full ${largura} flex-col gap-5`}>
           <div>
-            <p className="text-rotulo uppercase text-ink-3">Nova campanha</p>
+            <p className="text-rotulo text-ink-3">Nova campanha</p>
             <h2 className="mt-1 truncate text-pagina text-ink">{campanha.nome.trim() || "Campanha sem nome"}</h2>
           </div>
           <Passos atual={passo} completos={completos} irPara={irPara} />
@@ -604,7 +604,7 @@ function Assistente({
                 <div className="flex flex-col gap-4" data-slot="confirmar-resumo">
                   <Card variant="conteudo" className="flex flex-col gap-5 p-6">
                     <div className="flex flex-col gap-1" data-secao="r-campanha">
-                      <p className="text-rotulo uppercase text-ink-3">{campanha.agendadaPara ? "Agendada" : "Pronta para iniciar"}</p>
+                      <p className="text-rotulo text-ink-3">{campanha.agendadaPara ? "Agendada" : "Pronta para iniciar"}</p>
                       <h3 className="text-pagina text-ink">{campanha.nome.trim() || "Sem nome"}</h3>
                       <p className="text-apoio text-ink-2">
                         Sai pelo{" "}

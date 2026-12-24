@@ -2,7 +2,7 @@
 
 import { Monitor } from "lucide-react";
 import { Aviso } from "@/components/ui/aviso";
-import { coresDoPasso, VISUAL_DO_PASSO } from "./montagem-visual";
+import { ICONE_DO_PASSO } from "./montagem-visual";
 import { AVISO_COMPUTADOR, PASSOS_MONTAGEM } from "@/lib/onboarding";
 
 // A ABERTURA da montagem (23/10/2026, dono): antes do passo 1, o mapa dos cinco
@@ -28,8 +28,7 @@ export default function MontagemAbertura({ celular }: { celular: boolean }) {
 
       <ol className="mt-6">
         {PASSOS_MONTAGEM.map((p, i) => {
-          const Icone = VISUAL_DO_PASSO[p.key].icone;
-          const c = coresDoPasso(p.key);
+          const Icone = ICONE_DO_PASSO[p.key];
           return (
             <li
               key={p.key}
@@ -45,13 +44,12 @@ export default function MontagemAbertura({ celular }: { celular: boolean }) {
               )}
               <span
                 data-slot="abertura-icone"
-                className="flex size-10 shrink-0 items-center justify-center rounded-xl"
-                style={{ background: c.fill, color: c.on }}
+                className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-surface text-brand-ink"
               >
                 <Icone size={19} aria-hidden />
               </span>
               <div className="min-w-0 flex-1 pt-0.5">
-                <p className="flex items-center gap-2 text-rotulo uppercase text-ink-3">
+                <p className="flex items-center gap-2 text-rotulo text-ink-3">
                   Passo {i + 1}
                   {/* O pedido de ajuda é o diferencial: a mesma etiqueta dos
                       destaques da montagem. */}

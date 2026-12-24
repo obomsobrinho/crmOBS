@@ -1,6 +1,6 @@
 # New design system: neutral base, smaller type, gray avatars, visible menu button
 
-Status: Accepted (branch, local; phase 1 of the owner's design spec of 2026-12-23)
+Status: Accepted
 
 ## Context
 The owner approved two reference screens (Conversas and the dashboard, v3) and asked for the whole app to follow them, one phase at a time. The look of 2026-11-24 colored by mass and used 28px bold page titles; on the new screens color means state or AI, and nothing else.

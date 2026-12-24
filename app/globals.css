@@ -397,7 +397,7 @@
   --danger-fill: #c81e1e; /* 5,5:1 com tinta branca */
   --danger-on: #ffffff;
   --danger-ink: #b91c1c; /* 6,5:1 sobre superfície */
-  --danger-surface: rgba(200, 30, 30, 0.09);
+  --danger-surface: #faebeb;
   --danger-line: rgba(200, 30, 30, 0.3);
   /* Aliases legados, mantidos nos valores antigos pelo mesmo motivo do verde. */
   --danger: #dc2626;
@@ -517,15 +517,13 @@
      casam com o mesmo elemento (o <html>), então `var(--brand-fill)` já resolve
      para o valor do tema e não precisa de uma cópia escura. A paleta é a da
      casa: UMA cor categórica (a marca) mais o neutro, e verde, âmbar e vermelho
-     são ESTADO, nunca série. `--chart-1` é a série principal (IA, uso);
-     `--chart-2` é a segunda, neutra (o time); `--chart-guia` é a linha de
+     são ESTADO, nunca série. `--chart-1` é a série principal (IA, uso), em lilás,
+     para o roxo cheio ficar com a manchete, a ação e a coluna em destaque
+     (`--chart-destaque`); `--chart-2` é o neutro; `--chart-guia` é a linha de
      referência (um limite, uma média). */
-  --chart-1: var(--brand-fill);
+  --chart-1: #a17ef0;
+  --chart-destaque: var(--chart-motivo-1);
   --chart-2: var(--ink-3);
-  /* A IA nos gráficos do painel: lilás, para o roxo cheio ficar com a manchete e a ação.
-     `--chart-1` (central e Campanhas) só muda quando essas telas mudarem: lá a barra em
-     destaque se separa da rampa pelo roxo cheio. */
-  --chart-ia: #a17ef0;
   --chart-media: #85838e;
   /* A rosca dos motivos, do maior ao menor, e o cinza de "Sem motivo". */
   --chart-motivo-1: #6b21e8;
@@ -537,22 +535,23 @@
   --balao-time-fundo: var(--raised);
   --balao-time-traco: #a5a3ae;
   /* Risquinho: o outro lado de uma comparação. */
-  --chart-hatch: repeating-linear-gradient(-45deg, #77747f 0 1.5px, transparent 1.5px 4.5px);
+  --chart-hatch-tinta: #77747f;
+  --chart-hatch: repeating-linear-gradient(-45deg, var(--chart-hatch-tinta) 0 1.5px, transparent 1.5px 4.5px);
   --chart-hatch-line: #8a8793;
   --chart-guia: var(--ink-2);
   --chart-grade: var(--line);
   --chart-eixo: var(--ink-3);
   --chart-cursor: var(--line-strong);
-  /* A rampa de UM matiz (a marca), do vazio ao cheio: as fatias de uma rosca. */
+  /* A rampa de UM matiz, do vazio ao cheio: a mesma da rosca dos motivos. */
   --chart-rampa-0: var(--line-soft);
-  --chart-rampa-1: color-mix(in srgb, var(--brand-fill) 22%, transparent);
-  --chart-rampa-2: color-mix(in srgb, var(--brand-fill) 44%, transparent);
-  --chart-rampa-3: color-mix(in srgb, var(--brand-fill) 62%, transparent);
-  --chart-rampa-4: var(--brand-fill);
+  --chart-rampa-1: var(--chart-motivo-4);
+  --chart-rampa-2: var(--chart-motivo-3);
+  --chart-rampa-3: var(--chart-motivo-2);
+  --chart-rampa-4: var(--chart-motivo-1);
   /* A barra que NÃO é o destaque (os picos): cinza claro, para a barra de marca ler como a escolhida. */
   --chart-barra-neutra: color-mix(in srgb, var(--ink-3) 55%, var(--s-bloco));
   /* O preenchimento de um mini gráfico de tendência (sparkline): a marca bem diluída. */
-  --chart-area: color-mix(in srgb, var(--brand-fill) 16%, transparent);
+  --chart-area: color-mix(in srgb, var(--chart-1) 22%, transparent);
   /* Coluna ACIMA de uma referência (o ritmo do limite): é ESTADO (âmbar), nunca uma segunda série. */
   --chart-acima: var(--warn-fill);
   /* ── Os pinos do mapa de uma busca (Campanhas, 30/10/2026): o ESTADO do lead.
@@ -560,7 +559,7 @@
      não contatado é neutro; descartado some no fundo. A legenda escreve o nome. */
   --mapa-respondeu: var(--ok-fill);
   --mapa-contatado: var(--brand-fill);
-  --mapa-bom: var(--chart-rampa-2);
+  --mapa-bom: color-mix(in srgb, var(--brand-fill) 44%, transparent);
   --mapa-nao-contatado: var(--chart-barra-neutra);
   --mapa-borda: var(--raised);
 
@@ -723,7 +722,7 @@
   --danger-fill: #cc2b2b; /* 5,3:1 com tinta branca */
   --danger-on: #ffffff;
   --danger-ink: #ff9b9b; /* 9,0:1 sobre superfície */
-  --danger-surface: rgba(239, 68, 68, 0.14);
+  --danger-surface: #351c21;
   --danger-line: rgba(239, 68, 68, 0.42);
   /* Alias legado no valor antigo: #cc2b2b como TEXTO sobre surface daria
      3,45:1, contra 4,87:1 do #ef4444. Ele é fill, não tinta. */
@@ -823,9 +822,9 @@
   --rotulo-stone-ink: #d6d3d1;
   --rotulo-stone-surface: #2e2d2d;
 
-  --chart-hatch: repeating-linear-gradient(-45deg, #918f9c 0 1.5px, transparent 1.5px 4.5px);
+  --chart-hatch-tinta: #918f9c;
   --chart-hatch-line: #77757f;
-  --chart-ia: #9a75ea;
+  --chart-1: #9a75ea;
   --chart-media: #918f9c;
   --chart-motivo-1: #b794ff;
   --chart-motivo-2: #8a5cf0;
@@ -1386,8 +1385,8 @@ select:focus-visible,
   padding: 7%;
 }
 .painel-balaozinho[data-quem="ia"] {
-  fill: var(--chart-ia);
-  stroke: var(--chart-ia);
+  fill: var(--chart-1);
+  stroke: var(--chart-1);
 }
 .painel-baloes[data-so="ia"] > [data-quem="time"],
 .painel-baloes[data-so="time"] > [data-quem="ia"] {
@@ -1397,8 +1396,12 @@ select:focus-visible,
   display: block;
   height: 8px;
   border-radius: 4px;
-  background: var(--chart-ia);
+  background: var(--chart-1);
   transition: width 450ms var(--ease-dado);
+}
+/* A amostra do risquinho na legenda dos gráficos da base, com o mesmo contorno da barra. */
+[data-slot="chart-legenda"] [style*="--chart-hatch"] {
+  box-shadow: inset 0 0 0 1px var(--chart-hatch-line);
 }
 .painel-risquinho {
   background: var(--chart-hatch);
@@ -1474,7 +1477,7 @@ select:focus-visible,
   border-radius: 4px 4px 0 0;
 }
 .painel-dia-ia {
-  background: var(--chart-ia);
+  background: var(--chart-1);
 }
 .painel-dia > .painel-risquinho {
   margin-bottom: 2px;

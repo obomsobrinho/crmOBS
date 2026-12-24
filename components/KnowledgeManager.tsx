@@ -8,7 +8,6 @@ import {
   Loader2,
   CircleCheck,
   CircleAlert,
-  BookOpen,
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -424,10 +423,7 @@ export default function KnowledgeManager({
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       {campoArquivo}
       <div>
-        <div className="flex items-center gap-2">
-          <BookOpen size={20} className="text-brand-ink" />
-          <h1 className="text-pagina">Base de conhecimento</h1>
-        </div>
+        <h1 className="text-pagina">Base de conhecimento</h1>
         <p className="text-apoio text-ink-2">
           Envie documentos (produtos, tabelas, perguntas frequentes) para o agente
           responder com base neles. PDF, Word, planilha, CSV ou texto.

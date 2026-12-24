@@ -89,6 +89,7 @@ export function ThreadHeader({
       </Link>
       <AvatarContato size="md" name={name} fotoPath={fotoPath} />
       <span className="flex min-w-0 flex-1 flex-col">
+        {/* eslint-disable-next-line atenda/aparencia -- no celular o nome divide a linha com cinco botões */}
         <h2 data-slot="conversa-nome" className="truncate text-cartao text-ink max-md:text-[15px]">
           {displayName}
         </h2>

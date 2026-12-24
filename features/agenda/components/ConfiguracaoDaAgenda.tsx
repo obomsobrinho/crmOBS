@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { CalendarClock, Clock, Copy, Settings2 } from "lucide-react";
+import { CalendarClock, Clock, Copy } from "lucide-react";
 import AgentHoursEditor from "@/components/AgentHoursEditor";
 import { ItemAgenda, ListaDeServicos, paraEditar, paraSalvar, type ServicoEditavel } from "@/components/agenda/CamposDaAgenda";
 import { Field, Hint, MOLDURA_LISTA, SubBloco } from "@/components/agente/ui";
@@ -120,10 +120,7 @@ export default function ConfiguracaoDaAgenda({
     <Card variant="pagina" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" data-agenda="configuracoes">
       <AreaRolavel className="min-h-0 flex-1">
         <div className="mx-auto max-w-3xl px-6 py-5 max-md:px-4">
-          <div className="mb-5 flex items-center gap-2">
-            <Settings2 size={20} className="text-brand-ink" />
-            <h1 className="text-pagina">Configurações</h1>
-          </div>
+          <h1 className="mb-5 text-pagina">Configurações</h1>
 
           <ItemAgenda ativa={c.ativa} onAtivar={(v) => mudar({ ativa: v })}>
               <div className="mt-5 space-y-5 border-t border-line pt-5" data-agenda="config-aberta">

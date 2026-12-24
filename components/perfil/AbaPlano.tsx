@@ -174,7 +174,7 @@ export default function AbaPlano({ dados, fonte }: { dados: DadosDoPerfil; fonte
         <SecaoTitulo titulo="Uso do plano" />
         <div className="grid gap-3 md:grid-cols-2">
           <Card variant="secao" data-slot="uso-atendentes">
-            <p className="text-rotulo uppercase text-ink-2">Atendentes</p>
+            <p className="text-rotulo text-ink-2">Atendentes</p>
             <p className="mt-1 text-apoio">
               <span className="text-pagina font-semibold tabular-nums">{assentos.used}</span>{" "}
               {assentos.included === null
@@ -194,7 +194,7 @@ export default function AbaPlano({ dados, fonte }: { dados: DadosDoPerfil; fonte
             </Button>
           </Card>
           <Card variant="secao" data-slot="uso-ia">
-            <p className="text-rotulo uppercase text-ink-2">IA do mês</p>
+            <p className="text-rotulo text-ink-2">IA do mês</p>
             {dados.iaPercentual === null ? (
               <p className="mt-1 text-apoio text-ink-2">Não conseguimos ler o uso agora.</p>
             ) : (

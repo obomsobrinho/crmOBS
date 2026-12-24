@@ -83,7 +83,7 @@ export default function PainelMotivos({
                 data-motivo={f.chave}
                 data-n={f.n}
                 onPointerEnter={() => setFoco(f.chave)}
-                className={cn("-mx-2 flex h-7 items-center gap-2 rounded-[7px] px-2 text-apoio text-ink", f.chave === foco && "bg-bloco")}
+                className={cn("-mx-2 flex h-7 items-center gap-2 rounded-sm px-2 text-apoio text-ink", f.chave === foco && "bg-bloco")}
               >
                 <Amostra style={{ background: `var(--chart-motivo-${f.tom})` }} />
                 <span className="truncate">{f.rotulo}</span>

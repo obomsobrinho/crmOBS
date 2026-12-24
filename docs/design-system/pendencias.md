@@ -132,7 +132,7 @@ erro por bloco, e não existe a transição de item que some e volta numa escrit
 único deles é definido no passo 1 do `docs/plano-dados-e-estado.md` (seção 7.1) e documentado em
 `camada-base.md`; o polimento visual fica para a frente de design.
 
-## `--chart-1` ainda é o roxo cheio
+## `--chart-1` ainda é o roxo cheio ✅ RESOLVIDO em 23/12/2026
 
-Os gráficos do painel já usam o lilás `--chart-ia`. A central e Campanhas seguem em `--chart-1` porque
-lá a barra em destaque se separa da rampa pelo roxo cheio. Decidir na fase dessas telas.
+`--chart-1` é o lilás em todas as telas e absorveu `--chart-ia`; a coluna em destaque usa
+`--chart-destaque` ([ADR](../adr/2026-12-23-visual-standard-closed-by-lint.md)).

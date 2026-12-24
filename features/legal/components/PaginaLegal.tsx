@@ -43,14 +43,14 @@ export default function PaginaLegal({ partes, documento }: { partes: PartesDoDoc
           <nav
             aria-label="Documentos"
             data-slot="legal-troca"
-            className="mx-auto flex gap-0.5 rounded-[10px] border border-line bg-raised p-[3px] max-md:hidden"
+            className="mx-auto flex gap-0.5 max-md:hidden"
           >
             {DOCUMENTOS.map((d) => (
               <Link
                 key={d.chave}
                 href={d.rota}
                 aria-current={d.chave === documento ? "page" : undefined}
-                className="rounded-[7px] px-3 py-[5px] text-apoio font-medium text-ink-2 transition-colors hover:bg-bloco hover:text-ink aria-[current=page]:bg-brand-surface aria-[current=page]:font-semibold aria-[current=page]:text-brand-ink"
+                className="flex h-7 items-center rounded-[7px] px-[9px] text-apoio font-semibold text-ink-2 transition-colors hover:bg-[var(--active-bg)] hover:text-ink aria-[current=page]:bg-[var(--tab-on-canvas)] aria-[current=page]:text-ink"
               >
                 {d.rotulo}
               </Link>
@@ -63,7 +63,7 @@ export default function PaginaLegal({ partes, documento }: { partes: PartesDoDoc
       </header>
 
       <div className="mx-auto max-w-[1120px] px-8 pb-7 pt-12 max-md:px-5 max-md:pb-4 max-md:pt-7">
-        <span className="text-rotulo text-ink-3 uppercase">Documento</span>
+        <span className="text-rotulo text-ink-3">Documento</span>
         <h1 className="mt-2.5 mb-3 max-w-[720px] text-pagina md:text-[40px]/[46px] md:tracking-[-0.03em]">{titulo}</h1>
         <div className="flex flex-wrap gap-x-5 gap-y-2 text-apoio text-ink-2">
           {atualizacao && (

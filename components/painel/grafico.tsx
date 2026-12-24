@@ -131,5 +131,5 @@ export function ItemDaLegenda({ amostra, children, ...props }: React.ComponentPr
 
 /** A amostra quadrada de 10px de uma legenda. */
 export function Amostra({ className, style }: { className?: string; style?: React.CSSProperties }) {
-  return <span aria-hidden className={cn("size-2.5 shrink-0 rounded-[3px]", className)} style={style} />;
+  return <span aria-hidden className={cn("size-2.5 shrink-0 rounded-xs", className)} style={style} />;
 }

@@ -145,7 +145,7 @@ function PainelDeResultados({
               partes: [
                 { chave: "respondeu", rotulo: "Responderam", n: r.responderam - r.pararam, cor: "var(--chart-1)" },
                 { chave: "parou", rotulo: "Pararam", n: r.pararam, cor: "var(--chart-acima)" },
-                { chave: "silencio", rotulo: "Sem resposta", n: r.enviados - r.responderam, cor: "var(--chart-barra-neutra)" },
+                { chave: "silencio", rotulo: "Sem resposta", n: r.enviados - r.responderam, cor: "var(--chart-hatch)" },
                 ...(r.falharam > 0 ? [{ chave: "falhou", rotulo: "Falharam", n: r.falharam, cor: "var(--danger-fill)" }] : []),
               ],
             },

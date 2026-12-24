@@ -1,26 +1,17 @@
 import { Bell, Bot, FileText, MessagesSquare, QrCode, type LucideIcon } from "lucide-react";
-import { coresDoRotulo, type CoresDoRotulo } from "@/lib/rotulos";
 import type { PassoMontagem } from "@/lib/onboarding";
 
 /**
- * Um ícone e uma cor por passo da montagem (23/10/2026, dono: "mais cor e um
- * ícone por passo"; depois "essas cores poderiam continuar durante a montagem,
- * para se conversarem"). A abertura, o trilho de progresso e o título de cada
- * passo leem DAQUI, para o passo ter a mesma cara no mapa e na própria tela.
+ * O ícone de cada passo da montagem. A abertura e o título de cada passo leem DAQUI, para
+ * o passo ter a mesma cara no mapa e na própria tela.
  *
- * As cores são da paleta única de rótulos (`lib/rotulos.ts`), que já vira por
- * tema e nunca usa verde, âmbar nem vermelho (estado). Os ícones são os da
- * própria montagem.
+ * Uma moldura só para os cinco (23/12/2026): a lilás com tinta roxa das seções do Agente.
+ * A cor por passo saiu, porque cor na tela é de estado e da IA.
  */
-export const VISUAL_DO_PASSO: Record<PassoMontagem, { icone: LucideIcon; cor: string }> = {
-  quem: { icone: Bot, cor: "violet" },
-  sabe: { icone: FileText, cor: "blue" },
-  testar: { icone: MessagesSquare, cor: "cyan" },
-  conectar: { icone: QrCode, cor: "indigo" },
-  avisos: { icone: Bell, cor: "fuchsia" },
+export const ICONE_DO_PASSO: Record<PassoMontagem, LucideIcon> = {
+  quem: Bot,
+  sabe: FileText,
+  testar: MessagesSquare,
+  conectar: QrCode,
+  avisos: Bell,
 };
-
-/** Os papéis de cor (`fill`, `on`, `ink`, `surface`) do passo. */
-export function coresDoPasso(passo: PassoMontagem): CoresDoRotulo {
-  return coresDoRotulo(VISUAL_DO_PASSO[passo].cor);
-}

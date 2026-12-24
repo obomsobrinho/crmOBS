@@ -1,7 +1,7 @@
 # Dashboard: one solid headline, hatch for the other side, balloons and a donut
 
 - Date: 2026-12-23
-- Status: Accepted (branch)
+- Status: Accepted
 - Area: dashboard, ui
 - Supersedes: 2026-11-24-light-weight-and-color-from-the-login.md (color of the panel) and 2026-08-29-dashboard-empty-state-blocks-show-literal-xx.md
 
@@ -16,7 +16,7 @@ The panel had a gradient headline, tinted indicator cards, one color per reason 
 - **A donut** of at most five slices for the reasons, inside the operation and following its period. It had its own selector before.
 - **A block without data is not rendered.** "XX" was honest, but it spent space to say nothing.
 - **Variations lost the frame** and never turn red.
-- The panel uses its own `--chart-ia` (lilac). `--chart-1` stays as it is until the central and Campanhas are redesigned: there the highlighted bar is told apart from the ramp by the solid brand.
+- The panel was born with its own `--chart-ia`; the same night it became `--chart-1` everywhere (2026-12-23-visual-standard-closed-by-lint.md).
 
 ## Differences from the approved screen
 - "Assuntos em alta" is in the approved picture with sample data. It is not on the screen, because no data feeds it.

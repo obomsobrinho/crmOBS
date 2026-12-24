@@ -121,7 +121,7 @@ export function StageManager({
 
           {archived.length > 0 && (
             <div>
-              <div className="mb-2 text-rotulo uppercase text-ink-3">
+              <div className="mb-2 text-rotulo text-ink-3">
                 Arquivados
               </div>
               <ul className="flex flex-col gap-2">

@@ -37,6 +37,7 @@ function extensao(nome: string | null, mime: string | null): string | null {
 export default function CelularDaPrevia({ lead, partes, em }: { lead: string; partes: ParteDoLead[]; em: number }) {
   return (
     <div
+      // eslint-disable-next-line atenda/aparencia -- a moldura imita o canto de um celular, não é superfície da casa
       className="mx-auto flex h-[600px] w-full max-w-[320px] flex-col overflow-hidden rounded-[2.25rem] border-[7px] border-line-strong bg-raised shadow-[var(--panel-shadow)]"
       data-slot="editor-previa"
       aria-label={`Prévia no WhatsApp: como chega para ${lead}`}
@@ -67,14 +68,14 @@ export default function CelularDaPrevia({ lead, partes, em }: { lead: string; pa
                 key={i}
                 data-slot="previa-balao"
                 data-tipo={p.tipo}
-                className="max-w-[85%] self-end rounded-xl rounded-br-[4px] bg-[var(--bubble-you-bg)] px-2.5 pb-1 pt-2 text-apoio text-[var(--bubble-you-fg)]"
+                className="max-w-[85%] self-end balao-time rounded-md rounded-br-xs px-2.5 pb-1 pt-2 text-apoio"
               >
                 {p.tipo === "texto" ? (
                   <p className="whitespace-pre-wrap break-words">{p.texto.trim() ? p.texto : <span className="italic opacity-70">(texto vazio)</span>}</p>
                 ) : (
                   <ArquivoNoBalao parte={p} />
                 )}
-                <span className="mt-0.5 flex items-center justify-end gap-1 text-legenda text-[var(--bubble-you-hora)]">
+                <span className="mt-0.5 flex items-center justify-end gap-1 text-legenda text-[var(--balao-hora)]">
                   {hora}
                   <CheckCheck size={14} aria-hidden />
                 </span>

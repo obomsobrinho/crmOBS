@@ -5,6 +5,7 @@ import { Bar, BarChart, CartesianGrid, LabelList, Pie, PieChart, Rectangle, XAxi
 import {
   ChartContainer,
   ChartLegenda,
+  ChartRisquinho,
   ChartTabela,
   ChartTooltip,
   ChartTooltipContent,
@@ -19,7 +20,7 @@ import { diaMes } from "@/lib/fuso";
 import { textoDoDiaDeEnvio, type DiaDeEnvio, type Taxa } from "@/features/campanhas/regras";
 
 // OS GRÁFICOS de Campanhas, todos pela porta da casa (`components/ui/chart.tsx`):
-// a marca é a única cor de série, o neutro é o resto, e cada gráfico tem balão,
+// o lilás é a única cor de série, o risquinho é o outro lado da comparação, e cada gráfico tem balão,
 // legenda quando há duas séries e a tabela em texto. Quem chama monta os dados
 // com as funções puras de `features/campanhas/regras.ts`; aqui só se desenha.
 
@@ -29,7 +30,7 @@ const CURSOR = { fill: "var(--chart-cursor)", fillOpacity: 0.4 };
 export function CabecalhoDoGrafico({ titulo, destaque }: { titulo: string; destaque?: React.ReactNode }) {
   return (
     <div className="flex min-h-11 flex-wrap items-start justify-between gap-x-4 gap-y-2">
-      <h3 className="text-rotulo uppercase text-ink-3">{titulo}</h3>
+      <h3 className="text-rotulo text-ink-3">{titulo}</h3>
       {destaque}
     </div>
   );
@@ -51,7 +52,7 @@ type BarraDoDia = DiaDeEnvio & { eixo: string; rotulo: string; semResposta: numb
 
 const CONFIG_DIAS: ChartConfig = {
   responderam: { label: "Responderam", color: "var(--chart-1)" },
-  semResposta: { label: "Sem resposta", color: "var(--chart-barra-neutra)" },
+  semResposta: { label: "Sem resposta", color: "var(--chart-hatch)" },
 };
 
 export function GraficoDeEnviosPorDia({ serie, className = "h-56" }: { serie: DiaDeEnvio[]; /** A altura do desenho. */ className?: string }) {
@@ -71,6 +72,7 @@ export function GraficoDeEnviosPorDia({ serie, className = "h-56" }: { serie: Di
         <>
           <ChartContainer config={CONFIG_DIAS} className={cn("mt-3", className)} role="img" aria-label="Envios por dia">
             <BarChart data={barras} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} barCategoryGap="24%">
+              <ChartRisquinho id="risquinho-envios" />
               <CartesianGrid vertical={false} stroke="var(--chart-grade)" />
               <XAxis dataKey="eixo" tickLine={false} axisLine={false} tickMargin={8} interval={Math.max(0, Math.ceil(barras.length / 8) - 1)} />
               <YAxis tickLine={false} axisLine={false} width={28} allowDecimals={false} />
@@ -92,8 +94,8 @@ export function GraficoDeEnviosPorDia({ serie, className = "h-56" }: { serie: Di
               <Bar
                 dataKey="semResposta"
                 stackId="dia"
-                fill="var(--color-semResposta)"
-                stroke="var(--s-raised)"
+                fill="url(#risquinho-envios)"
+                stroke="var(--chart-hatch-line)"
                 strokeWidth={1}
                 radius={[4, 4, 0, 0]}
                 maxBarSize={22}
@@ -105,7 +107,7 @@ export function GraficoDeEnviosPorDia({ serie, className = "h-56" }: { serie: Di
             className="mt-3"
             itens={[
               { chave: "responderam", rotulo: "Responderam", cor: "var(--chart-1)", valor: numeroBR(responderam) },
-              { chave: "semResposta", rotulo: "Sem resposta", cor: "var(--chart-barra-neutra)", valor: numeroBR(enviados - responderam) },
+              { chave: "semResposta", rotulo: "Sem resposta", cor: "var(--chart-hatch)", valor: numeroBR(enviados - responderam) },
             ]}
           />
           <ChartTabela
@@ -137,7 +139,7 @@ export interface BarraDeTaxa extends Taxa {
   fill: string;
 }
 
-/** As barras de uma comparação: a melhor taxa na cor da marca, o resto neutro. */
+/** As barras de uma comparação: a melhor taxa no roxo cheio, o resto neutro. */
 export function barrasDeTaxa(
   linhas: Taxa[],
   melhor: number | null,
@@ -147,7 +149,7 @@ export function barrasDeTaxa(
     ...l,
     ...textos(i),
     valor: l.taxa ?? 0,
-    fill: i === melhor ? "var(--chart-1)" : "var(--chart-barra-neutra)",
+    fill: i === melhor ? "var(--chart-destaque)" : "var(--chart-barra-neutra)",
   }));
 }
 

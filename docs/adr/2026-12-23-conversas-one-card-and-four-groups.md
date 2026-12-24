@@ -1,6 +1,6 @@
 # Conversas: one card, four groups, graphite team, no texture
 
-Status: Accepted (branch, local; phase 2 of the owner's design spec of 2026-12-23)
+Status: Accepted
 
 ## Context
 The approved Conversas screen (v3) answers "where do I start?" by itself: people waiting first, then conversations nobody attends. Today's screen had three separate cards, green for the team, a drawn background and the writing mode hidden in a menu.

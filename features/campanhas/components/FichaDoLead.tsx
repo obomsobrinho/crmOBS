@@ -242,7 +242,7 @@ export default function FichaDoLead({
               </dl>
 
               <section className="border-t border-line pt-5" data-slot="ficha-horario">
-                <h3 className="flex items-center gap-2 text-rotulo uppercase text-ink-3">
+                <h3 className="flex items-center gap-2 text-rotulo text-ink-3">
                   <Clock size={13} aria-hidden />
                   Horário
                 </h3>
@@ -268,7 +268,7 @@ export default function FichaDoLead({
               </section>
 
               <section className="border-t border-line pt-5" data-slot="ficha-avaliacoes">
-                <h3 className="flex items-center gap-2 text-rotulo uppercase text-ink-3">
+                <h3 className="flex items-center gap-2 text-rotulo text-ink-3">
                   <Star size={13} aria-hidden />
                   Avaliações
                 </h3>

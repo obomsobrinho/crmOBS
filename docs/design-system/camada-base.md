@@ -127,7 +127,7 @@ Tamanhos `xl` (44), `lg` (40), `md` (36), `sm` (32), `xs` (28). A cor sai de `av
 `ChartTooltipContent` (valor em destaque, nome em segundo plano, chave de linha curta; `titulo` e
 `rodape` a tela preenche), `ChartLegenda` (lista HTML ao lado, obrigatória com duas séries ou mais,
 com a cor explícita porque mora fora do container) e `useAnimacaoDoGrafico` (movimento reduzido).
-Cores: `--chart-1` (a marca), `--chart-2` (neutro), `--chart-guia`, `--chart-grade`,
+Cores: `--chart-1` (lilás, a série), `--chart-destaque` (a coluna escolhida), `ChartRisquinho` e `--chart-hatch` (o outro lado), `--chart-2` (neutro), `--chart-guia`, `--chart-grade`,
 `--chart-eixo`, `--chart-cursor` e a rampa `--chart-rampa-0..4` (um matiz) em `globals.css`;
 verde, âmbar e vermelho continuam ESTADO. Toda série além das duas primeiras sai da rampa da marca e
 de neutros, e a identidade vai na legenda (nome, número, fração), nunca só na cor. Todo gráfico tem

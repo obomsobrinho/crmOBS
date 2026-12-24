@@ -66,7 +66,7 @@ export default function CancelarAssinatura({
           <DialogTitle>Cancelar a assinatura?</DialogTitle>
           {frasesAcumuladas.length > 0 && (
             <div className="space-y-2 rounded-lg border border-line bg-bloco p-3">
-              <p className="text-rotulo uppercase text-ink-3">O que a IA já fez nesta conta</p>
+              <p className="text-rotulo text-ink-3">O que a IA já fez nesta conta</p>
               <ul className="space-y-1.5">
                 {frasesAcumuladas.map((f) => (
                   <li key={f.key} className="flex gap-2 text-apoio">

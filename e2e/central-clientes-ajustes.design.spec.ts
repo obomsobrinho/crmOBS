@@ -563,7 +563,7 @@ test.describe("Ajustes da central: Uso de IA", () => {
         acima: acima ? getComputedStyle(acima).fill : null,
         abaixo: abaixo ? getComputedStyle(abaixo).fill : null,
         aviso: probe("--warn-fill"),
-        marca: probe("--brand-fill"),
+        marca: probe("--chart-1"),
       };
     });
     expect(cores.acima).toBe(cores.aviso);

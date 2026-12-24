@@ -331,6 +331,7 @@ function LinhaDoDocumento({ arquivo, onAbrir }: { arquivo: ArquivoDoContato; onA
         className="flex h-9 w-9 shrink-0 flex-col items-center justify-center gap-px rounded-lg border border-line-soft bg-bloco text-ink-2"
       >
         <FileText size={14} />
+        {/* eslint-disable-next-line atenda/aparencia -- a extensão cabe num quadrado de 40px, menor que o menor papel de texto */}
         <span className="max-w-full truncate px-0.5 text-[10px] font-semibold leading-none tracking-wide">
           {tipo === "Arquivo" ? "" : tipo}
         </span>

@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
  *   `app/globals.css` e já viram sozinhos com o tema (cookie e `data-theme` no
  *   <html>). Por isso não existe o `<style>` que o shadcn injeta por tema.
  * - A paleta é a da casa: UMA cor categórica (a marca, `--chart-1`) mais o
- *   neutro (`--chart-2`). Verde, âmbar e vermelho são ESTADO, nunca série
+ *   risquinho (`ChartRisquinho`), o outro lado de uma comparação. Verde, âmbar e vermelho são ESTADO, nunca série
  *   (docs/design-system/fundamentos-cor.md).
  * - O balão é nosso (`ChartTooltipContent`): valor em destaque, nome em
  *   segundo plano, chave de LINHA curta (não caixa) e um `titulo` e um
@@ -167,7 +167,7 @@ function ChartTooltipContent<P = Record<string, unknown>>({
         payload.map((item, i) => {
           const chave = String(item.dataKey ?? item.name ?? i);
           const rotulo = config[chave]?.label ?? item.name;
-          const cor = item.color ?? config[chave]?.color;
+          const cor = config[chave]?.color ?? item.color;
           const valor = typeof item.value === "number" ? item.value : Number(item.value);
           return (
             <p key={chave} data-serie={chave} className="flex items-center gap-2">
@@ -181,6 +181,15 @@ function ChartTooltipContent<P = Record<string, unknown>>({
         })}
       {rodape?.(ponto)}
     </div>
+  );
+}
+
+/** O risquinho em SVG: o outro lado de uma comparação. A barra usa `fill="url(#id)"`; a legenda, `var(--chart-hatch)`. */
+function ChartRisquinho({ id }: { id: string }) {
+  return (
+    <pattern id={id} width="4.5" height="4.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <path d="M.75 0V4.5" stroke="var(--chart-hatch-tinta)" strokeWidth="1.5" />
+    </pattern>
   );
 }
 
@@ -330,7 +339,7 @@ function ChartMiniColunas({
   const animar = useAnimacaoDoGrafico();
   const maior = dados.reduce((m, p, i) => (p.valor > dados[m].valor ? i : m), 0);
   const alvo = destaque === "ultima" ? dados.length - 1 : maior;
-  const comCor = dados.map((p, i) => ({ ...p, fill: i === alvo ? "var(--chart-1)" : "var(--chart-rampa-2)" }));
+  const comCor = dados.map((p, i) => ({ ...p, fill: i === alvo ? "var(--chart-destaque)" : "var(--chart-rampa-2)" }));
   return (
     <div data-slot="mini-colunas" aria-hidden className={cn("w-full", className)}>
       <ChartContainer config={{ valor: { label: nome, color: "var(--chart-1)" } }} className="h-12">
@@ -417,6 +426,7 @@ export {
   ChartTooltip,
   ChartTooltipContent,
   ChartTooltipLinha,
+  ChartRisquinho,
   ChartLegenda,
   ChartTabela,
   ChartSparkline,

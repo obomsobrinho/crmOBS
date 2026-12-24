@@ -6,6 +6,7 @@ import {
   Ban,
   Bell,
   BellOff,
+  Bot,
   CalendarDays,
   CalendarPlus,
   CalendarX2,
@@ -18,7 +19,6 @@ import {
   Plus,
   Repeat,
   Settings2,
-  Sparkles,
   UserRound,
 } from "lucide-react";
 import AvatarContato from "@/components/AvatarContato";
@@ -80,6 +80,8 @@ const HORA_PX = 72;
 const HORAS = 24;
 const DIA_MS = 86_400_000;
 const CHAVES_DA_SEMANA = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"] as const;
+/** O dia curto como se escreve na tela. */
+const DIA_CURTO = { seg: "seg", ter: "ter", qua: "qua", qui: "qui", sex: "sex", sab: "sáb", dom: "dom" } as const;
 
 export interface PropsAgenda {
   fonte: FonteAgenda;
@@ -254,7 +256,7 @@ export default function Agenda(p: PropsAgenda) {
                 onClick={() => setDiaCelular(d)}
                 className="flex h-12 flex-col items-center justify-center rounded-lg text-legenda"
               >
-                <span className="uppercase">{CHAVES_DA_SEMANA[i]}</span>
+                <span>{DIA_CURTO[CHAVES_DA_SEMANA[i]]}</span>
                 <span className={cn("text-apoio font-semibold", d === hoje && "text-brand-ink")}>{d.slice(8)}</span>
               </Button>
             ))}
@@ -271,8 +273,8 @@ export default function Agenda(p: PropsAgenda) {
                 data-hoje={d === hoje ? "sim" : undefined}
                 className={cn("flex min-w-0 items-center justify-center gap-1.5 border-l border-line px-1 py-2", d === hoje && "bg-brand-surface")}
               >
-                <span className={cn("text-legenda uppercase", d === hoje ? "text-ink" : "text-ink-3")}>
-                  {CHAVES_DA_SEMANA[i]}
+                <span className={cn("text-legenda", d === hoje ? "text-ink" : "text-ink-3")}>
+                  {DIA_CURTO[CHAVES_DA_SEMANA[i]]}
                 </span>
                 <span className="text-apoio font-semibold tabular-nums">{d.slice(8)}</span>
                 {feriadoDoDia(d) && (
@@ -476,6 +478,15 @@ function ColunaDoDia({
 
       {itens.map((l) => {
         const passou = l.fim <= agora;
+        const nome = l.nome || prettyPhone(l.phone);
+        // Cartão baixo (até meia hora curta): uma linha só. Mais alto, o nome tem a linha dele.
+        const baixo = altura(l.inicio, l.fim) < 34;
+        const sinais = (
+          <>
+            {l.origem === "ia" && <Bot size={11} className="shrink-0 text-brand-ink" aria-label="Marcado pela IA" />}
+            {l.confirmadoEm && <CheckCircle2 size={11} className="shrink-0 text-ok-ink" aria-label="Presença confirmada" data-agenda="cartao-confirmado" />}
+          </>
+        );
         return (
           <Button
             key={l.id}
@@ -483,6 +494,7 @@ function ColunaDoDia({
             size="none"
             data-agenda="cartao"
             data-situacao={l.status}
+            title={`${nome}, ${hhmm(l.inicio)} às ${hhmm(l.fim)}, ${l.servicoNome}`}
             onClick={() => onAbrir(l)}
             className={cn(
               "absolute inset-x-1 z-10 flex-col items-start justify-center overflow-hidden rounded-md border border-line bg-raised pl-2.5 pr-1.5 text-left shadow-[var(--panel-shadow)] hover:border-line-strong",
@@ -494,16 +506,21 @@ function ColunaDoDia({
             style={{ top: topo(l.inicio), height: Math.min(altura(l.inicio, l.fim), Math.max(20, alturaTotal - topo(l.inicio))) }}
           >
             <span className={cn("absolute inset-y-0 left-0 w-1", passou && "opacity-40")} style={{ background: corDoServico(l.servicoId) }} aria-hidden />
-            <span className="flex w-full items-center gap-1 truncate text-legenda font-semibold text-ink">
-              {l.origem === "ia" && <Sparkles size={11} className="shrink-0 text-brand-ink" aria-label="Marcado pela IA" />}
-              {l.confirmadoEm && <CheckCircle2 size={11} className="shrink-0 text-ok-ink" aria-label="Presença confirmada" data-agenda="cartao-confirmado" />}
-              {/* Cartão baixo (15 min): uma linha só, com a hora na frente. */}
-              {altura(l.inicio, l.fim) < 34 && <span className="shrink-0 tabular-nums text-ink-3">{hhmm(l.inicio)}</span>}
-              <span className="truncate">{l.nome || prettyPhone(l.phone)}</span>
+            <span className="flex w-full items-center gap-1 text-legenda font-semibold text-ink" data-agenda="cartao-nome">
+              <span className={cn("min-w-0", altura(l.inicio, l.fim) >= 52 ? "line-clamp-2 break-words" : "truncate")}>{nome}</span>
+              {baixo && (
+                <>
+                  <span className="shrink-0 font-medium tabular-nums text-ink-3">{hhmm(l.inicio)}</span>
+                  {sinais}
+                </>
+              )}
             </span>
-            {altura(l.inicio, l.fim) >= 34 && (
-              <span className="w-full truncate text-legenda tabular-nums text-ink-3">
-                {hhmm(l.inicio)} {l.servicoNome}
+            {!baixo && (
+              <span className="flex w-full items-center gap-1 text-legenda tabular-nums text-ink-3">
+                {sinais}
+                <span className="truncate">
+                  {hhmm(l.inicio)} {l.servicoNome}
+                </span>
               </span>
             )}
           </Button>
@@ -647,7 +664,7 @@ function DetalheDoHorario({
                   <Item icone={MessagesSquare} rotulo="Do que se trata">
                     {l.resumo || <span className="text-ink-3">Sem descrição.</span>}
                   </Item>
-                  <Item icone={l.origem === "ia" ? Sparkles : UserRound} rotulo="Marcado por">
+                  <Item icone={l.origem === "ia" ? Bot : UserRound} rotulo="Marcado por">
                     {l.origem === "ia" ? "IA, na conversa" : "Time, pela agenda"}
                   </Item>
                   <Item icone={textoLembrete.ok ? Bell : BellOff} rotulo="Lembrete">{textoLembrete.texto}</Item>

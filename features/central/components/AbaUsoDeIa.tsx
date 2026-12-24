@@ -221,7 +221,7 @@ function ConteudoDoUso({
 
       <Card variant="secao" data-bloco="central-uso">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 className="text-rotulo uppercase text-ink-3">Consumo e limite do mês</h2>
+          <h2 className="text-rotulo text-ink-3">Consumo e limite do mês</h2>
           <span data-slot="central-limite-estado" className="text-apoio font-semibold text-ink-2">
             {ROTULO_ESTADO_DA_IA[empresa.estado]}
           </span>
@@ -718,8 +718,8 @@ function DonutDeTokens({ uso }: { uso: UsoDoPeriodo }) {
     () =>
       [
         { chave: "entrada", rotulo: "Entrada nova", n: Math.max(0, entrada - cache), fill: "var(--chart-rampa-4)" },
-        { chave: "cache", rotulo: "Entrada em cache", n: Math.max(0, Math.min(cache, entrada)), fill: "var(--chart-rampa-2)" },
-        { chave: "saida", rotulo: "Saída", n: Math.max(0, saida), fill: "var(--chart-2)" },
+        { chave: "cache", rotulo: "Entrada em cache", n: Math.max(0, Math.min(cache, entrada)), fill: "var(--chart-rampa-3)" },
+        { chave: "saida", rotulo: "Saída", n: Math.max(0, saida), fill: "var(--chart-rampa-2)" },
       ].filter((p) => p.n > 0),
     [entrada, cache, saida]
   );
@@ -814,7 +814,7 @@ const turnosTexto = (n: number) => `${numeroBR(n)} ${plural(n, "turno", "turnos"
 
 const CONFIG_DOS_PICOS: ChartConfig = {
   demais: { label: "Demais", color: "var(--chart-barra-neutra)" },
-  destaque: { label: "Pico", color: "var(--chart-1)" },
+  destaque: { label: "Pico", color: "var(--chart-destaque)" },
 };
 
 // HORÁRIOS DE PICO (variação A, escolha do dono em 16/10/2026): três números em cima (o horário de pico,
@@ -839,7 +839,7 @@ function PicosDeUso({
   const vazio = r.total === 0;
   return (
     <Card variant="secao" data-bloco="central-picos">
-      <h2 className="text-rotulo uppercase text-ink-3">Horários de pico</h2>
+      <h2 className="text-rotulo text-ink-3">Horários de pico</h2>
       <p className="mt-1 text-legenda text-ink-3">
         Quando o agente trabalha mais, em turnos (fuso de São Paulo), no mesmo período escolhido acima.
       </p>
@@ -974,7 +974,7 @@ function GraficoDePicos({
       <ChartLegenda
         className="mt-2"
         itens={[
-          { chave: "destaque", rotulo: "Pico", tipo: "barra", cor: "var(--chart-1)" },
+          { chave: "destaque", rotulo: "Pico", tipo: "barra", cor: "var(--chart-destaque)" },
           { chave: "demais", rotulo: "Demais", tipo: "barra", cor: "var(--chart-barra-neutra)" },
         ]}
       />

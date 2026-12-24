@@ -103,7 +103,7 @@ export default function DocumentoLegal({ blocos }: { blocos: Bloco[] }) {
                     <dl key={j} className="space-y-2 rounded-lg border border-line-soft bg-bloco p-4 text-apoio">
                       {linha.map((c, k) => (
                         <div key={k}>
-                          <dt className="text-rotulo text-ink-3 uppercase">
+                          <dt className="text-rotulo text-ink-3">
                             <Trechos trechos={b.cabecalho[k] ?? []} />
                           </dt>
                           <dd>

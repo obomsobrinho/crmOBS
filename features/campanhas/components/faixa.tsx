@@ -45,7 +45,7 @@ function Anel({ valor }: { valor: number }) {
   return (
     <span aria-hidden data-slot="faixa-anel" className="relative grid size-14 shrink-0 place-items-center">
       <svg viewBox="0 0 48 48" className="absolute inset-0 -rotate-90">
-        <circle cx="24" cy="24" r={r} fill="none" strokeWidth="5" className="stroke-[var(--chart-rampa-1)]" />
+        <circle cx="24" cy="24" r={r} fill="none" strokeWidth="5" className="stroke-[var(--chart-rampa-0)]" />
         <circle
           cx="24"
           cy="24"
@@ -76,7 +76,7 @@ function Partes({ partes }: { partes: { chave: string; rotulo: string; n: number
       <ul className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-legenda text-ink-3">
         {partes.map((p) => (
           <li key={p.chave} className="flex items-center gap-1" data-parte={p.chave} data-n={p.n}>
-            <span aria-hidden className="size-2 rounded-[2px]" style={{ background: p.cor }} />
+            <span aria-hidden className="size-2 rounded-xs" style={{ background: p.cor }} />
             {p.rotulo} <span className="font-semibold tabular-nums text-ink-2">{numeroBR(p.n)}</span>
           </li>
         ))}

@@ -13,7 +13,7 @@ export function BalaoAudio({ url, segundos }: { url: string; segundos: number })
     <div
       data-slot="balao-audio"
       className={cn(
-        "flex items-center gap-2.5 rounded-[16px_4px_16px_16px] border py-2 pr-3.5 pl-2",
+        "flex items-center gap-2.5 py-2 pr-3.5 pl-2",
         PELE_CLIENTE
       )}
     >

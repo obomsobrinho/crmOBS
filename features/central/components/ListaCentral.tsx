@@ -169,7 +169,7 @@ export default function ListaCentral({
 
         <div
           aria-hidden
-          className={`${COLUNAS} border-b border-line-soft px-5 py-2 text-rotulo uppercase text-ink-3 max-xl:hidden`}
+          className={`${COLUNAS} border-b border-line-soft px-5 py-2 text-rotulo text-ink-3 max-xl:hidden`}
         >
           <span>Cliente</span>
           <span>Situação</span>

@@ -6,7 +6,7 @@ import { rotuloDoMotivo } from "@/lib/motivos";
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="rounded-xl border border-line bg-bloco p-4">
-      <div className="mb-2.5 text-rotulo uppercase text-ink-3">{title}</div>
+      <div className="mb-2.5 text-rotulo text-ink-3">{title}</div>
       {children}
     </div>
   );
@@ -90,7 +90,7 @@ export function ClassificationPanel({
           value={stageLabel(simStage) ?? "inicial"}
         />
         <div>
-          <div className="text-rotulo uppercase text-ink-3">
+          <div className="text-rotulo text-ink-3">
             Base de conhecimento
           </div>
           {!diag ? (
@@ -167,7 +167,7 @@ export function SummaryPanel({ diag }: { diag: TurnDiagnostics | null }) {
 function Field({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <div className="text-rotulo uppercase text-ink-3">{label}</div>
+      <div className="text-rotulo text-ink-3">{label}</div>
       <div className="text-apoio font-medium text-ink">{value}</div>
     </div>
   );

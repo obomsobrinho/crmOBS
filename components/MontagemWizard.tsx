@@ -17,7 +17,7 @@ import BrandMark from "./BrandMark";
 import ConnectWhatsApp from "./ConnectWhatsApp";
 import Playground from "./Playground";
 import MontagemAbertura from "./MontagemAbertura";
-import { coresDoPasso, VISUAL_DO_PASSO } from "./montagem-visual";
+import { ICONE_DO_PASSO } from "./montagem-visual";
 import MontagemParada from "./MontagemParada";
 import MontagemRevisao, { type PainelDaRevisao } from "./MontagemRevisao";
 import {
@@ -266,8 +266,7 @@ export default function MontagemWizard({
   }, [preview, abertura, indice, passo]);
   const atual = PASSOS_MONTAGEM[indice];
   // A cor e o ícone do passo, os mesmos do mapa da abertura (26/10/2026, dono).
-  const corDoPasso = coresDoPasso(passo);
-  const IconeDoPasso = VISUAL_DO_PASSO[passo].icone;
+  const IconeDoPasso = ICONE_DO_PASSO[passo];
   const ultimo = passo === "avisos";
   // O passo 4 só avança conectado: o 5 precisa do WhatsApp ligado.
   const esperandoConexao = passo === "conectar" && !conectado;
@@ -440,10 +439,7 @@ export default function MontagemWizard({
                   />
                 ))}
               </div>
-              <p
-                className="text-legenda font-semibold tabular-nums"
-                style={{ color: corDoPasso.ink }}
-              >
+              <p className="text-legenda font-semibold tabular-nums text-ink-2">
                 Passo {indice + 1} de {PASSOS_MONTAGEM.length}
               </p>
             </div>
@@ -455,12 +451,11 @@ export default function MontagemWizard({
             do mesmo jeito; só o anúncio saiu. */}
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                {/* O ícone e a cor do passo, os mesmos do mapa da abertura. */}
+                {/* O ícone do passo, o mesmo do mapa da abertura. */}
                 <h1 className="flex items-center gap-3 text-pagina">
                   <span
                     data-slot="montagem-passo-icone"
-                    className="flex size-9 shrink-0 items-center justify-center rounded-xl"
-                    style={{ background: corDoPasso.fill, color: corDoPasso.on }}
+                    className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-surface text-brand-ink"
                   >
                     <IconeDoPasso size={18} aria-hidden />
                   </span>

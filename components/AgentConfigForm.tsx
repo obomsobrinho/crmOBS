@@ -566,7 +566,7 @@ export default function AgentConfigForm({
           />
 
           <div>
-            <div className="mb-1.5 flex items-center gap-1.5 text-rotulo uppercase text-ink-3">
+            <div className="mb-1.5 flex items-center gap-1.5 text-rotulo text-ink-3">
               <Lock size={13} />
               Fixo, sempre no fim do seu prompt
             </div>

@@ -170,7 +170,7 @@ function AbaVisaoGeral({
 
       <div className="grid gap-3 lg:grid-cols-2">
         <Card variant="secao" data-bloco="visao-cliente">
-          <h2 className="text-rotulo uppercase text-ink-3">Cliente</h2>
+          <h2 className="text-rotulo text-ink-3">Cliente</h2>
           <dl className="mt-1">
             <Dado rotulo="Empresa" slot="visao-nome">
               {e.nome}
@@ -202,7 +202,7 @@ function AbaVisaoGeral({
         </Card>
 
         <Card variant="secao" data-bloco="visao-agente">
-          <h2 className="text-rotulo uppercase text-ink-3">Montagem e agente</h2>
+          <h2 className="text-rotulo text-ink-3">Montagem e agente</h2>
           <dl className="mt-1">
             <Dado rotulo="Montagem" slot="visao-montagem">
               {montagemTerminada(e.publicada) ? "Terminada" : "Não terminada"}

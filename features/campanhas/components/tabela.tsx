@@ -182,7 +182,7 @@ export function BotaoDeApagarDaLinha({ rotulo, aoClicar, slot }: { rotulo: strin
 /** A grade das colunas: só no desktop largo; abaixo dele cada linha empilha. `comAcao` = a linha tem o `BotaoDeApagarDaLinha`. */
 export function CabecalhoDaTabela({ grade, colunas, comAcao = false }: { grade: string; colunas: string[]; comAcao?: boolean }) {
   return (
-    <div aria-hidden className={cn("hidden border-b border-line px-5 py-2.5 text-rotulo uppercase text-ink-3", comAcao && "pr-[60px]", grade)}>
+    <div aria-hidden className={cn("hidden border-b border-line px-5 py-2.5 text-rotulo text-ink-3", comAcao && "pr-[60px]", grade)}>
       {colunas.map((c, i) => (
         <span key={`${c}-${i}`}>{c}</span>
       ))}

@@ -8,7 +8,7 @@ import type { QuemAtende } from "@/lib/crm";
  * VIROU COMPONENTE porque as duas telas já tinham divergido: a mesma marca
  * estava escrita duas vezes, com tamanho diferente (3,5 e 3) e com anéis
  * diferentes (`ring-surface` na lista, `ring-conteudo` no pipeline). O anel da
- * lista era mais ESCURO que o fundo dela (#15161d contra #1b1d23), e por isso a
+ * lista era mais ESCURO que o fundo dela (quase preto contra grafite), e por isso a
  * marca lia como um disco escuro pendurado no avatar em vez de um glifo sobre a
  * superfície.
  *
@@ -59,10 +59,10 @@ export default function QuemAtendeBadge({
   //    uma caixa de linha e aumentaria a altura do container em 6px medidos, e a
   //    marca desceria junto. Com o absoluto por fora, nada do que o `envolver`
   //    devolve participa do fluxo. Daí também o `leading-none`.
-  // 3. Um terço para FORA do canto (24/11/2026, crítica de design): rente ao
-  //    canto, a marca cobria a segunda inicial do avatar ("FA" virava "F").
+  // 3. Metade para FORA do canto (23/12/2026): rente a ele, ou só um terço para fora,
+  //    a marca ainda cobria a segunda inicial do avatar ("FA" virava "F").
   return (
-    <span className="absolute bottom-0 right-0 translate-x-1/3 translate-y-1/3 leading-none">
+    <span className="absolute bottom-0 right-0 translate-x-1/2 translate-y-1/2 leading-none">
       {envolver ? envolver(conteudo) : conteudo}
     </span>
   );

@@ -82,7 +82,7 @@ export default function Perfil({
                 </div>
               </div>
               <div className="text-right max-md:hidden">
-                <p className="text-rotulo uppercase text-ink-2">Empresa</p>
+                <p className="text-rotulo text-ink-2">Empresa</p>
                 <p className="text-apoio font-semibold">{dados.empresa.nome}</p>
               </div>
             </div>

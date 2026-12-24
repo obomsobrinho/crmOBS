@@ -81,6 +81,7 @@ export default function TabelaDePlanos({
                 variant={destaque ? "nao-lidas" : "sugestao"}
                 data-slot="selo-do-plano"
                 className={cn(
+                  // eslint-disable-next-line atenda/aparencia -- a tabela de preços fica como o dono aprovou
                   "absolute -top-3 left-1/2 h-6 -translate-x-1/2 whitespace-nowrap px-3 text-legenda uppercase tracking-wide",
                   !destaque && "bg-raised",
                 )}

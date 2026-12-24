@@ -624,7 +624,9 @@ test.describe("Central: detalhe de um cliente", () => {
       await expect(barra).toBeAttached();
       // A coluna cresce na entrada; espera ela chegar a uma altura de verdade antes de medir.
       await expect.poll(async () => (await barra.boundingBox())?.height ?? 0).toBeGreaterThan(20);
-      const marca = modo === "light" ? "rgb(107, 33, 232)" : "rgb(123, 53, 240)";
+      // Desde 23/12/2026 a série é o lilás (`--chart-1`) e o roxo cheio fica com o destaque (`--chart-destaque`).
+      const serie = modo === "light" ? "rgb(161, 126, 240)" : "rgb(154, 117, 234)";
+      const marca = modo === "light" ? "rgb(107, 33, 232)" : "rgb(183, 148, 255)";
       const tinta = modo === "light" ? "rgb(107, 105, 116)" : "rgb(149, 147, 160)"; // --ink-3 desde 23/12/2026
       const cores = await page.evaluate(() => {
         const barra = document.querySelector('[data-slot="central-grafico"] .recharts-rectangle');
@@ -638,7 +640,7 @@ test.describe("Central: detalhe de um cliente", () => {
           pico: getComputedStyle(pico!).fill,
         };
       });
-      expect(cores.barra).toBe(marca);
+      expect(cores.barra).toBe(serie);
       expect(cores.alturaDaBarra).toBeGreaterThan(4);
       // O eixo usa a tinta terciária do tema (nunca a cor da série); a coluna do pico é a marca cheia.
       expect(cores.eixo).toBe(tinta);

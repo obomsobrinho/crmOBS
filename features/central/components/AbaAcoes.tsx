@@ -88,7 +88,7 @@ function AbaAcoes({
   return (
     <div data-slot="central-aba-acoes" className="flex flex-col gap-3">
       <Card variant="secao" data-bloco="acoes-limite">
-        <h2 className="text-rotulo uppercase text-ink-3">Limite de IA do mês</h2>
+        <h2 className="text-rotulo text-ink-3">Limite de IA do mês</h2>
         <p className="mt-2 text-apoio text-ink-2" data-slot="acoes-limite-atual">
           Limite atual: {numeroBR(empresa.limite)} tokens ({empresa.origemDoLimite}). Ao chegar nele, a IA para até o
           mês virar ou o limite subir.
@@ -143,7 +143,7 @@ function AbaAcoes({
       </Aviso>
 
       <Card variant="secao" data-bloco="acoes-desativar">
-        <h2 className="text-rotulo uppercase text-ink-3">{desativada ? "Reativar" : "Desativar"}</h2>
+        <h2 className="text-rotulo text-ink-3">{desativada ? "Reativar" : "Desativar"}</h2>
         <p className="mt-2 text-apoio text-ink-2" data-slot="acoes-estado">
           {desativada ? (
             <>
@@ -166,7 +166,7 @@ function AbaAcoes({
       </Card>
 
       <Card variant="secao" data-bloco="acoes-apagar">
-        <h2 className="text-rotulo uppercase text-ink-3">Apagar de vez</h2>
+        <h2 className="text-rotulo text-ink-3">Apagar de vez</h2>
         {!desativada ? (
           <p className="mt-2 text-apoio text-ink-2" data-slot="acoes-apagar-bloqueado">
             Só um cliente desativado pode ser apagado. Desative primeiro.

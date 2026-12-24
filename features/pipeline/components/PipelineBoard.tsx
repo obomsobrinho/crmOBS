@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Member } from "@/lib/team";
 import type { PipelineCard, Stage } from "@/lib/pipeline";
 import { Card } from "@/components/ui/card";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DISSOLVER_LISTA, useDissolverLateral } from "@/components/ui/dissolver-rolagem";
 import MolduraDeCarregamento from "@/components/MolduraDeCarregamento";
 import type { ColunaCarregada } from "./colunas";
 import { ColunaDoPipeline } from "./ColunaDoPipeline";
@@ -19,6 +20,29 @@ import { usePipelineDados } from "../api/usePipelineDados";
 import { usePipelineNaUrl } from "./na-url";
 
 export type { ColunaCarregada };
+
+/**
+ * A área que rola de lado. A borda dissolve enquanto há coluna escondida daquele lado: a
+ * última coluna cortada ao meio parecia defeito, e não "tem mais" (23/12/2026).
+ */
+function Quadro({ colunas, children }: { colunas: number; children: React.ReactNode }) {
+  const { ref, style, onScroll } = useDissolverLateral<HTMLDivElement>(DISSOLVER_LISTA);
+  // O observador do gancho vê a largura da caixa; coluna criada ou arquivada muda só o conteúdo.
+  useEffect(() => {
+    ref.current?.dispatchEvent(new Event("scroll"));
+  }, [ref, colunas]);
+  return (
+    <div
+      ref={ref}
+      style={style}
+      onScroll={onScroll}
+      data-slot="pipeline-quadro"
+      className="flex min-h-0 flex-1 gap-3 overflow-x-auto p-4 max-md:overflow-x-visible max-md:p-0"
+    >
+      {children}
+    </div>
+  );
+}
 
 export default function PipelineBoard({
   clientId,
@@ -193,7 +217,7 @@ export default function PipelineBoard({
       )}
 
       {/* Colunas */}
-      <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto p-4 max-md:overflow-x-visible max-md:p-0">
+      <Quadro colunas={columns.length}>
         {columns.length === 0 && (
           <div className="m-auto text-apoio text-ink-3">
             Nenhum estágio ativo. {isOwner ? "Crie um em Gerenciar estágios." : ""}
@@ -216,7 +240,7 @@ export default function PipelineBoard({
             carregarMais={carregarMais}
           />
         ))}
-      </div>
+      </Quadro>
 
       <StageManager
         aberto={managing}

@@ -81,7 +81,7 @@ const pontosDaSemana = (semanas: Semana[]) =>
 
 /** O tipo de telefone em pedaços (celular, fixo, sem): quem pode e quem não pode receber WhatsApp. */
 const partesDoTelefone = (r: ResumoDaBase) => [
-  { chave: "celular", rotulo: "Celular", n: r.porTelefone.celular, cor: "var(--chart-1)" },
+  { chave: "celular", rotulo: "Celular", n: r.porTelefone.celular, cor: "var(--chart-rampa-4)" },
   { chave: "fixo", rotulo: "Fixo", n: r.porTelefone.fixo, cor: "var(--chart-rampa-2)" },
   { chave: "sem", rotulo: "Sem", n: r.porTelefone.sem, cor: "var(--chart-barra-neutra)" },
 ];
@@ -149,7 +149,7 @@ function PainelDaBase({
         </div>
         <Card variant="conteudo" className="p-5" data-bloco="leads-funil">
           <div className="flex min-h-8 items-center">
-            <h3 className="text-rotulo uppercase text-ink-3">Funil da base</h3>
+            <h3 className="text-rotulo text-ink-3">Funil da base</h3>
           </div>
           <FunilDaBase passos={funil} />
         </Card>

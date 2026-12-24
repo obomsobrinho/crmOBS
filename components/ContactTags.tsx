@@ -15,7 +15,7 @@ import { coresDoRotulo } from "@/lib/rotulos";
 
 // A caixa do chip, igual na etiqueta aplicada, na disponível e no convite. `max-w-full`: um
 // nome longo corta em vez de estourar a coluna.
-const CHIP = "flex h-6 max-w-full shrink-0 items-center rounded-[6px] px-2 text-legenda font-semibold max-md:h-8";
+const CHIP = "flex h-6 max-w-full shrink-0 items-center rounded-sm px-2 text-legenda font-semibold max-md:h-8";
 
 // Tags da conversa: aplica/remove rótulos do tenant e cria novos. Escrita direta
 // (RLS por tenant). conversationId null (conversa sem linha em conversations)

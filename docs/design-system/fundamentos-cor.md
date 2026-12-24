@@ -93,9 +93,9 @@ A cor marca o que importa por MASSA, e pouca coisa importa por tela ([ADR](../ad
 
 - **Roxo cheio = resultado da IA.** Só a manchete do painel (`.painel-manchete`, `--headline`), lisa e igual nos dois temas.
 - **Âmbar = gente esperando.** A faixa da fila no topo do painel.
-- **Lilás (`--chart-ia`) = a IA nos gráficos do painel**, para o roxo cheio ficar com a manchete e a ação.
+- **Lilás (`--chart-1`) = a série principal de todo gráfico**, para o roxo cheio ficar com a manchete, a ação e a coluna em destaque (`--chart-destaque`).
 - **Risquinho (`--chart-hatch`) = o outro lado de uma comparação**: o time, a empresa aberta, o período de antes. É a única textura do produto e nunca é enfeite.
-- **Paleta de rótulos = identidade** de etiqueta e coluna do funil. Indicador não é tingido, e motivo é uma rampa de um matiz só (`--chart-motivo-*`).
+- **Paleta de rótulos = identidade** de etiqueta e do ponto da coluna do funil (nunca o cabeçalho inteiro). Indicador não é tingido, e motivo é uma rampa de um matiz só (`--chart-motivo-*`).
 - **Ação principal sólida** (`Button variant="brand"`), uma por bloco.
 - O menu tem item ativo neutro: roxo cheio ali foi testado e recusado pelo dono.
 

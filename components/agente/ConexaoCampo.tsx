@@ -69,7 +69,7 @@ export default function ConexaoCampo({
       )}
     >
       <div className="min-w-0">
-        <p className="text-rotulo uppercase text-ink-3">WhatsApp</p>
+        <p className="text-rotulo text-ink-3">WhatsApp</p>
         <p className="text-corpo font-medium text-ink">
           {ROTULOS[estado ?? "verificando"]}
         </p>

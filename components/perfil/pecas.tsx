@@ -21,7 +21,7 @@ export function CartaoDeDado({
 }) {
   return (
     <Card variant="secao" className="flex flex-col gap-1" data-slot={slot}>
-      <p className="text-rotulo uppercase text-ink-2">{rotulo}</p>
+      <p className="text-rotulo text-ink-2">{rotulo}</p>
       {valor !== undefined && <div className="text-corpo font-semibold">{valor}</div>}
       {children && <div className="mt-1">{children}</div>}
     </Card>

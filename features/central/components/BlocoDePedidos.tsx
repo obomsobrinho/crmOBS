@@ -80,7 +80,7 @@ export default function BlocoDePedidos({
 
   return (
     <Card variant="secao" id="pedidos" ref={ref} data-bloco="atendimento-pedidos" className="scroll-mt-3">
-      <h2 className="text-rotulo uppercase text-ink-3">Pedidos em aberto</h2>
+      <h2 className="text-rotulo text-ink-3">Pedidos em aberto</h2>
 
       {!pedidos ? (
         <EstadoVazio tamanho="compacto" data-slot="atendimento-pedidos-falha" texto="Não deu para carregar os pedidos agora." />
@@ -115,7 +115,7 @@ export default function BlocoDePedidos({
                     </span>
                     {m.podeVirarRegra && <Badge variant="sugestao">Pode virar regra</Badge>}
                   </StatTopo>
-                  <StatValor tamanho="compacto">
+                  <StatValor tamanho="padrao">
                     <span data-slot="atendimento-motivo-n">{numeroBR(m.abertos)}</span>{" "}
                     <span className="text-apoio font-normal text-ink-2">{m.abertos === 1 ? "pedido" : "pedidos"}</span>
                   </StatValor>

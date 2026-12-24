@@ -215,7 +215,7 @@ export function Destaque({
       data-destaque={chave}
       className={cn("rounded-xl border border-brand-line bg-bloco p-5 max-sm:p-4", className)}
     >
-      <p className="mb-2 text-rotulo uppercase text-brand-ink">Faz diferença</p>
+      <p className="mb-2 text-rotulo text-brand-ink">Faz diferença</p>
       <CabecalhoBloco icone={icone} titulo={titulo} descricao={porque} />
       {exemplo && (
         <p data-slot="destaque-exemplo" className="mt-2 pl-12 text-legenda text-ink-3">
@@ -267,7 +267,7 @@ export function Recolhivel({
         className="w-full gap-2 text-left"
       >
         <Icone size={14} className="shrink-0 text-ink-faint" />
-        <h3 className="shrink-0 text-rotulo uppercase text-ink-3">{titulo}</h3>
+        <h3 className="shrink-0 text-rotulo text-ink-3">{titulo}</h3>
         {!aberto && (
           <span className="min-w-0 truncate text-legenda text-ink-2">
             {resumo}
