@@ -120,7 +120,7 @@ test("rolar até o fim traz de 10 em 10, sem repetir nem pular", async ({ page }
         (await page.locator('[data-slot="inbox-item"]').count()) > antes, { timeout: 15_000 })
       .toBe(true);
   }
-  const nomes = await itens(page).locator("span.truncate.text-corpo").allInnerTexts();
+  const nomes = await itens(page).locator("span.truncate.text-apoio").allInnerTexts();
   expect(nomes).toEqual(Array.from({ length: 25 }, (_, i) => NOME(i + 1)));
   const total = await page.locator('[data-slot="inbox-item"]').count();
   // Uma busca a cada 10, e nenhuma repetida.
@@ -343,7 +343,7 @@ test.describe("conversa aberta", () => {
   test("handoff_at da conversa aberta muda a faixa SEM nenhuma requisição REST", async ({ page }) => {
     const c = contarConversa(page);
     await abrirConversaDeTeste(page);
-    await expect(rotuloDaFaixa(page)).toHaveClass(/text-brand-ink/);
+    await expect(faixa(page)).not.toHaveAttribute("data-esperando");
     c.qualificacoes = c.conversas = c.lista = c.heads = 0;
     const svc = servico();
     await svc
@@ -351,9 +351,9 @@ test.describe("conversa aberta", () => {
       .update({ handoff_at: new Date(Date.now() - 3600_000).toISOString() })
       .eq("client_id", clientId)
       .eq("phone", FONE_TESTE);
-    await expect(rotuloDaFaixa(page)).toHaveClass(/text-warn-ink/, { timeout: 15_000 });
+    await expect(faixa(page)).toHaveAttribute("data-esperando", "", { timeout: 15_000 });
     await svc.from("conversations").update({ handoff_at: null }).eq("client_id", clientId).eq("phone", FONE_TESTE);
-    await expect(rotuloDaFaixa(page)).toHaveClass(/text-brand-ink/, { timeout: 15_000 });
+    await expect(faixa(page)).not.toHaveAttribute("data-esperando", { timeout: 15_000 });
     await page.waitForTimeout(2_000);
     expect(c.qualificacoes, "faixa muda pelo payload").toBe(0);
     expect(c.conversas, "faixa muda pelo payload").toBe(0);
@@ -375,7 +375,7 @@ test.describe("conversa aberta", () => {
     expect(c.qualificacoes + c.conversas + c.lista + c.heads, "aba escondida não busca nada").toBe(0);
 
     await mostrar(page);
-    await expect(rotuloDaFaixa(page)).toHaveClass(/text-warn-ink/, { timeout: 15_000 });
+    await expect(faixa(page)).toHaveAttribute("data-esperando", "", { timeout: 15_000 });
     await page.waitForTimeout(3_000);
     // Um GET por assinante: a faixa (qualificação + conversa) e o responsável
     // (conversa), e a lista (uma RPC de recorte e uma de contagens).

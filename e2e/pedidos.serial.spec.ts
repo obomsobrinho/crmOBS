@@ -99,7 +99,7 @@ test("Orientar pela página fecha como IA e guarda a orientação", async ({ pag
   await page.keyboard.press("Enter");
 
   // 20s: sob a carga da suíte o Supabase Auth fica lento (ver playwright.config).
-  await expect(page.locator('[data-slot="pedidos-resultado"]')).toContainText("Orientado.", {
+  await expect(page.locator('[data-slot="pedidos-resultado"]')).toContainText("Orientação recebida, na fila.", {
     timeout: 20_000,
   });
   await expect.poll(() => desfecho(id)).toMatchObject({

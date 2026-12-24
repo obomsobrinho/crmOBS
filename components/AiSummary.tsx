@@ -165,6 +165,7 @@ export default function AiSummary({
       // chama é a caixa de escrita. O texto inteiro fica no `title`.
       <div
         data-slot="conversa-entendimento"
+        data-esperando={handoffAt ? "" : undefined}
         className="flex min-h-9 shrink-0 items-center gap-2 border-b border-line-soft bg-[var(--faixa-quer)] px-4 text-apoio min-[1381px]:px-5 max-md:min-h-10 max-md:px-3.5"
       >
         <Sparkles size={14} className="shrink-0 text-brand-ink" aria-hidden />

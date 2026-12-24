@@ -83,7 +83,7 @@ test("handoff: entra em Esperando, a caixa vira a fila, e Resolvido fecha um de 
   await expect(caixa).toContainText("Quer saber o valor da revisão do carro", {
     timeout: 15_000,
   });
-  await expect(caixa.locator('[data-slot="pedido-posicao"]')).toContainText("1 de 2 · há 6h");
+  await expect(caixa.locator('[data-slot="pedido-posicao"]')).toContainText("1 de 2 · há 6 h");
 
   const resolver = () =>
     page.waitForResponse(
