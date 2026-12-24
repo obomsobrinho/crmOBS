@@ -212,3 +212,4 @@
 | 2026-12-23-premium-button-marks-big-decisions.md | ui | Accepted (branch) | The site's button marks the big decisions: create account, activate the agent, pay a paused account, plan |
 | 2026-12-23-conversas-one-card-and-four-groups.md | ui, agent-ai | Accepted (branch) | Conversas is one card with four groups; team in graphite, no texture, writing modes as tabs |
 | 2026-12-23-dashboard-solid-headline-hatch-and-donut.md | dashboard, ui | Accepted (branch) | One solid purple headline, hatch for the other side, balloons, donut of reasons; blocks without data are not rendered |
+| 2026-12-23-browser-bundle-diet-for-the-js-ceiling.md | performance, onboarding | Accepted | Every screen stops downloading Node Buffer, the Iceberg client and the cookie banner it does not use; B8 back under the ceiling |

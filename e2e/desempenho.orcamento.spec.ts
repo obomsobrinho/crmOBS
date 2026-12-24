@@ -115,6 +115,12 @@ test.describe("B2: voltar a uma área migrada não espera nada", () => {
       const outra = rota === "/painel" ? "/inbox" : "/painel";
       await (await itemDoMenu(page, outra)).click();
       await page.waitForURL((u) => u.pathname === outra);
+      // A tela do meio precisa terminar: com a lista de Conversas ainda chegando, a foto de um
+      // contato dela saía depois do clique e contava como pedido da tela de volta.
+      if (outra === "/inbox") {
+        await expect(page.locator('[data-slot="inbox-periodo"]')).toBeVisible();
+        await expect(page.locator('[data-slot="inbox-item"], [data-slot="estado-vazio"]').first()).toBeVisible();
+      }
       await page.waitForLoadState("networkidle");
       const link = await itemDoMenu(page, rota);
       await link.hover();

@@ -3,8 +3,7 @@ import { cookies } from "next/headers";
 import { Manrope, Space_Grotesk } from "next/font/google";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { BRAND } from "@/lib/brand";
-import ContagemSemCookie from "@/components/ContagemSemCookie";
-import Medicao from "@/components/Medicao";
+import MedicaoSobDemanda from "@/components/MedicaoSobDemanda";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -71,10 +70,8 @@ export default async function RootLayout({
       <body className="min-h-full" suppressHydrationWarning>
         {/* Estado de navegação na URL (D3, docs/plano-dados-e-estado.md 2.8), sempre no modo raso. */}
         <NuqsAdapter>{children}</NuqsAdapter>
-        {/* Aviso de cookies e GA4/Pixel: só com os IDs no ambiente, só depois do aceite e só nas telas de `telaComMedicao` (lib/medicao.ts). */}
-        <Medicao />
-        {/* Contagem de visitas sem cookie (Vercel Web Analytics): sem aceite, mas só as telas de `telaComMedicao` e só o caminho (`contagemSemCookie`, lib/medicao.ts). */}
-        <ContagemSemCookie />
+        {/* Aviso de cookies, GA4/Pixel e a contagem de visitas sem cookie (Vercel Web Analytics), só nas telas de `telaComMedicao`. GA4/Pixel: só com os IDs no ambiente e só depois do aceite (lib/medicao.ts). */}
+        <MedicaoSobDemanda />
       </body>
     </html>
   );
