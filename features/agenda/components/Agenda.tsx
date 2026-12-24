@@ -479,7 +479,7 @@ function ColunaDoDia({
       {itens.map((l) => {
         const passou = l.fim <= agora;
         const nome = l.nome || prettyPhone(l.phone);
-        // Cartão baixo (até meia hora curta): uma linha só. Mais alto, o nome tem a linha dele.
+        // Cartão baixo (menos de meia hora): uma linha só. Mais alto, o nome tem a linha dele.
         const baixo = altura(l.inicio, l.fim) < 34;
         const sinais = (
           <>

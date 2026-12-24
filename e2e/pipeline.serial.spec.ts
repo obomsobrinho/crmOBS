@@ -121,7 +121,7 @@ test.describe("Pipeline paginado", () => {
     expect(numero).toBeGreaterThanOrEqual(25);
 
     const area = coluna.locator('[data-slot="pipeline-mais"]').locator("xpath=..");
-    for (let i = 0; i < 6 && (await coluna.locator('[data-slot="pipeline-mais"]').count()) > 0; i++) {
+    for (let i = 0; i < Math.ceil(numero / 10) && (await coluna.locator('[data-slot="pipeline-mais"]').count()) > 0; i++) {
       const antes = await coluna.locator('[data-slot="pipeline-card"]').count();
       await area.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
       await expect.poll(async () => (await coluna.locator('[data-slot="pipeline-card"]').count()) > antes || (await coluna.locator('[data-slot="pipeline-mais"]').count()) === 0, { timeout: 15_000 }).toBe(true);
