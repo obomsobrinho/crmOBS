@@ -4,6 +4,7 @@ import { Bell, Bot, CheckCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatTime } from "@/lib/format";
 import type { Bubble } from "@/lib/types";
+import { transcricaoDoAudio } from "./bolhas";
 import { MediaView } from "./MediaView";
 
 // As peles (fundo, tinta e tinta da hora) moram em `.balao-*` (app/globals.css), iguais
@@ -31,6 +32,7 @@ export function BubbleView({
 }) {
   const out = b.side === "out";
   const failed = b.status === "failed";
+  const audio = transcricaoDoAudio(b);
   const autor = b.lembrete ? "Lembrete automático" : b.author === "ia" ? "IA" : b.author === "voce" ? "Você" : null;
 
   return (
@@ -45,7 +47,22 @@ export function BubbleView({
       >
         {!out && <span className="sr-only">Cliente: </span>}
         {b.mediaUrl && <MediaView url={b.mediaUrl} type={b.mediaType ?? null} />}
-        {b.content}
+        {audio ? (
+          // O texto de um áudio recebido é o que a máquina ouviu, não o que a pessoa escreveu:
+          // menor e com o nome, para não passar por mensagem digitada (dono, 24/12/2026).
+          <div data-slot="conversa-balao-transcricao" className="max-w-80 text-legenda text-ink-2">
+            {audio.texto ? (
+              <>
+                <span className="block font-semibold">Transcrição</span>
+                {audio.texto}
+              </>
+            ) : (
+              "Não foi possível transcrever este áudio."
+            )}
+          </div>
+        ) : (
+          b.content
+        )}
         <span
           data-slot="conversa-balao-hora"
           className={cn("mt-[3px] flex items-center gap-[5px] text-legenda tabular-nums text-[var(--balao-hora)]", out && "justify-end")}

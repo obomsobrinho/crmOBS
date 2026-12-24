@@ -11,6 +11,7 @@ The owner used the new look in production and pointed at what still came from th
 ## Decision
 - **`CampoData`** (`components/ui/campo-data.tsx`): the select trigger plus a calendar in a Radix Popover. Values are civil days `YYYY-MM-DD`, the week starts on Monday like the Agenda, days out of `min`/`max` cannot be chosen. No calendar library: the grid is forty lines, and Campanhas and Agente are close to their JS ceiling. The weeks of a month come from `semanasDoMes` (`lib/fuso.ts`), shared with the Agenda's mini calendar.
 - **`PlayerAudio`** (`components/ui/player-audio.tsx`): play, waveform, time and speed (1x, 1.5x, 2x). One audio at a time. The waveform and the duration are read from the file itself (`lib/onda-audio.ts`), never decorative. Used by the conversation and by the bench.
+- **The text of a received audio is labeled "Transcrição"**, smaller than a message, so nobody takes it for something the person typed. A failed transcription says so. The rule is `transcricaoDoAudio` (`thread/bolhas.ts`).
 - **Tabs `pagina`**: for tabs that are pages. Title size, solid ink and the brand bar on the active one.
 - **The brand is the button** that opens and closes the menu, with the tooltip and the label saying so.
 - Lint (`atenda/aparencia`) refuses `type="date"` and `<audio controls>`.

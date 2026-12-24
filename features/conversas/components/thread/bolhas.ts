@@ -178,3 +178,16 @@ export function montarItens(bubbles: Bubble[], handoffs: Handoff[]): ItemDaConve
     soltarAte(Infinity);
     return result;
 }
+
+/** O que o n8n grava no lugar do texto quando a transcrição falha (`obs-atendimento.json`, "Áudio sem transcrição"). */
+const SEM_TRANSCRICAO = "[Áudio enviado. Não foi possível transcrever.]";
+
+/**
+ * O texto de um áudio RECEBIDO é a transcrição dele (`texto` nulo: não deu para transcrever).
+ * `null` quando o balão não é isso: mensagem escrita, áudio enviado ou áudio ainda sem texto.
+ */
+export function transcricaoDoAudio(b: Pick<Bubble, "side" | "mediaType" | "content">): { texto: string | null } | null {
+  const texto = b.content?.trim();
+  if (b.side !== "in" || b.mediaType !== "audio" || !texto) return null;
+  return { texto: texto === SEM_TRANSCRICAO ? null : texto };
+}

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { semanasDoMes } from "@/lib/fuso";
+import { transcricaoDoAudio } from "@/features/conversas/components/thread/bolhas";
 import { BARRAS, picosDe } from "@/lib/onda-audio";
 
 test.describe("Calendário e onda do áudio: as contas", () => {
@@ -57,4 +58,13 @@ test("a marca abre e fecha o menu, e Campanhas e Leads são abas no tamanho de t
   expect(await leads.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBe(17);
   await leads.click();
   await expect(leads).toHaveAttribute("data-state", "active");
+});
+
+test("só o texto de um áudio recebido é transcrição", () => {
+  const balao = { side: "in", mediaType: "audio", content: "cadê o vídeo?" } as const;
+  expect(transcricaoDoAudio(balao)).toEqual({ texto: "cadê o vídeo?" });
+  expect(transcricaoDoAudio({ ...balao, content: "[Áudio enviado. Não foi possível transcrever.]" })).toEqual({ texto: null });
+  expect(transcricaoDoAudio({ ...balao, content: "" })).toBeNull();
+  expect(transcricaoDoAudio({ ...balao, mediaType: null })).toBeNull();
+  expect(transcricaoDoAudio({ ...balao, side: "out" })).toBeNull();
 });
