@@ -52,6 +52,8 @@ export interface OpcoesDaMemoria {
   agora: number;
   empresa?: EmpresaDeExemplo;
   vazio?: boolean;
+  /** Saved services instead of the example's (the agenda preview has its own names). */
+  servicos?: [string, number | null][];
   /** 22 extra installments, to prove the pages of 10. */
   muitos?: boolean;
   dono?: boolean;
@@ -139,7 +141,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
   const resolvidos = new Map<number, SituacaoDoHorario>();
   const chaves = new Map<string, unknown>();
   let seq = 1;
-  const salvos: Servico[] = o.vazio ? [] : SERVICOS[empresa].map(([nome, preco]) => ({ id: seq++, nome, preco }));
+  const salvos: Servico[] = o.vazio ? [] : (o.servicos ?? SERVICOS[empresa]).map(([nome, preco]) => ({ id: seq++, nome, preco }));
   const iso = () => new Date(o.agora).toISOString();
   const nomeDe = (phone: string) => contatos.find((c) => c.phone === phone)?.nome ?? null;
 

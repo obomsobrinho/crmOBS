@@ -8,6 +8,7 @@ import { CampoBusca } from "@/components/ui/campo-busca";
 import { CampoData } from "@/components/ui/campo-data";
 import { Input } from "@/components/ui/input";
 import {
+  chaveDoServico,
   ITENS_MAXIMO,
   NOME_DO_ITEM_MAXIMO,
   PARCELAS_MAXIMO,
@@ -333,11 +334,14 @@ function NomeDoServico({
   const [aberto, setAberto] = useState(false);
   const busca = useDebounce(nome.trim(), 250);
   const q = useBuscaDeServicos(fonte, busca, aberto);
-  const sugestoes = (q.data ?? []).filter((s) => s.nome !== nome);
+  // The answer may still be of the previous letters: only what matches now is shown.
+  const digitado = chaveDoServico(nome);
+  const sugestoes = (q.data ?? []).filter((s) => s.nome !== nome && chaveDoServico(s.nome).includes(digitado));
   return (
     <div
-      className="min-w-0 flex-1 basis-40"
-      onFocus={() => setAberto(true)}
+      className="relative min-w-0 flex-1 basis-40"
+      // Opened by a click or by typing, never by the dialog's own focus.
+      onClick={() => setAberto(true)}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setAberto(false);
       }}
@@ -355,7 +359,11 @@ function NomeDoServico({
         />
       </Campo>
       {aberto && sugestoes.length > 0 && (
-        <ul className="mt-1 rounded-lg border border-line" data-financeiro="sugestoes">
+        // Over what comes below: a list that pushed the screen would move the button being clicked.
+        <ul
+          className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-line bg-raised shadow-[var(--panel-shadow)]"
+          data-financeiro="sugestoes"
+        >
           {sugestoes.map((s) => (
             <li key={s.nome}>
               <Button

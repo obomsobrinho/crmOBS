@@ -42,7 +42,16 @@ export function AgendaDeMemoria(props: {
   const { fonte, dados, hours } = useFonte(props.agora, props.vazio, props.semHorario, props.horario);
   const semana = segundaDaSemana(diaIsoSP(props.agora));
   const [financeiro] = useState(() =>
-    fonteDaMemoriaFinanceiro({ agora: props.agora, dono: props.dono, agendamentos: dados.linhas.filter((l) => l.status === "confirmado") })
+    fonteDaMemoriaFinanceiro({
+      agora: props.agora,
+      dono: props.dono,
+      agendamentos: dados.linhas.filter((l) => l.status === "confirmado"),
+      // The suggested prices of this preview's services, by name.
+      servicos: [
+        ["Exame de vista", 25000],
+        ["Ajuste de armação", 12000],
+      ],
+    })
   );
   return (
     <ProvedorDeDados identidade="design-agenda">

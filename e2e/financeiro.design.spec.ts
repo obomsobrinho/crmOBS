@@ -1,7 +1,7 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 
 // The Financeiro screens over the memory source (/design/financeiro), docs/plano-financeiro.md
-// sections 3 and 8. The instant is fixed: 28/12/2026, 12h in São Paulo.
+// sections 0, 3 and 8. Money fields fill from the cents, so `fill("12000")` types 120,00. The instant is fixed: 28/12/2026, 12h in São Paulo.
 
 const AGORA = "agora=2026-12-28T15:00:00Z";
 const ir = async (page: Page, q = "") => {
@@ -26,65 +26,94 @@ function contador() {
 const linha = (page: Page, nome: string) => page.locator('[data-financeiro="linha"]').filter({ hasText: nome }).first();
 const dialogoNova = (page: Page) => page.locator('[data-financeiro="nova"]');
 const dialogoReceber = (page: Page) => page.locator('[data-financeiro="receber"]');
-const valorRecebido = (page: Page) => dialogoReceber(page).getByLabel("Valor recebido (R$)");
+const valorRecebido = (page: Page) => dialogoReceber(page).getByLabel(/^Valor \(R\$\)/);
+const confirmarPagamento = (page: Page) => dialogoReceber(page).getByRole("button", { name: "Confirmar pagamento" });
+const ficha = (page: Page) => page.locator('[data-financeiro="ficha"]');
+const cartaoAberto = (page: Page) => ficha(page).locator('[data-financeiro="cartao"][data-aberto]').first();
+const valorDo = (d: Locator, i = 0) => d.getByLabel(/^Valor \(R\$\)/).nth(i);
+const servico = (d: Locator, i = 0) => d.getByLabel(/^Serviço/).nth(i);
+const previa = (d: Locator) => d.locator('[data-financeiro="previa"] li');
+const registrar = (l: Locator) => l.getByRole("button", { name: "Registrar pagamento" });
+
+async function abrirFicha(page: Page, nome: string) {
+  await linha(page, nome).getByRole("button").first().click();
+  await expect(ficha(page).locator('[data-financeiro="numeros"]')).toBeVisible();
+}
+
+async function acaoDoCartao(page: Page, nome: string) {
+  await cartaoAberto(page).getByRole("button", { name: "Ações da cobrança" }).click();
+  await page.getByRole("menuitem", { name: nome }).click();
+}
+
+/** The three numbers of the sheet, in cents. */
+async function numeros(page: Page) {
+  const textos = await ficha(page).locator('[data-financeiro="numeros"] dd').allInnerTexts();
+  return textos.map((t) => Number(t.replace(/\D/g, "")));
+}
 
 async function novaCobranca(page: Page, contato: string, valor: string) {
   await page.getByRole("button", { name: "Nova cobrança" }).click();
   const d = dialogoNova(page);
   await d.getByLabel("Buscar contato").fill(contato);
   await d.getByRole("button", { name: new RegExp(contato) }).click();
-  await d.getByLabel("O que foi feito ou combinado").fill("Serviço combinado");
-  await d.getByLabel(/^Valor( total)? \(R\$\)/).fill(valor);
+  await servico(d).fill("Serviço combinado");
+  await valorDo(d).fill(valor);
   return d;
 }
 
 test.describe("Financeiro: os caminhos contados", () => {
-  test("lançar e receber um horário pendente: 6 cliques", async ({ page }) => {
+  test("de Falta lançar até pago: 6 cliques", async ({ page }) => {
     await ir(page);
     const c = contador();
     await c.click(page.getByRole("tab", { name: /Falta lançar/ }));
     const pendente = page.locator('[data-financeiro="horario"]').filter({ hasText: "Beatriz Lima" });
     await c.click(pendente.getByRole("button", { name: "Lançar valor" }));
     // Description and price come from the service.
-    await expect(dialogoNova(page).getByLabel("O que foi feito ou combinado")).toHaveValue("Retorno");
-    await expect(dialogoNova(page).getByLabel("Valor (R$)")).toHaveValue("120,00");
-    await c.click(dialogoNova(page).getByRole("button", { name: "Salvar e receber" }));
+    await expect(servico(dialogoNova(page))).toHaveValue("Retorno");
+    await expect(valorDo(dialogoNova(page))).toHaveValue("120,00");
+    await c.click(dialogoNova(page).getByRole("button", { name: "Salvar e registrar pagamento" }));
     await expect(valorRecebido(page)).toHaveValue("120,00");
     await c.click(dialogoReceber(page).getByRole("button", { name: "Pix" }));
-    await c.click(dialogoReceber(page).getByRole("button", { name: "Confirmar" }));
+    await c.click(confirmarPagamento(page));
     expect(c.total).toBe(6);
     await expect(dialogoReceber(page)).toHaveCount(0);
     await expect(pendente).toHaveCount(0);
   });
 
-  test("R$ 1.200 com 300 de entrada e 3 parcelas: 7 cliques, recebe a entrada", async ({ page }) => {
+  test("R$ 1.200 com 300 de entrada em 4 vezes: 7 cliques, de 1 de 4 a 4 de 4", async ({ page }) => {
     await ir(page);
     const c = contador();
     await c.click(page.getByRole("tab", { name: /Falta lançar/ }));
     await c.click(page.locator('[data-financeiro="horario"]').filter({ hasText: "Beatriz Lima" }).getByRole("button", { name: "Lançar valor" }));
     const d = dialogoNova(page);
-    await c.click(d.getByRole("button", { name: "Parcelado" }));
-    await d.getByLabel("Valor total (R$)").fill("1.200");
-    await d.getByLabel("Entrada (R$)").fill("300");
-    await d.getByLabel("Quantas parcelas").fill("3");
-    await expect(d.locator('[data-financeiro="previa"] li')).toHaveCount(4);
+    await c.click(d.getByRole("button", { name: "Dividir" }));
+    await valorDo(d).fill("120000");
+    await d.getByLabel(/^Entrada/).fill("30000");
+    await d.getByLabel("Em quantas vezes").fill("4");
+    await expect(previa(d)).toHaveCount(4);
     for (const i of [0, 1, 2, 3]) {
-      await expect(d.locator('[data-financeiro="previa"] li').nth(i).getByRole("textbox")).toHaveValue("300,00");
+      await expect(previa(d).nth(i)).toContainText(`${i + 1} de 4`);
+      await expect(previa(d).nth(i).getByRole("textbox")).toHaveValue("300,00");
     }
-    await c.click(d.getByRole("button", { name: "Salvar e receber" }));
+    await c.click(d.getByRole("button", { name: "Salvar e registrar pagamento" }));
     await expect(valorRecebido(page)).toHaveValue("300,00");
     await c.click(dialogoReceber(page).getByRole("button", { name: "Pix" }));
-    await c.click(dialogoReceber(page).getByRole("button", { name: "Confirmar" }));
+    await c.click(confirmarPagamento(page));
     expect(c.total).toBe(7);
+    await page.getByRole("tab", { name: "A receber" }).click();
+    const proxima = linha(page, "Retorno");
+    await expect(proxima).toContainText("2 de 4");
+    await expect(proxima).toContainText("de R$ 1.200,00");
+    await expect(page.locator('[data-financeiro="tela"]')).not.toContainText("Entrada ·");
   });
 
-  test("receber a parcela da lista: 4 cliques", async ({ page }) => {
+  test("pagar a partir da lista: 4 cliques", async ({ page }) => {
     await ir(page);
     const c = contador();
-    await c.click(linha(page, "Beatriz Lima").getByRole("button", { name: "Receber" }));
+    await c.click(registrar(linha(page, "Beatriz Lima")));
     await expect(valorRecebido(page)).toHaveValue("250,00");
     await c.click(dialogoReceber(page).getByRole("button", { name: "Pix" }));
-    await c.click(dialogoReceber(page).getByRole("button", { name: "Confirmar" }));
+    await c.click(confirmarPagamento(page));
     expect(c.total).toBe(4);
     await expect(linha(page, "Beatriz Lima")).toHaveCount(0);
   });
@@ -98,73 +127,184 @@ test.describe("Financeiro: os caminhos contados", () => {
     await expect(pendente.getByRole("button", { name: "Lançar valor" })).toBeVisible();
   });
 
-  test("advocacia: mensal e êxito, depois definir o êxito", async ({ page }) => {
+  test("advocacia: só êxito, depois definir o êxito", async ({ page }) => {
     await ir(page, "&empresa=advocacia");
     const d = await novaCobranca(page, "Helena", "");
-    await d.getByRole("button", { name: "Percentual no êxito" }).click();
+    await d.getByRole("button", { name: "Mais opções" }).click();
     await d.getByLabel("Percentual no êxito (%)").fill("30");
     await d.getByRole("button", { name: "Salvar", exact: true }).click();
     await expect(dialogoNova(page)).toHaveCount(0);
 
-    await linha(page, "João Batista").getByRole("button").first().click();
-    const ficha = page.locator('[data-financeiro="ficha"]');
-    await expect(ficha).toContainText("Êxito: 30%, a definir");
-    await ficha.getByRole("button", { name: "Definir êxito" }).click();
+    await abrirFicha(page, "João Batista");
+    await expect(ficha(page)).toContainText("Êxito: 30%, a definir");
+    await ficha(page).getByRole("button", { name: "Definir êxito" }).click();
     const exito = page.locator('[data-financeiro="acao-exito"]');
-    await exito.getByLabel("Valor obtido (R$)").fill("10.000");
+    await exito.getByLabel("Valor obtido (R$)").fill("1000000");
     await expect(exito.locator('[data-financeiro="exito-calculado"]')).toContainText("R$ 3.000,00");
     await exito.getByRole("button", { name: "Salvar" }).click();
-    await expect(ficha.locator('[data-financeiro="parcela"]').filter({ hasText: "Êxito" })).toContainText("R$ 3.000,00");
+    await expect(ficha(page).locator('[data-financeiro="parcela"]').filter({ hasText: "Êxito" })).toContainText("R$ 3.000,00");
   });
 });
 
 test.describe("Financeiro: regras na tela", () => {
-  test("pagar 100 de 300 deixa a parcela com Falta R$ 200", async ({ page }) => {
+  test("o campo de dinheiro formata enquanto digita e entende o que é colado", async ({ page }) => {
     await ir(page);
-    await linha(page, "Marina Souza").getByRole("button", { name: "Receber" }).click();
-    await valorRecebido(page).fill("100");
+    await page.getByRole("button", { name: "Nova cobrança" }).click();
+    const campo = valorDo(dialogoNova(page));
+    await campo.click();
+    for (const [tecla, visto] of [["1", "0,01"], ["0", "0,10"], ["0", "1,00"], ["0", "10,00"], ["0", "100,00"]]) {
+      await page.keyboard.press(tecla);
+      await expect(campo).toHaveValue(visto);
+    }
+    // A click in the middle does not move the caret: typing still goes to the end.
+    await campo.click({ position: { x: 4, y: 8 } });
+    await page.keyboard.press("5");
+    await expect(campo).toHaveValue("1.000,05");
+    await page.keyboard.press("Backspace");
+    await expect(campo).toHaveValue("100,00");
+    for (const colado of ["1.234,56", "1234.56"]) {
+      await campo.evaluate((el, texto) => {
+        const dados = new DataTransfer();
+        dados.setData("text/plain", texto);
+        el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dados, bubbles: true, cancelable: true }));
+      }, colado);
+      await expect(campo).toHaveValue("1.234,56");
+    }
+    await expect(campo).toHaveAttribute("inputmode", "numeric");
+  });
+
+  test("entrada igual ou acima do total mostra o motivo no campo e não salva", async ({ page }) => {
+    await ir(page);
+    const d = await novaCobranca(page, "Carlos", "120000");
+    await d.getByRole("button", { name: "Dividir" }).click();
+    await d.getByLabel("Em quantas vezes").fill("3");
+    for (const entrada of ["120000", "150000"]) {
+      await d.getByLabel(/^Entrada/).fill(entrada);
+      await expect(d.getByRole("alert")).toContainText("A entrada precisa ser menor que o total.");
+      await expect(previa(d)).toHaveCount(0);
+    }
+    await d.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(d).toBeVisible();
+    await d.getByLabel(/^Entrada/).fill("30000");
+    await expect(previa(d)).toHaveCount(3);
+  });
+
+  test("desconto na criação, com centavos: o total e as partes fecham", async ({ page }) => {
+    await ir(page);
+    const d = await novaCobranca(page, "Carlos", "10001");
+    await d.getByLabel(/^Desconto/).fill("1");
+    await expect(d.locator('[data-financeiro="total-final"]')).toContainText("R$ 100,00");
+    await d.getByRole("button", { name: "Dividir" }).click();
+    await d.getByLabel("Em quantas vezes").fill("3");
+    for (const [i, v] of ["33,34", "33,33", "33,33"].entries()) await expect(previa(d).nth(i).getByRole("textbox")).toHaveValue(v);
+  });
+
+  test("dois serviços numa cobrança; o nome novo aparece na próxima busca, sem acento e em maiúsculas", async ({ page }) => {
+    await ir(page);
+    const d = await novaCobranca(page, "Carlos", "10000");
+    await servico(d).fill("Restauração Estética");
+    await d.getByRole("button", { name: "Adicionar outro" }).click();
+    await servico(d, 1).fill("Raio X");
+    await valorDo(d, 1).fill("5000");
+    await expect(d.locator('[data-financeiro="total-final"]')).toContainText("R$ 150,00");
+    await d.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(dialogoNova(page)).toHaveCount(0);
+    await expect(linha(page, "Carlos Mendes").or(page.locator('[data-financeiro="linha"]').filter({ hasText: "Raio X" })).first()).toBeVisible();
+
+    await page.getByRole("button", { name: "Nova cobrança" }).click();
+    await servico(dialogoNova(page)).fill("ESTETICA");
+    await dialogoNova(page).locator('[data-financeiro="sugestoes"]').getByRole("button", { name: /Restauração Estética/ }).click();
+    await expect(servico(dialogoNova(page))).toHaveValue("Restauração Estética");
+    await expect(valorDo(dialogoNova(page))).toHaveValue("100,00");
+    await dialogoNova(page).getByRole("button", { name: "Voltar" }).click();
+
+    await page.locator('[data-financeiro="linha"]').filter({ hasText: "Restauração Estética, Raio X" }).getByRole("button").first().click();
+    await expect(cartaoAberto(page).locator('[data-financeiro="servicos"] li')).toHaveCount(2);
+  });
+
+  test("pagar 100 de 300 deixa a parte com Falta R$ 200", async ({ page }) => {
+    await ir(page);
+    await registrar(linha(page, "Marina Souza")).click();
+    await valorRecebido(page).fill("10000");
     await dialogoReceber(page).getByRole("button", { name: "Dinheiro" }).click();
-    await dialogoReceber(page).getByRole("button", { name: "Confirmar" }).click();
+    await confirmarPagamento(page).click();
     await expect(linha(page, "Marina Souza")).toContainText("R$ 200,00");
     await expect(linha(page, "Marina Souza")).toContainText("Falta");
   });
 
   test("o que passa vai para a próxima, mostrado antes; acima do total é recusado", async ({ page }) => {
     await ir(page);
-    await linha(page, "Marina Souza").getByRole("button", { name: "Receber" }).click();
-    await valorRecebido(page).fill("400");
+    await registrar(linha(page, "Marina Souza")).click();
+    await valorRecebido(page).fill("40000");
     const destino = dialogoReceber(page).locator('[data-financeiro="destino"] li');
     await expect(destino).toHaveCount(2);
     await expect(destino.nth(1)).toContainText("fica faltando R$ 200,00");
-    await valorRecebido(page).fill("5.000");
+    await valorRecebido(page).fill("500000");
     await expect(dialogoReceber(page).getByRole("alert")).toContainText("R$ 900,00");
     await dialogoReceber(page).getByRole("button", { name: "Pix" }).click();
-    await expect(dialogoReceber(page).getByRole("button", { name: "Confirmar" })).toBeDisabled();
+    await expect(confirmarPagamento(page)).toBeDisabled();
   });
 
-  test("prévia editada que não fecha não salva e mostra a diferença", async ({ page }) => {
+  test("cartão em 3x é um pagamento só, mostrado com as vezes", async ({ page }) => {
     await ir(page);
-    const d = await novaCobranca(page, "Carlos", "900");
-    await d.getByRole("button", { name: "Parcelado" }).click();
-    await d.getByLabel("Quantas parcelas").fill("3");
-    await d.locator('[data-financeiro="previa"] li').first().getByRole("textbox").fill("200");
-    await expect(d.locator('[data-financeiro="soma"]')).toContainText("faltam R$ 100,00");
-    await d.getByRole("button", { name: "Salvar", exact: true }).click();
-    await expect(d).toBeVisible();
+    await registrar(linha(page, "Beatriz Lima")).click();
+    await dialogoReceber(page).getByRole("button", { name: "Cartão de crédito" }).click();
+    await expect(dialogoReceber(page).getByRole("combobox", { name: "Em quantas vezes" })).toHaveText("1x");
+    await dialogoReceber(page).getByRole("combobox", { name: "Em quantas vezes" }).click();
+    await page.getByRole("option", { name: "3x", exact: true }).click();
+    await confirmarPagamento(page).click();
+    await page.getByRole("button", { name: "Pagas", exact: true }).click();
+    await abrirFicha(page, "Beatriz Lima");
+    await ficha(page).getByRole("tab", { name: "Pagamentos" }).click();
+    const pagamentos = ficha(page).locator('[data-financeiro="pagamento"]');
+    await expect(pagamentos).toHaveCount(1);
+    await expect(pagamentos).toContainText("Cartão de crédito, 3x");
+    await expect(pagamentos).toContainText("R$ 250,00");
+  });
+
+  test("ficha do cliente: os totais são a soma das cobranças", async ({ page }) => {
+    await ir(page);
+    await abrirFicha(page, "Marina Souza");
+    const cartoes = ficha(page).locator('[data-financeiro="cartao"]');
+    await expect(cartoes).toHaveCount(2);
+    await expect(cartaoAberto(page)).toContainText("Tratamento completo");
+    expect(await numeros(page)).toEqual([160000, 70000, 90000]);
+    await cartoes.nth(1).getByRole("button", { name: /Avaliação/ }).click();
+    const soma = [0, 0, 0];
+    for (let i = 0; i < 2; i++) {
+      const linhas = await cartoes.nth(i).locator('[data-financeiro="conta"] div').allInnerTexts();
+      ["Total", "Pago", "Falta"].forEach((rotulo, k) => (soma[k] += Number(linhas.find((l) => l.startsWith(rotulo))!.replace(/\D/g, ""))));
+    }
+    expect(soma).toEqual([160000, 70000, 90000]);
+    await ficha(page).getByRole("tab", { name: "Pagamentos" }).click();
+    const pagamentos = ficha(page).locator('[data-financeiro="pagamento"]');
+    await expect(pagamentos).toHaveCount(2);
+    await expect(pagamentos.nth(0)).toContainText("Pix");
+    await expect(pagamentos.nth(0)).toContainText("Tratamento completo");
+    await expect(pagamentos.nth(1)).toContainText("Cartão de crédito, 3x");
+  });
+
+  test("a ficha abre pela URL", async ({ page }) => {
+    await ir(page);
+    await abrirFicha(page, "Marina Souza");
+    await expect(page).toHaveURL(/cobranca=\d+/);
+    await page.reload();
+    await expect(cartaoAberto(page)).toContainText("Tratamento completo");
   });
 
   test("o dono desfaz um pagamento, com motivo", async ({ page }) => {
     await ir(page);
-    await linha(page, "Marina Souza").getByRole("button").first().click();
-    const ficha = page.locator('[data-financeiro="ficha"]');
-    await ficha.getByRole("button", { name: "Desfazer pagamento" }).click();
+    await abrirFicha(page, "Marina Souza");
+    await ficha(page).getByRole("tab", { name: "Pagamentos" }).click();
+    const primeiro = ficha(page).locator('[data-financeiro="pagamento"]').first();
+    await primeiro.getByRole("button", { name: "Desfazer pagamento" }).click();
     const d = page.locator('[data-financeiro="acao-estornar"]');
     const confirmar = d.getByRole("button", { name: "Desfazer pagamento" });
     await expect(confirmar).toBeDisabled();
     await d.getByLabel("Motivo").fill("Lançado errado");
     await confirmar.click();
-    await expect(ficha.locator('[data-financeiro="pagamento"]')).toContainText("Desfeito. Motivo: Lançado errado");
-    await expect(ficha.locator('[data-financeiro="saldo"]')).toContainText("R$ 1.200,00");
+    await expect(primeiro).toContainText("Desfeito. Motivo: Lançado errado");
+    await expect.poll(() => numeros(page)).toEqual([160000, 40000, 120000]);
   });
 
   test("totais do dono e contas atrasadas no topo de A pagar", async ({ page }) => {
@@ -177,53 +317,61 @@ test.describe("Financeiro: regras na tela", () => {
     await expect(contas.filter({ hasText: "Aluguel" })).toHaveCount(0);
   });
 
-  test("desconto baixa o saldo e renegociar troca o que falta por parcelas novas", async ({ page }) => {
+  test("desconto no total sai da última parte e não passa do que falta; dividir de novo troca o resto", async ({ page }) => {
     await ir(page);
-    await linha(page, "Marina Souza").getByRole("button").first().click();
-    const ficha = page.locator('[data-financeiro="ficha"]');
-    await ficha.getByRole("button", { name: "Desconto" }).first().click();
+    await abrirFicha(page, "Marina Souza");
+    await acaoDoCartao(page, "Desconto no total");
     const desconto = page.locator('[data-financeiro="acao-descontar"]');
-    await desconto.getByLabel("Desconto (R$)").fill("301");
+    await desconto.getByLabel(/^Desconto \(R\$\)/).fill("90001");
     await desconto.getByLabel("Motivo").fill("Combinado");
-    await expect(desconto.getByRole("button", { name: "Dar desconto" })).toBeDisabled();
-    await desconto.getByLabel("Desconto (R$)").fill("100");
-    await desconto.getByRole("button", { name: "Dar desconto" }).click();
-    await expect(ficha.locator('[data-financeiro="saldo"]')).toContainText("R$ 800,00");
+    await expect(desconto.getByRole("button", { name: "Desconto no total" })).toBeDisabled();
+    await desconto.getByLabel(/^Desconto \(R\$\)/).fill("30000");
+    await desconto.getByRole("button", { name: "Desconto no total" }).click();
+    await expect.poll(() => numeros(page)).toEqual([130000, 70000, 60000]);
+    const partes = cartaoAberto(page).locator('[data-financeiro="parcela"]');
+    await expect(partes.nth(3)).toContainText("Abatida");
+    await expect(partes.nth(3).getByRole("button", { name: "Registrar pagamento" })).toHaveCount(0);
 
-    await ficha.getByRole("button", { name: "Renegociar" }).click();
+    await acaoDoCartao(page, "Dividir de novo o que falta");
     const d = page.locator('[data-financeiro="acao-renegociar"]');
-    await d.getByLabel("Quantas parcelas").fill("3");
-    await expect(d.getByLabel("Valor 1", { exact: true })).toHaveValue("266,68");
-    await d.getByRole("button", { name: "Renegociar" }).click();
+    await d.getByLabel("Em quantas vezes").fill("3");
+    await expect(d.getByLabel("Valor 1", { exact: true })).toHaveValue("200,00");
+    await d.getByRole("button", { name: "Dividir de novo o que falta" }).click();
     await expect(d).toHaveCount(0);
-    await expect(ficha.locator('[data-financeiro="saldo"]')).toContainText("R$ 800,00");
-    await expect(ficha.locator('[data-estado="renegociada"]')).toHaveCount(3);
-    await expect(ficha.locator('[data-estado="paga"]')).toHaveCount(1);
+    await expect(cartaoAberto(page).locator('[data-estado="renegociada"]')).toHaveCount(2);
+    await expect(cartaoAberto(page).locator('[data-estado="paga"]')).toHaveCount(1);
+    expect(await numeros(page)).toEqual([130000, 70000, 60000]);
   });
 
   test("cobrança sem pagamento é cancelada com motivo e sai da lista", async ({ page }) => {
     await ir(page);
-    await linha(page, "Beatriz Lima").getByRole("button").first().click();
-    const ficha = page.locator('[data-financeiro="ficha"]');
-    await ficha.getByRole("button", { name: "Cancelar cobrança" }).click();
+    await abrirFicha(page, "Beatriz Lima");
+    await acaoDoCartao(page, "Cancelar cobrança");
     const d = page.locator('[data-financeiro="acao-cancelar"]');
     await d.getByLabel("Motivo").fill("Lançada em dobro");
     await d.getByRole("button", { name: "Cancelar cobrança" }).click();
-    await expect(ficha).toContainText("Cobrança cancelada. Motivo: Lançada em dobro");
-    await ficha.getByRole("button", { name: "Fechar", exact: true }).first().click();
+    await expect(ficha(page)).toContainText("Cobrança cancelada. Motivo: Lançada em dobro");
+    await ficha(page).getByRole("button", { name: "Fechar", exact: true }).first().click();
     await expect(page.locator('[data-financeiro="linha"]').filter({ hasText: "Beatriz Lima" })).toHaveCount(0);
   });
 
-  test("encerrar a mensalidade cancela só o que vence depois", async ({ page }) => {
+  test("o dono renomeia, dá preço e remove um serviço salvo", async ({ page }) => {
     await ir(page);
-    await linha(page, "Carlos Mendes").getByRole("button").first().click();
-    const ficha = page.locator('[data-financeiro="ficha"]');
-    await expect(ficha.getByRole("button", { name: "Renegociar" })).toHaveCount(0);
-    await ficha.getByRole("button", { name: "Encerrar mensalidade" }).click();
-    const d = page.locator('[data-financeiro="acao-encerrar"]');
-    await d.getByRole("button", { name: "Encerrar mensalidade" }).click();
-    await expect(ficha).toContainText("encerrada em 28/12/2026");
-    await expect(ficha.locator('[data-financeiro="saldo"]')).toContainText("R$ 0,00");
+    await page.getByRole("button", { name: "Serviços", exact: true }).click();
+    const d = page.locator('[data-financeiro="servicos-dialogo"]');
+    await expect(d.locator('[data-financeiro="servico"]').first()).toBeVisible();
+    await d.getByRole("button", { name: "Editar Ajuste", exact: true }).click();
+    const edicao = d.locator('[data-financeiro="servico-edicao"]');
+    await edicao.getByLabel("Nome").fill("retorno");
+    await edicao.getByRole("button", { name: "Salvar" }).click();
+    await expect(edicao.getByRole("alert")).toContainText("Já existe um serviço com este nome.");
+    await edicao.getByLabel("Nome").fill("Ajuste fino");
+    await edicao.getByLabel("Preço (R$)").fill("9000");
+    await edicao.getByRole("button", { name: "Salvar" }).click();
+    await expect(d.locator('[data-financeiro="servico"]').filter({ hasText: "Ajuste fino" })).toContainText("R$ 90,00");
+    await d.getByRole("button", { name: "Editar Ajuste fino" }).click();
+    await edicao.getByRole("button", { name: "Remover" }).click();
+    await expect(d.getByText("Ajuste fino")).toHaveCount(0);
   });
 
   test("conta a pagar: criar, editar, pagar, desfazer e cancelar", async ({ page }) => {
@@ -232,11 +380,11 @@ test.describe("Financeiro: regras na tela", () => {
     const d = page.locator('[data-financeiro="conta-dialogo"]');
     await page.getByRole("button", { name: "Nova conta" }).click();
     await d.getByLabel("Conta", { exact: true }).fill("Internet nova");
-    await d.getByLabel("Valor (R$)").fill("120");
+    await d.getByLabel("Valor (R$)").fill("12000");
     await d.getByRole("button", { name: "Salvar" }).click();
     await expect(conta).toContainText("R$ 120,00");
     await conta.getByRole("button", { name: "Editar" }).click();
-    await d.getByLabel("Valor (R$)").fill("130");
+    await d.getByLabel("Valor (R$)").fill("13000");
     await d.getByRole("button", { name: "Salvar" }).click();
     await expect(conta).toContainText("R$ 130,00");
     const sobra = page.locator('[data-financeiro="total"]').filter({ hasText: "Sobra" });
@@ -253,13 +401,14 @@ test.describe("Financeiro: regras na tela", () => {
 
   test("comprovante: arquivo de outro tipo é recusado, PDF entra", async ({ page }) => {
     await ir(page);
-    await linha(page, "Marina Souza").getByRole("button").first().click();
-    const ficha = page.locator('[data-financeiro="ficha"]');
-    const arquivo = ficha.locator('input[type="file"]');
+    await abrirFicha(page, "Marina Souza");
+    await ficha(page).getByRole("tab", { name: "Pagamentos" }).click();
+    const primeiro = ficha(page).locator('[data-financeiro="pagamento"]').first();
+    const arquivo = primeiro.locator('input[type="file"]');
     await arquivo.setInputFiles({ name: "a.txt", mimeType: "text/plain", buffer: Buffer.from("x") });
-    await expect(ficha).toContainText("Use uma imagem (JPG, PNG, WebP) ou um PDF de até 10 MB.");
+    await expect(ficha(page)).toContainText("Use uma imagem (JPG, PNG, WebP) ou um PDF de até 10 MB.");
     await arquivo.setInputFiles({ name: "a.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
-    await expect(ficha.getByRole("button", { name: "Abrir comprovante" })).toBeVisible();
+    await expect(primeiro.getByRole("button", { name: "Abrir comprovante" })).toBeVisible();
   });
 
   test("páginas de 10 com rolagem infinita", async ({ page }) => {
@@ -272,26 +421,29 @@ test.describe("Financeiro: regras na tela", () => {
 });
 
 test.describe("Financeiro: papel, vazio, bloqueio e celular", () => {
-  test("atendente não vê totais, A pagar nem ações do dono", async ({ page }) => {
+  test("atendente não vê totais, A pagar, Serviços nem ações do dono", async ({ page }) => {
     await ir(page, "&papel=atendente&aba=pagar");
     await expect(page.locator('[data-financeiro="totais"]')).toHaveCount(0);
     await expect(page.getByRole("tab", { name: "A pagar" })).toHaveCount(0);
-    await linha(page, "Marina Souza").getByRole("button").first().click();
-    const ficha = page.locator('[data-financeiro="ficha"]');
-    await expect(ficha.locator('[data-financeiro="parcela"]')).toHaveCount(4);
-    for (const nome of ["Desfazer pagamento", "Desconto", "Renegociar", "Cancelar cobrança"]) {
-      await expect(ficha.getByRole("button", { name: nome })).toHaveCount(0);
-    }
-    await expect(ficha.locator('[data-financeiro="historia"]')).toHaveCount(0);
-    await expect(ficha.getByRole("button", { name: "Anexar comprovante" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Serviços", exact: true })).toHaveCount(0);
+    await abrirFicha(page, "Marina Souza");
+    await expect(cartaoAberto(page).locator('[data-financeiro="parcela"]')).toHaveCount(4);
+    await expect(ficha(page).getByRole("button", { name: "Ações da cobrança" })).toHaveCount(0);
+    await ficha(page).getByRole("tab", { name: "Pagamentos" }).click();
+    await expect(ficha(page).getByRole("button", { name: "Anexar comprovante" }).first()).toBeVisible();
+    await expect(ficha(page).getByRole("button", { name: "Desfazer pagamento" })).toHaveCount(0);
   });
 
   test("conta bloqueada lê e não age", async ({ page }) => {
     await ir(page, "&leitura=1");
     await expect(page.getByRole("button", { name: "Nova cobrança" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Receber" })).toHaveCount(0);
-    await linha(page, "Marina Souza").getByRole("button").first().click();
-    await expect(page.locator('[data-financeiro="ficha"]').getByRole("button", { name: /Receber|Anexar|Desfazer/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Registrar pagamento" })).toHaveCount(0);
+    await abrirFicha(page, "Marina Souza");
+    const acoes = ficha(page).getByRole("button", { name: /Registrar pagamento|Anexar|Desfazer|Ações/ });
+    await expect(acoes).toHaveCount(0);
+    await ficha(page).getByRole("tab", { name: "Pagamentos" }).click();
+    await expect(ficha(page).locator('[data-financeiro="pagamento"]').first()).toBeVisible();
+    await expect(acoes).toHaveCount(0);
   });
 
   test("estados vazios de cada aba", async ({ page }) => {
@@ -327,17 +479,25 @@ test.describe("Financeiro: papel, vazio, bloqueio e celular", () => {
       await ir(page, "&aba=pagar");
       await semSobra("a pagar");
       await ir(page);
-      await linha(page, "Marina Souza").getByRole("button").first().click();
-      await expect(page.locator('[data-financeiro="saldo"]')).toBeVisible();
-      await semSobra("ficha");
+      await abrirFicha(page, "Marina Souza");
+      await expect(cartaoAberto(page)).toBeVisible();
+      await semSobra("ficha, serviços");
+      await ficha(page).getByRole("tab", { name: "Pagamentos" }).click();
+      await expect(ficha(page).locator('[data-financeiro="pagamento"]').first()).toBeVisible();
+      await semSobra("ficha, pagamentos");
       await page.keyboard.press("Escape");
-      const d = await novaCobranca(page, "Carlos", "1.200");
-      await d.getByRole("button", { name: "Parcelado" }).click();
-      await d.getByLabel("Quantas parcelas").fill("3");
+      await page.getByRole("button", { name: "Serviços", exact: true }).click();
+      await page.getByRole("button", { name: "Editar Ajuste" }).click();
+      await semSobra("serviços");
+      await page.keyboard.press("Escape");
+      const d = await novaCobranca(page, "Carlos", "120000");
+      await d.getByRole("button", { name: "Dividir" }).click();
+      await d.getByLabel("Em quantas vezes").fill("3");
       await semSobra("nova cobrança");
-      await d.getByRole("button", { name: "Salvar e receber" }).click();
+      await d.getByRole("button", { name: "Salvar e registrar pagamento" }).click();
       await expect(valorRecebido(page)).toBeVisible();
-      await semSobra("receber");
+      await dialogoReceber(page).getByRole("button", { name: "Cartão de crédito" }).click();
+      await semSobra("registrar pagamento");
     });
   }
 
@@ -355,6 +515,9 @@ test.describe("Financeiro nas outras telas", () => {
     await page.goto("/design/contatos?sel=1");
     const bloco = page.locator('[data-slot="painel-financeiro"]');
     await expect(bloco).toContainText("Em aberto: R$ 900,00");
+    await bloco.getByRole("button", { name: /Tratamento completo/ }).click();
+    await expect(ficha(page).locator('[data-financeiro="numeros"]')).toContainText("R$ 1.600,00");
+    await ficha(page).getByRole("button", { name: "Fechar", exact: true }).first().click();
     await bloco.getByRole("button", { name: "Nova cobrança" }).click();
     await expect(dialogoNova(page).locator('[data-financeiro="contato"]')).toBeVisible();
   });
@@ -371,14 +534,9 @@ test.describe("Financeiro nas outras telas", () => {
     await expect(acoes).toContainText("Sem cobrança");
     await acoes.getByRole("button", { name: "Desfazer" }).click();
     await acoes.getByRole("button", { name: "Lançar valor" }).click();
-    await expect(dialogoNova(page).getByLabel("Valor (R$)")).toHaveValue("250,00");
+    await expect(valorDo(dialogoNova(page))).toHaveValue("250,00");
     await dialogoNova(page).getByRole("button", { name: "Salvar", exact: true }).click();
     await expect(acoes).toContainText("Cobrança lançada.");
   });
 
-  test("configurações da agenda pedem o preço de cada serviço", async ({ page }) => {
-    await page.goto("/design/agenda/configuracoes");
-    await expect(page.getByLabel("Preço do serviço 1")).toHaveValue("250,00");
-    await expect(page.getByLabel("Preço do serviço 3")).toHaveValue("");
-  });
 });
