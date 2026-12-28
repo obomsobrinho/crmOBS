@@ -44,6 +44,13 @@ export const TABELAS_DO_CLIENTE = [
   "nucleo_conversas",
   "nucleo_propostas",
   "nucleo_lista_enviada",
+  // Financeiro (docs/plano-financeiro.md): filhas antes das maes, e antes dos agendamentos.
+  "financeiro_pagamentos",
+  "financeiro_parcelas",
+  "financeiro_cobrancas",
+  "financeiro_horarios",
+  "financeiro_despesas",
+  "financeiro_eventos",
   // Agenda propria (28/10/2026): agendamentos antes dos servicos (chave com set null).
   "agendamentos",
   "agenda_bloqueios",

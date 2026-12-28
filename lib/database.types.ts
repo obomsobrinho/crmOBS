@@ -93,6 +93,7 @@ export type Database = {
           id: number
           nome: string
           ordem: number
+          preco: number | null
         }
         ComputedFields: never
         Insert: {
@@ -103,6 +104,7 @@ export type Database = {
           id?: never
           nome: string
           ordem?: number
+          preco?: number | null
         }
         Update: {
           ativo?: boolean
@@ -112,6 +114,7 @@ export type Database = {
           id?: never
           nome?: string
           ordem?: number
+          preco?: number | null
         }
         Relationships: [
           {
@@ -1090,6 +1093,373 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      financeiro_cobrancas: {
+        Row: {
+          agendamento_id: number | null
+          anonimizada_em: string | null
+          cancelada_em: string | null
+          cancelada_por: string | null
+          chave: string
+          client_id: string
+          contato_nome: string | null
+          created_at: string
+          criado_por: string | null
+          descricao: string
+          exito_base: number | null
+          exito_percentual: number | null
+          exito_situacao: string | null
+          id: number
+          mensal_ate: string | null
+          mensal_dia: number | null
+          mensal_sem_fim: boolean
+          mensal_valor: number | null
+          motivo_cancelamento: string | null
+          phone: string | null
+          referencia: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          agendamento_id?: number | null
+          anonimizada_em?: string | null
+          cancelada_em?: string | null
+          cancelada_por?: string | null
+          chave: string
+          client_id: string
+          contato_nome?: string | null
+          created_at?: string
+          criado_por?: string | null
+          descricao: string
+          exito_base?: number | null
+          exito_percentual?: number | null
+          exito_situacao?: string | null
+          id?: never
+          mensal_ate?: string | null
+          mensal_dia?: number | null
+          mensal_sem_fim?: boolean
+          mensal_valor?: number | null
+          motivo_cancelamento?: string | null
+          phone?: string | null
+          referencia?: string | null
+        }
+        Update: {
+          agendamento_id?: number | null
+          anonimizada_em?: string | null
+          cancelada_em?: string | null
+          cancelada_por?: string | null
+          chave?: string
+          client_id?: string
+          contato_nome?: string | null
+          created_at?: string
+          criado_por?: string | null
+          descricao?: string
+          exito_base?: number | null
+          exito_percentual?: number | null
+          exito_situacao?: string | null
+          id?: never
+          mensal_ate?: string | null
+          mensal_dia?: number | null
+          mensal_sem_fim?: boolean
+          mensal_valor?: number | null
+          motivo_cancelamento?: string | null
+          phone?: string | null
+          referencia?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financeiro_cobrancas_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_cobrancas_horario"
+            columns: ["client_id", "agendamento_id"]
+            isOneToOne: false
+            referencedRelation: "agendamentos"
+            referencedColumns: ["client_id", "id"]
+          },
+        ]
+      }
+      financeiro_despesas: {
+        Row: {
+          cancelada_em: string | null
+          chave: string
+          client_id: string
+          created_at: string
+          criado_por: string | null
+          descricao: string
+          id: number
+          pago_em: string | null
+          valor: number
+          vencimento: string
+        }
+        ComputedFields: never
+        Insert: {
+          cancelada_em?: string | null
+          chave: string
+          client_id: string
+          created_at?: string
+          criado_por?: string | null
+          descricao: string
+          id?: never
+          pago_em?: string | null
+          valor: number
+          vencimento: string
+        }
+        Update: {
+          cancelada_em?: string | null
+          chave?: string
+          client_id?: string
+          created_at?: string
+          criado_por?: string | null
+          descricao?: string
+          id?: never
+          pago_em?: string | null
+          valor?: number
+          vencimento?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financeiro_despesas_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      financeiro_eventos: {
+        Row: {
+          acao: string
+          chave: string | null
+          client_id: string
+          created_at: string
+          detalhe: Json
+          entidade: string
+          entidade_id: number
+          id: number
+          por: string | null
+          por_nome: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          acao: string
+          chave?: string | null
+          client_id: string
+          created_at?: string
+          detalhe?: Json
+          entidade: string
+          entidade_id: number
+          id?: never
+          por?: string | null
+          por_nome?: string | null
+        }
+        Update: {
+          acao?: string
+          chave?: string | null
+          client_id?: string
+          created_at?: string
+          detalhe?: Json
+          entidade?: string
+          entidade_id?: number
+          id?: never
+          por?: string | null
+          por_nome?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financeiro_eventos_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      financeiro_horarios: {
+        Row: {
+          agendamento_id: number
+          client_id: string
+          created_at: string
+          id: number
+          por: string | null
+          situacao: string
+        }
+        ComputedFields: never
+        Insert: {
+          agendamento_id: number
+          client_id: string
+          created_at?: string
+          id?: never
+          por?: string | null
+          situacao: string
+        }
+        Update: {
+          agendamento_id?: number
+          client_id?: string
+          created_at?: string
+          id?: never
+          por?: string | null
+          situacao?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financeiro_horarios_agendamento"
+            columns: ["client_id", "agendamento_id"]
+            isOneToOne: false
+            referencedRelation: "agendamentos"
+            referencedColumns: ["client_id", "id"]
+          },
+          {
+            foreignKeyName: "financeiro_horarios_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      financeiro_pagamentos: {
+        Row: {
+          client_id: string
+          cobranca_id: number
+          comprovante_path: string | null
+          created_at: string
+          estornado_em: string | null
+          estornado_por: string | null
+          forma: string
+          id: number
+          motivo_estorno: string | null
+          observacao: string | null
+          pago_em: string
+          parcela_id: number
+          recebimento_id: string
+          registrado_por: string | null
+          valor: number
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          cobranca_id: number
+          comprovante_path?: string | null
+          created_at?: string
+          estornado_em?: string | null
+          estornado_por?: string | null
+          forma: string
+          id?: never
+          motivo_estorno?: string | null
+          observacao?: string | null
+          pago_em: string
+          parcela_id: number
+          recebimento_id: string
+          registrado_por?: string | null
+          valor: number
+        }
+        Update: {
+          client_id?: string
+          cobranca_id?: number
+          comprovante_path?: string | null
+          created_at?: string
+          estornado_em?: string | null
+          estornado_por?: string | null
+          forma?: string
+          id?: never
+          motivo_estorno?: string | null
+          observacao?: string | null
+          pago_em?: string
+          parcela_id?: number
+          recebimento_id?: string
+          registrado_por?: string | null
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financeiro_pagamentos_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_pagamentos_parcela"
+            columns: ["client_id", "cobranca_id", "parcela_id"]
+            isOneToOne: false
+            referencedRelation: "financeiro_parcelas"
+            referencedColumns: ["client_id", "cobranca_id", "id"]
+          },
+        ]
+      }
+      financeiro_parcelas: {
+        Row: {
+          busca: string | null
+          cancelada_em: string | null
+          client_id: string
+          cobranca_id: number
+          created_at: string
+          desconto: number
+          id: number
+          numero: number
+          pago: number
+          quitada_em: string | null
+          renegociado: number
+          saldo: number
+          tipo: string
+          valor: number
+          vencimento: string
+        }
+        ComputedFields: never
+        Insert: {
+          busca?: string | null
+          cancelada_em?: string | null
+          client_id: string
+          cobranca_id: number
+          created_at?: string
+          desconto?: number
+          id?: never
+          numero: number
+          pago?: number
+          quitada_em?: string | null
+          renegociado?: number
+          saldo?: never
+          tipo: string
+          valor: number
+          vencimento: string
+        }
+        Update: {
+          busca?: string | null
+          cancelada_em?: string | null
+          client_id?: string
+          cobranca_id?: number
+          created_at?: string
+          desconto?: number
+          id?: never
+          numero?: number
+          pago?: number
+          quitada_em?: string | null
+          renegociado?: number
+          saldo?: never
+          tipo?: string
+          valor?: number
+          vencimento?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financeiro_parcelas_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_parcelas_cobranca"
+            columns: ["client_id", "cobranca_id"]
+            isOneToOne: false
+            referencedRelation: "financeiro_cobrancas"
+            referencedColumns: ["client_id", "id"]
           },
         ]
       }
@@ -2803,6 +3173,15 @@ export type Database = {
         }
         Returns: Json
       }
+      apagar_contato_e_financeiro: {
+        Args: {
+          p_client_id: string
+          p_lista: string[]
+          p_mantidas?: string[]
+          p_phone: string
+        }
+        Returns: Json
+      }
       chat_resumo_conversa: {
         Args: { p_phone: string }
         Returns: {
@@ -2872,6 +3251,372 @@ export type Database = {
           etapa: string
           n: number
         }[]
+      }
+      financeiro_anexar_comprovante: {
+        Args: {
+          p_chave: string
+          p_client_id: string
+          p_pagamento_id: number
+          p_path: string
+          p_por: string
+          p_por_nome: string
+        }
+        Returns: Json
+      }
+      financeiro_busca: {
+        Args: { p_nome: string; p_referencia: string }
+        Returns: string
+      }
+      financeiro_cancelar_cobranca: {
+        Args: {
+          p_chave: string
+          p_client_id: string
+          p_cobranca_id: number
+          p_motivo: string
+          p_por: string
+          p_por_nome: string
+        }
+        Returns: Json
+      }
+      financeiro_cancelar_despesa: {
+        Args: {
+          p_chave: string
+          p_client_id: string
+          p_id: number
+          p_por: string
+          p_por_nome: string
+        }
+        Returns: Json
+      }
+      financeiro_cobranca_para_escrita: {
+        Args: { p_client_id: string; p_cobranca_id: number }
+        Returns: {
+          agendamento_id: number | null
+          anonimizada_em: string | null
+          cancelada_em: string | null
+          cancelada_por: string | null
+          chave: string
+          client_id: string
+          contato_nome: string | null
+          created_at: string
+          criado_por: string | null
+          descricao: string
+          exito_base: number | null
+          exito_percentual: number | null
+          exito_situacao: string | null
+          id: number
+          mensal_ate: string | null
+          mensal_dia: number | null
+          mensal_sem_fim: boolean
+          mensal_valor: number | null
+          motivo_cancelamento: string | null
+          phone: string | null
+          referencia: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "financeiro_cobrancas"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      financeiro_cobrancas_do_contato: {
+        Args: {
+          p_client_id: string
+          p_cursor_id?: number
+          p_limite?: number
+          p_phone: string
+        }
+        Returns: {
+          atrasado: number
+          cancelada_em: string
+          created_at: string
+          descricao: string
+          exito_percentual: number
+          exito_situacao: string
+          id: number
+          mensal_ate: string
+          mensal_sem_fim: boolean
+          mensal_valor: number
+          pago: number
+          referencia: string
+          saldo: number
+          total: number
+        }[]
+      }
+      financeiro_contato_resumo: {
+        Args: { p_client_id: string; p_phone: string }
+        Returns: {
+          aberto: number
+          atrasado: number
+        }[]
+      }
+      financeiro_criar_cobranca: {
+        Args: {
+          p_agendamento_id?: number
+          p_chave: string
+          p_client_id: string
+          p_contato_nome: string
+          p_descricao: string
+          p_exito_percentual?: number
+          p_mensal?: Json
+          p_parcelas?: Json
+          p_phone: string
+          p_por: string
+          p_por_nome: string
+          p_referencia?: string
+          p_total?: number
+        }
+        Returns: Json
+      }
+      financeiro_definir_exito: {
+        Args: {
+          p_base?: number
+          p_chave: string
+          p_client_id: string
+          p_cobranca_id: number
+          p_por: string
+          p_por_nome: string
+          p_vencimento?: string
+        }
+        Returns: Json
+      }
+      financeiro_descontar: {
+        Args: {
+          p_chave: string
+          p_client_id: string
+          p_cobranca_id: number
+          p_motivo: string
+          p_parcela_id: number
+          p_por: string
+          p_por_nome: string
+          p_valor: number
+        }
+        Returns: Json
+      }
+      financeiro_despesas_pagina: {
+        Args: {
+          p_client_id: string
+          p_cursor_data?: string
+          p_cursor_id?: number
+          p_limite?: number
+          p_situacao?: string
+        }
+        Returns: {
+          descricao: string
+          id: number
+          pago_em: string
+          valor: number
+          vencimento: string
+        }[]
+      }
+      financeiro_dia_do_mes: {
+        Args: { p_dia: number; p_mes: string }
+        Returns: string
+      }
+      financeiro_dia_sp: {
+        Args: { p_instante: string }
+        Returns: string
+      }
+      financeiro_encerrar_mensal: {
+        Args: {
+          p_a_partir: string
+          p_chave: string
+          p_client_id: string
+          p_cobranca_id: number
+          p_por: string
+          p_por_nome: string
+        }
+        Returns: Json
+      }
+      financeiro_estornar: {
+        Args: {
+          p_chave: string
+          p_client_id: string
+          p_cobranca_id: number
+          p_motivo: string
+          p_por: string
+          p_por_nome: string
+          p_recebimento_id: string
+        }
+        Returns: Json
+      }
+      financeiro_evento: {
+        Args: {
+          p_acao: string
+          p_chave: string
+          p_client_id: string
+          p_detalhe: Json
+          p_entidade: string
+          p_entidade_id: number
+          p_por: string
+          p_por_nome: string
+        }
+        Returns: undefined
+      }
+      financeiro_exigir_viva: {
+        Args: { p_anonimizada: string; p_cancelada: string }
+        Returns: undefined
+      }
+      financeiro_falta_lancar: {
+        Args: {
+          p_client_id: string
+          p_cursor_em?: string
+          p_cursor_id?: number
+          p_fora?: string[]
+          p_limite?: number
+        }
+        Returns: {
+          display_name: string
+          fim: string
+          id: number
+          inicio: string
+          nome: string
+          nomewpp: string
+          phone: string
+          preco: number
+          servico_id: number
+          servico_nome: string
+        }[]
+      }
+      financeiro_falta_lancar_total: {
+        Args: { p_client_id: string; p_fora?: string[] }
+        Returns: number
+      }
+      financeiro_gerar_mensais: {
+        Args: { p_hoje?: string }
+        Returns: number
+      }
+      financeiro_hoje: {
+        Args: never
+        Returns: string
+      }
+      financeiro_inserir_parcela: {
+        Args: {
+          p_busca: string
+          p_client_id: string
+          p_cobranca_id: number
+          p_numero: number
+          p_tipo: string
+          p_valor: number
+          p_vencimento: string
+        }
+        Returns: number
+      }
+      financeiro_pagar_despesa: {
+        Args: {
+          p_chave: string
+          p_client_id: string
+          p_desfazer?: boolean
+          p_id: number
+          p_pago_em?: string
+          p_por: string
+          p_por_nome: string
+        }
+        Returns: Json
+      }
+      financeiro_parcelas_pagina: {
+        Args: {
+          p_busca?: string
+          p_client_id: string
+          p_cursor_data?: string
+          p_cursor_em?: string
+          p_cursor_id?: number
+          p_filtro?: string
+          p_fora?: string[]
+          p_limite?: number
+        }
+        Returns: {
+          agendamento_id: number
+          cobranca_id: number
+          contato_nome: string
+          desconto: number
+          descricao: string
+          id: number
+          numero: number
+          ordem: number
+          ordem_total: number
+          pago: number
+          phone: string
+          quitada_em: string
+          referencia: string
+          renegociado: number
+          saldo: number
+          tipo: string
+          valor: number
+          vencimento: string
+        }[]
+      }
+      financeiro_receber: {
+        Args: {
+          p_chave: string
+          p_client_id: string
+          p_cobranca_id: number
+          p_forma?: string
+          p_observacao?: string
+          p_pago_em?: string
+          p_parcela_id?: number
+          p_por: string
+          p_por_nome: string
+          p_valor: number
+        }
+        Returns: Json
+      }
+      financeiro_renegociar: {
+        Args: {
+          p_chave: string
+          p_client_id: string
+          p_cobranca_id: number
+          p_parcelas: Json
+          p_por: string
+          p_por_nome: string
+        }
+        Returns: Json
+      }
+      financeiro_repetido: {
+        Args: {
+          p_acao: string
+          p_chave: string
+          p_client_id: string
+          p_entidade_id: number
+          p_pedido: Json
+        }
+        Returns: Json
+      }
+      financeiro_resolver_horario: {
+        Args: {
+          p_agendamento_id: number
+          p_chave: string
+          p_client_id: string
+          p_por: string
+          p_por_nome: string
+          p_situacao?: string
+        }
+        Returns: Json
+      }
+      financeiro_resumo: {
+        Args: { p_client_id: string; p_mes: string }
+        Returns: {
+          a_receber: number
+          atrasado: number
+          contas_a_pagar: number
+          contas_pagas: number
+          entrou: number
+          sobra: number
+        }[]
+      }
+      financeiro_salvar_despesa: {
+        Args: {
+          p_chave: string
+          p_client_id: string
+          p_descricao: string
+          p_id?: number
+          p_por: string
+          p_por_nome: string
+          p_valor: number
+          p_vencimento: string
+        }
+        Returns: Json
       }
       inbox_contagens: {
         Args: {

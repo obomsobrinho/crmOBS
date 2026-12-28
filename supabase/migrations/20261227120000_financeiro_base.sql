@@ -134,7 +134,7 @@ create index financeiro_pagamentos_do_mes on public.financeiro_pagamentos (clien
 create table public.financeiro_eventos (
   id bigint generated always as identity primary key,
   client_id uuid not null references public.clients(id) on delete cascade,
-  entidade text not null check (entidade in ('cobranca', 'horario', 'despesa', 'pagamento')),
+  entidade text not null check (entidade in ('cobranca', 'horario', 'despesa')),
   entidade_id bigint not null,
   acao text not null,
   chave uuid,

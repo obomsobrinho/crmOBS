@@ -27,6 +27,20 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   const body = lido.dados;
   const svc = createServiceClient();
 
+  // A charged appointment is neither canceled nor moved by the team: moving it would charge twice
+  // (docs/plano-financeiro.md, section 4). The AI only touches future slots.
+  const { data: cobranca, error: erroCobranca } = await svc
+    .from("financeiro_cobrancas")
+    .select("id")
+    .eq("client_id", mine.id)
+    .eq("agendamento_id", id)
+    .is("cancelada_em", null)
+    .limit(1);
+  if (erroCobranca) return NextResponse.json({ error: "agenda indisponível" }, { status: 503 });
+  if ((cobranca ?? []).length > 0) {
+    return NextResponse.json({ error: "este horário já tem cobrança" }, { status: 409 });
+  }
+
   if (body.acao === "cancelar") {
     const ok = await cancelarAgendamento(svc, mine.id, id, "time");
     return ok

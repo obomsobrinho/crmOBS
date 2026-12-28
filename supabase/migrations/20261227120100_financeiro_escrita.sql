@@ -19,7 +19,7 @@
 --     public.financeiro_dia_do_mes(date, integer),
 --     public.financeiro_inserir_parcela(uuid, bigint, integer, text, date, bigint, text),
 --     public.financeiro_cobranca_para_escrita(uuid, bigint),
---     public.financeiro_exigir_viva(public.financeiro_cobrancas),
+--     public.financeiro_exigir_viva(timestamptz, timestamptz),
 --     public.financeiro_repetido(uuid, uuid, text, bigint, jsonb),
 --     public.financeiro_evento(uuid, text, bigint, text, uuid, jsonb, uuid, text);
 
@@ -63,11 +63,11 @@ begin
   return v;
 end $$;
 
-create function public.financeiro_exigir_viva(p_cobranca public.financeiro_cobrancas)
+create function public.financeiro_exigir_viva(p_anonimizada timestamptz, p_cancelada timestamptz)
 returns void language plpgsql set search_path = '' as $$
 begin
-  if p_cobranca.anonimizada_em is not null then raise exception 'cobranca_anonimizada'; end if;
-  if p_cobranca.cancelada_em is not null then raise exception 'cobranca_cancelada'; end if;
+  if p_anonimizada is not null then raise exception 'cobranca_anonimizada'; end if;
+  if p_cancelada is not null then raise exception 'cobranca_cancelada'; end if;
 end $$;
 
 create function public.financeiro_inserir_parcela(
@@ -260,7 +260,7 @@ begin
   v_pedido := jsonb_build_object('valor', p_valor, 'pagoEm', p_pago_em, 'forma', p_forma, 'parcela', p_parcela_id);
   v_resultado := public.financeiro_repetido(p_client_id, p_chave, 'receber', p_cobranca_id, v_pedido);
   if v_resultado is not null then return v_resultado; end if;
-  perform public.financeiro_exigir_viva(v_c);
+  perform public.financeiro_exigir_viva(v_c.anonimizada_em, v_c.cancelada_em);
 
   if p_valor is null or p_valor <= 0 then raise exception 'valor_invalido'; end if;
   if p_forma is null or p_forma not in
@@ -329,7 +329,7 @@ begin
   v_c := public.financeiro_cobranca_para_escrita(p_client_id, p_cobranca_id);
   v_resultado := public.financeiro_repetido(p_client_id, p_chave, 'estornar', p_cobranca_id, v_pedido);
   if v_resultado is not null then return v_resultado; end if;
-  perform public.financeiro_exigir_viva(v_c);
+  perform public.financeiro_exigir_viva(v_c.anonimizada_em, v_c.cancelada_em);
   if v_motivo is null or char_length(v_motivo) > 200 then raise exception 'motivo_obrigatorio'; end if;
   if not exists (select 1 from public.financeiro_pagamentos g where g.client_id = p_client_id
                   and g.cobranca_id = p_cobranca_id and g.recebimento_id = p_recebimento_id) then
@@ -371,7 +371,7 @@ begin
   v_c := public.financeiro_cobranca_para_escrita(p_client_id, p_cobranca_id);
   v_resultado := public.financeiro_repetido(p_client_id, p_chave, 'descontar', p_cobranca_id, v_pedido);
   if v_resultado is not null then return v_resultado; end if;
-  perform public.financeiro_exigir_viva(v_c);
+  perform public.financeiro_exigir_viva(v_c.anonimizada_em, v_c.cancelada_em);
   if v_motivo is null or char_length(v_motivo) > 200 then raise exception 'motivo_obrigatorio'; end if;
   if p_valor is null or p_valor <= 0 then raise exception 'valor_invalido'; end if;
   select * into v_p from public.financeiro_parcelas p
@@ -411,7 +411,7 @@ begin
   v_pedido := jsonb_build_object('parcelas', v_novas);
   v_resultado := public.financeiro_repetido(p_client_id, p_chave, 'renegociar', p_cobranca_id, v_pedido);
   if v_resultado is not null then return v_resultado; end if;
-  perform public.financeiro_exigir_viva(v_c);
+  perform public.financeiro_exigir_viva(v_c.anonimizada_em, v_c.cancelada_em);
   if v_c.mensal_sem_fim then raise exception 'mensal_ativo'; end if;
   if jsonb_array_length(v_novas) not between 1 and 60 then raise exception 'parcelas_demais'; end if;
 
@@ -452,7 +452,7 @@ begin
   v_c := public.financeiro_cobranca_para_escrita(p_client_id, p_cobranca_id);
   v_resultado := public.financeiro_repetido(p_client_id, p_chave, 'cancelar_cobranca', p_cobranca_id, '{}'::jsonb);
   if v_resultado is not null then return v_resultado; end if;
-  perform public.financeiro_exigir_viva(v_c);
+  perform public.financeiro_exigir_viva(v_c.anonimizada_em, v_c.cancelada_em);
   if v_motivo is null or char_length(v_motivo) > 200 then raise exception 'motivo_obrigatorio'; end if;
   if exists (select 1 from public.financeiro_pagamentos g where g.client_id = p_client_id
               and g.cobranca_id = p_cobranca_id and g.estornado_em is null) then
@@ -487,7 +487,7 @@ begin
   v_c := public.financeiro_cobranca_para_escrita(p_client_id, p_cobranca_id);
   v_resultado := public.financeiro_repetido(p_client_id, p_chave, 'definir_exito', p_cobranca_id, v_pedido);
   if v_resultado is not null then return v_resultado; end if;
-  perform public.financeiro_exigir_viva(v_c);
+  perform public.financeiro_exigir_viva(v_c.anonimizada_em, v_c.cancelada_em);
   if v_c.exito_percentual is null then raise exception 'sem_exito_na_cobranca'; end if;
   -- A previous success installment can only be replaced while nothing was received or renegotiated on it.
   if exists (select 1 from public.financeiro_parcelas p where p.client_id = p_client_id
@@ -534,7 +534,7 @@ begin
   v_c := public.financeiro_cobranca_para_escrita(p_client_id, p_cobranca_id);
   v_resultado := public.financeiro_repetido(p_client_id, p_chave, 'encerrar_mensal', p_cobranca_id, v_pedido);
   if v_resultado is not null then return v_resultado; end if;
-  perform public.financeiro_exigir_viva(v_c);
+  perform public.financeiro_exigir_viva(v_c.anonimizada_em, v_c.cancelada_em);
   if v_c.mensal_valor is null then raise exception 'sem_mensalidade'; end if;
   if p_a_partir is null then raise exception 'data_invalida'; end if;
   update public.financeiro_parcelas p set cancelada_em = now()
@@ -606,7 +606,7 @@ begin
   if not found then raise exception 'nao_encontrado'; end if;
   v_c := public.financeiro_cobranca_para_escrita(p_client_id, v_cobranca);
   select * into v_g from public.financeiro_pagamentos g where g.client_id = p_client_id and g.id = p_pagamento_id;
-  v_resultado := public.financeiro_repetido(p_client_id, p_chave, 'anexar_comprovante', p_pagamento_id, v_pedido);
+  v_resultado := public.financeiro_repetido(p_client_id, p_chave, 'anexar_comprovante', v_cobranca, v_pedido);
   if v_resultado is not null then
     if v_g.comprovante_path is distinct from p_path then raise exception 'chave_reusada'; end if;
     return v_resultado;
@@ -622,7 +622,8 @@ begin
   end if;
   update public.financeiro_pagamentos set comprovante_path = p_path where id = p_pagamento_id;
   v_resultado := jsonb_build_object('pagamentoId', p_pagamento_id, 'anterior', null);
-  perform public.financeiro_evento(p_client_id, 'pagamento', p_pagamento_id, 'anexar_comprovante', p_chave,
+  -- On the charge, so the charge history shows it.
+  perform public.financeiro_evento(p_client_id, 'cobranca', v_cobranca, 'anexar_comprovante', p_chave,
     jsonb_build_object('pedido', v_pedido, 'resultado', v_resultado, 'trocou', v_g.comprovante_path is not null),
     p_por, p_por_nome);
   return v_resultado || jsonb_build_object('anterior', nullif(v_g.comprovante_path, p_path));
@@ -672,7 +673,7 @@ begin
     'financeiro_repetido(uuid, uuid, text, bigint, jsonb)',
     'financeiro_evento(uuid, text, bigint, text, uuid, jsonb, uuid, text)',
     'financeiro_cobranca_para_escrita(uuid, bigint)',
-    'financeiro_exigir_viva(public.financeiro_cobrancas)',
+    'financeiro_exigir_viva(timestamptz, timestamptz)',
     'financeiro_inserir_parcela(uuid, bigint, integer, text, date, bigint, text)',
     'financeiro_dia_do_mes(date, integer)',
     'financeiro_criar_cobranca(uuid, uuid, text, uuid, text, text, text, text, bigint, jsonb, jsonb, numeric, bigint)',

@@ -6,6 +6,7 @@ import { novoPool, URL_DE_TESTE } from "../../nucleo/testes/banco";
 import { um } from "../../nucleo/testes/fila";
 import { distribuirPagamento, somarMeses, valorDoExito, type ParcelaAberta } from "../../../lib/financeiro";
 import { somarDias } from "../../../lib/fuso";
+import { listaDeTabelasDoContato, TABELAS_MANTIDAS_DO_CONTATO } from "../../../lib/apagar-contato";
 import { ferramentas, type Empresa } from "./apoio";
 
 describe.skipIf(!URL_DE_TESTE)("Financeiro: writes", () => {
@@ -263,6 +264,39 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: writes", () => {
       expect(await f.parcelas(c.cobrancaId)).toEqual(depois);
     }
     await expect(f.escrever("financeiro_cancelar_cobranca", e, { p_chave: rk, p_cobranca_id: c.cobrancaId, p_motivo: "m" })).rejects.toThrow("chave_reusada");
+  });
+
+  it("works as service_role, the only role that writes (grants of every helper)", async () => {
+    const c = await pool.connect();
+    try {
+      await c.query("begin");
+      await c.query("set local role service_role");
+      const call = async (sql: string, args: unknown[]) => (await c.query(sql, args)).rows[0].r;
+      const h = await f.horario(e, 3);
+      const nova = await call(
+        "select public.financeiro_criar_cobranca($1,$2,'d',$3,$4,'Ana','S',null,$5,$6::jsonb,$7::jsonb,20) r",
+        [e.id, e.dono, randomUUID(), e.fone, null, JSON.stringify(linhas([1000])), JSON.stringify({ valor: 10, primeiroVencimento: hoje, meses: null })],
+      );
+      const id = nova.cobrancaId;
+      const r = await call("select public.financeiro_receber($1,$2,'d',$3,$4,100,null,'pix') r", [e.id, e.dono, id, randomUUID()]);
+      await call("select public.financeiro_anexar_comprovante($1,$2,'d',$3,$4,$5) r", [e.id, e.dono, randomUUID(), r.partes[0].pagamentoId, `${e.id}/${randomUUID()}.pdf`]);
+      await call("select public.financeiro_estornar($1,$2,'d',$3,$4,$5,'m') r", [e.id, e.dono, id, randomUUID(), r.recebimentoId]);
+      await call("select public.financeiro_descontar($1,$2,'d',$3,$4,$5,1,'m') r", [e.id, e.dono, id, randomUUID(), nova.parcelaIds[0]]);
+      await call("select public.financeiro_definir_exito($1,$2,'d',$3,$4,100,$5) r", [e.id, e.dono, id, randomUUID(), hoje]);
+      await call("select public.financeiro_encerrar_mensal($1,$2,'d',$3,$4,$5) r", [e.id, e.dono, id, randomUUID(), hoje]);
+      await call("select public.financeiro_renegociar($1,$2,'d',$3,$4,$5::jsonb) r", [e.id, e.dono, id, randomUUID(), JSON.stringify([{ vencimento: hoje, valor: 1029 }])]);
+      await call("select public.financeiro_cancelar_cobranca($1,$2,'d',$3,$4,'m') r", [e.id, e.dono, id, randomUUID()]);
+      await call("select public.financeiro_resolver_horario($1,$2,'d',$3,$4,'faltou') r", [e.id, e.dono, h, randomUUID()]);
+      const d = await call("select public.financeiro_salvar_despesa($1,$2,'d',$3,'x',1,$4) r", [e.id, e.dono, randomUUID(), hoje]);
+      await call("select public.financeiro_pagar_despesa($1,$2,'d',$3,$4) r", [e.id, e.dono, randomUUID(), d.despesaId]);
+      await call("select public.financeiro_cancelar_despesa($1,$2,'d',$3,$4) r", [e.id, e.dono, randomUUID(), d.despesaId]);
+      await call("select public.financeiro_gerar_mensais() r", []);
+      const apagado = await call("select public.apagar_contato_e_financeiro($1,$2,$3,$4) r", [e.id, e.fone, listaDeTabelasDoContato(), [...TABELAS_MANTIDAS_DO_CONTATO]]);
+      expect(apagado.apagou).toBe(true);
+    } finally {
+      await c.query("rollback");
+      c.release();
+    }
   });
 
   /** Two connections, the second one starting while the first transaction is still open. */

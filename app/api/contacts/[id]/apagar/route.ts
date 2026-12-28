@@ -5,6 +5,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { rpcDoSupabase } from "@/features/nucleo/server/deps";
 import { digitosDoJid } from "@/lib/avisos";
 import { listaDeTabelasDoContato, TABELAS_MANTIDAS_DO_CONTATO } from "@/lib/apagar-contato";
+import { BUCKET_DE_COMPROVANTES } from "@/lib/financeiro";
 
 const corpoDoApagar = z.strictObject({ confirmacao: z.string().trim().min(1) });
 
@@ -14,7 +15,9 @@ const corpoDoApagar = z.strictObject({ confirmacao: z.string().trim().min(1) });
  * in the dialog (phone or name) must match this contact. Media files of the
  * deleted messages are removed after the rows, by their stored paths.
  * No audit row is written: there is no tenant audit table for this, and none
- * is invented (recorded in docs/nucleo-progresso.md).
+ * is invented (recorded in docs/nucleo-progresso.md). Money received stays,
+ * anonymized, in the same transaction (docs/plano-financeiro.md, section 6);
+ * the receipt files are removed afterwards, like the media.
  */
 export async function POST(req: NextRequest, ctx: RouteContext<"/api/contacts/[id]/apagar">) {
   const { id } = await ctx.params;
@@ -60,13 +63,15 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/contacts/[i
     .not("media_url", "is", null);
   if (erroMidias) return erroDaRota(500, "falha ao apagar o contato");
 
+  let comprovantes: string[] = [];
   try {
-    await rpcDoSupabase(svc)("apagar_contato", {
+    const apagado = (await rpcDoSupabase(svc)("apagar_contato_e_financeiro", {
       p_client_id: mine.id,
       p_phone: contato.telefone,
       p_lista: listaDeTabelasDoContato(),
       p_mantidas: [...TABELAS_MANTIDAS_DO_CONTATO],
-    });
+    })) as { comprovantes?: string[] } | null;
+    comprovantes = apagado?.comprovantes ?? [];
   } catch {
     return erroDaRota(500, "falha ao apagar o contato; nada foi apagado");
   }
@@ -76,6 +81,10 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/contacts/[i
   if (caminhos.length > 0) {
     const { error: erroRemocao } = await svc.storage.from("whatsapp-media").remove(caminhos);
     if (erroRemocao) midiasPendentes = caminhos.length;
+  }
+  if (comprovantes.length > 0) {
+    const { error: erroRemocao } = await svc.storage.from(BUCKET_DE_COMPROVANTES).remove(comprovantes);
+    if (erroRemocao) midiasPendentes += comprovantes.length;
   }
   return NextResponse.json({ ok: true, midiasPendentes });
 }
