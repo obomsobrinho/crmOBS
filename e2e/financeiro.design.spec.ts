@@ -177,6 +177,91 @@ test.describe("Financeiro: regras na tela", () => {
     await expect(contas.filter({ hasText: "Aluguel" })).toHaveCount(0);
   });
 
+  test("desconto baixa o saldo e renegociar troca o que falta por parcelas novas", async ({ page }) => {
+    await ir(page);
+    await linha(page, "Marina Souza").getByRole("button").first().click();
+    const ficha = page.locator('[data-financeiro="ficha"]');
+    await ficha.getByRole("button", { name: "Desconto" }).first().click();
+    const desconto = page.locator('[data-financeiro="acao-descontar"]');
+    await desconto.getByLabel("Desconto (R$)").fill("301");
+    await desconto.getByLabel("Motivo").fill("Combinado");
+    await expect(desconto.getByRole("button", { name: "Dar desconto" })).toBeDisabled();
+    await desconto.getByLabel("Desconto (R$)").fill("100");
+    await desconto.getByRole("button", { name: "Dar desconto" }).click();
+    await expect(ficha.locator('[data-financeiro="saldo"]')).toContainText("R$ 800,00");
+
+    await ficha.getByRole("button", { name: "Renegociar" }).click();
+    const d = page.locator('[data-financeiro="acao-renegociar"]');
+    await d.getByLabel("Quantas parcelas").fill("3");
+    await expect(d.getByLabel("Valor 1", { exact: true })).toHaveValue("266,68");
+    await d.getByRole("button", { name: "Renegociar" }).click();
+    await expect(d).toHaveCount(0);
+    await expect(ficha.locator('[data-financeiro="saldo"]')).toContainText("R$ 800,00");
+    await expect(ficha.locator('[data-estado="renegociada"]')).toHaveCount(3);
+    await expect(ficha.locator('[data-estado="paga"]')).toHaveCount(1);
+  });
+
+  test("cobrança sem pagamento é cancelada com motivo e sai da lista", async ({ page }) => {
+    await ir(page);
+    await linha(page, "Beatriz Lima").getByRole("button").first().click();
+    const ficha = page.locator('[data-financeiro="ficha"]');
+    await ficha.getByRole("button", { name: "Cancelar cobrança" }).click();
+    const d = page.locator('[data-financeiro="acao-cancelar"]');
+    await d.getByLabel("Motivo").fill("Lançada em dobro");
+    await d.getByRole("button", { name: "Cancelar cobrança" }).click();
+    await expect(ficha).toContainText("Cobrança cancelada. Motivo: Lançada em dobro");
+    await ficha.getByRole("button", { name: "Fechar", exact: true }).first().click();
+    await expect(page.locator('[data-financeiro="linha"]').filter({ hasText: "Beatriz Lima" })).toHaveCount(0);
+  });
+
+  test("encerrar a mensalidade cancela só o que vence depois", async ({ page }) => {
+    await ir(page);
+    await linha(page, "Carlos Mendes").getByRole("button").first().click();
+    const ficha = page.locator('[data-financeiro="ficha"]');
+    await expect(ficha.getByRole("button", { name: "Renegociar" })).toHaveCount(0);
+    await ficha.getByRole("button", { name: "Encerrar mensalidade" }).click();
+    const d = page.locator('[data-financeiro="acao-encerrar"]');
+    await d.getByRole("button", { name: "Encerrar mensalidade" }).click();
+    await expect(ficha).toContainText("encerrada em 28/12/2026");
+    await expect(ficha.locator('[data-financeiro="saldo"]')).toContainText("R$ 0,00");
+  });
+
+  test("conta a pagar: criar, editar, pagar, desfazer e cancelar", async ({ page }) => {
+    await ir(page, "&aba=pagar");
+    const conta = page.locator('[data-financeiro="conta"]').filter({ hasText: "Internet nova" });
+    const d = page.locator('[data-financeiro="conta-dialogo"]');
+    await page.getByRole("button", { name: "Nova conta" }).click();
+    await d.getByLabel("Conta", { exact: true }).fill("Internet nova");
+    await d.getByLabel("Valor (R$)").fill("120");
+    await d.getByRole("button", { name: "Salvar" }).click();
+    await expect(conta).toContainText("R$ 120,00");
+    await conta.getByRole("button", { name: "Editar" }).click();
+    await d.getByLabel("Valor (R$)").fill("130");
+    await d.getByRole("button", { name: "Salvar" }).click();
+    await expect(conta).toContainText("R$ 130,00");
+    const sobra = page.locator('[data-financeiro="total"]').filter({ hasText: "Sobra" });
+    await conta.getByRole("button", { name: "Paguei" }).click();
+    await expect(sobra).toContainText("R$ 65,00");
+    await page.getByRole("button", { name: "Pagas", exact: true }).click();
+    await conta.getByRole("button", { name: "Desfazer pagamento" }).click();
+    await expect(sobra).toContainText("R$ 195,00");
+    await page.getByRole("button", { name: "A pagar", exact: true }).click();
+    await conta.getByRole("button", { name: "Editar" }).click();
+    await d.getByRole("button", { name: "Cancelar conta" }).click();
+    await expect(conta).toHaveCount(0);
+  });
+
+  test("comprovante: arquivo de outro tipo é recusado, PDF entra", async ({ page }) => {
+    await ir(page);
+    await linha(page, "Marina Souza").getByRole("button").first().click();
+    const ficha = page.locator('[data-financeiro="ficha"]');
+    const arquivo = ficha.locator('input[type="file"]');
+    await arquivo.setInputFiles({ name: "a.txt", mimeType: "text/plain", buffer: Buffer.from("x") });
+    await expect(ficha).toContainText("Use uma imagem (JPG, PNG, WebP) ou um PDF de até 10 MB.");
+    await arquivo.setInputFiles({ name: "a.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+    await expect(ficha.getByRole("button", { name: "Abrir comprovante" })).toBeVisible();
+  });
+
   test("páginas de 10 com rolagem infinita", async ({ page }) => {
     await ir(page, "&muitos=1&filtro=a_vencer");
     const linhas = page.locator('[data-financeiro="linha"]');
