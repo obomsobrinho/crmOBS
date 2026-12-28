@@ -141,7 +141,7 @@ function Totais({ mes }: { mes: string }) {
   return (
     <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5" data-financeiro="totais">
       {linhas.map(([rotulo, valor, legenda]) => (
-        <Stat key={rotulo} tamanho="compacto" data-financeiro="total" className="min-w-0 last:max-md:col-span-2">
+        <Stat key={rotulo} tamanho="compacto" data-financeiro="total" className="min-w-0 max-md:p-3 last:max-md:col-span-2">
           <StatRotulo>{rotulo}</StatRotulo>
           <StatValor tamanho="compacto" className={cn("break-words", rotulo === "Atrasado" && !!valor && "text-danger-ink")}>
             {valor === undefined ? "…" : dinheiro(valor)}

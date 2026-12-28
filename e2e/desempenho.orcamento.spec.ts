@@ -14,11 +14,11 @@ const ATRASO_RSC_MS = 3_000;
 const B1_MS = 300;
 
 /** Rotas com moldura própria (passo 0). Perfil não tem item no menu do computador. */
-const ROTAS_COM_MOLDURA = ["/inbox", "/pipeline", "/pedidos", "/contatos", "/agenda", "/painel", "/equipe", "/agente", "/campanhas", "/clientes"];
+const ROTAS_COM_MOLDURA = ["/inbox", "/pipeline", "/financeiro", "/pedidos", "/contatos", "/agenda", "/painel", "/equipe", "/agente", "/campanhas", "/clientes"];
 
 /** Áreas migradas (o bloco "State" de .claude/rules/dados-estado-desempenho.md). */
 // Campanhas fica fora por decisão do dono (D16): continua lendo no servidor.
-const AREAS_MIGRADAS: string[] = ["/pedidos", "/contatos", "/pipeline", "/painel", "/agenda", "/inbox"];
+const AREAS_MIGRADAS: string[] = ["/financeiro", "/pedidos", "/contatos", "/pipeline", "/painel", "/agenda", "/inbox"];
 
 /**
  * Área migrada pré-carrega a rota INTEIRA na intenção (`LinkNaIntencao`): o clique
@@ -31,6 +31,7 @@ const TELA_PRONTA: Record<string, string> = {
   // O layout de Contatos não lê nada: ele é a moldura (o cabeçalho da lista aparece no clique).
   "/contatos": 'section[aria-label="Contatos"]',
   "/pipeline": '[data-slot="pipeline-cabecalho"]',
+  "/financeiro": '[data-financeiro="tela"]',
   "/painel": '[data-slot="painel-grade"]',
   "/agenda": '[data-agenda="tela"], [data-agenda="indisponivel"]',
 };
@@ -46,6 +47,7 @@ const TETO_KB: Record<string, number> = {
   "/inbox": 360,
   "/contatos": 360,
   "/pipeline": 360,
+  "/financeiro": 360,
   "/pedidos": 360,
   "/agenda": 360,
   "/agente": 360,

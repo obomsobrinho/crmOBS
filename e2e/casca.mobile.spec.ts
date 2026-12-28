@@ -41,7 +41,7 @@ test("a folha Mais leva a Equipe, Perfil, tema, feedback e sair", async ({ page 
   // Pipeline foi para cá quando Pedidos entrou na barra (29/09/2026).
   // Agenda só aparece com a agenda ligada (28/10/2026); o painel de preview não liga.
   await expect(folha.getByRole("link", { name: "Agenda" })).toHaveCount(0);
-  for (const nome of ["Pipeline", "Equipe", "Perfil"])
+  for (const nome of ["Pipeline", "Financeiro", "Equipe", "Perfil"])
     await expect(folha.getByRole("link", { name: nome })).toBeVisible();
   await expect(folha.getByRole("button", { name: "Enviar feedback" })).toBeVisible();
   await expect(folha.getByRole("button", { name: "Sair" })).toBeVisible();

@@ -39,6 +39,10 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 27/12/2026: Financeiro construído numa branch, nada no ar
+
+- Branch `claude/financeiro`: banco (migrations `20261227120000` a `20261227120700`, **não aplicadas**), rotas e telas (`/financeiro`, preview `/design/financeiro`, bloco na ficha do contato, ações no horário que passou, preço por serviço). Sem merge e sem deploy. Spec e pontos provisórios: `docs/plano-financeiro.md`. As telas só foram provadas com dados em memória.
+
 ### 23/12/2026: O VISUAL NOVO EM TODAS AS TELAS (duas subidas)
 
 - **Primeira subida** (no ar às 22h05, `0f79bf4`): menu, entrada, Conversas, botão das grandes decisões e painel. Os números do painel foram comparados com os do ar antes da troca.

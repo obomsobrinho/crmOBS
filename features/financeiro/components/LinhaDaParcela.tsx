@@ -28,7 +28,7 @@ export default function LinhaDaParcela({
 
   return (
     <li className="flex items-center gap-2 rounded-lg border border-line-soft pr-2" data-financeiro="linha">
-      <Button variant="linha" size="linha" className="min-w-0 flex-1 rounded-lg py-2.5 text-left" onClick={onAbrir}>
+      <Button variant="linha" size="linha-alta" className="min-w-0 flex-1 flex-row items-center rounded-lg py-2.5" onClick={onAbrir}>
         <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
           <span className="w-full truncate text-corpo font-semibold">{nomeNaTela(l.contatoNome, l.phone)}</span>
           <span className="w-full truncate text-legenda font-normal text-ink-3">{complemento}</span>

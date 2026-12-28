@@ -45,6 +45,8 @@ dele.
 
 ## ⭐ PLANO VIGENTE: prioridades aprovadas pelo dono em 29/09/2026
 
+**27/12/2026:** Financeiro (contas a receber e a pagar da empresa, `docs/plano-financeiro.md`) construído na branch `claude/financeiro`; não está no ar.
+
 **Esta lista manda na ordem de trabalho.** As seções mais abaixo (plano da demo, MVP do beta, fases)
 são histórico e contexto. De onde vieram os itens: o teste com chip real de 27 a 29/09 e as práticas
 de mercado registradas na "Atualização de 29/09/2026" do `estrategia-2026-07.md` (tabela de 11

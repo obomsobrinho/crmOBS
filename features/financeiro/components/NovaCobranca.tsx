@@ -317,7 +317,7 @@ function EscolherContato({
             <p className="px-3 py-2 text-legenda text-ink-3">Nenhum contato encontrado.</p>
           ) : (
             resultado.data!.map((c) => (
-              <Button key={c.phone} variant="linha" size="linha" className="w-full" onClick={() => onEscolher(c)}>
+              <Button key={c.phone} variant="linha" size="linha" className="w-full min-h-11" onClick={() => onEscolher(c)}>
                 <span className="min-w-0 flex-1 truncate">{c.nome || prettyPhone(c.phone)}</span>
                 <span className="shrink-0 text-legenda text-ink-3">{prettyPhone(c.phone)}</span>
               </Button>

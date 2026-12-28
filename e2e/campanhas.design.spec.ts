@@ -561,7 +561,7 @@ test.describe("Campanhas, revisão de 30/10/2026 (preview)", () => {
     const doGrupo = async (g: string) => (await grupos.and(page.locator(`[data-grupo="${g}"]`)).locator("a").allInnerTexts()).map((t) => t.trim());
     expect(await grupos.locator("p").allInnerTexts()).toEqual(["Atendimento", "Relacionamento", "Configuração"]);
     expect(await doGrupo("atendimento")).toEqual(expect.arrayContaining(["Painel", "Pedidos", "Conversas"]));
-    expect(await doGrupo("relacionamento")).toEqual(["Contatos", "Pipeline"]);
+    expect(await doGrupo("relacionamento")).toEqual(["Contatos", "Pipeline", "Financeiro"]);
     expect(await doGrupo("configuracao")).toEqual(["Agente", "Equipe"]);
     // Recolhido: sem os títulos, só a linha entre os grupos.
     await page.getByRole("button", { name: "Recolher menu" }).click();

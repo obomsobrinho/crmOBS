@@ -19,6 +19,8 @@ const TELAS = [
   "/design/pipeline",
   "/design/agente",
   "/design/equipe",
+  "/design/financeiro",
+  "/design/financeiro?aba=falta",
   "/design/perfil",
   "/design/perfil?aba=plano",
   "/design/regularizar",

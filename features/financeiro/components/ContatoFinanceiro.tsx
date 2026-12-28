@@ -99,7 +99,7 @@ function Bloco({ phone, nome }: { phone: string; nome: string | null }) {
           const s = situacao(c);
           return (
             <li key={c.id} className="rounded-lg border border-line-soft bg-bloco">
-              <Button variant="linha" size="linha" className="w-full rounded-lg py-2 text-left" onClick={() => setAberta(c.id)}>
+              <Button variant="linha" size="linha-alta" className="w-full flex-row items-center rounded-lg" onClick={() => setAberta(c.id)}>
                 <span className="flex min-w-0 flex-1 flex-col items-start">
                   <span className="w-full truncate text-apoio font-medium">{c.descricao}</span>
                   <span className={s.atrasado ? "text-legenda font-normal text-danger-ink" : "text-legenda font-normal text-ink-3"}>{s.texto}</span>
