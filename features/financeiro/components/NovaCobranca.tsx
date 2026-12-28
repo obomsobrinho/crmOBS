@@ -156,7 +156,7 @@ export default function NovaCobranca({
             Salvar
           </Button>
           {podePagar && (
-            <Button size="field" className="px-4 max-md:h-11" carregando={enviando === "pagar"} onClick={() => void salvar(true)}>
+            <Button size="field" className="justify-center px-4 max-sm:w-full max-md:h-11" carregando={enviando === "pagar"} onClick={() => void salvar(true)}>
               Salvar e registrar pagamento
             </Button>
           )}
@@ -340,8 +340,6 @@ function NomeDoServico({
   return (
     <div
       className="relative min-w-0 flex-1 basis-40"
-      // Opened by a click or by typing, never by the dialog's own focus.
-      onClick={() => setAberto(true)}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setAberto(false);
       }}
@@ -349,6 +347,8 @@ function NomeDoServico({
       <Campo rotulo={rotulo}>
         <Input
           value={nome}
+          // Opened by a click or by typing, never by the dialog's own focus.
+          onClick={() => setAberto(true)}
           onChange={(e) => {
             onNome(e.target.value);
             setAberto(true);

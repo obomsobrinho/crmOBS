@@ -215,6 +215,8 @@ test.describe("Financeiro: regras na tela", () => {
     await servico(dialogoNova(page)).fill("ESTETICA");
     await dialogoNova(page).locator('[data-financeiro="sugestoes"]').getByRole("button", { name: /Restauração Estética/ }).click();
     await expect(servico(dialogoNova(page))).toHaveValue("Restauração Estética");
+    // Picking closes the list.
+    await expect(dialogoNova(page).locator('[data-financeiro="sugestoes"]')).toHaveCount(0);
     await expect(valorDo(dialogoNova(page))).toHaveValue("100,00");
     await dialogoNova(page).getByRole("button", { name: "Voltar" }).click();
 
