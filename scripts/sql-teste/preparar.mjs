@@ -1,5 +1,7 @@
-// Rebuilds the throwaway test database: preparo.sql, then the core migrations in name order.
-// The cron migration (`*_nucleo_rede.sql`) is left out: it needs pg_cron, pg_net and Vault.
+// Rebuilds the throwaway test database: preparo.sql, then the core and Financeiro migrations in name
+// order. Left out: the cron migrations (`*_nucleo_rede.sql`, `*_financeiro_cron.sql`, which need
+// pg_cron, pg_net or Vault) and the receipts bucket (`*_financeiro_comprovantes_bucket.sql`, there is
+// no storage schema here).
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
@@ -7,9 +9,9 @@ import { urlDeTeste } from "./url.mjs";
 
 const PASTA = new URL("../../supabase/migrations/", import.meta.url);
 
-export function migracoesDoNucleo() {
+export function migracoesDeTeste() {
   return readdirSync(PASTA)
-    .filter((n) => /^\d{14}_nucleo_(?!rede).*\.sql$/.test(n))
+    .filter((n) => /^\d{14}_(nucleo_(?!rede)|financeiro_(?!cron|comprovantes)).*\.sql$/.test(n))
     .sort();
 }
 
@@ -30,7 +32,7 @@ export async function preparar(url = urlDeTeste()) {
     if (!temVetor) {
       console.log("pgvector not available here: phase 3 embedding columns become text in the test database only.");
     }
-    for (const nome of migracoesDoNucleo()) {
+    for (const nome of migracoesDeTeste()) {
       let sql = readFileSync(new URL(nome, PASTA), "utf8");
       if (!temVetor)
         sql = sql
