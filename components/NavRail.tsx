@@ -43,6 +43,7 @@ import {
   MessageSquarePlus,
   Ellipsis,
   Lock,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -95,6 +96,8 @@ const NAV: ItemDoMenu[] = [
   // e Conversas.
   { href: "/contatos", label: "Contatos", icon: BookUser, grupo: "relacionamento" },
   { href: "/pipeline", label: "Pipeline", icon: KanbanSquare, grupo: "relacionamento" },
+  // FINANCEIRO (docs/plano-financeiro.md): dono e atendente; no celular fica em "Mais".
+  { href: "/financeiro", label: "Financeiro", icon: Wallet, grupo: "relacionamento" },
   { href: "/agente", label: "Agente", icon: Bot, donoOnly: true, grupo: "configuracao" },
   // "Conhecimento" saiu do menu em 26/08/2026, pelo mesmo motivo do Playground:
   // a base de conhecimento virou um bloco dentro do grupo "O que ele sabe" do

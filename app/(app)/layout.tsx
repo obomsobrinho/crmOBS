@@ -87,6 +87,7 @@ export default async function AppLayout({
     contaDesativada: client.contaDesativada,
     temWhatsapp: !!client.evolution_instance,
     avisos: client.avisos,
+    agendaAtiva: client.agendaAtiva,
   };
 
   return (

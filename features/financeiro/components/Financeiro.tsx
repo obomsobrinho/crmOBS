@@ -1,0 +1,154 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cardVariants } from "@/components/ui/card";
+import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
+import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
+import { Stat, StatLegenda, StatRotulo, StatValor } from "@/components/ui/stat";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { dinheiro } from "@/lib/financeiro";
+import { mesAnoDoDia, somarMes } from "@/lib/fuso";
+import { cn } from "@/lib/utils";
+import { chavesDoFinanceiro } from "../api/chaves";
+import type { HorarioPendente } from "../api/fonte";
+import { useFaltaLancarTotal, useResumo } from "../hooks/useFinanceiro";
+import APagar from "./APagar";
+import AReceber from "./AReceber";
+import { FaixaDeErro, ProvedorDoFinanceiro, useFinanceiro, type AmbienteDoFinanceiro } from "./contexto";
+import FaltaLancar, { nomeDoHorario, type Resolvidos } from "./FaltaLancar";
+import FichaDaCobranca from "./FichaDaCobranca";
+import NovaCobranca, { type InicioDaCobranca } from "./NovaCobranca";
+import { useFinanceiroNaUrl, type Aba } from "./na-url";
+import Receber from "./Receber";
+
+/** The Financeiro screen (docs/plano-financeiro.md, section 8). */
+export default function Financeiro({ ambiente, agendaAtiva }: { ambiente: AmbienteDoFinanceiro; agendaAtiva: boolean }) {
+  return (
+    <ProvedorDoFinanceiro ambiente={ambiente}>
+      <Tela agendaAtiva={agendaAtiva} />
+    </ProvedorDoFinanceiro>
+  );
+}
+
+function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
+  const { fonte, dono, leitura, hoje } = useFinanceiro();
+  const url = useFinanceiroNaUrl();
+  const qc = useQueryClient();
+  const total = useFaltaLancarTotal(fonte);
+  const [resolvidos, setResolvidos] = useState<Resolvidos>({});
+  const [nova, setNova] = useState<InicioDaCobranca | null>(null);
+  const [recebendo, setRecebendo] = useState<{ cobrancaId: number; parcelaId?: number } | null>(null);
+  // Leaving the screen forgets the rows kept with "Desfazer": the next visit reads the list again.
+  useEffect(() => () => qc.removeQueries({ queryKey: chavesDoFinanceiro.faltaLancar() }), [qc]);
+
+  const mostraFalta = agendaAtiva || (total.data ?? 0) > 0;
+  const aba: Aba = (url.aba === "pagar" && !dono) || (url.aba === "falta" && !mostraFalta && !total.isPending) ? "receber" : url.aba;
+  const mes = url.mes ?? hoje.slice(0, 7);
+
+  const lancar = (h: HorarioPendente) =>
+    setNova({
+      contato: { phone: h.phone, nome: nomeDoHorario(h) },
+      agendamentoId: h.id,
+      descricao: h.servicoNome,
+      valor: h.preco,
+    });
+
+  return (
+    <div
+      className={cn(cardVariants({ variant: "pagina" }), "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden")}
+      data-financeiro="tela"
+    >
+      <header className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3 max-md:px-4">
+        <h1 className="text-pagina">Financeiro</h1>
+        {dono && (
+          <div className="flex items-center gap-1" role="group" aria-label="Mês">
+            <Button variant="ghost" size="icon-control" className="max-md:size-11" aria-label="Mês anterior" onClick={() => void url.setU({ mes: somarMes(mes, -1) })}>
+              <ChevronLeft size={16} />
+            </Button>
+            <span className="min-w-32 text-center text-apoio font-semibold first-letter:uppercase" data-financeiro="mes">
+              {mesAnoDoDia(`${mes}-01`)}
+            </span>
+            <Button variant="ghost" size="icon-control" className="max-md:size-11" aria-label="Próximo mês" onClick={() => void url.setU({ mes: somarMes(mes, 1) })}>
+              <ChevronRight size={16} />
+            </Button>
+          </div>
+        )}
+        {!leitura && (
+          <Button size="field" className="ml-auto px-4 max-md:h-11" onClick={() => setNova({})}>
+            <Plus size={15} />
+            Nova cobrança
+          </Button>
+        )}
+      </header>
+      <AreaRolavel className="min-h-0 flex-1">
+        <div className="flex flex-col gap-4 p-5 max-md:p-4">
+          {leitura && <p className="text-apoio text-ink-2">Conta em modo de leitura: nada muda até regularizar.</p>}
+          {dono && <Totais mes={mes} />}
+          <FaixaDeErro />
+          <Tabs value={aba} onValueChange={(v) => void url.setU({ aba: v === "receber" ? null : (v as Aba), q: null, filtro: null, contas: null })}>
+            <TabsList variant="filtro" className="justify-start gap-5 border-b border-line">
+              <TabsTrigger variant="filtro" value="receber">
+                A receber
+              </TabsTrigger>
+              {mostraFalta && (
+                <TabsTrigger variant="filtro" value="falta">
+                  Falta lançar
+                  {!!total.data && <span className="tabular-nums text-ink-3">{total.data >= 100 ? "99+" : total.data}</span>}
+                </TabsTrigger>
+              )}
+              {dono && (
+                <TabsTrigger variant="filtro" value="pagar">
+                  A pagar
+                </TabsTrigger>
+              )}
+            </TabsList>
+          </Tabs>
+          {aba === "receber" && <AReceber onReceber={(cobrancaId, parcelaId) => setRecebendo({ cobrancaId, parcelaId })} />}
+          {aba === "falta" && <FaltaLancar resolvidos={resolvidos} setResolvidos={setResolvidos} onLancar={lancar} />}
+          {aba === "pagar" && <APagar />}
+        </div>
+      </AreaRolavel>
+      <FichaDaCobranca id={url.cobranca} onFechar={() => void url.setU({ cobranca: null })} />
+      {nova && (
+        <NovaCobranca
+          inicio={nova}
+          onFechar={() => setNova(null)}
+          onSalvar={(cobrancaId, receber) => receber && setRecebendo({ cobrancaId })}
+        />
+      )}
+      {recebendo && <Receber {...recebendo} onFechar={() => setRecebendo(null)} />}
+    </div>
+  );
+}
+
+/** The owner's numbers of the month. "Atrasado" is up to today, whatever the month on screen. */
+function Totais({ mes }: { mes: string }) {
+  const { fonte } = useFinanceiro();
+  const q = useResumo(fonte, mes, true);
+  if (q.isError) return <ErroDoBloco frase="Não deu para carregar os totais." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
+  const r = q.data;
+  const periodo = `em ${mesAnoDoDia(`${mes}-01`)}`;
+  const linhas = [
+    ["Entrou", r?.entrou, periodo],
+    ["A receber", r?.aReceber, `vence ${periodo}`],
+    ["Atrasado", r?.atrasado, "até hoje"],
+    ["Contas pagas", r?.contasPagas, r ? `a pagar no mês: ${dinheiro(r.contasAPagar)}` : periodo],
+    ["Sobra", r?.sobra, "entrou menos contas pagas"],
+  ] as const;
+  return (
+    <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5" data-financeiro="totais">
+      {linhas.map(([rotulo, valor, legenda]) => (
+        <Stat key={rotulo} tamanho="compacto" data-financeiro="total" className="min-w-0 last:max-md:col-span-2">
+          <StatRotulo>{rotulo}</StatRotulo>
+          <StatValor tamanho="compacto" className={cn("break-words", rotulo === "Atrasado" && !!valor && "text-danger-ink")}>
+            {valor === undefined ? "…" : dinheiro(valor)}
+          </StatValor>
+          <StatLegenda>{legenda}</StatLegenda>
+        </Stat>
+      ))}
+    </div>
+  );
+}

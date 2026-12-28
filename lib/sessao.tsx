@@ -22,6 +22,7 @@ export interface SessaoDoApp {
   contaDesativada: boolean;
   temWhatsapp: boolean;
   avisos: string | null;
+  agendaAtiva: boolean;
 }
 
 const Contexto = createContext<SessaoDoApp | null>(null);
