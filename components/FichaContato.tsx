@@ -26,7 +26,8 @@ import type { Json } from "@/lib/database.types";
 import { useNomeDoContato } from "@/lib/use-nome-contato";
 
 // The charges only load when a contact card is open.
-const BlocoFinanceiro = dynamic(() => import("@/features/financeiro/components/ContatoFinanceiro"));
+// `loading` gives it its own Suspense boundary: without it the lazy chunk suspends the whole card.
+const BlocoFinanceiro = dynamic(() => import("@/features/financeiro/components/ContatoFinanceiro"), { loading: () => null });
 
 // A FICHA DO CONTATO: quem é a pessoa e o que se sabe dela.
 //

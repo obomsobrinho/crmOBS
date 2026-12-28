@@ -7,7 +7,6 @@ import { ROTULO_DO_HORARIO, type SituacaoDoHorario } from "@/lib/financeiro";
 import { useDoHorario, usePrecos, useResolverHorario } from "../hooks/useFinanceiro";
 import { FaixaDeErro, ProvedorDoFinanceiro, useFinanceiro, type AmbienteDoFinanceiro } from "./contexto";
 import NovaCobranca from "./NovaCobranca";
-import { useChave } from "./pecas";
 import Receber from "./Receber";
 
 export interface HorarioDaAgenda {
@@ -32,17 +31,14 @@ function Acoes({ horario }: { horario: HorarioDaAgenda }) {
   const q = useDoHorario(fonte, horario.id);
   const precos = usePrecos(fonte);
   const resolver = useResolverHorario(fonte, avisar);
-  const chave = useChave();
   const [lancando, setLancando] = useState(false);
   const [recebendo, setRecebendo] = useState<number | null>(null);
-  const [vez, setVez] = useState(0);
   if (!q.data) return null;
   const { cobrancaId, situacao } = q.data;
 
   function marcar(s: SituacaoDoHorario | null) {
     limpar();
-    setVez((v) => v + 1);
-    resolver.mutate({ id: horario.id, situacao: s, chave: `${chave}-${vez}` });
+    resolver.mutate({ id: horario.id, situacao: s, chave: crypto.randomUUID() });
   }
 
   return (

@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { dinheiro } from "@/lib/financeiro";
-import { diaBR } from "@/lib/fuso";
+import { diaBR, diaIsoSP } from "@/lib/fuso";
 import { cn } from "@/lib/utils";
 import type { LinhaDeParcela } from "../api/fonte";
 import { useFinanceiro } from "./contexto";
@@ -20,7 +20,7 @@ export default function LinhaDaParcela({
 }) {
   const { hoje, leitura } = useFinanceiro();
   const paga = l.saldo === 0;
-  const quando = paga ? { atrasada: false, texto: l.quitadaEm ? `Paga em ${diaBR(l.quitadaEm.slice(0, 10))}` : "Paga" } : prazo(l.vencimento, hoje);
+  const quando = paga ? { atrasada: false, texto: l.quitadaEm ? `Paga em ${diaBR(diaIsoSP(Date.parse(l.quitadaEm)))}` : "Paga" } : prazo(l.vencimento, hoje);
   const complemento = [l.descricao, l.tipo === "unica" ? null : rotuloDaParcela(l, l.ordem, l.ordemTotal), l.referencia]
     .filter(Boolean)
     .join(" · ");

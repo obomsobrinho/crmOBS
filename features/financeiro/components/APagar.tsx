@@ -107,6 +107,7 @@ function DialogoDaConta({ conta, onFechar }: { conta: Despesa | null; onFechar: 
   const { fonte, hoje } = useFinanceiro();
   const atualizar = useAtualizarFinanceiro();
   const chave = useChave();
+  const chaveDoCancelamento = useChave();
   const [descricao, setDescricao] = useState(conta?.descricao ?? "");
   const [valor, setValor] = useState(conta ? valorNoCampo(conta.valor) : "");
   const [vencimento, setVencimento] = useState(conta?.vencimento ?? hoje);
@@ -118,7 +119,7 @@ function DialogoDaConta({ conta, onFechar }: { conta: Despesa | null; onFechar: 
     setEnviando(qual);
     setErro(null);
     try {
-      if (qual === "cancelar") await fonte.mudarDespesa(conta!.id, { acao: "cancelar", chave: `${chave}-c` });
+      if (qual === "cancelar") await fonte.mudarDespesa(conta!.id, { acao: "cancelar", chave: chaveDoCancelamento });
       else if (conta)
         await fonte.mudarDespesa(conta.id, { acao: "editar", chave, descricao: descricao.trim(), valor: centavos!, vencimento });
       else await fonte.criarDespesa({ chave, descricao: descricao.trim(), valor: centavos!, vencimento });

@@ -13,7 +13,7 @@ import type { CobrancaDoContato } from "../api/fonte";
 import { fonteDaMemoriaFinanceiro } from "../api/memoria";
 import { buscarContatosDoFinanceiro, fonteDoFinanceiroDoNavegador } from "../api/navegador";
 import { useCobrancasDoContato, useResumoDoContato } from "../hooks/useFinanceiro";
-import { ProvedorDoFinanceiro, useFinanceiro, type AmbienteDoFinanceiro } from "./contexto";
+import { FaixaDeErro, ProvedorDoFinanceiro, useFinanceiro, type AmbienteDoFinanceiro } from "./contexto";
 import FichaDaCobranca from "./FichaDaCobranca";
 import NovaCobranca from "./NovaCobranca";
 import Receber from "./Receber";
@@ -83,6 +83,7 @@ function Bloco({ phone, nome }: { phone: string; nome: string | null }) {
   return (
     <div data-slot="painel-financeiro" className="mx-4 mt-[18px] flex flex-col gap-2 border-t border-line-soft pt-4">
       <CabecalhoBloco rotulo="Financeiro" />
+      <FaixaDeErro />
       {resumo.data && resumo.data.aberto > 0 && (
         <p className="text-corpo" data-financeiro="aberto">
           Em aberto: <strong className="tabular-nums">{dinheiro(resumo.data.aberto)}</strong>

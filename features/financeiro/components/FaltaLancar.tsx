@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { CalendarCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
@@ -40,25 +39,17 @@ export default function FaltaLancar({
   });
   const temMais = !!q.hasNextPage;
   const fim = useFimDaLista(temMais, q.isFetchingNextPage, () => void q.fetchNextPage());
-  // Ids already asked to be undone keep the row until the answer.
-  const [chaves] = useState(() => new Map<string, string>());
-
   const itens = [...q.itens];
   for (const { item } of Object.values(resolvidos)) if (!itens.some((x) => x.id === item.id)) itens.push(item);
   itens.sort((a, b) => b.inicio.localeCompare(a.inicio) || b.id - a.id);
 
   function mudar(item: HorarioPendente, situacao: SituacaoDoHorario | null) {
     limpar();
-    const k = `${item.id}:${situacao}`;
-    if (!chaves.has(k)) chaves.set(k, crypto.randomUUID());
     setResolvidos((r) => {
       const resto = Object.fromEntries(Object.entries(r).filter(([id]) => Number(id) !== item.id));
       return situacao ? { ...resto, [item.id]: { item, situacao } } : resto;
     });
-    resolver.mutate({ id: item.id, situacao, chave: chaves.get(k)! });
-    // A new click after an undo is another send.
-    chaves.delete(`${item.id}:${situacao ? null : "faltou"}`);
-    chaves.delete(`${item.id}:${situacao ? null : "sem_cobranca"}`);
+    resolver.mutate({ id: item.id, situacao, chave: crypto.randomUUID() });
   }
 
   if (q.isError) return <ErroDoBloco frase="Não deu para carregar os horários." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;

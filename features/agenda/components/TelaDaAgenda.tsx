@@ -18,7 +18,7 @@ import Agenda from "./Agenda";
 import { useSemanaNaUrl } from "./na-url";
 
 // The charging actions only load when a past appointment is opened.
-const HorarioFinanceiro = dynamic(() => import("@/features/financeiro/components/HorarioFinanceiro"));
+const HorarioFinanceiro = dynamic(() => import("@/features/financeiro/components/HorarioFinanceiro"), { loading: () => null });
 
 /**
  * A Agenda na página de verdade (passo 3b de docs/plano-dados-e-estado.md): a página não
