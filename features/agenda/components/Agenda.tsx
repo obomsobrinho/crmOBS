@@ -101,6 +101,8 @@ export interface PropsAgenda {
   /** Onde fica a configuração (a tela real e o preview têm endereços diferentes). */
   hrefConfig: string;
   readOnly?: boolean;
+  /** The Financeiro actions of a past confirmed appointment, drawn in its detail footer. */
+  financeiro?: (l: LinhaAgenda) => React.ReactNode;
 }
 
 
@@ -338,6 +340,7 @@ export default function Agenda(p: PropsAgenda) {
         lembreteLigado={p.config.lembrete}
         agora={p.agora}
         readOnly={!!p.readOnly}
+        financeiro={p.financeiro}
         onFechar={() => setDetalhe(null)}
         onRemarcar={(l) => {
           setDetalhe(null);
@@ -609,8 +612,10 @@ function DetalheDoHorario({
   onFechar,
   onRemarcar,
   onCancelar,
+  financeiro,
 }: {
   linha: LinhaAgenda | null;
+  financeiro?: (l: LinhaAgenda) => React.ReactNode;
   horarioAtendimento: BusinessHours | null;
   lembreteLigado: boolean;
   agora: number;
@@ -682,6 +687,7 @@ function DetalheDoHorario({
                 </Button>
               </div>
             </AreaRolavel>
+            {passou && l.status === "confirmado" && financeiro?.(l)}
             {!readOnly && !passou && (
               <div className="grid grid-cols-2 gap-2 border-t border-line px-6 py-3" data-agenda="detalhe-acoes">
                 <Button variant="danger-ghost" size="field" className="justify-center border border-line" onClick={() => onCancelar(l)}>

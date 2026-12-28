@@ -1,9 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Agenda from "@/features/agenda/components/Agenda";
 import ConfiguracaoDaAgenda from "@/features/agenda/components/ConfiguracaoDaAgenda";
 import { fonteDaMemoriaAgenda } from "@/features/agenda/api/fonte";
+import { fonteDaMemoriaFinanceiro } from "@/features/financeiro/api/memoria";
+import HorarioFinanceiro from "@/features/financeiro/components/HorarioFinanceiro";
+import { ProvedorDeDados } from "@/lib/query/provedor";
 import { segundaDaSemana } from "@/lib/agenda";
 import { diaIsoSP } from "@/lib/fuso";
 import { CONFIG, CONTATOS, EMPRESA, EXPEDIENTE, HORARIOS_DE_TESTE, SERVICOS, bloqueios, linhas } from "./dados";
@@ -38,7 +41,11 @@ export function AgendaDeMemoria(props: {
 }) {
   const { fonte, dados, hours } = useFonte(props.agora, props.vazio, props.semHorario, props.horario);
   const semana = segundaDaSemana(diaIsoSP(props.agora));
+  const [financeiro] = useState(() =>
+    fonteDaMemoriaFinanceiro({ agora: props.agora, dono: props.dono, agendamentos: dados.linhas.filter((l) => l.status === "confirmado") })
+  );
   return (
+    <ProvedorDeDados identidade="design-agenda">
     <Agenda
       fonte={fonte}
       agora={props.agora}
@@ -55,7 +62,20 @@ export function AgendaDeMemoria(props: {
         bloqueios: dados.bloqueios,
       }}
       hrefConfig="/design/agenda/configuracoes"
+      financeiro={(l) => (
+        <HorarioFinanceiro
+          horario={l}
+          ambiente={{
+            fonte: financeiro,
+            buscarContatos: financeiro.contatos,
+            dono: props.dono,
+            leitura: false,
+            hoje: diaIsoSP(props.agora),
+          }}
+        />
+      )}
     />
+    </ProvedorDeDados>
   );
 }
 
@@ -64,6 +84,7 @@ export function ConfiguracaoDeMemoria(props: { agora: number; desligada: boolean
   return (
     <ConfiguracaoDaAgenda
       fonte={fonte}
+      precosIniciais={{ 1: 25000, 2: 12000 }}
       configInicial={{ ...CONFIG, ativa: !props.desligada }}
       servicosIniciais={SERVICOS}
       horarioAtendimento={hours}

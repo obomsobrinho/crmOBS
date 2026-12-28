@@ -205,7 +205,7 @@ export default function MontagemWizard({
   const [agendaBase, setAgendaBase] = useState(agendaInicial?.config ?? null);
   const [agendaAtiva, setAgendaAtiva] = useState(!!agendaInicial?.config.ativa);
   const [servicosAgenda, setServicosAgenda] = useState<ServicoEditavel[]>(
-    () => agendaInicial?.servicos.map(paraEditar) ?? []
+    () => agendaInicial?.servicos.map((s) => paraEditar(s)) ?? []
   );
   const [erroAgenda, setErroAgenda] = useState<string | null>(null);
   const [gravandoAgenda, setGravandoAgenda] = useState(false);
@@ -227,7 +227,7 @@ export default function MontagemWizard({
     }
     // Com os ids devolvidos: voltar e continuar de novo não duplica serviço.
     setAgendaBase(r.config);
-    setServicosAgenda(r.servicos.map(paraEditar));
+    setServicosAgenda(r.servicos.map((s) => paraEditar(s)));
     return true;
   }
 

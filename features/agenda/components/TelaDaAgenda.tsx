@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import MolduraDeCarregamento from "@/components/MolduraDeCarregamento";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
@@ -9,11 +10,15 @@ import { AGENDA_PADRAO, horarioDaAgenda, segundaDaSemana } from "@/lib/agenda";
 import { diaIsoSP } from "@/lib/fuso";
 import { agoraMs } from "@/lib/periodo";
 import { useSessao } from "@/lib/sessao";
+import { buscarContatosDoFinanceiro, fonteDoFinanceiroDoNavegador } from "@/features/financeiro/api/navegador";
 import { chavesDaAgenda } from "../api/chaves";
 import type { FonteAgenda } from "../api/fonte";
 import { aberturaDaAgenda, fonteDaAgendaDoNavegador } from "../api/navegador";
 import Agenda from "./Agenda";
 import { useSemanaNaUrl } from "./na-url";
+
+// The charging actions only load when a past appointment is opened.
+const HorarioFinanceiro = dynamic(() => import("@/features/financeiro/components/HorarioFinanceiro"));
 
 /**
  * A Agenda na página de verdade (passo 3b de docs/plano-dados-e-estado.md): a página não
@@ -77,6 +82,18 @@ export default function TelaDaAgenda() {
       inicial={{ semana, itens: d.itens, bloqueios: d.bloqueios }}
       hrefConfig="/agenda/configuracoes"
       readOnly={s.access.blocked}
+      financeiro={(l) => (
+        <HorarioFinanceiro
+          horario={l}
+          ambiente={{
+            fonte: fonteDoFinanceiroDoNavegador(s.clientId, s.avisos),
+            buscarContatos: buscarContatosDoFinanceiro(s.clientId, s.avisos),
+            dono: s.papel === "dono",
+            leitura: s.access.blocked,
+            hoje: diaIsoSP(agora),
+          }}
+        />
+      )}
     />
   );
 }

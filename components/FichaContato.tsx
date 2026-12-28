@@ -9,6 +9,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import dynamic from "next/dynamic";
 import { numeroBR, phoneDigits, plural, prettyPhone } from "@/lib/format";
 import { diaMesLimpoSP } from "@/lib/fuso";
 import type { Member } from "@/lib/team";
@@ -17,11 +18,15 @@ import ContactFields, { CabecalhoBloco } from "./ContactFields";
 import ContactTags from "./ContactTags";
 import ContactArquivos from "./ContactArquivos";
 import ContactAgendamentos, { type AgendamentoDoContato } from "./ContactAgendamentos";
+import type { PreviaDoBloco } from "@/features/financeiro/components/ContatoFinanceiro";
 import type { ArquivoDoContato } from "@/lib/arquivos";
 import PrimeiraMensagemDialog from "./PrimeiraMensagemDialog";
 import AvatarContato from "./AvatarContato";
 import type { Json } from "@/lib/database.types";
 import { useNomeDoContato } from "@/lib/use-nome-contato";
+
+// The charges only load when a contact card is open.
+const BlocoFinanceiro = dynamic(() => import("@/features/financeiro/components/ContatoFinanceiro"));
 
 // A FICHA DO CONTATO: quem é a pessoa e o que se sabe dela.
 //
@@ -64,11 +69,14 @@ export default function FichaContato({
   contactExists,
   arquivosPreview,
   agendamentosPreview,
+  financeiroPreview,
 }: {
   /** Só o preview `/design`: as imagens e documentos, que sem banco não existem. */
   arquivosPreview?: ArquivoDoContato[];
   /** Só o preview `/design`: os agendamentos do contato. */
   agendamentosPreview?: AgendamentoDoContato[];
+  /** `/design` only: the Financeiro block over memory data. */
+  financeiroPreview?: PreviaDoBloco;
   /** Foto de perfil guardada (lib/fotos.ts). */
   fotoPath?: string | null;
   /** Conta bloqueada (modo leitura) não escreve. Só em `clientes`. */
@@ -260,6 +268,8 @@ export default function FichaContato({
 
       {/* Horários marcados do contato (28/10/2026): futuros, passados e cancelados. */}
       <ContactAgendamentos clientId={clientId} phone={phone} preview={agendamentosPreview} />
+
+      <BlocoFinanceiro phone={phone} nome={nome || null} preview={financeiroPreview} />
 
       <ContactNotes
         clientId={clientId}

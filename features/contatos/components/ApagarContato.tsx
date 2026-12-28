@@ -61,7 +61,8 @@ export default function ApagarContato({
       <CabecalhoBloco rotulo="Apagar este contato" />
       <p className="mt-3 text-apoio text-ink-1">
         Apaga as mensagens, o resumo, as pendências e as lembranças da IA deste contato, nesta
-        empresa. Não tem volta.
+        empresa. No Financeiro, o que já foi recebido continua nos totais sem o nome da pessoa, o que
+        faltava receber é baixado e as mensalidades acabam. Não tem volta.
       </p>
       <Button variant="outline" className="mt-3" onClick={() => setAberto(true)}>
         Apagar contato

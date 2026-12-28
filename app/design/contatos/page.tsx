@@ -123,6 +123,7 @@ export default async function DesignContatosPage({
                   aberto.id === 17 ? null : diasSemContato(iso(ultimos[aberto.id - 1] * D), agora)
                 }
                 clientId=""
+                financeiroPreview={{ agora }}
                 editableName={aberto.display_name}
                 customFields={aberto.custom_fields}
                 email={aberto.email}
