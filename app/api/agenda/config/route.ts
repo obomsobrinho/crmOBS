@@ -5,13 +5,11 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { DURACAO_MAX, DURACAO_MIN, normalizarConfigDaAgenda } from "@/lib/agenda";
 import { horarioCadastrado } from "@/lib/horarios";
 import { paraJson } from "@/lib/json";
-import { VALOR_MAXIMO } from "@/lib/financeiro";
 
 // Configuração da agenda: regras (`clients.agenda_config`), serviços e a coluna
 // "Agendado" do funil (`agenda_etapa_do_funil`). Só o
 // DONO (D14). Serviço que sai da lista vira `ativo = false` (nunca apagado:
-// agendamentos antigos apontam para ele e guardam o nome). `preco` (centavos, opcional) é só a
-// sugestão do Financeiro: ausente mantém o gravado, null apaga. A IA nunca lê essa coluna.
+// agendamentos antigos apontam para ele e guardam o nome).
 export async function PUT(req: Request) {
   const r = await sessaoDaRota({ dono: "só o dono configura a agenda", ativa: true, revalidar: true });
   if ("erro" in r) return r.erro;
@@ -23,23 +21,14 @@ export async function PUT(req: Request) {
   const body = lido.dados;
   const config = normalizarConfigDaAgenda(body.config);
   const lista = Array.isArray(body.servicos) ? body.servicos.slice(0, 20) : [];
-  const servicos: { id: number | null; nome: string; duracaoMin: number; preco?: number | null }[] = [];
-  for (const s of lista as { id?: unknown; nome?: unknown; duracaoMin?: unknown; preco?: unknown }[]) {
+  const servicos: { id: number | null; nome: string; duracaoMin: number }[] = [];
+  for (const s of lista as { id?: unknown; nome?: unknown; duracaoMin?: unknown }[]) {
     const nome = typeof s?.nome === "string" ? s.nome.trim().slice(0, 80) : "";
     const dur = typeof s?.duracaoMin === "number" ? s.duracaoMin : NaN;
     if (!nome || !Number.isInteger(dur) || dur < DURACAO_MIN || dur > DURACAO_MAX) {
       return NextResponse.json({ error: "cada serviço precisa de nome e duração válida" }, { status: 400 });
     }
-    const preco = s.preco;
-    if (preco !== undefined && preco !== null && !(typeof preco === "number" && Number.isInteger(preco) && preco >= 0 && preco <= VALOR_MAXIMO)) {
-      return NextResponse.json({ error: "preço de serviço inválido" }, { status: 400 });
-    }
-    servicos.push({
-      id: typeof s.id === "number" ? s.id : null,
-      nome,
-      duracaoMin: dur,
-      ...(preco === undefined ? {} : { preco: preco as number | null }),
-    });
+    servicos.push({ id: typeof s.id === "number" ? s.id : null, nome, duracaoMin: dur });
   }
   if (config.ativa && servicos.length === 0) {
     return NextResponse.json({ error: "cadastre pelo menos um serviço para ligar a agenda" }, { status: 400 });
@@ -67,16 +56,15 @@ export async function PUT(req: Request) {
     if (error) erros.push(error.message);
   }
   for (const [ordem, s] of servicos.entries()) {
-    const comPreco = s.preco === undefined ? {} : { preco: s.preco };
     const { error } = s.id
       ? await svc
           .from("agenda_servicos")
-          .update({ nome: s.nome, duracao_min: s.duracaoMin, ordem, ativo: true, ...comPreco })
+          .update({ nome: s.nome, duracao_min: s.duracaoMin, ordem, ativo: true })
           .eq("id", s.id)
           .eq("client_id", mine.id)
       : await svc
           .from("agenda_servicos")
-          .insert({ client_id: mine.id, nome: s.nome, duracao_min: s.duracaoMin, ordem, ...comPreco });
+          .insert({ client_id: mine.id, nome: s.nome, duracao_min: s.duracaoMin, ordem });
     if (error) erros.push(error.message);
   }
   const { error: cErr } = await svc.from("clients").update({ agenda_config: paraJson(config) }).eq("id", mine.id);
@@ -91,7 +79,7 @@ export async function PUT(req: Request) {
 
   const { data: salvos } = await svc
     .from("agenda_servicos")
-    .select("id, nome, duracao_min, preco")
+    .select("id, nome, duracao_min")
     .eq("client_id", mine.id)
     .eq("ativo", true)
     .order("ordem")
@@ -99,6 +87,6 @@ export async function PUT(req: Request) {
   return NextResponse.json({
     ok: true,
     config,
-    servicos: (salvos ?? []).map((s) => ({ id: s.id, nome: s.nome, duracaoMin: s.duracao_min, preco: s.preco })),
+    servicos: (salvos ?? []).map((s) => ({ id: s.id, nome: s.nome, duracaoMin: s.duracao_min })),
   });
 }

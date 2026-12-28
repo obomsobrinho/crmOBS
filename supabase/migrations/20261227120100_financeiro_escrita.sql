@@ -5,18 +5,17 @@
 -- in cents when the sentence needs it. NOT applied in production.
 -- financeiro_criar_cobranca also reads financeiro_horarios, created by 20261227120300.
 -- Rollback:
---   drop function public.financeiro_criar_cobranca(uuid, uuid, text, uuid, text, text, text, text, bigint, jsonb, jsonb, numeric, bigint),
---     public.financeiro_receber(uuid, uuid, text, bigint, uuid, bigint, date, text, text, bigint),
+--   drop function public.financeiro_criar_cobranca(uuid, uuid, text, uuid, text, text, jsonb, jsonb, bigint, text, text, bigint, numeric),
+--     public.financeiro_receber(uuid, uuid, text, bigint, uuid, bigint, date, text, text, bigint, integer),
 --     public.financeiro_estornar(uuid, uuid, text, bigint, uuid, uuid, text),
---     public.financeiro_descontar(uuid, uuid, text, bigint, uuid, bigint, bigint, text),
+--     public.financeiro_descontar(uuid, uuid, text, bigint, uuid, bigint, text),
 --     public.financeiro_renegociar(uuid, uuid, text, bigint, uuid, jsonb),
 --     public.financeiro_cancelar_cobranca(uuid, uuid, text, bigint, uuid, text),
 --     public.financeiro_definir_exito(uuid, uuid, text, bigint, uuid, bigint, date),
---     public.financeiro_encerrar_mensal(uuid, uuid, text, bigint, uuid, date),
 --     public.financeiro_resolver_horario(uuid, uuid, text, bigint, uuid, text),
 --     public.financeiro_anexar_comprovante(uuid, uuid, text, uuid, bigint, text),
---     public.financeiro_gerar_mensais(date),
---     public.financeiro_dia_do_mes(date, integer),
+--     public.financeiro_salvar_servico(uuid, uuid, text, uuid, bigint, text, bigint),
+--     public.financeiro_remover_servico(uuid, uuid, text, uuid, bigint),
 --     public.financeiro_inserir_parcela(uuid, bigint, integer, text, date, bigint, text),
 --     public.financeiro_cobranca_para_escrita(uuid, bigint),
 --     public.financeiro_exigir_viva(timestamptz, timestamptz),
@@ -85,60 +84,55 @@ begin
   return v_id;
 end $$;
 
--- The month of p_mes on day p_dia, clamped to the end of the month (31/01, 28/02, 31/03).
-create function public.financeiro_dia_do_mes(p_mes date, p_dia integer)
-returns date language sql immutable set search_path = '' as $$
-  select (date_trunc('month', p_mes::timestamp)
-          + make_interval(days => least(p_dia, extract(day from
-              date_trunc('month', p_mes::timestamp) + interval '1 month - 1 day')::integer) - 1))::date
-$$;
-
--- p_parcelas: [{tipo: unica|entrada|parcela, vencimento, valor}] (already split by lib/financeiro).
--- p_mensal: {valor, primeiroVencimento, meses|null}. p_total, when given, must equal the sum of
--- p_parcelas.
+-- p_itens: [{nome, valor}] (1 to 20). p_desconto is on the whole. p_parcelas: [{vencimento, valor}]
+-- already split by lib/financeiro, summing exactly items minus discount. An item name not in the
+-- saved list is saved with its value as the suggested price.
 create function public.financeiro_criar_cobranca(
   p_client_id uuid, p_por uuid, p_por_nome text, p_chave uuid, p_phone text, p_contato_nome text,
-  p_descricao text, p_referencia text default null, p_agendamento_id bigint default null,
-  p_parcelas jsonb default '[]'::jsonb, p_mensal jsonb default null, p_exito_percentual numeric default null,
-  p_total bigint default null)
+  p_itens jsonb, p_parcelas jsonb default '[]'::jsonb, p_desconto bigint default 0,
+  p_desconto_motivo text default null, p_referencia text default null,
+  p_agendamento_id bigint default null, p_exito_percentual numeric default null)
 returns jsonb language plpgsql set search_path = '' as $$
 declare
+  v_itens jsonb;
+  v_valores jsonb;
+  v_nomes text[];
+  v_bruto bigint;
+  v_desconto bigint := coalesce(p_desconto, 0);
+  v_desconto_motivo text := nullif(btrim(p_desconto_motivo), '');
   v_parcelas jsonb;
-  v_mensal jsonb := null;
+  v_soma bigint;
   v_pedido jsonb;
   v_resultado jsonb;
   v_ex public.financeiro_cobrancas%rowtype;
   v_ag record;
   v_phone text := nullif(btrim(p_phone), '');
   v_nome text := nullif(btrim(p_contato_nome), '');
-  v_descricao text := btrim(coalesce(p_descricao, ''));
+  v_descricao text;
   v_referencia text := nullif(btrim(p_referencia), '');
   v_busca text;
   v_id bigint;
   v_numero integer := 0;
   v_ids bigint[] := '{}';
-  v_primeiro date;
-  v_valor bigint;
-  v_meses integer;
-  v_soma bigint;
   v_item record;
   v_restricao text;
-  i integer;
 begin
   if p_chave is null then raise exception 'chave_obrigatoria'; end if;
-  select coalesce(jsonb_agg(jsonb_build_object(
-           'tipo', e.v ->> 'tipo', 'vencimento', (e.v ->> 'vencimento')::date,
+  select coalesce(jsonb_agg(jsonb_build_object('nome', btrim(coalesce(e.v ->> 'nome', '')),
+           'valor', (e.v ->> 'valor')::bigint) order by e.n), '[]'::jsonb),
+         coalesce(array_agg(btrim(coalesce(e.v ->> 'nome', '')) order by e.n), '{}'),
+         coalesce(jsonb_agg((e.v ->> 'valor')::bigint order by e.n), '[]'::jsonb),
+         coalesce(sum((e.v ->> 'valor')::bigint), 0)
+    into v_itens, v_nomes, v_valores, v_bruto
+    from jsonb_array_elements(coalesce(p_itens, '[]'::jsonb)) with ordinality as e(v, n);
+  select coalesce(jsonb_agg(jsonb_build_object('vencimento', (e.v ->> 'vencimento')::date,
            'valor', (e.v ->> 'valor')::bigint) order by e.n), '[]'::jsonb),
          coalesce(sum((e.v ->> 'valor')::bigint), 0)
     into v_parcelas, v_soma
     from jsonb_array_elements(coalesce(p_parcelas, '[]'::jsonb)) with ordinality as e(v, n);
-  if p_mensal is not null and jsonb_typeof(p_mensal) = 'object' then
-    v_mensal := jsonb_build_object(
-      'valor', (p_mensal ->> 'valor')::bigint,
-      'primeiroVencimento', (p_mensal ->> 'primeiroVencimento')::date,
-      'meses', (p_mensal ->> 'meses')::integer);
-  end if;
-  v_pedido := jsonb_build_object('parcelas', v_parcelas, 'mensal', v_mensal,
+  v_descricao := btrim(left(array_to_string(v_nomes, ', '), 200));
+  -- No name here: the items are compared against their rows on a retry.
+  v_pedido := jsonb_build_object('valores', v_valores, 'desconto', v_desconto, 'parcelas', v_parcelas,
     'exito', p_exito_percentual, 'agendamento', p_agendamento_id);
 
   -- The same key: the first result, or a refusal when anything differs.
@@ -148,14 +142,22 @@ begin
       raise exception 'chave_reusada';
     end if;
     begin
-      if char_length(v_descricao) not between 1 and 200 then raise exception 'descricao_invalida'; end if;
-      if char_length(coalesce(v_referencia, '')) > 80 then raise exception 'referencia_invalida'; end if;
-      if jsonb_array_length(v_parcelas) = 0 and v_mensal is null and p_exito_percentual is null then
-        raise exception 'cobranca_vazia';
+      if jsonb_array_length(v_itens) not between 1 and 20
+         or exists (select 1 from unnest(v_nomes) n where char_length(n) not between 1 and 120) then
+        raise exception 'item_invalido';
       end if;
-      if jsonb_array_length(v_parcelas) > 61 then raise exception 'parcelas_demais'; end if;
-      if p_total is not null and p_total <> v_soma then
-        raise exception 'soma_diferente' using detail = (p_total - v_soma)::text;
+      if exists (select 1 from jsonb_array_elements(v_itens) i
+                  where (i ->> 'valor') is null or (i ->> 'valor')::bigint < 0)
+         or v_bruto > 100000000000 or v_desconto < 0 then
+        raise exception 'valor_invalido';
+      end if;
+      if v_desconto > v_bruto then raise exception 'desconto_acima' using detail = v_bruto::text; end if;
+      if char_length(coalesce(v_desconto_motivo, '')) > 200 then raise exception 'motivo_invalido'; end if;
+      if char_length(coalesce(v_referencia, '')) > 80 then raise exception 'referencia_invalida'; end if;
+      if v_bruto - v_desconto = 0 and p_exito_percentual is null then raise exception 'cobranca_vazia'; end if;
+      if jsonb_array_length(v_parcelas) > 60 then raise exception 'parcelas_demais'; end if;
+      if v_soma <> v_bruto - v_desconto then
+        raise exception 'soma_diferente' using detail = (v_bruto - v_desconto - v_soma)::text;
       end if;
 
       if p_agendamento_id is not null then
@@ -169,37 +171,31 @@ begin
       v_busca := public.financeiro_busca(v_nome, v_referencia);
 
       insert into public.financeiro_cobrancas (client_id, phone, contato_nome, descricao, referencia,
-        agendamento_id, mensal_valor, mensal_dia, mensal_sem_fim, exito_percentual, exito_situacao,
+        agendamento_id, valor_bruto, desconto, desconto_motivo, exito_percentual, exito_situacao,
         chave, criado_por)
-      values (p_client_id, v_phone, v_nome, v_descricao, v_referencia, p_agendamento_id,
-        (v_mensal ->> 'valor')::bigint,
-        extract(day from (v_mensal ->> 'primeiroVencimento')::date)::smallint,
-        v_mensal is not null and v_mensal ->> 'meses' is null,
-        p_exito_percentual, case when p_exito_percentual is not null then 'a_definir' end,
-        p_chave, p_por)
+      values (p_client_id, v_phone, v_nome, v_descricao, v_referencia, p_agendamento_id, v_bruto,
+        v_desconto, case when v_desconto > 0 then v_desconto_motivo end, p_exito_percentual,
+        case when p_exito_percentual is not null then 'a_definir' end, p_chave, p_por)
       returning id into v_id;
 
+      insert into public.financeiro_itens (client_id, cobranca_id, nome, valor, ordem)
+      select p_client_id, v_id, i.v ->> 'nome', (i.v ->> 'valor')::bigint, i.n
+        from jsonb_array_elements(v_itens) with ordinality as i(v, n);
+
       for v_item in select e.v from jsonb_array_elements(v_parcelas) with ordinality as e(v, n) order by e.n loop
-        if (v_item.v ->> 'tipo') not in ('unica', 'entrada', 'parcela') then raise exception 'parcela_invalida'; end if;
         v_numero := v_numero + 1;
-        v_ids := v_ids || public.financeiro_inserir_parcela(p_client_id, v_id, v_numero, v_item.v ->> 'tipo',
+        v_ids := v_ids || public.financeiro_inserir_parcela(p_client_id, v_id, v_numero, 'parte',
           (v_item.v ->> 'vencimento')::date, (v_item.v ->> 'valor')::bigint, v_busca);
       end loop;
 
-      if v_mensal is not null then
-        v_valor := (v_mensal ->> 'valor')::bigint;
-        v_primeiro := (v_mensal ->> 'primeiroVencimento')::date;
-        v_meses := coalesce((v_mensal ->> 'meses')::integer, 12);
-        if v_valor is null or v_valor <= 0 then raise exception 'parcela_zero'; end if;
-        if v_primeiro is null then raise exception 'data_invalida'; end if;
-        if v_meses not between 1 and 120 then raise exception 'meses_invalidos'; end if;
-        for i in 0 .. v_meses - 1 loop
-          v_numero := v_numero + 1;
-          -- Always from the first date, so the original day is the anchor.
-          v_ids := v_ids || public.financeiro_inserir_parcela(p_client_id, v_id, v_numero, 'mensal',
-            (v_primeiro + make_interval(months => i))::date, v_valor, v_busca);
-        end loop;
-      end if;
+      -- Unknown names enter the saved list; a saved one never has its price changed here.
+      insert into public.financeiro_servicos (client_id, nome, preco)
+      select p_client_id, x.nome, x.preco from (
+        select distinct on (public.sem_acento(i ->> 'nome')) i ->> 'nome' as nome,
+               nullif((i ->> 'valor')::bigint, 0) as preco
+          from jsonb_array_elements(v_itens) i
+         order by public.sem_acento(i ->> 'nome')) x
+      on conflict do nothing;
 
       if p_agendamento_id is not null then
         delete from public.financeiro_horarios h
@@ -223,7 +219,8 @@ begin
 
   v_resultado := public.financeiro_repetido(p_client_id, p_chave, 'criar_cobranca', v_ex.id, v_pedido);
   if v_resultado is null
-     or v_ex.descricao <> v_descricao
+     or (select coalesce(array_agg(i.nome order by i.ordem), '{}') from public.financeiro_itens i
+          where i.client_id = p_client_id and i.cobranca_id = v_ex.id) <> v_nomes
      or v_ex.referencia is distinct from v_referencia
      or (p_agendamento_id is null and v_ex.phone is distinct from v_phone) then
     raise exception 'chave_reusada';
@@ -232,19 +229,19 @@ begin
 end $$;
 
 -- p_chave is the recebimento_id. The value goes to the chosen (or first open) installment and the
--- excess to the other open ones of the same charge by due date, never to a monthly one due after the
--- current month. lib/financeiro.ts `distribuirPagamento` repeats this order for the preview.
+-- excess to the other open ones of the same charge by due date. p_vezes is how many times the card
+-- was split (null or 1 is at once). lib/financeiro.ts `distribuirPagamento` repeats this order.
 create function public.financeiro_receber(
   p_client_id uuid, p_por uuid, p_por_nome text, p_cobranca_id bigint, p_chave uuid, p_valor bigint,
   p_pago_em date default null, p_forma text default null, p_observacao text default null,
-  p_parcela_id bigint default null)
+  p_parcela_id bigint default null, p_vezes integer default null)
 returns jsonb language plpgsql set search_path = '' as $$
 declare
   v_c public.financeiro_cobrancas%rowtype;
   v_pedido jsonb;
   v_resultado jsonb;
   v_hoje date := public.financeiro_hoje();
-  v_fim_do_mes date;
+  v_vezes integer := nullif(p_vezes, 1);
   v_data date := coalesce(p_pago_em, public.financeiro_hoje());
   v_obs text := nullif(btrim(p_observacao), '');
   v_alvo bigint := p_parcela_id;
@@ -257,7 +254,8 @@ declare
 begin
   v_c := public.financeiro_cobranca_para_escrita(p_client_id, p_cobranca_id);
   -- p_pago_em as sent (null is "today"), so a retry after midnight is still the same request.
-  v_pedido := jsonb_build_object('valor', p_valor, 'pagoEm', p_pago_em, 'forma', p_forma, 'parcela', p_parcela_id);
+  v_pedido := jsonb_build_object('valor', p_valor, 'pagoEm', p_pago_em, 'forma', p_forma, 'parcela', p_parcela_id,
+    'vezes', v_vezes);
   v_resultado := public.financeiro_repetido(p_client_id, p_chave, 'receber', p_cobranca_id, v_pedido);
   if v_resultado is not null then return v_resultado; end if;
   perform public.financeiro_exigir_viva(v_c.anonimizada_em, v_c.cancelada_em);
@@ -266,6 +264,9 @@ begin
   if p_forma is null or p_forma not in
      ('pix', 'dinheiro', 'cartao_credito', 'cartao_debito', 'transferencia', 'boleto', 'outro') then
     raise exception 'forma_invalida';
+  end if;
+  if v_vezes is not null and (p_forma <> 'cartao_credito' or v_vezes not between 2 and 24) then
+    raise exception 'vezes_invalidas';
   end if;
   if v_data > v_hoje then raise exception 'data_futura'; end if;
   if char_length(coalesce(v_obs, '')) > 200 then raise exception 'observacao_invalida'; end if;
@@ -281,24 +282,21 @@ begin
     raise exception 'parcela_sem_saldo';
   end if;
 
-  v_fim_do_mes := (date_trunc('month', v_hoje::timestamp) + interval '1 month - 1 day')::date;
   select coalesce(sum(p.saldo), 0) into v_cabe from public.financeiro_parcelas p
-   where p.client_id = p_client_id and p.cobranca_id = p_cobranca_id and p.saldo > 0
-     and (p.id = v_alvo or not (p.tipo = 'mensal' and p.vencimento > v_fim_do_mes));
+   where p.client_id = p_client_id and p.cobranca_id = p_cobranca_id and p.saldo > 0;
   if p_valor > v_cabe then raise exception 'valor_acima' using detail = v_cabe::text; end if;
 
   v_resta := p_valor;
   for v_p in
     select p.id, p.numero, p.saldo from public.financeiro_parcelas p
      where p.client_id = p_client_id and p.cobranca_id = p_cobranca_id and p.saldo > 0
-       and (p.id = v_alvo or not (p.tipo = 'mensal' and p.vencimento > v_fim_do_mes))
      order by (p.id = v_alvo) desc, p.vencimento, p.numero
   loop
     exit when v_resta = 0;
     v_parte := least(v_resta, v_p.saldo);
     insert into public.financeiro_pagamentos (client_id, cobranca_id, parcela_id, recebimento_id, valor,
-      pago_em, forma, observacao, registrado_por)
-    values (p_client_id, p_cobranca_id, v_p.id, p_chave, v_parte, v_data, p_forma, v_obs, p_por)
+      pago_em, forma, vezes, observacao, registrado_por)
+    values (p_client_id, p_cobranca_id, v_p.id, p_chave, v_parte, v_data, p_forma, v_vezes, v_obs, p_por)
     returning id into v_pag;
     update public.financeiro_parcelas set pago = pago + v_parte where id = v_p.id;
     v_partes := v_partes || jsonb_build_object('pagamentoId', v_pag, 'parcelaId', v_p.id,
@@ -357,16 +355,22 @@ begin
   return v_resultado;
 end $$;
 
+-- Discount on the whole lancamento, taken from the open balance of the LAST installment backwards.
+-- lib/financeiro.ts `distribuirDesconto` repeats this order.
 create function public.financeiro_descontar(
-  p_client_id uuid, p_por uuid, p_por_nome text, p_cobranca_id bigint, p_chave uuid,
-  p_parcela_id bigint, p_valor bigint, p_motivo text)
+  p_client_id uuid, p_por uuid, p_por_nome text, p_cobranca_id bigint, p_chave uuid, p_valor bigint,
+  p_motivo text)
 returns jsonb language plpgsql set search_path = '' as $$
 declare
   v_c public.financeiro_cobrancas%rowtype;
-  v_p public.financeiro_parcelas%rowtype;
   v_motivo text := nullif(btrim(p_motivo), '');
-  v_pedido jsonb := jsonb_build_object('parcela', p_parcela_id, 'valor', p_valor);
+  v_pedido jsonb := jsonb_build_object('valor', p_valor);
   v_resultado jsonb;
+  v_aberto bigint;
+  v_resta bigint;
+  v_parte bigint;
+  v_partes jsonb := '[]'::jsonb;
+  v_p record;
 begin
   v_c := public.financeiro_cobranca_para_escrita(p_client_id, p_cobranca_id);
   v_resultado := public.financeiro_repetido(p_client_id, p_chave, 'descontar', p_cobranca_id, v_pedido);
@@ -374,15 +378,30 @@ begin
   perform public.financeiro_exigir_viva(v_c.anonimizada_em, v_c.cancelada_em);
   if v_motivo is null or char_length(v_motivo) > 200 then raise exception 'motivo_obrigatorio'; end if;
   if p_valor is null or p_valor <= 0 then raise exception 'valor_invalido'; end if;
-  select * into v_p from public.financeiro_parcelas p
-   where p.client_id = p_client_id and p.cobranca_id = p_cobranca_id and p.id = p_parcela_id;
-  if not found then raise exception 'nao_encontrado'; end if;
-  if p_valor > v_p.saldo then raise exception 'desconto_acima' using detail = v_p.saldo::text; end if;
-  update public.financeiro_parcelas set desconto = desconto + p_valor where id = v_p.id;
-  v_resultado := jsonb_build_object('parcelaId', v_p.id, 'saldo', v_p.saldo - p_valor);
+  select coalesce(sum(p.saldo), 0) into v_aberto from public.financeiro_parcelas p
+   where p.client_id = p_client_id and p.cobranca_id = p_cobranca_id;
+  if v_aberto = 0 then raise exception 'sem_saldo'; end if;
+  if p_valor > v_aberto then raise exception 'desconto_acima' using detail = v_aberto::text; end if;
+
+  v_resta := p_valor;
+  for v_p in
+    select p.id, p.saldo from public.financeiro_parcelas p
+     where p.client_id = p_client_id and p.cobranca_id = p_cobranca_id and p.saldo > 0
+     order by p.vencimento desc, p.numero desc
+  loop
+    exit when v_resta = 0;
+    v_parte := least(v_resta, v_p.saldo);
+    update public.financeiro_parcelas set desconto = desconto + v_parte where id = v_p.id;
+    v_partes := v_partes || jsonb_build_object('parcelaId', v_p.id, 'valor', v_parte);
+    v_resta := v_resta - v_parte;
+  end loop;
+  update public.financeiro_cobrancas set desconto = desconto + p_valor, desconto_motivo = v_motivo
+   where id = p_cobranca_id;
+
+  v_resultado := jsonb_build_object('saldo', v_aberto - p_valor, 'partes', v_partes);
   perform public.financeiro_evento(p_client_id, 'cobranca', p_cobranca_id, 'descontar', p_chave,
     jsonb_build_object('pedido', v_pedido, 'resultado', v_resultado,
-      'descontoAntes', v_p.desconto, 'descontoDepois', v_p.desconto + p_valor), p_por, p_por_nome);
+      'descontoAntes', v_c.desconto, 'descontoDepois', v_c.desconto + p_valor), p_por, p_por_nome);
   return v_resultado;
 end $$;
 
@@ -412,7 +431,6 @@ begin
   v_resultado := public.financeiro_repetido(p_client_id, p_chave, 'renegociar', p_cobranca_id, v_pedido);
   if v_resultado is not null then return v_resultado; end if;
   perform public.financeiro_exigir_viva(v_c.anonimizada_em, v_c.cancelada_em);
-  if v_c.mensal_sem_fim then raise exception 'mensal_ativo'; end if;
   if jsonb_array_length(v_novas) not between 1 and 60 then raise exception 'parcelas_demais'; end if;
 
   select coalesce(sum(p.saldo), 0), coalesce(jsonb_agg(jsonb_build_object('parcelaId', p.id, 'saldo', p.saldo)
@@ -429,7 +447,7 @@ begin
   select coalesce(max(p.numero), 0) into v_numero from public.financeiro_parcelas p where p.cobranca_id = p_cobranca_id;
   for v_item in select e.v from jsonb_array_elements(v_novas) with ordinality as e(v, n) order by e.n loop
     v_numero := v_numero + 1;
-    v_ids := v_ids || public.financeiro_inserir_parcela(p_client_id, p_cobranca_id, v_numero, 'parcela',
+    v_ids := v_ids || public.financeiro_inserir_parcela(p_client_id, p_cobranca_id, v_numero, 'parte',
       (v_item.v ->> 'vencimento')::date, (v_item.v ->> 'valor')::bigint,
       public.financeiro_busca(v_c.contato_nome, v_c.referencia));
   end loop;
@@ -463,7 +481,7 @@ begin
   update public.financeiro_parcelas set cancelada_em = now()
    where client_id = p_client_id and cobranca_id = p_cobranca_id and cancelada_em is null;
   update public.financeiro_cobrancas
-     set cancelada_em = now(), cancelada_por = p_por, motivo_cancelamento = v_motivo, mensal_sem_fim = false
+     set cancelada_em = now(), cancelada_por = p_por, motivo_cancelamento = v_motivo
    where id = p_cobranca_id;
   v_resultado := jsonb_build_object('cobrancaId', p_cobranca_id);
   perform public.financeiro_evento(p_client_id, 'cobranca', p_cobranca_id, 'cancelar_cobranca', p_chave,
@@ -502,6 +520,10 @@ begin
     if v_valor <= 0 then raise exception 'parcela_zero'; end if;
   end if;
 
+  update public.financeiro_cobrancas set desconto = desconto - (
+    select coalesce(sum(p.desconto), 0) from public.financeiro_parcelas p
+     where p.client_id = p_client_id and p.cobranca_id = p_cobranca_id and p.tipo = 'exito' and p.cancelada_em is null)
+   where id = p_cobranca_id;
   update public.financeiro_parcelas set cancelada_em = now()
    where client_id = p_client_id and cobranca_id = p_cobranca_id and tipo = 'exito' and cancelada_em is null;
   if p_base is not null then
@@ -518,35 +540,6 @@ begin
   perform public.financeiro_evento(p_client_id, 'cobranca', p_cobranca_id, 'definir_exito', p_chave,
     jsonb_build_object('pedido', v_pedido, 'resultado', v_resultado, 'baseAntes', v_c.exito_base,
       'situacaoAntes', v_c.exito_situacao), p_por, p_por_nome);
-  return v_resultado;
-end $$;
-
--- Cancels only untouched monthly installments due after p_a_partir and stops the job.
-create function public.financeiro_encerrar_mensal(
-  p_client_id uuid, p_por uuid, p_por_nome text, p_cobranca_id bigint, p_chave uuid, p_a_partir date)
-returns jsonb language plpgsql set search_path = '' as $$
-declare
-  v_c public.financeiro_cobrancas%rowtype;
-  v_pedido jsonb := jsonb_build_object('aPartir', p_a_partir);
-  v_resultado jsonb;
-  v_n integer;
-begin
-  v_c := public.financeiro_cobranca_para_escrita(p_client_id, p_cobranca_id);
-  v_resultado := public.financeiro_repetido(p_client_id, p_chave, 'encerrar_mensal', p_cobranca_id, v_pedido);
-  if v_resultado is not null then return v_resultado; end if;
-  perform public.financeiro_exigir_viva(v_c.anonimizada_em, v_c.cancelada_em);
-  if v_c.mensal_valor is null then raise exception 'sem_mensalidade'; end if;
-  if p_a_partir is null then raise exception 'data_invalida'; end if;
-  update public.financeiro_parcelas p set cancelada_em = now()
-   where p.client_id = p_client_id and p.cobranca_id = p_cobranca_id and p.tipo = 'mensal'
-     and p.cancelada_em is null and p.vencimento > p_a_partir
-     and p.pago = 0 and p.desconto = 0 and p.renegociado = 0;
-  get diagnostics v_n = row_count;
-  update public.financeiro_cobrancas set mensal_ate = p_a_partir, mensal_sem_fim = false where id = p_cobranca_id;
-  v_resultado := jsonb_build_object('canceladas', v_n);
-  perform public.financeiro_evento(p_client_id, 'cobranca', p_cobranca_id, 'encerrar_mensal', p_chave,
-    jsonb_build_object('pedido', v_pedido, 'resultado', v_resultado, 'ateAntes', v_c.mensal_ate,
-      'semFimAntes', v_c.mensal_sem_fim), p_por, p_por_nome);
   return v_resultado;
 end $$;
 
@@ -629,41 +622,56 @@ begin
   return v_resultado || jsonb_build_object('anterior', nullif(v_g.comprovante_path, p_path));
 end $$;
 
--- Daily job: keeps 12 monthly installments due from today on each endless monthly charge.
-create function public.financeiro_gerar_mensais(p_hoje date default null)
-returns integer language plpgsql set search_path = '' as $$
+-- The owner renames, prices and removes saved services. Removing only hides it: old items keep
+-- their own name and value.
+create function public.financeiro_salvar_servico(
+  p_client_id uuid, p_por uuid, p_por_nome text, p_chave uuid, p_id bigint, p_nome text,
+  p_preco bigint default null)
+returns jsonb language plpgsql set search_path = '' as $$
 declare
-  v_hoje date := coalesce(p_hoje, public.financeiro_hoje());
-  v_c public.financeiro_cobrancas%rowtype;
-  v_ultimo date;
-  v_numero integer;
-  v_a_frente integer;
-  v_novas integer;
-  v_total integer := 0;
+  v_ex public.financeiro_servicos%rowtype;
+  v_nome text := btrim(coalesce(p_nome, ''));
+  v_pedido jsonb := jsonb_build_object('preco', p_preco);
+  v_resultado jsonb;
 begin
-  for v_c in
-    select * from public.financeiro_cobrancas c
-     where c.mensal_sem_fim and c.cancelada_em is null and c.anonimizada_em is null
-     order by c.id for update
-  loop
-    v_novas := 0;
-    loop
-      select count(*) filter (where p.vencimento >= v_hoje), max(p.vencimento), (select max(numero) from public.financeiro_parcelas where cobranca_id = v_c.id)
-        into v_a_frente, v_ultimo, v_numero
-        from public.financeiro_parcelas p where p.cobranca_id = v_c.id and p.tipo = 'mensal';
-      exit when v_ultimo is null or v_a_frente >= 12 or v_novas >= 120;
-      perform public.financeiro_inserir_parcela(v_c.client_id, v_c.id, v_numero + 1, 'mensal',
-        public.financeiro_dia_do_mes((date_trunc('month', v_ultimo::timestamp) + interval '1 month')::date, v_c.mensal_dia),
-        v_c.mensal_valor, public.financeiro_busca(v_c.contato_nome, v_c.referencia));
-      v_novas := v_novas + 1;
-    end loop;
-    if v_novas > 0 then
-      perform public.financeiro_evento(v_c.client_id, 'cobranca', v_c.id, 'gerar_mensais', null,
-        jsonb_build_object('criadas', v_novas), null, null);
-      v_total := v_total + v_novas;
-    end if;
-  end loop;
-  return v_total;
+  select * into v_ex from public.financeiro_servicos s where s.client_id = p_client_id and s.id = p_id for update;
+  if not found then raise exception 'nao_encontrado'; end if;
+  v_resultado := public.financeiro_repetido(p_client_id, p_chave, 'salvar_servico', p_id, v_pedido);
+  if v_resultado is not null then
+    if v_ex.nome <> v_nome then raise exception 'chave_reusada'; end if;
+    return v_resultado;
+  end if;
+  if not v_ex.ativo then raise exception 'nao_encontrado'; end if;
+  if char_length(v_nome) not between 1 and 120 then raise exception 'item_invalido'; end if;
+  if p_preco < 0 or p_preco > 100000000000 then raise exception 'valor_invalido'; end if;
+  begin
+    update public.financeiro_servicos set nome = v_nome, preco = p_preco where id = p_id;
+  exception when unique_violation then
+    raise exception 'servico_repetido';
+  end;
+  v_resultado := jsonb_build_object('servicoId', p_id);
+  perform public.financeiro_evento(p_client_id, 'servico', p_id, 'salvar_servico', p_chave,
+    jsonb_build_object('pedido', v_pedido, 'resultado', v_resultado, 'precoAntes', v_ex.preco), p_por, p_por_nome);
+  return v_resultado;
+end $$;
+
+create function public.financeiro_remover_servico(
+  p_client_id uuid, p_por uuid, p_por_nome text, p_chave uuid, p_id bigint)
+returns jsonb language plpgsql set search_path = '' as $$
+declare
+  v_ex public.financeiro_servicos%rowtype;
+  v_resultado jsonb;
+begin
+  select * into v_ex from public.financeiro_servicos s where s.client_id = p_client_id and s.id = p_id for update;
+  if not found then raise exception 'nao_encontrado'; end if;
+  v_resultado := public.financeiro_repetido(p_client_id, p_chave, 'remover_servico', p_id, '{}'::jsonb);
+  if v_resultado is not null then return v_resultado; end if;
+  if not v_ex.ativo then raise exception 'nao_encontrado'; end if;
+  update public.financeiro_servicos set ativo = false where id = p_id;
+  v_resultado := jsonb_build_object('servicoId', p_id);
+  perform public.financeiro_evento(p_client_id, 'servico', p_id, 'remover_servico', p_chave,
+    jsonb_build_object('pedido', '{}'::jsonb, 'resultado', v_resultado), p_por, p_por_nome);
+  return v_resultado;
 end $$;
 
 do $$
@@ -675,18 +683,17 @@ begin
     'financeiro_cobranca_para_escrita(uuid, bigint)',
     'financeiro_exigir_viva(timestamptz, timestamptz)',
     'financeiro_inserir_parcela(uuid, bigint, integer, text, date, bigint, text)',
-    'financeiro_dia_do_mes(date, integer)',
-    'financeiro_criar_cobranca(uuid, uuid, text, uuid, text, text, text, text, bigint, jsonb, jsonb, numeric, bigint)',
-    'financeiro_receber(uuid, uuid, text, bigint, uuid, bigint, date, text, text, bigint)',
+    'financeiro_criar_cobranca(uuid, uuid, text, uuid, text, text, jsonb, jsonb, bigint, text, text, bigint, numeric)',
+    'financeiro_receber(uuid, uuid, text, bigint, uuid, bigint, date, text, text, bigint, integer)',
     'financeiro_estornar(uuid, uuid, text, bigint, uuid, uuid, text)',
-    'financeiro_descontar(uuid, uuid, text, bigint, uuid, bigint, bigint, text)',
+    'financeiro_descontar(uuid, uuid, text, bigint, uuid, bigint, text)',
     'financeiro_renegociar(uuid, uuid, text, bigint, uuid, jsonb)',
     'financeiro_cancelar_cobranca(uuid, uuid, text, bigint, uuid, text)',
     'financeiro_definir_exito(uuid, uuid, text, bigint, uuid, bigint, date)',
-    'financeiro_encerrar_mensal(uuid, uuid, text, bigint, uuid, date)',
     'financeiro_resolver_horario(uuid, uuid, text, bigint, uuid, text)',
     'financeiro_anexar_comprovante(uuid, uuid, text, uuid, bigint, text)',
-    'financeiro_gerar_mensais(date)']
+    'financeiro_salvar_servico(uuid, uuid, text, uuid, bigint, text, bigint)',
+    'financeiro_remover_servico(uuid, uuid, text, uuid, bigint)']
   loop
     execute format('revoke execute on function public.%s from public, anon, authenticated', f);
     execute format('grant execute on function public.%s to service_role', f);

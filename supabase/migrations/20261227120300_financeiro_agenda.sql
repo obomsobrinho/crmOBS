@@ -1,7 +1,6 @@
--- Financeiro and the agenda (docs/plano-financeiro.md, O1 and P1, section 5): the optional service
--- price (a suggestion only, never read by the AI), the unique key that lets a charge point at an
--- appointment of the SAME company, "Faltou"/"Sem cobranca", and the "Falta lancar" queue.
--- NOT applied in production.
+-- Financeiro and the agenda (docs/plano-financeiro.md, O1 and P1): the unique key that lets a charge
+-- point at an appointment of the SAME company, "Faltou"/"Sem cobranca", and the "Falta lancar"
+-- queue, with the price of the saved service of the same name. NOT applied in production.
 -- Rollback:
 --   drop function public.financeiro_falta_lancar(uuid, text[], timestamptz, bigint, integer),
 --     public.financeiro_falta_lancar_total(uuid, text[]);
@@ -9,10 +8,6 @@
 --   drop index public.financeiro_cobrancas_horario_vivo;
 --   alter table public.financeiro_cobrancas drop constraint financeiro_cobrancas_horario;
 --   alter table public.agendamentos drop constraint agendamentos_do_dono;
---   alter table public.agenda_servicos drop column preco;
-
-alter table public.agenda_servicos
-  add column preco bigint check (preco >= 0 and preco <= 100000000000);
 
 alter table public.agendamentos add constraint agendamentos_do_dono unique (client_id, id);
 
@@ -69,7 +64,8 @@ begin
              order by x.inicio desc, x.id desc
              limit greatest(1, least(coalesce(p_limite, 10), 50))) a
       left join public.dados_cliente d on d.client_id = p_client_id and d.telefone = a.phone
-      left join public.agenda_servicos s on s.client_id = p_client_id and s.id = a.servico_id
+      left join public.financeiro_servicos s on s.client_id = p_client_id and s.ativo
+        and public.sem_acento(s.nome) = public.sem_acento(a.servico_nome)
      order by a.inicio desc, a.id desc;
 end $$;
 

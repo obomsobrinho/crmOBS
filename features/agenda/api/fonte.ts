@@ -73,8 +73,7 @@ export interface FonteAgenda {
   desbloquear(id: number): Promise<Resultado>;
   salvarConfig(
     config: AgendaConfig,
-    /** `preco` in cents is optional: absent keeps the stored one, null clears it (Financeiro). */
-    servicos: { id: number | null; nome: string; duracaoMin: number; preco?: number | null }[]
+    servicos: { id: number | null; nome: string; duracaoMin: number }[]
   ): Promise<{ ok: true; config: AgendaConfig; servicos: ServicoDaAgenda[] } | { ok: false; erro: string }>;
 }
 

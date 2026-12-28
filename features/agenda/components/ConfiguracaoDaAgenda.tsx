@@ -52,10 +52,7 @@ export default function ConfiguracaoDaAgenda({
   hrefHorario,
   hrefAgenda,
   agora,
-  precosIniciais,
 }: {
-  /** Suggested price per service, in cents. Absent: the field does not show. */
-  precosIniciais?: Record<number, number | null>;
   fonte: FonteAgenda;
   configInicial: AgendaConfig;
   servicosIniciais: ServicoDaAgenda[];
@@ -79,7 +76,7 @@ export default function ConfiguracaoDaAgenda({
   const [horario, setHorario] = useState<BusinessHours>(
     () => configInicial.horario ?? horarioAtendimento ?? HORARIO_FECHADO
   );
-  const [servicos, setServicos] = useState<ServicoEditavel[]>(() => servicosIniciais.map((s) => paraEditar(s, precosIniciais)));
+  const [servicos, setServicos] = useState<ServicoEditavel[]>(() => servicosIniciais.map(paraEditar));
   const inicial = antecedenciaParaCampo(configInicial.antecedenciaMin);
   const [antValor, setAntValor] = useState(inicial.valor);
   const [antUnidade, setAntUnidade] = useState<Unidade>(inicial.unidade);
@@ -115,10 +112,7 @@ export default function ConfiguracaoDaAgenda({
     setEnviando(false);
     if (!r.ok) return setErro(r.erro);
     setC(r.config);
-    // The prices stay as typed: they are matched back by name.
-    setServicos(
-      r.servicos.map((s) => ({ ...paraEditar(s), preco: servicos.find((x) => x.nome.trim() === s.nome)?.preco }))
-    );
+    setServicos(r.servicos.map(paraEditar));
     setSalvo(true);
   };
 
@@ -167,17 +161,12 @@ export default function ConfiguracaoDaAgenda({
                   <SubBloco
                     titulo="Serviços"
                     icone={Clock}
-                    descricao={
-                      precosIniciais
-                        ? "Cada um com quanto tempo ocupa. O preço é opcional e só preenche a cobrança. Com um serviço só, a IA não pergunta qual."
-                        : "Cada um com quanto tempo ocupa. Com um serviço só, a IA não pergunta qual."
-                    }
+                    descricao="Cada um com quanto tempo ocupa. Com um serviço só, a IA não pergunta qual."
                     error={erroServicos ?? undefined}
                   >
                     <ListaDeServicos
                       servicos={servicos}
                       comErro={!!erroServicos}
-                      comPreco={!!precosIniciais}
                       onChange={(l) => {
                         setServicos(l);
                         setSalvo(false);

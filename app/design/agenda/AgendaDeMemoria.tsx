@@ -84,7 +84,6 @@ export function ConfiguracaoDeMemoria(props: { agora: number; desligada: boolean
   return (
     <ConfiguracaoDaAgenda
       fonte={fonte}
-      precosIniciais={{ 1: 25000, 2: 12000 }}
       configInicial={{ ...CONFIG, ativa: !props.desligada }}
       servicosIniciais={SERVICOS}
       horarioAtendimento={hours}

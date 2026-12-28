@@ -1,5 +1,5 @@
 // Rebuilds the throwaway test database: preparo.sql, then the core and Financeiro migrations in name
-// order. Left out: the cron migrations (`*_nucleo_rede.sql`, `*_financeiro_cron.sql`, which need
+// order. Left out: the core cron migration (`*_nucleo_rede.sql`, which needs
 // pg_cron, pg_net or Vault) and the receipts bucket (`*_financeiro_comprovantes_bucket.sql`, there is
 // no storage schema here).
 import { readdirSync, readFileSync } from "node:fs";
@@ -11,7 +11,7 @@ const PASTA = new URL("../../supabase/migrations/", import.meta.url);
 
 export function migracoesDeTeste() {
   return readdirSync(PASTA)
-    .filter((n) => /^\d{14}_(nucleo_(?!rede)|financeiro_(?!cron|comprovantes)).*\.sql$/.test(n))
+    .filter((n) => /^\d{14}_(nucleo_(?!rede)|financeiro_(?!comprovantes)).*\.sql$/.test(n))
     .sort();
 }
 

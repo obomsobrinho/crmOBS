@@ -204,7 +204,8 @@ begin
    where d.client_id = p_client_id and d.cancelada_em is null and d.pago_em >= v_ini and d.pago_em < v_fim;
   select coalesce(sum(d.valor), 0) into v_pagar from public.financeiro_despesas d
    where d.client_id = p_client_id and d.cancelada_em is null and d.pago_em is null
-     and d.vencimento >= v_ini and d.vencimento < v_fim;
+     -- The current month also owes what is late from earlier ones.
+     and d.vencimento < v_fim and (v_de = v_hoje or d.vencimento >= v_ini);
   return query select v_entrou, v_receber, v_atrasado, v_pagas, v_pagar, v_entrou - v_pagas;
 end $$;
 
