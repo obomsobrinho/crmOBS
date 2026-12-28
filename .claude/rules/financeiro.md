@@ -1,0 +1,22 @@
+---
+paths:
+  - "features/financeiro/**"
+  - "app/api/financeiro/**"
+  - "app/**/financeiro/**"
+  - "lib/financeiro*.ts"
+  - "supabase/migrations/*financeiro*"
+---
+# Financeiro (the tenant's own receivables and payables, `docs/plano-financeiro.md`)
+
+Not the Atenda subscription (`billing.md`). Every name is prefixed `financeiro_`.
+
+- The charging rules live in `lib/financeiro.ts`; SQL repeats only what its header lists. Change both together.  (why: docs/adr/2026-12-27-financeiro-ledger-written-only-by-sql-functions.md)
+- Money is integer cents; due and payment dates are civil dates in Sao Paulo. Installment state is derived, never stored.  (why: docs/adr/2026-12-27-financeiro-ledger-written-only-by-sql-functions.md)
+- A write happens only in a `financeiro_*` SQL function called by a route with `service_role`: lock, then the browser's key, then act, then one `financeiro_eventos` row. No delete path except the company purge and no browser write grant.  (why: docs/adr/2026-12-27-financeiro-ledger-written-only-by-sql-functions.md)
+- `financeiro_eventos.detalhe` holds only ids, cents, dates, kinds and method. Never a name, phone, description, reference, note, reason or file path.  (why: docs/adr/2026-12-27-financeiro-ledger-written-only-by-sql-functions.md)
+- A new refusal is `raise exception '<code>'` plus its line in `features/financeiro/erros.ts`.  (why: docs/adr/2026-12-27-financeiro-ledger-written-only-by-sql-functions.md)
+- Owner only (403, `revalidar`): undo, discount, renegotiate, cancel, close monthly, payables, service price. Totals and history are also refused by the database. Writes pass `ativa: true`.  (why: docs/adr/2026-12-27-financeiro-ledger-written-only-by-sql-functions.md)
+- Every read takes `p_client_id` first and filters by it on top of RLS; lists also leave out the notices number (`p_fora`).  (why: docs/adr/2026-12-27-financeiro-ledger-written-only-by-sql-functions.md)
+- The AI never reads `financeiro_*` nor `agenda_servicos.preco` (`features/financeiro/ia-nao-le.test.ts`).  (why: docs/plano-financeiro.md)
+- A new table with a phone column enters `lib/apagar-contato.ts`; money of a deleted contact stays, anonymized, by `apagar_contato_e_financeiro`.  (why: docs/adr/2026-12-27-financeiro-ledger-written-only-by-sql-functions.md)
+- Items of table 2b of the spec are PROVISIONAL: never describe them as the owner's decision.  (why: docs/plano-financeiro.md)

@@ -305,3 +305,33 @@ attendance hours and only with his word:
 3. Merge and deploy right after. Until then nobody can delete a contact: keep the interval to minutes.
 4. Real proofs of section 10 on OBS with the DDD 00 contact.
 Undo: revert the deploy, then drop the new objects (exact statements in each migration header).
+
+## Build notes (backend, 27/12/2026)
+
+Technical choices made while building, none of them a business rule.
+
+- **Migrations** `20261227120000` to `20261227120700`: base, write functions, reads, agenda, payables
+  and summary, receipts bucket, contact deletion, schedule. Apply them all together and in order:
+  `financeiro_criar_cobranca` reads `financeiro_horarios`, created by the agenda file.
+- **Retries**: every write (not only the ones listed in section 5) records the key in
+  `financeiro_eventos.chave` with the request (ids, cents, dates) and the result; the same key with
+  another action, record or value is `chave_reusada`. Free text is compared against the row for
+  charges and bills; a changed note or reason with the same key is treated as the same request.
+- **Extra functions** beyond section 5: `financeiro_cobrancas_do_contato` (contact card, 10 per
+  page with totals), `financeiro_falta_lancar_total`, `financeiro_dia_sp`, `financeiro_gerar_mensais`
+  with an optional day for tests.
+- **Author name**: the write functions also take `p_por_nome` (the member name from the e-mail).
+- **Monthly** "12 ahead" = 12 monthly installments due from today on.
+- **Success**: a previous success installment that has a payment or was renegotiated is never
+  replaced (`exito_com_pagamento`).
+- **Receipt** is per payment ROW; a receipt of money split into two installments has two rows. A path
+  already used by another payment is refused.
+- **Receive** without `parcelaId` picks the first open installment by due date, even a monthly one of
+  a later month; only the spill skips those.
+- **Contact deletion**: an installment with no payment and open balance is canceled, even if it had a
+  discount.
+- **Notices number**: left out of the lists and of Falta lancar; the month totals count every payment.
+- **Agenda route**: if the charge check itself fails, the team cancel or move answers 503.
+- **Errors**: codes and sentences in `features/financeiro/erros.ts`; routes under
+  `app/api/financeiro/**`; the browser source in `features/financeiro/api/`. The memory source and the
+  screens are not part of this.
