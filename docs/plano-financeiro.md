@@ -5,6 +5,63 @@ faz, mas de uma forma que o advogado consiga usar também") and ordered the buil
 review (done the same day: 5 blockers and 13 fixes, then 3 more in a second reading, all applied here). Being built on branch `claude/financeiro`. NOT merged, NOT deployed, migrations NOT applied: see
 section 12.** Section 2 separates what he decided from what was chosen for him.
 
+## 0. Second round (28/12/2026): the simpler model. WINS over anything below that differs
+
+The owner used the preview and simplified it. Decided by him:
+| # | Decision |
+|---|---|
+| S1 | Money fields format while typing (digits fill from the cents, as in bank apps: 1, 0, 0, 0, 0 shows 100,00; never raw digits). |
+| S2 | A down payment is never larger than the total. |
+| S3 | Opening something shows the TOTAL, what was paid and what is missing, not only what is missing. |
+| S4 | "Receber" confuses (it reads as "I will charge"). The action is "Registrar pagamento". |
+| S5 | Splitting creates SEPARATE simple charges, each with its date: 300 today plus 3 of 300 is "1 de 4" to "4 de 4", never "Entrada" plus "1 de 3". |
+| S6 | A card paid in installments is ONE payment, recorded as "Cartão de crédito, 3x". |
+| S7 | Discount is on the whole treatment, never on one part. |
+| S8 | Opening the CUSTOMER shows the history: the services done and the payments made, tied together. |
+| S9 | Services: type any name or search a list of saved ones, which covers clinic and law office. |
+| S10 | A late bill of an earlier month counts in "a pagar no mês". |
+| S11 | The endless monthly charge is out ("não vai acontecer"): no Mensal option, no daily job. A fixed fee is split like anything else. |
+| S12 | A contact that becomes the notices number leaves the lists and stays in the totals. |
+
+Idea noted, not decided: collecting from late customers on WhatsApp lives in the future Follow-up (list the
+late ones, message ready for each), under the active messaging rules of `CLAUDE.md`.
+
+**Reference** (Simples Dental help center, read again 28/12/2026): a budget receives procedures found by
+search, a discount for the budget, then "Parcelar" with a down payment; approving creates debts in the
+patient record; a debt links back to its treatment.
+
+### Model
+- `financeiro_cobrancas` = one **lançamento**: the services done for one customer, total, discount, final value.
+- `financeiro_itens` (new) = the services of it: `cobranca_id`, `nome` (1 to 120), `valor` >= 0, `ordem`. 1 to 20.
+  `descricao` is built from the names. The sum of the items is `valor_bruto`; `desconto` (whole) is a column of the
+  lançamento, below the sum, with an optional reason; the parts sum exactly `valor_bruto - desconto`.
+- `financeiro_parcelas` = the simple charges, "n de N" when N > 1, kinds `parte` and `exito` only.
+- `financeiro_servicos` (new) = the saved list: `nome`, `preco` null, `ativo`, unique by `(client_id, sem_acento(nome))`
+  among active ones. Any member reads. Creating a lançamento saves an unknown name with the value typed as
+  the suggested price; it never changes the price of a saved one. The owner renames, prices and removes in a "Serviços" dialog.
+  `agenda_servicos.preco` is REMOVED: one price list only. A past appointment suggests the saved service with
+  the same name; the active agenda services also appear in the search, without duplicates.
+- `financeiro_pagamentos.vezes` smallint null, 2 to 24, only with `cartao_credito`. The whole value counts on the payment date.
+- Discount given later (owner, reason): on the open balance of the whole lançamento, taken from the LAST part
+  backwards (technical choice). A part brought to zero with nothing paid shows "Abatida" and is not in Pagas.
+- Partial payment and the excess rule stay as in section 4. Renegotiate stays, as "Dividir de novo o que falta".
+- Removed: `mensal_*` columns, `financeiro_encerrar_mensal`, `financeiro_gerar_mensais`, the schedule migration, the kinds `unica|entrada|parcela|mensal`.
+- Success percentage stays as an optional choice.
+- Contact deletion also turns the item names into "Contato apagado"; the saved list is not personal data and stays.
+
+### Screens
+- **Nova cobrança**: customer; services (search or type, value, "Adicionar outro"); discount (optional); the final total large;
+  "À vista" or "Dividir". Dividir asks the down payment (optional, below the total, refused live with the reason) and in how many times IN TOTAL,
+  and lists "1 de 4" with date and value, editable. Reference and success sit under "Mais opções".
+- **Registrar pagamento**: title with customer and service, value, method; credit card opens "Em quantas vezes" (1x default). Button "Confirmar pagamento".
+- **Customer sheet** (replaces the charge sheet; opens from any row, from the contact card and by URL): name, conversation link;
+  three numbers Total, Pago, Falta (late in the state color); tabs **Serviços** and **Pagamentos**. Serviços: one card per lançamento, newest first,
+  with date, services and values, discount, total, paid, missing, its parts with state and "Registrar pagamento"; owner actions
+  (desconto no total, dividir de novo, cancelar) in one menu per card. Pagamentos: every payment of the customer, newest first, date,
+  method with "3x", value, of which service, receipt, undo (owner). Coming from a row, that card is open and in view.
+- The list row shows the service, "2 de 4", the value missing and, when there is more than one part or a partial payment, "de R$ total".
+- Tabs, permissions, preview, mobile and copy rules of sections 8 and 9 stay.
+
 ## 1. The problem
 
 The owner of a small clinic or law office cannot tell, without a notebook and a spreadsheet, **who
