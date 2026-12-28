@@ -29,8 +29,12 @@ export const TABELAS_DO_CONTATO: readonly TabelaDoContato[] = [
   { tabela: "dados_cliente", coluna: "telefone" },
 ];
 
-/** Rows without content kept as accounting (spec 16), listed so the guard knows them. */
-export const TABELAS_MANTIDAS_DO_CONTATO: readonly string[] = ["agent_turns"];
+/**
+ * Rows kept, listed so the guard knows them: `agent_turns` is accounting without content (spec 16),
+ * `financeiro_cobrancas` keeps the money and is anonymized first by `apagar_contato_e_financeiro`
+ * (docs/plano-financeiro.md, section 6).
+ */
+export const TABELAS_MANTIDAS_DO_CONTATO: readonly string[] = ["agent_turns", "financeiro_cobrancas"];
 
 /** The plain table names the SQL function receives, in delete order. */
 export function listaDeTabelasDoContato(): string[] {

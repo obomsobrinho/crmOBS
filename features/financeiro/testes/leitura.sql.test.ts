@@ -1,0 +1,205 @@
+// Financeiro reads over the real SQL with RLS: who sees what, two companies, the month, the queue.
+import type pg from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { novoPool, URL_DE_TESTE } from "../../nucleo/testes/banco";
+import { um } from "../../nucleo/testes/fila";
+import { somarMeses } from "../../../lib/financeiro";
+import { somarDias } from "../../../lib/fuso";
+import { ferramentas, FONE, type Empresa } from "./apoio";
+
+// The server message follows the locale of the local Postgres.
+const NEGADO = /permission denied|permissão negada/;
+const TABELAS = ["cobrancas", "parcelas", "pagamentos", "horarios", "despesas", "eventos"];
+
+describe.skipIf(!URL_DE_TESTE)("Financeiro: reads", () => {
+  let pool: pg.Pool;
+  let f: ReturnType<typeof ferramentas>;
+  let a: Empresa;
+  let b: Empresa;
+  let hoje: string;
+
+  beforeAll(async () => {
+    pool = novoPool();
+    f = ferramentas(pool);
+    hoje = await f.hoje();
+  });
+  afterAll(() => pool.end());
+  beforeEach(async () => {
+    a = await f.empresa("le-a");
+    b = await f.empresa("le-b");
+  });
+
+  const unica = (valor: number, vencimento = hoje) => ({ p_parcelas: [{ tipo: "unica", vencimento, valor }] });
+
+  async function semear(e: Empresa, valor: number) {
+    const c = await f.criar(e, unica(valor, somarDias(hoje, -3)));
+    await f.receber(e, c.cobrancaId, Math.floor(valor / 2));
+    await f.escrever("financeiro_salvar_despesa", e, { p_descricao: "Luz", p_valor: 700, p_vencimento: hoje });
+    await f.escrever("financeiro_resolver_horario", e, { p_agendamento_id: await f.horario(e, 2), p_situacao: "faltou" });
+    return c;
+  }
+
+  const contar = (userId: string, clientId?: string) =>
+    f.como(userId, async (c) => {
+      const saida: Record<string, number> = {};
+      for (const t of TABELAS) {
+        const { rows } = await c.query(
+          `select count(*)::int n from public.financeiro_${t} where $1::uuid is null or client_id = $1`,
+          [clientId ?? null],
+        );
+        saida[t] = rows[0].n;
+      }
+      return saida;
+    });
+
+  const resumo = (userId: string, clientId: string, mes: string) =>
+    f.como(userId, async (c) => (await c.query("select * from public.financeiro_resumo($1, $2)", [clientId, mes])).rows[0]);
+  const numeros = (r: Record<string, string>) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Number(v)]));
+
+  const pagina = (userId: string, clientId: string, filtro: string, extra: unknown[] = []) =>
+    f.como(userId, async (c) => {
+      const { rows } = await c.query("select * from public.financeiro_parcelas_pagina($1,$2,$3,$4,$5,$6,$7,$8)", [
+        clientId, filtro, extra[0] ?? null, extra[1] ?? [], extra[2] ?? null, extra[3] ?? null, extra[4] ?? null, extra[5] ?? 10,
+      ]);
+      return rows;
+    });
+
+  it("each company sees only its own rows; the attendant sees no payables and no history", async () => {
+    await semear(a, 1000);
+    await semear(b, 3000);
+    expect(await contar(a.dono, b.id)).toEqual({ cobrancas: 0, parcelas: 0, pagamentos: 0, horarios: 0, despesas: 0, eventos: 0 });
+    const dono = await contar(a.dono);
+    expect(dono).toMatchObject({ cobrancas: 1, parcelas: 1, pagamentos: 1, horarios: 1, despesas: 1 });
+    expect(dono.eventos).toBeGreaterThan(0);
+    expect(await contar(a.atendente)).toEqual({ cobrancas: 1, parcelas: 1, pagamentos: 1, horarios: 1, despesas: 0, eventos: 0 });
+  });
+
+  it("a person in two companies gets only the company asked for", async () => {
+    await semear(a, 1000);
+    await semear(b, 3000);
+    await f.vincular(a.dono, b.id, "dono");
+    const linhas = await pagina(a.dono, a.id, "atrasadas");
+    expect(linhas.map((l) => Number(l.saldo))).toEqual([500]);
+    expect(numeros(await resumo(a.dono, a.id, hoje))).toMatchObject({ entrou: 500, atrasado: 500 });
+    expect(numeros(await resumo(a.dono, b.id, hoje))).toMatchObject({ entrou: 1500, atrasado: 1500 });
+    const contato = await f.como(a.dono, async (c) => (await c.query("select * from public.financeiro_contato_resumo($1,$2)", [a.id, FONE])).rows[0]);
+    expect(numeros(contato)).toEqual({ aberto: 500, atrasado: 500 });
+    const lista = await f.como(a.dono, async (c) => (await c.query("select * from public.financeiro_cobrancas_do_contato($1,$2)", [a.id, FONE])).rows);
+    expect(lista).toHaveLength(1);
+    expect([Number(lista[0].total), Number(lista[0].pago), Number(lista[0].saldo)]).toEqual([1000, 500, 500]);
+  });
+
+  it("the summary is refused to the attendant, to another company's owner and to anon", async () => {
+    await semear(a, 1000);
+    await expect(resumo(a.atendente, a.id, hoje)).rejects.toThrow("sem_permissao");
+    await expect(resumo(b.dono, a.id, hoje)).rejects.toThrow("sem_permissao");
+    await expect(
+      f.como(a.dono, async (c) => {
+        await c.query("set local role anon");
+        await c.query("select * from public.financeiro_resumo($1, current_date)", [a.id]);
+      }),
+    ).rejects.toThrow(NEGADO);
+  });
+
+  it("the browser cannot write a table nor call a write function", async () => {
+    await expect(f.como(a.dono, (c) => c.query("insert into public.financeiro_despesas (client_id, descricao, valor, vencimento, chave) values ($1,'x',1,current_date,gen_random_uuid())", [a.id]))).rejects.toThrow(NEGADO);
+    await expect(f.como(a.dono, (c) => c.query("update public.financeiro_parcelas set pago = 1"))).rejects.toThrow(NEGADO);
+    await expect(f.como(a.dono, (c) => c.query("select public.financeiro_cancelar_despesa($1,$2,'x',gen_random_uuid(),1)", [a.id, a.dono]))).rejects.toThrow(NEGADO);
+    await expect(f.como(a.dono, (c) => c.query("select public.apagar_contato_e_financeiro($1,'x','{}','{}')", [a.id]))).rejects.toThrow(NEGADO);
+  });
+
+  it("the month closes on the Sao Paulo day", async () => {
+    // 23h of the last day in Sao Paulo is already the next day in UTC.
+    const dia = await um<{ d: string }>(pool, "select public.financeiro_dia_sp('2027-01-31T23:00:00-03:00')::text d");
+    expect(dia.d).toBe("2027-01-31");
+    const primeiro = `${hoje.slice(0, 7)}-01`;
+    const ultimoDoAnterior = somarDias(primeiro, -1);
+    const c = await f.criar(a, unica(10000, somarDias(primeiro, -40)));
+    await f.receber(a, c.cobrancaId, 100, { p_pago_em: ultimoDoAnterior });
+    await f.receber(a, c.cobrancaId, 30, { p_pago_em: primeiro });
+    expect(numeros(await resumo(a.dono, a.id, ultimoDoAnterior)).entrou).toBe(100);
+    expect(numeros(await resumo(a.dono, a.id, hoje)).entrou).toBe(30);
+  });
+
+  it("totals: 500 in, a bill of 200 unpaid then paid: Sobra 500 then 300; undone payments leave", async () => {
+    const fimDoMes = somarDias(somarMeses(`${hoje.slice(0, 7)}-01`, 1), -1);
+    const c = await f.criar(a, { p_parcelas: [{ tipo: "entrada", vencimento: hoje, valor: 50000 }, { tipo: "parcela", vencimento: fimDoMes, valor: 700 }, { tipo: "parcela", vencimento: somarMeses(hoje, 1), valor: 900 }] });
+    const r = await f.receber(a, c.cobrancaId, 50000);
+    const d = await f.escrever<{ despesaId: number }>("financeiro_salvar_despesa", a, { p_descricao: "Luz", p_valor: 20000, p_vencimento: hoje });
+    expect(numeros(await resumo(a.dono, a.id, hoje))).toEqual({ entrou: 50000, a_receber: 700, atrasado: 0, contas_pagas: 0, contas_a_pagar: 20000, sobra: 50000 });
+    await f.escrever("financeiro_pagar_despesa", a, { p_id: d.despesaId });
+    expect(numeros(await resumo(a.dono, a.id, hoje))).toMatchObject({ contas_pagas: 20000, contas_a_pagar: 0, sobra: 30000 });
+    await f.escrever("financeiro_estornar", a, { p_cobranca_id: c.cobrancaId, p_recebimento_id: r.recebimentoId, p_motivo: "x" });
+    expect(numeros(await resumo(a.dono, a.id, hoje))).toMatchObject({ entrou: 0, sobra: -20000 });
+    expect(numeros(await resumo(a.dono, a.id, somarMeses(hoje, 1)))).toMatchObject({ a_receber: 900 });
+  });
+
+  it("lists: filters, keyset pages, search without accents, the notices number left out", async () => {
+    for (let i = 0; i < 12; i++) await f.criar(a, unica(100 + i, somarDias(hoje, -20 + i)));
+    const ref = await f.criar(a, { ...unica(999, hoje), p_referencia: "Ação 0001" });
+    const p1 = await pagina(a.atendente, a.id, "atrasadas");
+    expect(p1).toHaveLength(10);
+    const ultimo = p1[9];
+    const venc = await um<{ v: string }>(pool, "select vencimento::text v from public.financeiro_parcelas where id = $1", [ultimo.id]);
+    const p2 = await pagina(a.atendente, a.id, "atrasadas", [null, [], venc.v, null, ultimo.id]);
+    expect([...p1, ...p2].map((l) => Number(l.valor))).toEqual(Array.from({ length: 12 }, (_, i) => 100 + i));
+    expect(await pagina(a.dono, a.id, "a_vencer")).toHaveLength(1);
+    expect((await pagina(a.dono, a.id, "atrasadas", ["ana souza"])).length).toBe(10);
+    expect((await pagina(a.dono, a.id, "a_vencer", ["acao"])).map((l) => l.referencia)).toEqual(["Ação 0001"]);
+    expect(await pagina(a.dono, a.id, "a_vencer", ["nada"])).toHaveLength(0);
+    expect(await pagina(a.dono, a.id, "a_vencer", [null, ["5500911110000"]])).toHaveLength(0);
+
+    await f.receber(a, ref.cobrancaId, 999);
+    await f.receber(a, Number(p1[0].cobranca_id), 100);
+    const pagas = await pagina(a.dono, a.id, "pagas");
+    expect(pagas.map((l) => Number(l.valor))).toEqual([100, 999]);
+    const corte = await um<{ q: string }>(pool, "select quitada_em::text q from public.financeiro_parcelas where id = $1", [pagas[0].id]);
+    const resto = await pagina(a.dono, a.id, "pagas", [null, [], null, corte.q, pagas[0].id]);
+    expect(resto.map((l) => Number(l.valor))).toEqual([999]);
+  });
+
+  it("'2 de 3' counts the installments of the same kind", async () => {
+    await f.criar(a, { p_parcelas: [{ tipo: "entrada", vencimento: hoje, valor: 1 }, ...[1, 2, 3].map((i) => ({ tipo: "parcela", vencimento: somarMeses(hoje, i), valor: 1 }))] });
+    const linhas = await pagina(a.dono, a.id, "a_vencer");
+    expect(linhas.map((l) => [l.tipo, l.ordem, l.ordem_total])).toEqual([["entrada", 1, 1], ["parcela", 1, 3], ["parcela", 2, 3], ["parcela", 3, 3]]);
+  });
+
+  const fila = (e: Empresa, fora: string[] = []) =>
+    f.como(e.atendente, async (c) => ({
+      linhas: (await c.query("select * from public.financeiro_falta_lancar($1,$2)", [e.id, fora])).rows,
+      total: (await c.query("select public.financeiro_falta_lancar_total($1,$2) n", [e.id, fora])).rows[0].n as number,
+    }));
+
+  it("the queue: only past confirmed ones; rescheduled, canceled, held and future never enter", async () => {
+    const servico = Number((await um<{ id: string }>(pool, "insert into public.agenda_servicos (client_id, nome, duracao_min, preco) values ($1,'Corte',30,4500) returning id", [a.id])).id);
+    const passado = await f.horario(a, 2, { servico });
+    await f.horario(a, 4, { status: "cancelado" });
+    await f.horario(a, 6, { status: "segurado" });
+    await f.horario(a, -3);
+    // Rescheduled: the old one is canceled, the new one points to it.
+    const antigo = await f.horario(a, 9, { status: "cancelado" });
+    const novo = await f.horario(a, 8);
+    await pool.query("update public.agendamentos set remarcado_de = $1 where id = $2", [antigo, novo]);
+    await f.horario(b, 2);
+    let r = await fila(a);
+    expect(r.linhas.map((l) => Number(l.id))).toEqual([passado, novo]);
+    expect(r.total).toBe(2);
+    expect(r.linhas[0]).toMatchObject({ preco: "4500", nomewpp: "Ana Souza" });
+    expect((await fila(a, ["5500911110000"])).total).toBe(0);
+    // Charged leaves; canceling the charge brings it back.
+    const c = await f.criar(a, { ...unica(100), p_agendamento_id: passado });
+    await f.escrever("financeiro_resolver_horario", a, { p_agendamento_id: novo, p_situacao: "sem_cobranca" });
+    expect((await fila(a)).total).toBe(0);
+    await f.escrever("financeiro_cancelar_cobranca", a, { p_cobranca_id: c.cobrancaId, p_motivo: "x" });
+    r = await fila(a);
+    expect(r.linhas.map((l) => Number(l.id))).toEqual([passado]);
+  });
+
+  it("payables pages are for the owner only", async () => {
+    for (let i = 0; i < 3; i++) await f.escrever("financeiro_salvar_despesa", a, { p_descricao: `c${i}`, p_valor: 10 + i, p_vencimento: somarDias(hoje, i) });
+    const ler = (u: string) => f.como(u, async (c) => (await c.query("select * from public.financeiro_despesas_pagina($1,'a_pagar')", [a.id])).rows);
+    expect((await ler(a.dono)).map((l) => l.descricao)).toEqual(["c0", "c1", "c2"]);
+    expect(await ler(a.atendente)).toHaveLength(0);
+    expect(await ler(b.dono)).toHaveLength(0);
+  });
+});
