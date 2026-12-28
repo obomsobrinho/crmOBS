@@ -40,13 +40,17 @@ export function ferramentas(pool: pg.Pool) {
     return (await rpc(fn, { p_client_id: e.id, p_por: e.dono, p_por_nome: "dono", p_chave: randomUUID(), ...args })) as T;
   }
 
-  const criar = (e: Empresa, args: Record<string, unknown> = {}) =>
-    escrever<{ cobrancaId: number; parcelaIds: number[] }>("financeiro_criar_cobranca", e, {
+  /** One service whose value is the sum of the parts plus the discount, unless `p_itens` is given. */
+  const criar = (e: Empresa, args: Record<string, unknown> = {}) => {
+    const partes = (args.p_parcelas ?? []) as { valor: number }[];
+    const valor = partes.reduce((s, p) => s + p.valor, 0) + Number(args.p_desconto ?? 0);
+    return escrever<{ cobrancaId: number; parcelaIds: number[] }>("financeiro_criar_cobranca", e, {
       p_phone: e.fone,
       p_contato_nome: "Ana Souza",
-      p_descricao: "Serviço combinado",
+      p_itens: [{ nome: "Serviço combinado", valor }],
       ...args,
     });
+  };
 
   const receber = (e: Empresa, cobrancaId: number, valor: number, args: Record<string, unknown> = {}) =>
     escrever<{ recebimentoId: string; partes: { pagamentoId: number; parcelaId: number; numero: number; valor: number }[] }>(

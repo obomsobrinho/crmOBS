@@ -38,14 +38,14 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: deleting a contact", () => {
     const montar = async (e: Empresa) => {
       const h = await f.horario(e, 2);
       const c = await f.criar(e, {
-        p_descricao: "Atendimento de Ana Souza",
         p_referencia: "Ana 123",
         p_agendamento_id: h,
         p_parcelas: [
-          { tipo: "entrada", vencimento: somarDias(hoje, -1), valor: 1000 },
-          { tipo: "parcela", vencimento: somarDias(hoje, 5), valor: 1000 },
+          { vencimento: somarDias(hoje, -1), valor: 1000 },
+          { vencimento: somarDias(hoje, 5), valor: 1000 },
+          { vencimento: somarDias(hoje, 40), valor: 500 },
         ],
-        p_mensal: { valor: 500, primeiroVencimento: somarDias(hoje, 40), meses: null },
+        p_itens: [{ nome: "Atendimento de Ana Souza", valor: 2500 }, { nome: "Retorno de Ana", valor: 0 }],
       });
       const r = await f.receber(e, c.cobrancaId, 1400, { p_observacao: "Ana pagou" });
       const path = `${e.id}/${randomUUID()}.pdf`;
@@ -67,6 +67,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: deleting a contact", () => {
       pool,
       `select concat_ws(' ',
          (select string_agg(to_jsonb(x)::text, ' ') from public.financeiro_cobrancas x where x.client_id = $1),
+         (select string_agg(to_jsonb(x)::text, ' ') from public.financeiro_itens x where x.client_id = $1),
          (select string_agg(to_jsonb(x)::text, ' ') from public.financeiro_parcelas x where x.client_id = $1),
          (select string_agg(to_jsonb(x)::text, ' ') from public.financeiro_pagamentos x where x.client_id = $1),
          (select string_agg(to_jsonb(x)::text, ' ') from public.financeiro_eventos x where x.client_id = $1),
@@ -79,24 +80,28 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: deleting a contact", () => {
     expect(ps.every((p) => p.saldo === 0)).toBe(true);
     // Partly paid: the rest became a discount; untouched: canceled.
     expect(ps[1]).toMatchObject({ pago: 400, desconto: 600, cancelada: false, quitada: true });
-    expect(ps.filter((p) => p.tipo === "mensal").every((p) => p.cancelada)).toBe(true);
-    const cab = await um<{ descricao: string; phone: string | null; mensal_sem_fim: boolean; anonimizada: boolean }>(
+    expect(ps[2]).toMatchObject({ pago: 0, cancelada: true });
+    const cab = await um<{ descricao: string; phone: string | null; anonimizada: boolean }>(
       pool,
-      "select descricao, phone, mensal_sem_fim, anonimizada_em is not null anonimizada from public.financeiro_cobrancas where id = $1",
+      "select descricao, phone, anonimizada_em is not null anonimizada from public.financeiro_cobrancas where id = $1",
       [emA.c.cobrancaId],
     );
-    expect(cab).toEqual({ descricao: "Contato apagado", phone: null, mensal_sem_fim: false, anonimizada: true });
+    expect(cab).toEqual({ descricao: "Contato apagado", phone: null, anonimizada: true });
+    const nomes = (await pool.query("select distinct nome from public.financeiro_itens where client_id = $1", [a.id])).rows;
+    expect(nomes).toEqual([{ nome: "Contato apagado" }]);
+    // The saved list is the company's, not the contact's.
+    const salvos = await um<{ n: string }>(pool, "select count(*) n from public.financeiro_servicos where client_id = $1", [a.id]);
+    expect(Number(salvos.n)).toBeGreaterThan(0);
 
     // Every write on an anonymized charge is refused.
     const id = emA.c.cobrancaId;
     await expect(f.receber(a, id, 1)).rejects.toThrow("cobranca_anonimizada");
     for (const [fn, args] of [
       ["financeiro_estornar", { p_recebimento_id: emA.r.recebimentoId, p_motivo: "x" }],
-      ["financeiro_descontar", { p_parcela_id: ps[0].id, p_valor: 1, p_motivo: "x" }],
+      ["financeiro_descontar", { p_valor: 1, p_motivo: "x" }],
       ["financeiro_renegociar", { p_parcelas: [{ vencimento: hoje, valor: 1 }] }],
       ["financeiro_cancelar_cobranca", { p_motivo: "x" }],
       ["financeiro_definir_exito", { p_base: 1, p_vencimento: hoje }],
-      ["financeiro_encerrar_mensal", { p_a_partir: hoje }],
     ] as const) {
       await expect(f.escrever(fn, a, { p_cobranca_id: id, ...args })).rejects.toThrow("cobranca_anonimizada");
     }
