@@ -19,10 +19,11 @@ import APagar from "./APagar";
 import AReceber from "./AReceber";
 import { FaixaDeErro, ProvedorDoFinanceiro, useFinanceiro, type AmbienteDoFinanceiro } from "./contexto";
 import FaltaLancar, { nomeDoHorario, type Resolvidos } from "./FaltaLancar";
-import FichaDaCobranca from "./FichaDaCobranca";
+import FichaDoCliente from "./FichaDoCliente";
 import NovaCobranca, { type InicioDaCobranca } from "./NovaCobranca";
 import { useFinanceiroNaUrl, type Aba } from "./na-url";
-import Receber from "./Receber";
+import RegistrarPagamento from "./RegistrarPagamento";
+import ServicosDialogo from "./ServicosDialogo";
 
 /** The Financeiro screen (docs/plano-financeiro.md, section 8). */
 export default function Financeiro({ ambiente, agendaAtiva }: { ambiente: AmbienteDoFinanceiro; agendaAtiva: boolean }) {
@@ -40,7 +41,8 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
   const total = useFaltaLancarTotal(fonte);
   const [resolvidos, setResolvidos] = useState<Resolvidos>({});
   const [nova, setNova] = useState<InicioDaCobranca | null>(null);
-  const [recebendo, setRecebendo] = useState<{ cobrancaId: number; parcelaId?: number } | null>(null);
+  const [pagando, setPagando] = useState<{ cobrancaId: number; parcelaId?: number } | null>(null);
+  const [servicos, setServicos] = useState(false);
   // Leaving the screen forgets the rows kept with "Desfazer": the next visit reads the list again.
   useEffect(() => () => qc.removeQueries({ queryKey: chavesDoFinanceiro.faltaLancar() }), [qc]);
 
@@ -52,8 +54,7 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
     setNova({
       contato: { phone: h.phone, nome: nomeDoHorario(h) },
       agendamentoId: h.id,
-      descricao: h.servicoNome,
-      valor: h.preco,
+      item: { nome: h.servicoNome, valor: h.preco },
     });
 
   return (
@@ -77,10 +78,17 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
           </div>
         )}
         {!leitura && (
-          <Button size="field" className="ml-auto px-4 max-md:h-11" onClick={() => setNova({})}>
-            <Plus size={15} />
-            Nova cobrança
-          </Button>
+          <div className="ml-auto flex items-center gap-2">
+            {dono && (
+              <Button variant="ghost" size="field" className="px-3 max-md:h-11" onClick={() => setServicos(true)}>
+                Serviços
+              </Button>
+            )}
+            <Button size="field" className="px-4 max-md:h-11" onClick={() => setNova({})}>
+              <Plus size={15} />
+              Nova cobrança
+            </Button>
+          </div>
         )}
       </header>
       <AreaRolavel className="min-h-0 flex-1">
@@ -106,20 +114,21 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
               )}
             </TabsList>
           </Tabs>
-          {aba === "receber" && <AReceber onReceber={(cobrancaId, parcelaId) => setRecebendo({ cobrancaId, parcelaId })} />}
+          {aba === "receber" && <AReceber onPagar={(cobrancaId, parcelaId) => setPagando({ cobrancaId, parcelaId })} />}
           {aba === "falta" && <FaltaLancar resolvidos={resolvidos} setResolvidos={setResolvidos} onLancar={lancar} />}
           {aba === "pagar" && <APagar />}
         </div>
       </AreaRolavel>
-      <FichaDaCobranca id={url.cobranca} onFechar={() => void url.setU({ cobranca: null })} />
+      <FichaDoCliente cobrancaId={url.cobranca} onFechar={() => void url.setU({ cobranca: null })} />
       {nova && (
         <NovaCobranca
           inicio={nova}
           onFechar={() => setNova(null)}
-          onSalvar={(cobrancaId, receber) => receber && setRecebendo({ cobrancaId })}
+          onSalvar={(cobrancaId, pagar) => pagar && setPagando({ cobrancaId })}
         />
       )}
-      {recebendo && <Receber {...recebendo} onFechar={() => setRecebendo(null)} />}
+      {pagando && <RegistrarPagamento {...pagando} onFechar={() => setPagando(null)} />}
+      {servicos && <ServicosDialogo onFechar={() => setServicos(false)} />}
     </div>
   );
 }

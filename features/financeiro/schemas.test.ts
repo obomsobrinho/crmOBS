@@ -14,24 +14,33 @@ const chave = "6f1c2a9e-1111-4222-8333-444455556666";
 const motivo = (r: { success: boolean; error?: { issues: { message: string }[] } }) => (r.success ? null : r.error?.issues[0]?.message);
 
 describe("charge body", () => {
-  const base = { chave, phone: "5500911110000@s.whatsapp.net", descricao: "Serviço" };
-  const parcelas = [{ tipo: "unica", vencimento: "2027-01-10", valor: 100 }];
-  it("accepts every deal of O4 at once", () => {
+  const base = { chave, phone: "5500911110000@s.whatsapp.net", itens: [{ nome: "Serviço", valor: 1000 }] };
+  const parcelas = [{ vencimento: "2027-01-10", valor: 1000 }];
+  it("accepts services, discount, parts and success at once", () => {
     const r = corpoDaCobranca.safeParse({
       ...base,
-      total: 100,
-      parcelas,
-      mensal: { valor: 500, primeiroVencimento: "2027-02-01", meses: null },
+      itens: [...base.itens, { nome: "Outro", valor: 0 }],
+      desconto: 200,
+      descontoMotivo: "cortesia",
+      parcelas: [{ vencimento: "2027-01-10", valor: 800 }],
       exitoPercentual: 30,
     });
     expect(r.success).toBe(true);
   });
   it("says why it refuses", () => {
-    expect(motivo(corpoDaCobranca.safeParse(base))).toBe("Informe o valor da cobrança.");
-    expect(motivo(corpoDaCobranca.safeParse({ chave, descricao: "x", parcelas }))).toBe("Escolha o contato.");
-    expect(motivo(corpoDaCobranca.safeParse({ ...base, total: 200, parcelas }))).toBe("A soma das parcelas é diferente do total.");
-    expect(motivo(corpoDaCobranca.safeParse({ ...base, parcelas: [{ ...parcelas[0], valor: 0 }] }))).toBe("O valor precisa ser maior que zero.");
+    expect(motivo(corpoDaCobranca.safeParse({ ...base, parcelas: [] }))).toBe("A soma das parcelas é diferente do total.");
+    expect(motivo(corpoDaCobranca.safeParse({ ...base, chave, phone: undefined, parcelas }))).toBe("Escolha o contato.");
+    expect(motivo(corpoDaCobranca.safeParse({ ...base, itens: [], parcelas }))).toBe("Informe o serviço.");
+    expect(motivo(corpoDaCobranca.safeParse({ ...base, desconto: 1001, parcelas }))).toBe("O desconto passa do valor dos serviços.");
+    expect(motivo(corpoDaCobranca.safeParse({ ...base, itens: [{ nome: "x", valor: 0 }], parcelas: [] }))).toBe("Informe o valor da cobrança.");
     expect(corpoDaCobranca.safeParse({ ...base, parcelas, client_id: "x" }).success).toBe(false);
+  });
+  it("refuses a down payment equal to or above the total", () => {
+    const com = (...valores: number[]) =>
+      corpoDaCobranca.safeParse({ ...base, parcelas: valores.map((valor) => ({ vencimento: "2027-01-10", valor })) });
+    expect(motivo(com(1000, 0))).toBe("O valor precisa ser maior que zero.");
+    expect(motivo(com(1500, 500))).toBe("A soma das parcelas é diferente do total.");
+    expect(com(1500, -500).success).toBe(false);
   });
 });
 
@@ -40,6 +49,8 @@ describe("other bodies", () => {
     expect(motivo(corpoDoRecebimento.safeParse({ chave, valor: 1 }))).toBe("Escolha como foi pago.");
     expect(motivo(corpoDoRecebimento.safeParse({ chave, valor: 1.5, forma: "pix" }))).toBe("Informe o valor.");
     expect(corpoDoRecebimento.safeParse({ chave, valor: 1, forma: "pix", pagoEm: "2027-02-30" }).success).toBe(false);
+    expect(corpoDoRecebimento.safeParse({ chave, valor: 1, forma: "cartao_credito", vezes: 3 }).success).toBe(true);
+    expect(motivo(corpoDoRecebimento.safeParse({ chave, valor: 1, forma: "pix", vezes: 3 }))).toBe("Só o cartão de crédito é em vezes.");
   });
   it("success needs a date with a base; absence of answer is null", () => {
     expect(motivo(corpoDoExito.safeParse({ chave, base: 100 }))).toBe("Informe o vencimento.");

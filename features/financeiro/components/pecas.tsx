@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
 import { Input } from "@/components/ui/input";
-import { lerCentavos, ROTULO_DO_TIPO, type TipoDeParcela } from "@/lib/financeiro";
+import { digitarValor, lerCentavos, valorNoCampo } from "@/lib/financeiro";
 import { prettyPhone } from "@/lib/format";
 import { diaBR, diaMes } from "@/lib/fuso";
 
@@ -31,29 +31,50 @@ export function Campo({ rotulo, erro, children }: { rotulo: string; erro?: strin
   );
 }
 
-/** Money typed in reais (numeric keypad on the phone). `lerCentavos` reads it. */
+/**
+ * THE money field: it formats while typing, filling from the cents (1,0,0,0,0 shows 100,00), with the
+ * caret always at the end. A pasted "1.234,56" or "1234.56" is read as reais. Null = empty.
+ */
 export function CampoDeValor({
   valor,
   aoMudar,
   ...props
-}: Omit<React.ComponentProps<typeof Input>, "value" | "onChange"> & { valor: string; aoMudar: (v: string) => void }) {
+}: Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "type"> & {
+  valor: number | null;
+  aoMudar: (centavos: number | null) => void;
+}) {
+  const campo = useRef<HTMLInputElement>(null);
+  const texto = valor ? valorNoCampo(valor) : "";
+  const irAoFim = (el: HTMLInputElement) => el.setSelectionRange(el.value.length, el.value.length);
+  useLayoutEffect(() => {
+    if (campo.current && document.activeElement === campo.current) irAoFim(campo.current);
+  }, [texto]);
   return (
     <Input
-      inputMode="decimal"
       placeholder="0,00"
       autoComplete="off"
       {...props}
-      value={valor}
-      onChange={(e) => aoMudar(e.target.value.replace(/[^\d.,]/g, ""))}
+      ref={campo}
+      type="text"
+      inputMode="numeric"
+      value={texto}
+      onChange={(e) => {
+        const v = digitarValor(e.target.value);
+        if (v !== undefined) aoMudar(v);
+      }}
+      onPaste={(e) => {
+        e.preventDefault();
+        const v = lerCentavos(e.clipboardData.getData("text"));
+        if (v !== null) aoMudar(v || null);
+      }}
+      // A click in the middle goes back to the end; selecting everything to replace it still works.
+      onSelect={(e) => {
+        const el = e.currentTarget;
+        if (el.selectionStart === el.selectionEnd && el.selectionStart !== el.value.length) irAoFim(el);
+      }}
       className="tabular-nums"
     />
   );
-}
-
-/** Null when empty or not an amount above zero. */
-export function centavosDe(texto: string): number | null {
-  const v = lerCentavos(texto);
-  return v ? v : null;
 }
 
 /** A form dialog: full screen on the phone, header, scrolling body and fixed footer. */
@@ -96,22 +117,6 @@ export function Dialogo({
 export function nomeNaTela(nome: string | null, phone: string | null): string {
   if (nome) return nome;
   return phone ? prettyPhone(phone) : "Contato apagado";
-}
-
-/** "2 de 3", "Entrada", "Mensalidade 03/2027". */
-export function rotuloDaParcela(p: { tipo: TipoDeParcela; vencimento: string }, ordem: number, total: number): string {
-  if (p.tipo === "parcela") return `${ordem} de ${total}`;
-  if (p.tipo === "mensal") return `Mensalidade ${p.vencimento.slice(5, 7)}/${p.vencimento.slice(0, 4)}`;
-  return ROTULO_DO_TIPO[p.tipo];
-}
-
-/** Position among the installments of the same kind (canceled ones left out). */
-export function ordemNaCobranca<P extends { id: number; tipo: TipoDeParcela; canceladaEm: string | null }>(
-  todas: P[],
-  p: P
-): [number, number] {
-  const irmas = todas.filter((x) => x.tipo === p.tipo && !x.canceladaEm);
-  return [irmas.findIndex((x) => x.id === p.id) + 1, irmas.length];
 }
 
 /** "há 12 dias" when late, "vence hoje" or "vence 20/11" otherwise. */

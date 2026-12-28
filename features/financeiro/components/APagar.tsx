@@ -8,7 +8,7 @@ import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { Input } from "@/components/ui/input";
-import { dinheiro, valorNoCampo } from "@/lib/financeiro";
+import { dinheiro } from "@/lib/financeiro";
 import { diaBR } from "@/lib/fuso";
 import { useFimDaLista } from "@/lib/use-fim-da-lista";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,7 @@ import type { Despesa } from "../api/fonte";
 import { useAtualizarFinanceiro, useDespesas, usePagarDespesa } from "../hooks/useFinanceiro";
 import { fraseDoErro, useFinanceiro } from "./contexto";
 import { useFinanceiroNaUrl } from "./na-url";
-import { Campo, CampoDeValor, Dialogo, centavosDe, prazo, useChave } from "./pecas";
+import { Campo, CampoDeValor, Dialogo, prazo, useChave } from "./pecas";
 
 /** The owner's bills, ordered by due date: the late ones of any month stay at the top. */
 export default function APagar() {
@@ -109,11 +109,10 @@ function DialogoDaConta({ conta, onFechar }: { conta: Despesa | null; onFechar: 
   const chave = useChave();
   const chaveDoCancelamento = useChave();
   const [descricao, setDescricao] = useState(conta?.descricao ?? "");
-  const [valor, setValor] = useState(conta ? valorNoCampo(conta.valor) : "");
+  const [valor, setValor] = useState<number | null>(conta?.valor ?? null);
   const [vencimento, setVencimento] = useState(conta?.vencimento ?? hoje);
   const [enviando, setEnviando] = useState<"salvar" | "cancelar" | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const centavos = centavosDe(valor);
 
   async function enviar(qual: "salvar" | "cancelar") {
     setEnviando(qual);
@@ -121,8 +120,8 @@ function DialogoDaConta({ conta, onFechar }: { conta: Despesa | null; onFechar: 
     try {
       if (qual === "cancelar") await fonte.mudarDespesa(conta!.id, { acao: "cancelar", chave: chaveDoCancelamento });
       else if (conta)
-        await fonte.mudarDespesa(conta.id, { acao: "editar", chave, descricao: descricao.trim(), valor: centavos!, vencimento });
-      else await fonte.criarDespesa({ chave, descricao: descricao.trim(), valor: centavos!, vencimento });
+        await fonte.mudarDespesa(conta.id, { acao: "editar", chave, descricao: descricao.trim(), valor: valor!, vencimento });
+      else await fonte.criarDespesa({ chave, descricao: descricao.trim(), valor: valor!, vencimento });
       void atualizar();
       onFechar();
     } catch (e) {
@@ -147,7 +146,7 @@ function DialogoDaConta({ conta, onFechar }: { conta: Despesa | null; onFechar: 
             size="field"
             className="px-5 max-md:h-11"
             carregando={enviando === "salvar"}
-            disabled={!descricao.trim() || !centavos}
+            disabled={!descricao.trim() || !valor}
             onClick={() => void enviar("salvar")}
           >
             Salvar

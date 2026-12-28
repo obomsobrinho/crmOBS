@@ -1,4 +1,4 @@
-import type { FiltroDeParcelas, SituacaoDeDespesa } from "./fonte";
+import type { DonoDosPagamentos, FiltroDeParcelas, SituacaoDeDespesa } from "./fonte";
 
 /**
  * Query keys of the Financeiro (docs/plano-dados-e-estado.md, 2.5): `[area, entity, kind, params?]`.
@@ -11,19 +11,20 @@ export const chavesDoFinanceiro = {
   resumo: (mes: string) => [...chavesDoFinanceiro.resumos(), mes] as const,
   parcelas: () => ["financeiro", "parcelas", "lista"] as const,
   lista: (filtro: FiltroDeParcelas, busca: string) => [...chavesDoFinanceiro.parcelas(), { filtro, busca }] as const,
-  cobrancas: () => ["financeiro", "cobrancas"] as const,
-  cobranca: (id: number) => [...chavesDoFinanceiro.cobrancas(), "detalhe", id] as const,
-  historia: (id: number) => [...chavesDoFinanceiro.cobrancas(), "historia", id] as const,
-  contatos: () => ["financeiro", "contato"] as const,
-  doContato: (phone: string) => [...chavesDoFinanceiro.contatos(), "lista", phone] as const,
-  resumoDoContato: (phone: string) => [...chavesDoFinanceiro.contatos(), "resumo", phone] as const,
+  um: () => ["financeiro", "cobrancas", "detalhe"] as const,
+  lancamento: (id: number) => [...chavesDoFinanceiro.um(), id] as const,
+  lancamentos: () => ["financeiro", "cobrancas", "lista"] as const,
+  doContato: (phone: string) => [...chavesDoFinanceiro.lancamentos(), phone] as const,
+  pagamentos: (de: DonoDosPagamentos) => ["financeiro", "pagamentos", "lista", de] as const,
+  resumoDoContato: (phone: string) => ["financeiro", "contato", "resumo", phone] as const,
   horarios: () => ["financeiro", "horarios"] as const,
   faltaLancar: () => [...chavesDoFinanceiro.horarios(), "lista"] as const,
   faltaLancarTotal: () => [...chavesDoFinanceiro.horarios(), "total"] as const,
   doHorario: (agendamentoId: number) => [...chavesDoFinanceiro.horarios(), "um", agendamentoId] as const,
   despesas: () => ["financeiro", "despesas"] as const,
   listaDeDespesas: (situacao: SituacaoDeDespesa) => [...chavesDoFinanceiro.despesas(), "lista", situacao] as const,
-  precos: () => ["financeiro", "precos"] as const,
+  buscaDeServicos: (busca: string) => ["financeiro", "servicos", "busca", busca] as const,
+  servicos: (busca: string) => ["financeiro", "servicos", "lista", busca] as const,
   buscaDeContato: (busca: string) => ["financeiro", "busca", busca] as const,
   /** Writes, `[area, entity, action]`. */
   escrita: (entidade: string, acao: string) => ["financeiro", entidade, acao] as const,

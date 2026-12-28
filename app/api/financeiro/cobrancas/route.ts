@@ -46,12 +46,12 @@ export async function POST(req: NextRequest) {
     p_chave: d.chave,
     p_phone: phone,
     p_contato_nome: nomeDoContato(contato) ?? nomeDoHorario,
-    p_descricao: d.descricao,
+    p_itens: d.itens,
+    p_parcelas: d.parcelas,
+    p_desconto: d.desconto ?? 0,
+    p_desconto_motivo: d.descontoMotivo ?? null,
     p_referencia: d.referencia ?? null,
     p_agendamento_id: d.agendamentoId ?? null,
-    p_parcelas: d.parcelas ?? [],
-    p_mensal: d.mensal ?? null,
     p_exito_percentual: d.exitoPercentual ?? null,
-    p_total: d.total ?? null,
   }));
 }

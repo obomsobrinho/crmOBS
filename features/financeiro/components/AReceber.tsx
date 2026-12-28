@@ -27,7 +27,7 @@ const VAZIO = {
   pagas: "Nenhuma parcela paga ainda.",
 };
 
-export default function AReceber({ onReceber }: { onReceber: (cobrancaId: number, parcelaId: number) => void }) {
+export default function AReceber({ onPagar }: { onPagar: (cobrancaId: number, parcelaId: number) => void }) {
   const { fonte } = useFinanceiro();
   const { filtro, q, setU } = useFinanceiroNaUrl();
   const busca = useDebounce(q.trim(), 300);
@@ -91,7 +91,7 @@ export default function AReceber({ onReceber }: { onReceber: (cobrancaId: number
               key={l.id}
               linha={l}
               onAbrir={() => void setU({ cobranca: l.cobrancaId })}
-              onReceber={() => onReceber(l.cobrancaId, l.id)}
+              onPagar={() => onPagar(l.cobrancaId, l.id)}
             />
           ))}
         </ul>

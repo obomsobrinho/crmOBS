@@ -1,39 +1,42 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CampoBusca } from "@/components/ui/campo-busca";
 import { CampoData } from "@/components/ui/campo-data";
 import { Input } from "@/components/ui/input";
 import {
-  MESES_MAXIMO,
+  ITENS_MAXIMO,
+  NOME_DO_ITEM_MAXIMO,
   PARCELAS_MAXIMO,
   diferencaDaSoma,
   dinheiro,
   percentualValido,
   planoDeParcelas,
   somarMeses,
-  valorNoCampo,
+  totalDosItens,
   type ParcelaNova,
 } from "@/lib/financeiro";
 import { prettyPhone } from "@/lib/format";
 import { useDebounce } from "@/lib/use-debounce";
 import { chavesDoFinanceiro } from "../api/chaves";
-import { useAtualizarFinanceiro } from "../hooks/useFinanceiro";
+import { useAtualizarFinanceiro, useBuscaDeServicos } from "../hooks/useFinanceiro";
 import { fraseDoErro, useFinanceiro } from "./contexto";
-import { Campo, CampoDeValor, Dialogo, centavosDe, useChave } from "./pecas";
+import { Campo, CampoDeValor, Dialogo, useChave } from "./pecas";
 
 export interface InicioDaCobranca {
   /** Fixed contact (contact card, appointment). Absent: the dialog searches. */
   contato?: { phone: string; nome: string | null };
   agendamentoId?: number;
-  descricao?: string;
-  /** Suggested price of the service, in cents. */
-  valor?: number | null;
+  /** The service of the appointment and its suggested price (cents). */
+  item?: { nome: string; valor: number | null };
 }
 
-type Editada = { vencimento: string; valor: string };
+/** `sugerido` = the price filled by picking from the list, replaced by the next pick. */
+type Item = { id: number; nome: string; valor: number | null; sugerido: number | null };
+type Linha = { vencimento: string; valor: number | null };
 
 export default function NovaCobranca({
   inicio = {},
@@ -42,105 +45,97 @@ export default function NovaCobranca({
 }: {
   inicio?: InicioDaCobranca;
   onFechar: () => void;
-  /** `receber` = "Salvar e receber". */
-  onSalvar?: (cobrancaId: number, receber: boolean) => void;
+  /** `pagar` = "Salvar e registrar pagamento". */
+  onSalvar?: (cobrancaId: number, pagar: boolean) => void;
 }) {
   const { fonte, hoje } = useFinanceiro();
   const atualizar = useAtualizarFinanceiro();
   const chave = useChave();
+  const proximoItem = useRef(1);
   const [contato, setContato] = useState(inicio.contato ?? null);
-  const [descricao, setDescricao] = useState(inicio.descricao ?? "");
-  const [referencia, setReferencia] = useState("");
-  const [total, setTotal] = useState(inicio.valor ? valorNoCampo(inicio.valor) : "");
+  const [itens, setItens] = useState<Item[]>(() => [
+    { id: 0, nome: inicio.item?.nome ?? "", valor: inicio.item?.valor ?? null, sugerido: inicio.item?.valor ?? null },
+  ]);
+  const [desconto, setDesconto] = useState<number | null>(null);
+  const [motivo, setMotivo] = useState("");
+  const [dividir, setDividir] = useState(false);
   const [vencimento, setVencimento] = useState(hoje);
-  const [parcelado, setParcelado] = useState(false);
-  const [mensal, setMensal] = useState(false);
-  const [exito, setExito] = useState(false);
-  const [entrada, setEntrada] = useState("");
-  const [quantidade, setQuantidade] = useState("");
-  const [dataDaEntrada, setDataDaEntrada] = useState(hoje);
-  const [primeiro, setPrimeiro] = useState(somarMeses(hoje, 1));
-  const [valorMensal, setValorMensal] = useState("");
-  const [primeiroMensal, setPrimeiroMensal] = useState(hoje);
-  const [meses, setMeses] = useState("");
+  const [entrada, setEntrada] = useState<number | null>(null);
+  const [vezes, setVezes] = useState("");
+  const [mais, setMais] = useState(false);
+  const [referencia, setReferencia] = useState("");
   const [percentual, setPercentual] = useState("");
   // Values and dates edited in the preview; any change of what generates it starts over.
-  const [edicao, setEdicao] = useState<{ base: string; linhas: Editada[] } | null>(null);
+  const [edicao, setEdicao] = useState<{ base: string; linhas: Linha[] } | null>(null);
   const [tentou, setTentou] = useState(false);
-  const [enviando, setEnviando] = useState<"salvar" | "receber" | null>(null);
+  const [enviando, setEnviando] = useState<"salvar" | "pagar" | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
-  const totalC = centavosDe(total);
-  const entradaC = centavosDe(entrada) ?? 0;
-  const n = Number(quantidade);
+  const bruto = totalDosItens(itens.map((i) => ({ valor: i.valor ?? 0 })));
+  const total = bruto - (desconto ?? 0);
+  const n = Number(vezes);
+  const entradaDemais = dividir && !!entrada && entrada >= total;
   const gerado =
-    parcelado && totalC && Number.isInteger(n) && n >= 1 && n <= PARCELAS_MAXIMO
+    dividir && total > 0 && Number.isInteger(n) && n >= 2
       ? planoDeParcelas({
-          total: totalC,
-          entrada: entradaC,
-          vencimentoDaEntrada: dataDaEntrada,
-          quantidade: n,
-          primeiroVencimento: primeiro,
+          total,
+          entrada: entrada ?? 0,
+          vencimentoDaEntrada: hoje,
+          vezes: n,
+          primeiroVencimento: somarMeses(hoje, 1),
         })
       : null;
-  const base = `${totalC}|${entradaC}|${n}|${dataDaEntrada}|${primeiro}`;
-  const editadas = edicao?.base === base ? edicao.linhas : null;
-  const linhas: ParcelaNova[] | null = gerado
-    ? gerado.map((l, i) => ({
-        tipo: l.tipo,
-        vencimento: editadas?.[i]?.vencimento ?? l.vencimento,
-        valor: editadas ? (centavosDe(editadas[i].valor) ?? 0) : l.valor,
-      }))
-    : null;
-  const diferenca = linhas && totalC ? diferencaDaSoma(totalC, linhas) : 0;
-
-  const unica: ParcelaNova[] = !parcelado && totalC ? [{ tipo: "unica", vencimento, valor: totalC }] : [];
-  const parcelasDoEnvio = parcelado ? (linhas ?? []) : unica;
-  const mensalC = centavosDe(valorMensal);
-  const mesesN = meses.trim() === "" ? null : Number(meses);
+  const base = `${total}|${entrada}|${n}`;
+  const linhas: Linha[] | null = gerado ? (edicao?.base === base ? edicao.linhas : gerado) : null;
+  const diferenca = linhas ? diferencaDaSoma(total, linhas.map((l) => ({ valor: l.valor ?? 0 }))) : 0;
+  const parcelas: ParcelaNova[] = dividir
+    ? (linhas ?? []).map((l) => ({ vencimento: l.vencimento, valor: l.valor ?? 0 }))
+    : total > 0
+      ? [{ vencimento, valor: total }]
+      : [];
   const percentualN = Number(percentual.replace(",", "."));
+  const comExito = percentual.trim() !== "";
 
   function problema(): string | null {
     if (!contato) return "Escolha o contato.";
-    if (!descricao.trim()) return "Escreva o que foi feito ou combinado.";
-    if (parcelado && !totalC) return "Informe o valor total.";
-    if (parcelado && !linhas) return `Informe de 1 a ${PARCELAS_MAXIMO} parcelas e uma entrada menor que o total.`;
-    if (linhas?.some((l) => l.valor <= 0)) return "Nenhuma parcela pode ser zero.";
+    if (itens.some((i) => !i.nome.trim())) return "Escreva o nome do serviço.";
+    if (total < 0) return "O desconto passa do valor dos serviços.";
+    if (comExito && !percentualValido(percentualN)) return "O percentual vai de 0,01 a 100, com até duas casas.";
+    if (total === 0 && !comExito) return "Informe o valor da cobrança.";
+    if (entradaDemais) return "A entrada precisa ser menor que o total.";
+    if (dividir && total > 0 && !linhas) return `Informe em quantas vezes, de 2 a ${PARCELAS_MAXIMO}.`;
+    if (linhas?.some((l) => !l.valor)) return "Nenhuma parcela pode ser zero.";
     if (diferenca !== 0) return "A soma das parcelas precisa ser igual ao total.";
-    if (mensal && !mensalC) return "Informe o valor da mensalidade.";
-    if (mensal && mesesN !== null && !(Number.isInteger(mesesN) && mesesN >= 1 && mesesN <= MESES_MAXIMO))
-      return `Os meses vão de 1 a ${MESES_MAXIMO}, ou deixe vazio para não ter fim.`;
-    if (exito && !percentualValido(percentualN)) return "O percentual vai de 0,01 a 100, com até duas casas.";
-    if (!parcelasDoEnvio.length && !mensal && !exito) return "Informe o valor da cobrança.";
     return null;
   }
 
-  async function salvar(receber: boolean) {
+  async function salvar(pagar: boolean) {
     setTentou(true);
     if (problema()) return;
-    setEnviando(receber ? "receber" : "salvar");
+    setEnviando(pagar ? "pagar" : "salvar");
     setErro(null);
     try {
       const r = await fonte.criar({
         chave,
         ...(inicio.agendamentoId ? { agendamentoId: inicio.agendamentoId } : { phone: contato!.phone }),
-        descricao: descricao.trim(),
+        itens: itens.map((i) => ({ nome: i.nome.trim(), valor: i.valor ?? 0 })),
+        desconto: desconto ?? 0,
+        descontoMotivo: desconto ? motivo.trim() || null : null,
         referencia: referencia.trim() || null,
-        ...(parcelado ? { total: totalC! } : {}),
-        parcelas: parcelasDoEnvio,
-        mensal: mensal ? { valor: mensalC!, primeiroVencimento: primeiroMensal, meses: mesesN } : null,
-        exitoPercentual: exito ? percentualN : null,
+        parcelas,
+        exitoPercentual: comExito ? percentualN : null,
       });
       void atualizar();
       onFechar();
-      onSalvar?.(r.cobrancaId, receber);
+      onSalvar?.(r.cobrancaId, pagar);
     } catch (e) {
       setErro(fraseDoErro(e));
       setEnviando(null);
     }
   }
 
-  const temValor = parcelasDoEnvio.length > 0 || mensal;
+  const mudarItem = (id: number, p: Partial<Item>) => setItens((lista) => lista.map((i) => (i.id === id ? { ...i, ...p } : i)));
+  const podePagar = parcelas.length > 0;
   const mostrado = erro ?? (tentou ? problema() : null);
 
   return (
@@ -151,7 +146,7 @@ export default function NovaCobranca({
       rodape={
         <>
           <Button
-            variant={temValor ? "outline" : "brand"}
+            variant={podePagar ? "outline" : "brand"}
             size="field"
             className="px-4 max-md:h-11"
             carregando={enviando === "salvar"}
@@ -159,9 +154,9 @@ export default function NovaCobranca({
           >
             Salvar
           </Button>
-          {temValor && (
-            <Button size="field" className="px-4 max-md:h-11" carregando={enviando === "receber"} onClick={() => void salvar(true)}>
-              Salvar e receber
+          {podePagar && (
+            <Button size="field" className="px-4 max-md:h-11" carregando={enviando === "pagar"} onClick={() => void salvar(true)}>
+              Salvar e registrar pagamento
             </Button>
           )}
         </>
@@ -174,67 +169,117 @@ export default function NovaCobranca({
       ) : (
         <EscolherContato escolhido={contato} onEscolher={setContato} />
       )}
-      <Campo rotulo="O que foi feito ou combinado">
-        <Input value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={200} />
-      </Campo>
-      <Campo rotulo="Referência (opcional)">
-        <Input value={referencia} onChange={(e) => setReferencia(e.target.value)} maxLength={80} />
-      </Campo>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Campo rotulo={parcelado ? "Valor total (R$)" : "Valor (R$)"}>
-          <CampoDeValor valor={total} aoMudar={setTotal} />
+
+      <ul className="flex flex-col gap-2" data-financeiro="itens">
+        {itens.map((item, i) => (
+          <li key={item.id} className="flex flex-wrap items-start gap-2" data-financeiro="item">
+            <NomeDoServico
+              rotulo={itens.length > 1 ? `Serviço ${i + 1}` : "Serviço"}
+              nome={item.nome}
+              onNome={(nome) => mudarItem(item.id, { nome })}
+              onEscolher={(s) =>
+                mudarItem(item.id, {
+                  nome: s.nome,
+                  ...(item.valor === null || item.valor === item.sugerido ? { valor: s.preco, sugerido: s.preco } : {}),
+                })
+              }
+            />
+            <div className="w-28 shrink-0">
+              <Campo rotulo="Valor (R$)">
+                <CampoDeValor valor={item.valor} aoMudar={(valor) => mudarItem(item.id, { valor })} />
+              </Campo>
+            </div>
+            {itens.length > 1 && (
+              <Button
+                variant="ghost"
+                size="icon-control"
+                className="mt-5 max-md:size-11"
+                aria-label={`Tirar serviço ${i + 1}`}
+                onClick={() => setItens((lista) => lista.filter((x) => x.id !== item.id))}
+              >
+                <X size={15} />
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {itens.length < ITENS_MAXIMO && (
+        <Button
+          variant="link"
+          size="link"
+          className="self-start max-md:h-11"
+          onClick={() => setItens((lista) => [...lista, { id: proximoItem.current++, nome: "", valor: null, sugerido: null }])}
+        >
+          <Plus size={14} />
+          Adicionar outro
+        </Button>
+      )}
+
+      <div className="grid grid-cols-2 gap-3">
+        <Campo rotulo="Desconto (opcional)" erro={total < 0 ? "Passa do valor dos serviços." : null}>
+          <CampoDeValor valor={desconto} aoMudar={setDesconto} />
         </Campo>
-        {!parcelado && (
-          <Campo rotulo="Vencimento">
-            <CampoData value={vencimento} onValueChange={setVencimento} />
+        {!!desconto && (
+          <Campo rotulo="Motivo (opcional)">
+            <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={200} />
           </Campo>
         )}
       </div>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Forma de cobrança">
-        {(
-          [
-            ["Parcelado", parcelado, setParcelado],
-            ["Mensal", mensal, setMensal],
-            ["Percentual no êxito", exito, setExito],
-          ] as const
-        ).map(([rotulo, ligado, ligar]) => (
-          <Button key={rotulo} variant="alternavel" size="chip" className="max-md:h-11" aria-pressed={ligado} onClick={() => ligar(!ligado)}>
-            {rotulo}
-          </Button>
-        ))}
+
+      <div className="flex items-baseline justify-between gap-2 rounded-xl border border-line bg-bloco px-4 py-3" data-financeiro="total-final">
+        <span className="text-rotulo text-ink-3">Total</span>
+        <span className="text-numero tabular-nums">{dinheiro(Math.max(0, total))}</span>
       </div>
 
-      {parcelado && (
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex gap-1.5" role="group" aria-label="Como vai ser pago">
+          {(
+            [
+              ["À vista", false],
+              ["Dividir", true],
+            ] as const
+          ).map(([rotulo, valor]) => (
+            <Button
+              key={rotulo}
+              variant="alternavel"
+              size="control"
+              className="max-md:h-11"
+              aria-pressed={dividir === valor}
+              onClick={() => setDividir(valor)}
+            >
+              {rotulo}
+            </Button>
+          ))}
+        </div>
+        {!dividir && (
+          <div className="min-w-36 flex-1">
+            <Campo rotulo="Vencimento">
+              <CampoData value={vencimento} onValueChange={setVencimento} />
+            </Campo>
+          </div>
+        )}
+      </div>
+
+      {dividir && (
         <section className="flex flex-col gap-3 rounded-lg border border-line-soft bg-bloco p-3" data-financeiro="parcelado">
-          <div className="grid grid-cols-2 gap-3">
-            <Campo rotulo="Entrada (R$)">
-              <CampoDeValor valor={entrada} aoMudar={setEntrada} />
+          <div className="grid grid-cols-2 items-start gap-3">
+            <Campo rotulo="Entrada (opcional)" erro={entradaDemais ? "A entrada precisa ser menor que o total." : null}>
+              <CampoDeValor valor={entrada} aoMudar={setEntrada} aria-invalid={entradaDemais} />
             </Campo>
-            <Campo rotulo="Quantas parcelas">
-              <Input inputMode="numeric" value={quantidade} onChange={(e) => setQuantidade(e.target.value.replace(/\D/g, ""))} maxLength={2} />
-            </Campo>
-            {entradaC > 0 && (
-              <Campo rotulo="Data da entrada">
-                <CampoData value={dataDaEntrada} onValueChange={setDataDaEntrada} />
-              </Campo>
-            )}
-            <Campo rotulo="Primeira parcela">
-              <CampoData value={primeiro} onValueChange={setPrimeiro} />
+            <Campo rotulo="Em quantas vezes">
+              <Input inputMode="numeric" value={vezes} onChange={(e) => setVezes(e.target.value.replace(/\D/g, ""))} maxLength={2} />
             </Campo>
           </div>
           {linhas && (
             <ul className="flex flex-col gap-1.5" data-financeiro="previa">
               {linhas.map((l, i) => {
-                const semEntrada = linhas[0].tipo === "entrada" ? i : i + 1;
-                const rotulo = l.tipo === "entrada" ? "Entrada" : `Parcela ${semEntrada}`;
-                const atual = editadas ?? gerado!.map((g) => ({ vencimento: g.vencimento, valor: valorNoCampo(g.valor) }));
-                const mudar = (p: Partial<Editada>) =>
-                  setEdicao({ base, linhas: atual.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+                const rotulo = `${i + 1} de ${linhas.length}`;
+                const mudar = (p: Partial<Linha>) => setEdicao({ base, linhas: linhas.map((x, j) => (j === i ? { ...x, ...p } : x)) });
                 return (
-                  <li key={i} className="grid grid-cols-[84px_1fr_1fr] items-center gap-2">
-                    <span className="text-apoio">{rotulo}</span>
+                  <li key={i} className="grid grid-cols-[52px_1fr_104px] items-center gap-2">
+                    <span className="text-apoio tabular-nums">{rotulo}</span>
                     <CampoData value={l.vencimento} onValueChange={(v) => mudar({ vencimento: v })} aria-label={`Vencimento, ${rotulo}`} />
-                    <CampoDeValor valor={atual[i].valor} aoMudar={(v) => mudar({ valor: v })} aria-label={`Valor, ${rotulo}`} />
+                    <CampoDeValor valor={l.valor} aoMudar={(valor) => mudar({ valor })} aria-label={`Valor, ${rotulo}`} />
                   </li>
                 );
               })}
@@ -248,26 +293,18 @@ export default function NovaCobranca({
         </section>
       )}
 
-      {mensal && (
-        <section className="grid grid-cols-2 gap-3 rounded-lg border border-line-soft bg-bloco p-3" data-financeiro="mensal">
-          <Campo rotulo="Mensalidade (R$)">
-            <CampoDeValor valor={valorMensal} aoMudar={setValorMensal} />
+      <Button variant="link-discreto" size="link" className="self-start max-md:h-11" aria-expanded={mais} onClick={() => setMais(!mais)}>
+        Mais opções
+      </Button>
+      {mais && (
+        <section className="grid gap-3 sm:grid-cols-2" data-financeiro="mais">
+          <Campo rotulo="Referência (opcional)">
+            <Input value={referencia} onChange={(e) => setReferencia(e.target.value)} maxLength={80} />
           </Campo>
-          <Campo rotulo="Primeiro vencimento">
-            <CampoData value={primeiroMensal} onValueChange={setPrimeiroMensal} />
-          </Campo>
-          <Campo rotulo="Quantos meses (opcional)">
-            <Input inputMode="numeric" placeholder="Sem fim" value={meses} onChange={(e) => setMeses(e.target.value.replace(/\D/g, ""))} maxLength={3} />
-          </Campo>
-        </section>
-      )}
-
-      {exito && (
-        <section className="rounded-lg border border-line-soft bg-bloco p-3" data-financeiro="exito">
           <Campo rotulo="Percentual no êxito (%)">
             <Input inputMode="decimal" value={percentual} onChange={(e) => setPercentual(e.target.value.replace(/[^\d,.]/g, ""))} maxLength={6} />
           </Campo>
-          <p className="mt-1 text-legenda text-ink-3">Não entra nos totais até você definir o valor obtido.</p>
+          {comExito && <p className="text-legenda text-ink-3 sm:col-span-2">Não entra nos totais até você definir o valor obtido.</p>}
         </section>
       )}
 
@@ -277,6 +314,69 @@ export default function NovaCobranca({
         </p>
       )}
     </Dialogo>
+  );
+}
+
+/** Type any name, or pick one of the saved and agenda services (server search, 10 at most). */
+function NomeDoServico({
+  rotulo,
+  nome,
+  onNome,
+  onEscolher,
+}: {
+  rotulo: string;
+  nome: string;
+  onNome: (nome: string) => void;
+  onEscolher: (s: { nome: string; preco: number | null }) => void;
+}) {
+  const { fonte } = useFinanceiro();
+  const [aberto, setAberto] = useState(false);
+  const busca = useDebounce(nome.trim(), 250);
+  const q = useBuscaDeServicos(fonte, busca, aberto);
+  const sugestoes = (q.data ?? []).filter((s) => s.nome !== nome);
+  return (
+    <div
+      className="min-w-0 flex-1 basis-40"
+      onFocus={() => setAberto(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setAberto(false);
+      }}
+    >
+      <Campo rotulo={rotulo}>
+        <Input
+          value={nome}
+          onChange={(e) => {
+            onNome(e.target.value);
+            setAberto(true);
+          }}
+          maxLength={NOME_DO_ITEM_MAXIMO}
+          autoComplete="off"
+          placeholder="Digite ou escolha"
+        />
+      </Campo>
+      {aberto && sugestoes.length > 0 && (
+        <ul className="mt-1 rounded-lg border border-line" data-financeiro="sugestoes">
+          {sugestoes.map((s) => (
+            <li key={s.nome}>
+              <Button
+                variant="linha"
+                size="linha"
+                className="min-h-11 w-full"
+                // Keeps the focus in the field, so the list does not close before the click.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  onEscolher(s);
+                  setAberto(false);
+                }}
+              >
+                <span className="min-w-0 flex-1 truncate">{s.nome}</span>
+                {s.preco !== null && <span className="shrink-0 text-legenda tabular-nums text-ink-3">{dinheiro(s.preco)}</span>}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

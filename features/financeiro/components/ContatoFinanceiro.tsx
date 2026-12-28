@@ -9,14 +9,14 @@ import { dinheiro, rotuloDoExito } from "@/lib/financeiro";
 import { diaIsoSP } from "@/lib/fuso";
 import { ProvedorDeDados } from "@/lib/query/provedor";
 import { useSessaoOpcional } from "@/lib/sessao";
-import type { CobrancaDoContato } from "../api/fonte";
+import type { Lancamento } from "../api/fonte";
 import { fonteDaMemoriaFinanceiro } from "../api/memoria";
 import { buscarContatosDoFinanceiro, fonteDoFinanceiroDoNavegador } from "../api/navegador";
-import { useCobrancasDoContato, useResumoDoContato } from "../hooks/useFinanceiro";
+import { useLancamentos, useResumoDoContato } from "../hooks/useFinanceiro";
 import { FaixaDeErro, ProvedorDoFinanceiro, useFinanceiro, type AmbienteDoFinanceiro } from "./contexto";
-import FichaDaCobranca from "./FichaDaCobranca";
+import FichaDoCliente from "./FichaDoCliente";
 import NovaCobranca from "./NovaCobranca";
-import Receber from "./Receber";
+import RegistrarPagamento from "./RegistrarPagamento";
 
 /** `/design` only: the block over the memory source. */
 export interface PreviaDoBloco {
@@ -62,7 +62,7 @@ function ComMemoria({ phone, nome, preview }: { phone: string; nome: string | nu
   );
 }
 
-function situacao(c: CobrancaDoContato): { texto: string; atrasado: boolean } {
+function situacao(c: Lancamento): { texto: string; atrasado: boolean } {
   if (c.canceladaEm) return { texto: "Cancelada", atrasado: false };
   if (c.atrasado > 0) return { texto: `Atrasado ${dinheiro(c.atrasado)}`, atrasado: true };
   if (c.saldo > 0) return { texto: `Falta ${dinheiro(c.saldo)}`, atrasado: false };
@@ -75,18 +75,18 @@ function situacao(c: CobrancaDoContato): { texto: string; atrasado: boolean } {
 function Bloco({ phone, nome }: { phone: string; nome: string | null }) {
   const { fonte, leitura } = useFinanceiro();
   const resumo = useResumoDoContato(fonte, phone);
-  const q = useCobrancasDoContato(fonte, phone);
+  const q = useLancamentos(fonte, phone);
   const [aberta, setAberta] = useState<number | null>(null);
   const [nova, setNova] = useState(false);
-  const [recebendo, setRecebendo] = useState<number | null>(null);
+  const [pagando, setPagando] = useState<number | null>(null);
 
   return (
     <div data-slot="painel-financeiro" className="mx-4 mt-[18px] flex flex-col gap-2 border-t border-line-soft pt-4">
       <CabecalhoBloco rotulo="Financeiro" />
       <FaixaDeErro />
-      {resumo.data && resumo.data.aberto > 0 && (
+      {resumo.data && resumo.data.saldo > 0 && (
         <p className="text-corpo" data-financeiro="aberto">
-          Em aberto: <strong className="tabular-nums">{dinheiro(resumo.data.aberto)}</strong>
+          Em aberto: <strong className="tabular-nums">{dinheiro(resumo.data.saldo)}</strong>
           {resumo.data.atrasado > 0 && <span className="text-danger-ink"> (atrasado {dinheiro(resumo.data.atrasado)})</span>}
         </p>
       )}
@@ -122,15 +122,15 @@ function Bloco({ phone, nome }: { phone: string; nome: string | null }) {
           Nova cobrança
         </Button>
       )}
-      <FichaDaCobranca id={aberta} onFechar={() => setAberta(null)} />
+      <FichaDoCliente cobrancaId={aberta} onFechar={() => setAberta(null)} />
       {nova && (
         <NovaCobranca
           inicio={{ contato: { phone, nome } }}
           onFechar={() => setNova(false)}
-          onSalvar={(id, receber) => receber && setRecebendo(id)}
+          onSalvar={(id, pagar) => pagar && setPagando(id)}
         />
       )}
-      {recebendo !== null && <Receber cobrancaId={recebendo} onFechar={() => setRecebendo(null)} />}
+      {pagando !== null && <RegistrarPagamento cobrancaId={pagando} onFechar={() => setPagando(null)} />}
     </div>
   );
 }

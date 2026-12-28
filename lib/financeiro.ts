@@ -1,9 +1,9 @@
-// FINANCEIRO (docs/plano-financeiro.md, section 4): the ONE module of the charging rules. Pure, used
-// by the routes and by the screens. Money is integer cents; dates are civil `AAAA-MM-DD` in Sao Paulo
-// (`diaIsoSP`, lib/fuso.ts). SQL repeats only what is marked here as "SQL": installment state
-// (generated `saldo` and `financeiro_marcar_quitacao`), the payment order (`financeiro_receber`),
-// the success value (`financeiro_definir_exito`) and the monthly dates (`financeiro_criar_cobranca`,
-// `financeiro_gerar_mensais`). Keep the two equal.
+// FINANCEIRO (docs/plano-financeiro.md, sections 0 and 4): the ONE module of the charging rules. Pure,
+// used by the routes and by the screens. Money is integer cents; dates are civil `AAAA-MM-DD` in Sao
+// Paulo (`diaIsoSP`, lib/fuso.ts). SQL repeats only what is marked here as "SQL": installment state
+// (generated `saldo` and `financeiro_marcar_quitacao`), the payment order (`financeiro_receber`), the
+// discount order (`financeiro_descontar`), the "n de N" count (`financeiro_parcelas_pagina`), the name
+// match of services (`sem_acento`) and the success value (`financeiro_definir_exito`). Keep the two equal.
 //
 // Not the Atenda subscription (lib/billing.ts, lib/asaas.ts).
 
@@ -12,7 +12,9 @@ import { diasDoMes, somarMes } from "./fuso";
 
 export const VALOR_MAXIMO = 100_000_000_000;
 export const PARCELAS_MAXIMO = 60;
-export const MESES_MAXIMO = 120;
+export const ITENS_MAXIMO = 20;
+export const NOME_DO_ITEM_MAXIMO = 120;
+export const VEZES_MAXIMO = 24;
 export const PAGINA_FINANCEIRO = 10;
 export const BUCKET_DE_COMPROVANTES = "financeiro-comprovantes";
 export const COMPROVANTE_MAX_BYTES = 10 * 1024 * 1024;
@@ -54,20 +56,19 @@ export const ROTULO_DA_FORMA: Record<Forma, string> = {
   outro: "Outro",
 };
 
-export const TIPOS_DE_PARCELA = ["unica", "entrada", "parcela", "mensal", "exito"] as const;
-export type TipoDeParcela = (typeof TIPOS_DE_PARCELA)[number];
-export const ROTULO_DO_TIPO: Record<TipoDeParcela, string> = {
-  unica: "Pagamento único",
-  entrada: "Entrada",
-  parcela: "Parcela",
-  mensal: "Mensalidade",
-  exito: "Êxito",
-};
+/** `Cartão de crédito, 3x`: a card split in installments is ONE payment. */
+export function rotuloDaForma(forma: Forma, vezes?: number | null): string {
+  return vezes && vezes > 1 ? `${ROTULO_DA_FORMA[forma]}, ${vezes}x` : ROTULO_DA_FORMA[forma];
+}
 
-export type EstadoDaParcela = "cancelada" | "renegociada" | "paga" | "atrasada" | "a_vencer";
+export const TIPOS_DE_PARCELA = ["parte", "exito"] as const;
+export type TipoDeParcela = (typeof TIPOS_DE_PARCELA)[number];
+
+export type EstadoDaParcela = "cancelada" | "renegociada" | "abatida" | "paga" | "atrasada" | "a_vencer";
 export const ROTULO_DO_ESTADO: Record<EstadoDaParcela, string> = {
   cancelada: "Cancelada",
   renegociada: "Renegociada",
+  abatida: "Abatida",
   paga: "Paga",
   atrasada: "Atrasada",
   a_vencer: "A vencer",
@@ -78,26 +79,6 @@ export type SituacaoDoHorario = "faltou" | "sem_cobranca";
 export const ROTULO_DO_HORARIO: Record<SituacaoDoHorario, string> = {
   faltou: "Faltou",
   sem_cobranca: "Sem cobrança",
-};
-
-/** Labels of the history (`financeiro_eventos.acao`). */
-export const ROTULO_DA_ACAO: Record<string, string> = {
-  criar_cobranca: "Cobrança criada",
-  receber: "Pagamento registrado",
-  estornar: "Pagamento desfeito",
-  descontar: "Desconto",
-  renegociar: "Renegociada",
-  cancelar_cobranca: "Cobrança cancelada",
-  definir_exito: "Êxito definido",
-  encerrar_mensal: "Mensalidade encerrada",
-  gerar_mensais: "Mensalidades geradas",
-  anexar_comprovante: "Comprovante anexado",
-  contato_apagado: "Contato apagado",
-  resolver_horario: "Horário resolvido",
-  criar_despesa: "Conta criada",
-  editar_despesa: "Conta alterada",
-  pagar_despesa: "Conta paga ou reaberta",
-  cancelar_despesa: "Conta cancelada",
 };
 
 // ---------------------------------------------------------------------------
@@ -130,6 +111,38 @@ export function valorNoCampo(centavos: number): string {
   return dinheiro(centavos).replace(/^-?R\$\s*/, "");
 }
 
+/**
+ * What a money field holds after a keystroke: its digits filled from the cents, as in bank apps
+ * (1, 0, 0, 0, 0 is 100,00). Null is an empty field (zero included, so it can be erased);
+ * undefined is above the limit and the keystroke is ignored.
+ */
+export function digitarValor(texto: string): number | null | undefined {
+  const centavos = Number(texto.replace(/\D/g, ""));
+  if (centavos > VALOR_MAXIMO) return undefined;
+  return centavos || null;
+}
+
+// ---------------------------------------------------------------------------
+// Services
+// ---------------------------------------------------------------------------
+
+/** Two names are the same service when this matches (SQL: `public.sem_acento`). */
+export function chaveDoServico(nome: string): string {
+  return nome.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
+}
+
+/** The description of a lançamento (SQL: `financeiro_criar_cobranca`). */
+export function descricaoDosItens(itens: { nome: string }[]): string {
+  return itens.map((i) => i.nome.trim()).join(", ").slice(0, 200).trim();
+}
+
+export interface ItemNovo {
+  nome: string;
+  valor: number;
+}
+
+export const totalDosItens = (itens: { valor: number }[]) => itens.reduce((s, i) => s + i.valor, 0);
+
 // ---------------------------------------------------------------------------
 // Installments
 // ---------------------------------------------------------------------------
@@ -155,40 +168,33 @@ export function dividirEmParcelas(total: number, n: number): number[] | null {
 }
 
 export interface ParcelaNova {
-  tipo: "unica" | "entrada" | "parcela";
   vencimento: string;
   valor: number;
 }
 
 export interface PlanoDeParcelas {
   total: number;
-  /** Down payment, 0 or absent = none. */
+  /** Down payment, 0 or absent = none. It is simply the first of the installments. */
   entrada?: number;
   vencimentoDaEntrada?: string;
-  /** How many installments after the down payment, 1 to 60. */
-  quantidade: number;
+  /** How many installments IN TOTAL, the down payment included. */
+  vezes: number;
+  /** Date of the first installment after the down payment (of the first one when there is none). */
   primeiroVencimento: string;
 }
 
 /**
- * The preview of "down payment plus installments" (every value and date is editable afterwards).
- * With no down payment and one installment it is a single charge (`unica`). Null when the split
- * would create a zero installment or the down payment takes the whole total.
+ * The preview of "Dividir" (every value and date is editable afterwards): 300 today plus 3 of 300 is
+ * "1 de 4" to "4 de 4". Null when a split would create a zero installment, or the down payment is not
+ * below the total or leaves no installment for the rest.
  */
 export function planoDeParcelas(p: PlanoDeParcelas): ParcelaNova[] | null {
   const entrada = p.entrada ?? 0;
-  if (entrada < 0 || entrada >= p.total) return null;
-  const partes = dividirEmParcelas(p.total - entrada, p.quantidade);
+  if (entrada < 0 || entrada >= p.total || p.vezes > PARCELAS_MAXIMO) return null;
+  const partes = dividirEmParcelas(p.total - entrada, p.vezes - (entrada > 0 ? 1 : 0));
   if (!partes) return null;
-  const unica = entrada === 0 && partes.length === 1;
-  const linhas: ParcelaNova[] = partes.map((valor, i) => ({
-    tipo: unica ? "unica" : "parcela",
-    vencimento: somarMeses(p.primeiroVencimento, i),
-    valor,
-  }));
-  if (entrada > 0) {
-    linhas.unshift({ tipo: "entrada", vencimento: p.vencimentoDaEntrada ?? p.primeiroVencimento, valor: entrada });
-  }
+  const linhas = partes.map((valor, i) => ({ vencimento: somarMeses(p.primeiroVencimento, i), valor }));
+  if (entrada > 0) linhas.unshift({ vencimento: p.vencimentoDaEntrada ?? p.primeiroVencimento, valor: entrada });
   return linhas;
 }
 
@@ -214,11 +220,37 @@ export function saldoDaParcela(p: ParcelaDeValores): number {
   return p.canceladaEm ? 0 : p.valor - p.desconto - p.renegociado - p.pago;
 }
 
-/** Derived, never stored. Due today is not late. */
+/** Derived, never stored. Due today is not late. "Abatida" is a discount that left nothing to pay. */
 export function estadoDaParcela(p: ParcelaDeValores & { vencimento: string }, hoje: string): EstadoDaParcela {
   if (p.canceladaEm) return "cancelada";
-  if (saldoDaParcela(p) === 0) return p.renegociado > 0 ? "renegociada" : "paga";
+  if (saldoDaParcela(p) === 0) {
+    if (p.renegociado > 0) return "renegociada";
+    return p.pago === 0 ? "abatida" : "paga";
+  }
   return p.vencimento < hoje ? "atrasada" : "a_vencer";
+}
+
+export interface ParcelaNumerada {
+  numero: number;
+  tipo: TipoDeParcela;
+  renegociado: number;
+  pago: number;
+  canceladaEm: string | null;
+}
+
+/** An installment entirely replaced by a new split is out of the "n de N". */
+const contaNaOrdem = (p: ParcelaNumerada) => p.tipo === "parte" && !p.canceladaEm && (p.renegociado === 0 || p.pago > 0);
+
+/** "2 de 4": position and count (SQL: `financeiro_parcelas_pagina`). */
+export function ordemNaCobranca(todas: ParcelaNumerada[], p: ParcelaNumerada): [number, number] {
+  const contam = todas.filter(contaNaOrdem);
+  return [contam.filter((x) => x.numero <= p.numero).length, contam.length];
+}
+
+/** "2 de 4", "Êxito", or nothing for the only installment. */
+export function rotuloDaParcela(tipo: TipoDeParcela, ordem: number, total: number): string {
+  if (tipo === "exito") return "Êxito";
+  return total > 1 ? `${ordem} de ${total}` : "";
 }
 
 export interface ParcelaAberta {
@@ -241,22 +273,7 @@ export interface Distribuicao {
 const porVencimento = (a: ParcelaAberta, b: ParcelaAberta) =>
   a.vencimento < b.vencimento ? -1 : a.vencimento > b.vencimento ? 1 : a.numero - b.numero;
 
-/**
- * The preview of "Receber" (SQL: `financeiro_receber`): the chosen installment (or the first open one
- * by due date) first, then the other open ones of the SAME charge by due date, skipping monthly ones
- * due after the current month. Null when there is nothing open or the chosen one has no balance.
- */
-export function distribuirPagamento(
-  parcelas: ParcelaAberta[],
-  valor: number,
-  hoje: string,
-  parcelaId?: number | null,
-): Distribuicao | null {
-  const abertas = parcelas.filter((p) => p.saldo > 0).sort(porVencimento);
-  const alvo = parcelaId == null ? abertas[0] : abertas.find((p) => p.id === parcelaId);
-  if (!alvo) return null;
-  const mes = hoje.slice(0, 7);
-  const fila = [alvo, ...abertas.filter((p) => p.id !== alvo.id && !(p.tipo === "mensal" && p.vencimento.slice(0, 7) > mes))];
+function repartir(fila: ParcelaAberta[], valor: number): Distribuicao {
   const cabe = fila.reduce((s, p) => s + p.saldo, 0);
   const partes: Distribuicao["partes"] = [];
   let resta = Math.max(0, Math.min(valor, cabe));
@@ -267,6 +284,23 @@ export function distribuirPagamento(
     resta -= parte;
   }
   return { partes, cabe, excesso: Math.max(0, valor - cabe) };
+}
+
+/**
+ * The preview of "Registrar pagamento" (SQL: `financeiro_receber`): the chosen installment (or the
+ * first open one by due date) first, then the other open ones of the SAME charge by due date. Null
+ * when there is nothing open or the chosen one has no balance.
+ */
+export function distribuirPagamento(parcelas: ParcelaAberta[], valor: number, parcelaId?: number | null): Distribuicao | null {
+  const abertas = parcelas.filter((p) => p.saldo > 0).sort(porVencimento);
+  const alvo = parcelaId == null ? abertas[0] : abertas.find((p) => p.id === parcelaId);
+  if (!alvo) return null;
+  return repartir([alvo, ...abertas.filter((p) => p.id !== alvo.id)], valor);
+}
+
+/** A discount on the whole takes the open balance from the LAST installment backwards (SQL: `financeiro_descontar`). */
+export function distribuirDesconto(parcelas: ParcelaAberta[], valor: number): Distribuicao {
+  return repartir(parcelas.filter((p) => p.saldo > 0).sort(porVencimento).reverse(), valor);
 }
 
 // ---------------------------------------------------------------------------

@@ -3,11 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { ROTULO_DO_HORARIO, type SituacaoDoHorario } from "@/lib/financeiro";
-import { useDoHorario, usePrecos, useResolverHorario } from "../hooks/useFinanceiro";
+import { ROTULO_DO_HORARIO, chaveDoServico, type SituacaoDoHorario } from "@/lib/financeiro";
+import { useBuscaDeServicos, useDoHorario, useResolverHorario } from "../hooks/useFinanceiro";
 import { FaixaDeErro, ProvedorDoFinanceiro, useFinanceiro, type AmbienteDoFinanceiro } from "./contexto";
 import NovaCobranca from "./NovaCobranca";
-import Receber from "./Receber";
+import RegistrarPagamento from "./RegistrarPagamento";
 
 export interface HorarioDaAgenda {
   id: number;
@@ -29,10 +29,10 @@ export default function HorarioFinanceiro({ ambiente, horario }: { ambiente: Amb
 function Acoes({ horario }: { horario: HorarioDaAgenda }) {
   const { fonte, leitura, avisar, limpar } = useFinanceiro();
   const q = useDoHorario(fonte, horario.id);
-  const precos = usePrecos(fonte);
+  const precos = useBuscaDeServicos(fonte, horario.servicoNome);
   const resolver = useResolverHorario(fonte, avisar);
   const [lancando, setLancando] = useState(false);
-  const [recebendo, setRecebendo] = useState<number | null>(null);
+  const [pagando, setPagando] = useState<number | null>(null);
   if (!q.data) return null;
   const { cobrancaId, situacao } = q.data;
 
@@ -82,14 +82,16 @@ function Acoes({ horario }: { horario: HorarioDaAgenda }) {
           inicio={{
             contato: { phone: horario.phone, nome: horario.nome },
             agendamentoId: horario.id,
-            descricao: horario.servicoNome,
-            valor: horario.servicoId ? precos.data?.[horario.servicoId] : null,
+            item: {
+              nome: horario.servicoNome,
+              valor: precos.data?.find((s) => chaveDoServico(s.nome) === chaveDoServico(horario.servicoNome))?.preco ?? null,
+            },
           }}
           onFechar={() => setLancando(false)}
-          onSalvar={(id, receber) => receber && setRecebendo(id)}
+          onSalvar={(id, pagar) => pagar && setPagando(id)}
         />
       )}
-      {recebendo !== null && <Receber cobrancaId={recebendo} onFechar={() => setRecebendo(null)} />}
+      {pagando !== null && <RegistrarPagamento cobrancaId={pagando} onFechar={() => setPagando(null)} />}
     </div>
   );
 }

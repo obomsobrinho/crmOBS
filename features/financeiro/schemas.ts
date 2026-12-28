@@ -3,11 +3,14 @@ import {
   COMPROVANTE_MAX_BYTES,
   EXTENSAO_DO_COMPROVANTE,
   FORMAS,
-  MESES_MAXIMO,
+  ITENS_MAXIMO,
+  NOME_DO_ITEM_MAXIMO,
   PARCELAS_MAXIMO,
   VALOR_MAXIMO,
+  VEZES_MAXIMO,
   diferencaDaSoma,
   percentualValido,
+  totalDosItens,
   type TipoDeComprovante,
 } from "@/lib/financeiro";
 
@@ -28,10 +31,17 @@ const motivo = z
   .min(1, "Informe o motivo.")
   .max(200, "O motivo passa de 200 caracteres.");
 const descricao = z
-  .string("Escreva o que foi feito ou combinado.")
+  .string("Escreva a descrição.")
   .trim()
-  .min(1, "Escreva o que foi feito ou combinado.")
+  .min(1, "Escreva a descrição.")
   .max(200, "A descrição passa de 200 caracteres.");
+const nomeDoServico = z
+  .string("Escreva o nome do serviço.")
+  .trim()
+  .min(1, "Escreva o nome do serviço.")
+  .max(NOME_DO_ITEM_MAXIMO, `O nome do serviço passa de ${NOME_DO_ITEM_MAXIMO} caracteres.`);
+/** A service value may be zero (only success is charged, or a courtesy inside a bigger treatment). */
+const valorDoItem = z.int("Informe o valor.").min(0, "Valor inválido.").max(VALOR_MAXIMO, "Valor alto demais.");
 
 export const corpoDaCobranca = z
   .strictObject({
@@ -39,44 +49,49 @@ export const corpoDaCobranca = z
     /** The contact's WhatsApp (`dados_cliente.telefone`). Not needed with `agendamentoId`. */
     phone: z.string().trim().min(1).max(60).optional(),
     agendamentoId: id.optional(),
-    descricao,
+    itens: z
+      .array(z.strictObject({ nome: nomeDoServico, valor: valorDoItem }), "Informe o serviço.")
+      .min(1, "Informe o serviço.")
+      .max(ITENS_MAXIMO, `No máximo ${ITENS_MAXIMO} serviços.`),
+    /** On the whole, below the sum of the services. */
+    desconto: z.int("Desconto inválido.").min(0, "Desconto inválido.").max(VALOR_MAXIMO, "Valor alto demais.").optional(),
+    descontoMotivo: z.string().trim().max(200, "O motivo passa de 200 caracteres.").nullish(),
     referencia: z.string().trim().max(80, "A referência passa de 80 caracteres.").nullish(),
-    total: centavos.optional(),
-    parcelas: z
-      .array(z.strictObject({ tipo: z.enum(["unica", "entrada", "parcela"]), vencimento: data, valor: centavos }))
-      .max(PARCELAS_MAXIMO + 1, "Parcelas demais.")
-      .optional(),
-    mensal: z
-      .strictObject({
-        valor: centavos,
-        primeiroVencimento: data,
-        meses: z.int().min(1).max(MESES_MAXIMO, `No máximo ${MESES_MAXIMO} meses.`).nullable(),
-      })
-      .nullish(),
+    /** Installments summing exactly the services minus the discount. */
+    parcelas: z.array(z.strictObject({ vencimento: data, valor: centavos })).max(PARCELAS_MAXIMO, "Parcelas demais."),
     exitoPercentual: z
       .number("Percentual inválido.")
       .refine(percentualValido, "O percentual vai de 0,01 a 100, com até duas casas.")
       .nullish(),
   })
   .refine((c) => c.phone !== undefined || c.agendamentoId !== undefined, "Escolha o contato.")
-  .refine((c) => (c.parcelas?.length ?? 0) > 0 || !!c.mensal || !!c.exitoPercentual, "Informe o valor da cobrança.")
+  .refine((c) => (c.desconto ?? 0) <= totalDosItens(c.itens), "O desconto passa do valor dos serviços.")
+  .refine((c) => totalDosItens(c.itens) - (c.desconto ?? 0) > 0 || !!c.exitoPercentual, "Informe o valor da cobrança.")
   .refine(
-    (c) => c.total === undefined || diferencaDaSoma(c.total, c.parcelas ?? []) === 0,
+    (c) => diferencaDaSoma(totalDosItens(c.itens) - (c.desconto ?? 0), c.parcelas) === 0,
     "A soma das parcelas é diferente do total.",
   );
 
-export const corpoDoRecebimento = z.strictObject({
-  chave,
-  valor: centavos,
-  pagoEm: data.optional(),
-  forma: z.enum(FORMAS, "Escolha como foi pago."),
-  observacao: z.string().trim().max(200, "A observação passa de 200 caracteres.").nullish(),
-  parcelaId: id.optional(),
-});
+export const corpoDoRecebimento = z
+  .strictObject({
+    chave,
+    valor: centavos,
+    pagoEm: data.optional(),
+    forma: z.enum(FORMAS, "Escolha como foi pago."),
+    /** A card split in installments: still one payment. */
+    vezes: z.int().min(1).max(VEZES_MAXIMO, `No máximo ${VEZES_MAXIMO} vezes.`).optional(),
+    observacao: z.string().trim().max(200, "A observação passa de 200 caracteres.").nullish(),
+    parcelaId: id.optional(),
+  })
+  .refine((c) => (c.vezes ?? 1) === 1 || c.forma === "cartao_credito", "Só o cartão de crédito é em vezes.");
 
 export const corpoDoEstorno = z.strictObject({ chave, recebimentoId: z.uuid("Pagamento inválido."), motivo });
 
-export const corpoDoDesconto = z.strictObject({ chave, parcelaId: id, valor: centavos, motivo });
+export const corpoDoDesconto = z.strictObject({ chave, valor: centavos, motivo });
+
+export const corpoDoServico = z.strictObject({ chave, nome: nomeDoServico, preco: centavos.nullable() });
+
+export const corpoDaRemocaoDoServico = z.strictObject({ chave });
 
 export const corpoDaRenegociacao = z.strictObject({
   chave,
@@ -91,8 +106,6 @@ export const corpoDoCancelamento = z.strictObject({ chave, motivo });
 export const corpoDoExito = z
   .strictObject({ chave, base: centavos.nullable(), vencimento: data.optional() })
   .refine((c) => c.base === null || c.vencimento !== undefined, "Informe o vencimento.");
-
-export const corpoDoEncerramento = z.strictObject({ chave, aPartir: data });
 
 export const corpoDoHorario = z.strictObject({
   chave,

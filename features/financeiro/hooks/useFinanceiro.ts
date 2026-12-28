@@ -4,11 +4,14 @@ import { remendarLinha, tirarDaPagina } from "@/lib/query/cache";
 import { opcoesDeTirar } from "@/lib/query/escrita";
 import { chavesDoFinanceiro as chaves } from "../api/chaves";
 import type {
-  CobrancaCompleta,
   Despesa,
+  DonoDosPagamentos,
   FiltroDeParcelas,
   FonteFinanceiro,
+  Lancamento,
   LinhaDeParcela,
+  Pagamento,
+  Servico,
   Recebimento,
   SituacaoDeDespesa,
 } from "../api/fonte";
@@ -47,31 +50,44 @@ export function useResumo(fonte: FonteFinanceiro, mes: string, ativa: boolean) {
   });
 }
 
-export function useCobranca(fonte: FonteFinanceiro, id: number | null) {
+export function useLancamento(fonte: FonteFinanceiro, id: number | null) {
   return useQuery({
     enabled: id !== null,
-    queryKey: chaves.cobranca(id ?? 0),
-    queryFn: () => fonte.cobranca(id as number),
+    queryKey: chaves.lancamento(id ?? 0),
+    queryFn: () => fonte.lancamento(id as number),
     refetchOnWindowFocus: true,
   });
 }
 
-export function useHistoria(fonte: FonteFinanceiro, id: number, ativa: boolean) {
-  return usePaginas(chaves.historia(id), (d: Parameters<FonteFinanceiro["historia"]>[1]) => fonte.historia(id, d), ativa);
+export function useLancamentos(fonte: FonteFinanceiro, phone: string) {
+  return usePaginas<Lancamento>(chaves.doContato(phone), (d) => fonte.lancamentos(phone, d));
 }
 
-export function useCobrancasDoContato(fonte: FonteFinanceiro, phone: string) {
-  return usePaginas(chaves.doContato(phone), (d: Parameters<FonteFinanceiro["cobrancasDoContato"]>[1]) =>
-    fonte.cobrancasDoContato(phone, d)
-  );
+export function usePagamentos(fonte: FonteFinanceiro, de: DonoDosPagamentos) {
+  return usePaginas<Pagamento>(chaves.pagamentos(de), (d) => fonte.pagamentos(de, d));
 }
 
-export function useResumoDoContato(fonte: FonteFinanceiro, phone: string) {
+export function useResumoDoContato(fonte: FonteFinanceiro, phone: string | null) {
   return useQuery({
-    queryKey: chaves.resumoDoContato(phone),
-    queryFn: () => fonte.resumoDoContato(phone),
+    enabled: phone !== null,
+    queryKey: chaves.resumoDoContato(phone ?? ""),
+    queryFn: () => fonte.resumoDoContato(phone as string),
     refetchOnWindowFocus: true,
   });
+}
+
+/** Saved and agenda services for a name being typed. */
+export function useBuscaDeServicos(fonte: FonteFinanceiro, busca: string, ativa = true) {
+  return useQuery({
+    enabled: ativa,
+    queryKey: chaves.buscaDeServicos(busca),
+    queryFn: () => fonte.buscarServicos(busca),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useServicos(fonte: FonteFinanceiro, busca: string) {
+  return usePaginas<Servico>(chaves.servicos(busca), (d) => fonte.servicos(busca, d));
 }
 
 export function useFaltaLancar(fonte: FonteFinanceiro, ativa: boolean) {
@@ -90,10 +106,6 @@ export function useDespesas(fonte: FonteFinanceiro, situacao: SituacaoDeDespesa,
   return usePaginas<Despesa>(chaves.listaDeDespesas(situacao), (d) => fonte.despesas(situacao, d), ativa);
 }
 
-export function usePrecos(fonte: FonteFinanceiro) {
-  return useQuery({ queryKey: chaves.precos(), queryFn: () => fonte.precosDosServicos() });
-}
-
 /** Everything of the area gets stale after a write; only what is on screen rereads. */
 export function useAtualizarFinanceiro() {
   const qc = useQueryClient();
@@ -102,7 +114,7 @@ export function useAtualizarFinanceiro() {
 
 export type PedidoDeRecebimento = Recebimento & { cobrancaId: number; partes: Distribuicao["partes"] };
 
-/** "Receber", optimistic: the balances drop at the click; a refusal rereads and says why. */
+/** "Registrar pagamento", optimistic: the balances drop at the click; a refusal rereads and says why. */
 export function useReceber(fonte: FonteFinanceiro, aoRecusar: (erro: Error) => void) {
   const qc = useQueryClient();
   return useMutation({
@@ -126,17 +138,16 @@ export function useReceber(fonte: FonteFinanceiro, aoRecusar: (erro: Error) => v
           );
         }
       }
-      qc.setQueryData<CobrancaCompleta | null>(chaves.cobranca(p.cobrancaId), (c) =>
-        c
-          ? {
-              ...c,
-              parcelas: c.parcelas.map((x) => {
-                const parte = p.partes.find((y) => y.parcela.id === x.id);
-                return parte ? { ...x, saldo: x.saldo - parte.valor, pago: x.pago + parte.valor } : x;
-              }),
-            }
-          : c
-      );
+      const pago = (c: Lancamento): Lancamento => {
+        const parcelas = c.parcelas.map((x) => {
+          const parte = p.partes.find((y) => y.parcela.id === x.id);
+          return parte ? { ...x, saldo: x.saldo - parte.valor, pago: x.pago + parte.valor } : x;
+        });
+        const total = p.partes.reduce((s, y) => s + y.valor, 0);
+        return { ...c, parcelas, pago: c.pago + total, saldo: c.saldo - total };
+      };
+      qc.setQueryData<Lancamento | null>(chaves.lancamento(p.cobrancaId), (c) => (c ? pago(c) : c));
+      qc.setQueriesData({ queryKey: chaves.lancamentos() }, remendarLinha<Lancamento>(p.cobrancaId, pago));
     },
     onError: aoRecusar,
     onSettled: () => void qc.invalidateQueries({ queryKey: chaves.tudo }),

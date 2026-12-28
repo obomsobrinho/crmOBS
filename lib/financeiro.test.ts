@@ -2,13 +2,20 @@ import { describe, expect, it } from "vitest";
 import {
   caminhoDeComprovanteValido,
   diferencaDaSoma,
+  chaveDoServico,
+  descricaoDosItens,
+  digitarValor,
   dinheiro,
+  distribuirDesconto,
   distribuirPagamento,
   dividirEmParcelas,
   estadoDaParcela,
   lerCentavos,
+  ordemNaCobranca,
   percentualValido,
   planoDeParcelas,
+  rotuloDaForma,
+  rotuloDaParcela,
   rotuloDoExito,
   saldoDaParcela,
   somarMeses,
@@ -30,6 +37,18 @@ describe("money", () => {
     expect(dinheiro(120000)).toBe("R$ 1.200,00");
     expect(valorNoCampo(120050)).toBe("1.200,50");
   });
+  it("formats while typing, from the cents", () => {
+    let texto = "";
+    const vistos = [..."10000"].map((tecla) => (texto = valorNoCampo(digitarValor(texto + tecla)!)));
+    expect(vistos).toEqual(["0,01", "0,10", "1,00", "10,00", "100,00"]);
+    expect(digitarValor("0,0")).toBeNull();
+    expect(digitarValor("")).toBeNull();
+    expect(digitarValor("999999999999999")).toBeUndefined();
+  });
+  it("reads a paste in both writings", () => {
+    expect(lerCentavos("1.234,56")).toBe(123456);
+    expect(lerCentavos("1234.56")).toBe(123456);
+  });
 });
 
 describe("installments", () => {
@@ -46,28 +65,53 @@ describe("installments", () => {
     expect(somarMeses("2027-11-30", 3)).toBe("2028-02-29");
     expect(somarMeses("2027-12-10", 1)).toBe("2028-01-10");
   });
-  it("R$ 1.200 as 300 down and 3 x 300", () => {
+  it("R$ 1.200 with 300 down is four lines, the down payment first", () => {
     const plano = planoDeParcelas({
       total: 120000,
       entrada: 30000,
       vencimentoDaEntrada: "2027-01-05",
-      quantidade: 3,
+      vezes: 4,
       primeiroVencimento: "2027-01-31",
     })!;
     expect(plano).toEqual([
-      { tipo: "entrada", vencimento: "2027-01-05", valor: 30000 },
-      { tipo: "parcela", vencimento: "2027-01-31", valor: 30000 },
-      { tipo: "parcela", vencimento: "2027-02-28", valor: 30000 },
-      { tipo: "parcela", vencimento: "2027-03-31", valor: 30000 },
+      { vencimento: "2027-01-05", valor: 30000 },
+      { vencimento: "2027-01-31", valor: 30000 },
+      { vencimento: "2027-02-28", valor: 30000 },
+      { vencimento: "2027-03-31", valor: 30000 },
     ]);
     expect(diferencaDaSoma(120000, plano)).toBe(0);
     expect(diferencaDaSoma(120000, plano.slice(1))).toBe(30000);
   });
-  it("one installment and no down payment is a single charge; a down payment of everything is refused", () => {
-    expect(planoDeParcelas({ total: 500, quantidade: 1, primeiroVencimento: "2027-01-02" })).toEqual([
-      { tipo: "unica", vencimento: "2027-01-02", valor: 500 },
-    ]);
-    expect(planoDeParcelas({ total: 500, entrada: 500, quantidade: 1, primeiroVencimento: "2027-01-02" })).toBeNull();
+  it("a down payment equal to or above the total, or with nothing left to split, is refused", () => {
+    const p = { total: 500, primeiroVencimento: "2027-01-02" };
+    expect(planoDeParcelas({ ...p, vezes: 1 })).toEqual([{ vencimento: "2027-01-02", valor: 500 }]);
+    expect(planoDeParcelas({ ...p, entrada: 500, vezes: 3 })).toBeNull();
+    expect(planoDeParcelas({ ...p, entrada: 600, vezes: 3 })).toBeNull();
+    expect(planoDeParcelas({ ...p, entrada: 100, vezes: 1 })).toBeNull();
+  });
+});
+
+describe("numbering and names", () => {
+  const p = (numero: number, extra: Partial<Parameters<typeof ordemNaCobranca>[1]> = {}) => ({
+    numero,
+    tipo: "parte" as const,
+    renegociado: 0,
+    pago: 0,
+    canceladaEm: null,
+    ...extra,
+  });
+  it("counts n de N without the entirely replaced ones", () => {
+    const todas = [p(1, { pago: 10 }), p(2, { renegociado: 5 }), p(3), p(4)];
+    expect(ordemNaCobranca(todas, todas[2])).toEqual([2, 3]);
+    expect(rotuloDaParcela("parte", 2, 3)).toBe("2 de 3");
+    expect(rotuloDaParcela("parte", 1, 1)).toBe("");
+    expect(rotuloDaParcela("exito", 0, 3)).toBe("Êxito");
+  });
+  it("matches service names without accents and case, and writes the card times", () => {
+    expect(chaveDoServico("  Avaliação ")).toBe(chaveDoServico("AVALIACAO"));
+    expect(descricaoDosItens([{ nome: "Limpeza " }, { nome: "Raio X" }])).toBe("Limpeza, Raio X");
+    expect(rotuloDaForma("cartao_credito", 3)).toBe("Cartão de crédito, 3x");
+    expect(rotuloDaForma("pix", null)).toBe("Pix");
   });
 });
 
@@ -78,6 +122,7 @@ describe("state", () => {
     expect(estadoDaParcela(base, "2027-01-10")).toBe("a_vencer");
     expect(estadoDaParcela(base, "2027-01-11")).toBe("atrasada");
     expect(estadoDaParcela({ ...base, pago: 30000 }, "2027-02-01")).toBe("paga");
+    expect(estadoDaParcela({ ...base, desconto: 30000 }, "2027-02-01")).toBe("abatida");
     expect(estadoDaParcela({ ...base, pago: 10000, renegociado: 20000 }, "2027-02-01")).toBe("renegociada");
     expect(estadoDaParcela({ ...base, canceladaEm: "x" }, "2027-02-01")).toBe("cancelada");
     expect(saldoDaParcela({ ...base, pago: 10000 })).toBe(20000);
@@ -85,7 +130,7 @@ describe("state", () => {
 });
 
 describe("payment distribution", () => {
-  const p = (id: number, vencimento: string, saldo: number, tipo: ParcelaAberta["tipo"] = "parcela"): ParcelaAberta => ({
+  const p = (id: number, vencimento: string, saldo: number, tipo: ParcelaAberta["tipo"] = "parte"): ParcelaAberta => ({
     id,
     numero: id,
     tipo,
@@ -95,7 +140,7 @@ describe("payment distribution", () => {
   const parcelas = [p(1, "2027-01-10", 30000), p(2, "2027-02-10", 30000), p(3, "2027-03-10", 30000)];
 
   it("fills the first open one and spills to the next by due date", () => {
-    const d = distribuirPagamento(parcelas, 40000, "2027-01-05")!;
+    const d = distribuirPagamento(parcelas, 40000)!;
     expect(d.partes.map((x) => [x.parcela.id, x.valor])).toEqual([
       [1, 30000],
       [2, 10000],
@@ -103,16 +148,19 @@ describe("payment distribution", () => {
     expect(d.excesso).toBe(0);
   });
   it("starts at the chosen installment and refuses above what is missing", () => {
-    const d = distribuirPagamento(parcelas, 100000, "2027-01-05", 2)!;
+    const d = distribuirPagamento(parcelas, 100000, 2)!;
     expect(d.partes.map((x) => x.parcela.id)).toEqual([2, 1, 3]);
     expect(d.cabe).toBe(90000);
     expect(d.excesso).toBe(10000);
-    expect(distribuirPagamento(parcelas, 1, "2027-01-05", 9)).toBeNull();
+    expect(distribuirPagamento(parcelas, 1, 9)).toBeNull();
   });
-  it("never spills onto a monthly one of a later month, unless it is the chosen one", () => {
-    const mensais = [p(1, "2027-01-10", 100, "mensal"), p(2, "2027-02-10", 100, "mensal")];
-    expect(distribuirPagamento(mensais, 150, "2027-01-20")).toMatchObject({ cabe: 100, excesso: 50 });
-    expect(distribuirPagamento(mensais, 100, "2027-01-20", 2)!.partes[0].parcela.id).toBe(2);
+  it("takes a discount from the last one backwards, never above what is open", () => {
+    const d = distribuirDesconto(parcelas, 40000);
+    expect(d.partes.map((x) => [x.parcela.id, x.valor])).toEqual([
+      [3, 30000],
+      [2, 10000],
+    ]);
+    expect(distribuirDesconto(parcelas, 90001)).toMatchObject({ cabe: 90000, excesso: 1 });
   });
 });
 

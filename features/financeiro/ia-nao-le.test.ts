@@ -1,4 +1,4 @@
-// O7 and section 9: the AI side never reads the money nor the service price.
+// O7 and section 9: the AI side never reads the money (service prices live in financeiro_servicos).
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -24,15 +24,8 @@ describe("the AI never reads the Financeiro", () => {
     expect(DA_IA).toContain("lib/agenda-leitura.ts");
     expect(DA_IA.some((a) => a.startsWith("features/nucleo/server/"))).toBe(true);
   });
-  it("no financeiro_* table or function, and no service price", () => {
-    const culpados = DA_IA.filter((a) => {
-      const t = readFileSync(a, "utf8");
-      if (/financeiro_|@\/lib\/financeiro|features\/financeiro/i.test(t)) return true;
-      // Any read of the services table that asks for the price (or for every column).
-      return [...t.matchAll(/agenda_servicos[\s\S]{0,300}/g)].some(
-        (m) => /\bpreco\b/.test(m[0]) || /select\(\s*["']\*["']/.test(m[0]),
-      );
-    });
+  it("no financeiro_* table or function", () => {
+    const culpados = DA_IA.filter((a) => /financeiro_|@\/lib\/financeiro|features\/financeiro/i.test(readFileSync(a, "utf8")));
     expect(culpados).toEqual([]);
   });
 });
