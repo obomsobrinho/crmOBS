@@ -19,6 +19,13 @@ free reference, no automatic no-show fee, excess refused and spilled inside one 
 discount owner only, what happens to money when a contact is deleted, the list of methods, no future
 payment date, only the owner edits service prices, and the receipt file limits.
 
+## Second round (28/12/2026, decided by the owner after using the preview)
+Spec section 0 (S1 to S12). A lançamento holds services (`financeiro_itens`) and one discount on the whole;
+splitting creates simple parts "n de N"; the endless monthly charge and its daily job are gone; a card in
+installments is one payment with `vezes`; the only price list is `financeiro_servicos`
+(`agenda_servicos.preco` removed). The migrations had never been applied, so they were edited in place.
+Statements below about monthly charges or the agenda price are history.
+
 ## Decision
 - Money in integer cents. Charges hold installments; payments are separate rows tied by
   `recebimento_id`. `saldo` is a generated column; state is derived.

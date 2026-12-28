@@ -41,7 +41,8 @@ global de acesso livre.
 
 ### 27/12/2026: Financeiro construído numa branch, nada no ar
 
-- Branch `claude/financeiro`: banco (migrations `20261227120000` a `20261227120700`, **não aplicadas**), rotas e telas (`/financeiro`, preview `/design/financeiro`, bloco na ficha do contato, ações no horário que passou, preço por serviço). Sem merge e sem deploy. Spec e pontos provisórios: `docs/plano-financeiro.md`. As telas só foram provadas com dados em memória.
+- Branch `claude/financeiro`: banco (migrations `20261227120000` a `20261227120600`, **não aplicadas**), rotas e telas (`/financeiro`, preview `/design/financeiro`, ficha do cliente, bloco na ficha do contato, ações no horário que passou). Sem merge e sem deploy. Spec e pontos provisórios: `docs/plano-financeiro.md`. As telas só foram provadas com dados em memória.
+- 28/12/2026, segunda rodada (seção 0 da spec, decidida pelo dono): serviços com itens, desconto no total, cobranças simples "1 de 4", "Registrar pagamento", cartão em vezes num pagamento só, ficha do cliente, máscara de dinheiro; mensalidade e preço nos serviços da agenda saíram.
 
 ### 23/12/2026: O VISUAL NOVO EM TODAS AS TELAS (duas subidas)
 

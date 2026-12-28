@@ -4,6 +4,7 @@
 faz, mas de uma forma que o advogado consiga usar também") and ordered the build after a subagent
 review (done the same day: 5 blockers and 13 fixes, then 3 more in a second reading, all applied here). Being built on branch `claude/financeiro`. NOT merged, NOT deployed, migrations NOT applied: see
 section 12.** Section 2 separates what he decided from what was chosen for him.
+**Second round built on 28/12/2026 (section 0). Below it, a line marked REPLACED is history: do not follow it.**
 
 ## 0. Second round (28/12/2026): the simpler model. WINS over anything below that differs
 
@@ -83,7 +84,7 @@ legal documents, any payment processing (no Pix generation, boleto, link, card o
 | O1 | The charge is created AFTER the appointment: the person opens it, writes what was done and the value. It is not born when the slot is booked. |
 | O2 | A charge can exist without the agenda (from a deal, or by hand). |
 | O3 | A payment can be partial or total and records its value and HOW it was paid (Pix, card etc.). Replaces the earlier "payment method is not controlled". Recording only: Atenda processes nothing. |
-| O4 | Deals accepted: single payment, down payment plus installments, monthly, percentage on success. |
+| O4 | Deals accepted: single payment, down payment plus installments, ~~monthly~~ (REPLACED by S11), percentage on success. |
 | O5 | Recording a payment settles balance, installments and totals by itself. Receipt file is optional. |
 | O6 | The owner sees what came in, what is coming, who owes and for how long. Payables are simple, to show what is left. |
 | O7 | The AI does not state a balance, confirm a payment or settle anything. |
@@ -101,10 +102,10 @@ Each is the option that is easiest to undo. None may be described as his decisio
 | P7 | No-show | "Faltou" closes the appointment with no charge. Whoever charges a no-show uses "Lançar valor" | Nobody is charged by mistake | Automatic no-show fee |
 | P8 | Paying more than the charge owes | Refused, saying how much is missing. Inside one charge the excess goes to the next installments | No customer credit exists | Keep credit for later |
 | P9 | Undo payment, discount, renegotiate, cancel charge | Owner only | The attendant asks the owner to fix a mistake | Allow the attendant |
-| P10 | Deleting a contact | What was received stays, without name, phone, description, reference or receipt; what was still owed is written off and its monthly charge ends | The month's totals do not change after a deletion and no debt is left with no one to collect from | Refuse to delete, or delete the values too |
+| P10 | Deleting a contact | What was received stays, without name, phone, description, reference or receipt; what was still owed is written off ~~and its monthly charge ends~~ (S11) | The month's totals do not change after a deletion and no debt is left with no one to collect from | Refuse to delete, or delete the values too |
 | P11 | Methods in the list | Pix, dinheiro, cartão de crédito, cartão de débito, transferência, boleto, outro; required | He named Pix and card; the rest is completed | Another list, or optional |
 | P12 | Date of a payment | Today or before, never future | A post-dated payment is an installment with that due date | Allow future dates |
-| P13 | Service price | Only the owner edits it | Same rule as the agenda settings today | Attendant too |
+| P13 | Service price | Only the owner edits it (in the "Serviços" dialog of Financeiro, section 0) | Charging with a new name saves it with the value typed | Attendant too |
 | P14 | Receipt file | JPG, PNG, WebP or PDF up to 10 MB, one per payment | Covers photo and bank PDF | More files or types |
 
 Reference: Simples Dental help center (read 27/12/2026). A debt lives in the patient's record, comes
@@ -116,6 +117,8 @@ nothing is deleted, only canceled with a reason. No-show, permissions and expens
 
 ## 3. Two real days, with clicks
 
+**The click counts stand; labels and fields follow section 0 ("Receber" is "Registrar pagamento", "Parcelado" is "Dividir", "Salvar e receber" is "Salvar e registrar pagamento", "Confirmar" is "Confirmar pagamento", there is no monthly charge).**
+
 "Clicks" counts taps, not typing, starting from the menu. These are acceptance criteria. The method is
 a row of one-tap buttons, never a select.
 
@@ -124,7 +127,7 @@ a row of one-tap buttons, never a select.
    filled from the service. She adjusts what was done, Salvar e receber (4). Value filled, Pix (5),
    Confirmar (6). **6 clicks**, 4 for each next appointment of the list. From the agenda: the slot,
    Lançar valor, Salvar e receber, Pix, Confirmar.
-2. Treatment of R$ 1.200, R$ 300 down and 3 installments: the same path plus "Parcelado" (7), types 300 and
+2. Treatment of R$ 1.200, R$ 300 down and 3 more ("1 de 4" to "4 de 4"): the same path plus "Dividir", types 300 and 4, checks the dates in the preview. **7 clicks.** The value to pay comes filled with the first part (300), never with the 1.200. Next month: Financeiro, Registrar pagamento on the row, method, Confirmar pagamento. **4.**
    3, checks the dates in the preview. **7 clicks.** The value to receive comes filled with the DOWN
    PAYMENT (300), never with the 1.200. Next month: Financeiro, Receber on the row, method, Confirmar. **4.**
 3. No-show: **Faltou, 1 click** inside the list, with "Desfazer" in the row until she leaves the screen.
@@ -133,34 +136,34 @@ a row of one-tap buttons, never a select.
 5. Pays R$ 100 of R$ 300: she changes the value before confirming. The installment shows "Falta R$ 200".
 
 **A lawyer without the agenda**
-1. Contract: Contatos, the contact, Nova cobrança (3). Description "Ação trabalhista", reference with the
+1. Contract: Contatos, the contact, Nova cobrança. Service "Ação trabalhista", value, "Dividir" if split, "Mais opções" for the reference (case number) and the success percentage, Salvar.
    case number, "Parcelado" and/or "Mensal" (4), "Percentual no êxito" (5) types 30, Salvar (6). The same
    charge accepts down payment, installments, monthly and success together. **6 clicks, 7 with both.**
-2. Every month: Financeiro, Receber, method, Confirmar. **4 clicks.**
+2. Every due date: Financeiro, Registrar pagamento, method, Confirmar pagamento. **4 clicks.** A fixed fee is split like anything else (S11).
 3. Case won: contact, the charge, Definir êxito, types the amount obtained, sees 30% computed, due date,
    Salvar. It becomes a normal installment. Until then it shows "Êxito: 30%, a definir" and is in no
    total. Lost: "Encerrar sem êxito".
 
 ## 4. Charging rules (one pure module, `lib/financeiro.ts`; SQL repeats only what is marked)
 
-**Vocabulary on screen:** Cobrança, Parcela, Entrada, Mensalidade, Êxito, Receber, Falta lançar, A
+**Vocabulary on screen:** Cobrança, Serviço, Êxito, Registrar pagamento, Falta lançar, A receber, A pagar, parts as "1 de 4". Never "paciente", "consulta", "honorário", "processo" as fixed text. ("Entrada" only names the down payment field; no list row says it, S5.)
 receber, A pagar. Never "paciente", "consulta", "honorário", "processo" as fixed text. Placeholders
 use "O que foi feito ou combinado" and "Referência (opcional)".
 
 - **Charge** (`cobranca`): what was done or agreed, for one contact. It holds installments.
-- **Installment** (`parcela`): value, due date, kind `unica|entrada|parcela|mensal|exito`.
+- **Installment** (`parcela`): value, due date, kind `parte|exito` (S5, S11).
   `saldo = valor - desconto - renegociado - pago`, 0 when canceled. State is derived, never stored:
   `cancelada`, `renegociada` (saldo 0, renegociado > 0), `paga` (saldo 0 otherwise), `atrasada` (saldo > 0 and due date before today in São Paulo),
   `a_vencer`. Due today is not late.
-- **Single**: one installment, due today by default.
-- **Down payment plus installments**: optional entry, then N (1 to 60). Remaining cents go to the
+- **À vista**: one part, due today by default.
+- **Dividir**: optional down payment, BELOW the total (S2), and how many times IN TOTAL (up to 60), every part a simple one (S5). Remaining cents go to the
   FIRST installment: 100,00 in 3 = 33,34 + 33,33 + 33,33. Dates are monthly from the first due date,
   anchored to the original day and clamped (31/01, 28/02, 31/03). Every value and date is editable in
   the preview; the sum must equal the total, or saving is blocked with the difference shown.
-- **Monthly**: value, first due date, optional number of months (1 to 120). With no end, 12 months are
-  created and a daily database job keeps 12 ahead. "Encerrar mensalidade" (from a date) cancels the
-  untouched `mensal` installments due after it (never `entrada`, `parcela` or `exito`), sets `mensal_ate` and turns `mensal_sem_fim` off, so the job never
-  brings them back. A new one is the month after the last `mensal` one, clamped to `mensal_dia`, `numero = max + 1` counting canceled rows. No price adjustment in this version: close and open another.
+- ~~**Monthly**: value, first due date, optional number of months (1 to 120). With no end, 12 months are~~ **(REPLACED, S11, no monthly charge: do not follow)**
+  ~~created and a daily database job keeps 12 ahead. "Encerrar mensalidade" (from a date) cancels the~~
+  ~~untouched `mensal` installments due after it (never `entrada`, `parcela` or `exito`), sets `mensal_ate` and turns `mensal_sem_fim` off, so the job never~~
+  ~~brings them back. A new one is the month after the last `mensal` one, clamped to `mensal_dia`, `numero = max + 1` counting canceled rows. No price adjustment in this version: close and open another.~~
 - **Success**: percentage above 0 up to 100, two decimals. "Definir êxito" takes the base amount, computes
   `round half up` in cents, creates an `exito` installment. Defining again cancels the previous
   one, only while it has no valid payment. "Encerrar sem êxito" is the same function with no base
@@ -169,17 +172,17 @@ use "O que foi feito ou combinado" and "Referência (opcional)".
   `pix|dinheiro|cartao_credito|cartao_debito|transferencia|boleto|outro` (required, no default),
   optional note. The dialog opens with the balance of the chosen installment (or the first open one by
   due date), never of the whole charge. The excess goes to the other open ones of the SAME charge by due
-  date, skipping `mensal` ones due after the current month (a person who wants to pay a month ahead chooses
+  date, ~~skipping `mensal` ones due after the current month~~ (S11) (a person who wants to pay ahead chooses
   that installment), and the dialog shows where each part goes before confirming. Above what those can take is refused (P8). One receipt of money can
   produce several rows, tied by `recebimento_id`.
 - **Undo a payment** (estorno): reason required; ALL rows of the `recebimento_id` are marked, never
   deleted; the balance returns. Past months change, because the undone payment leaves its month.
-  Undoing on an installment past the end of a closed monthly charge reopens it, and the owner sees it as open.
-- **Discount**: on one installment, up to its balance, reason required.
+  ~~Undoing on an installment past the end of a closed monthly charge reopens it, and the owner sees it as open.~~ (S11)
+- **Discount**: on the WHOLE charge (S7), up to what is still open, taken from the last part backwards, reason required (optional at creation).
 - **No zero**: every installment is above 0; a split that would create a zero installment is refused.
 - **Renegotiate**: takes the whole open balance of the charge, new installments summing exactly it.
-  Old ones get `renegociado = saldo`; what was paid stays. Never touches an endless monthly charge
-  (close it first).
+  Old ones get `renegociado = saldo`; what was paid stays. ~~Never touches an endless monthly charge~~ (S11)
+  ~~(close it first).~~
 - **Cancel a charge**: reason required; refused while it has a valid payment (undo it first).
 - **Appointment**: only `confirmado`, with `fim <= now()`, can be charged or resolved. At most one
   live charge per appointment. Canceling the charge returns the appointment to "Falta lançar".
@@ -200,13 +203,15 @@ civil `date`; "today" is `(now() at time zone 'America/Sao_Paulo')::date` in SQL
 
 | Table | Columns beyond `id bigint identity`, `client_id uuid not null -> clients on delete cascade`, `created_at` |
 |---|---|
-| `financeiro_cobrancas` | `phone text` (null only when anonymized), `contato_nome` (snapshot), `descricao` (1 to 200), `referencia` (up to 80), `agendamento_id -> agendamentos on delete set null`, `mensal_valor`, `mensal_dia` (1 to 31), `mensal_ate date`, `mensal_sem_fim boolean`, `exito_percentual numeric(5,2)`, `exito_base`, `exito_situacao` (`a_definir|definido|sem_exito`), `chave uuid`, `criado_por`, `cancelada_em`, `cancelada_por`, `motivo_cancelamento`, `anonimizada_em` |
+| `financeiro_cobrancas` | `phone text` (null only when anonymized), `contato_nome` (snapshot), `descricao` (built from the item names, 1 to 200), `referencia`, `agendamento_id`, `valor_bruto`, `desconto`, `desconto_motivo`, `exito_percentual`, `exito_base`, `exito_situacao`, `chave`, `criado_por`, cancel and anonymization columns. No `mensal_*` (S11) |
+| `financeiro_itens` | `cobranca_id`, `nome`, `valor`, `ordem` (section 0) |
+| `financeiro_servicos` | `nome`, `preco` null, `ativo` (section 0) |
 | `financeiro_parcelas` | `cobranca_id`, `numero`, `tipo`, `vencimento`, `valor`, `desconto`, `renegociado`, `pago` (all default 0 but `valor`), `saldo` generated stored, `quitada_em`, `busca text`, `cancelada_em` |
-| `financeiro_pagamentos` | `cobranca_id`, `parcela_id`, `recebimento_id uuid`, `valor`, `pago_em date`, `forma`, `observacao` (up to 200), `comprovante_path`, `registrado_por`, `estornado_em`, `estornado_por`, `motivo_estorno` |
+| `financeiro_pagamentos` | `cobranca_id`, `parcela_id`, `recebimento_id uuid`, `valor`, `pago_em date`, `forma`, `vezes` (null, 2 to 24, credit card only), `observacao` (up to 200), `comprovante_path`, `registrado_por`, `estornado_em`, `estornado_por`, `motivo_estorno` |
 | `financeiro_horarios` | `agendamento_id` unique `-> agendamentos on delete cascade`, `situacao` (`faltou|sem_cobranca`), `por` |
 | `financeiro_despesas` | `descricao`, `valor`, `vencimento`, `pago_em`, `chave uuid`, `criado_por`, `cancelada_em` |
 | `financeiro_eventos` | `entidade`, `entidade_id`, `acao`, `chave uuid`, `detalhe jsonb`, `por uuid`, `por_nome` (snapshot) |
-| `agenda_servicos` | new `preco bigint` null |
+| `agenda_servicos` | ~~new `preco bigint` null~~ (REMOVED, section 0: one price list) |
 
 - **Isolation**: composite foreign keys, so a row never points at another company nor at another charge:
   installments `(client_id, cobranca_id)`, payments `(client_id, cobranca_id, parcela_id)`. `agendamentos`
@@ -234,8 +239,8 @@ civil `date`; "today" is `(now() at time zone 'America/Sao_Paulo')::date` in SQL
 Functions (all `p_client_id` first, `p_por uuid`, `set search_path = ''`, execute only for `service_role`):
 `financeiro_criar_cobranca`, `financeiro_receber`, `financeiro_estornar`, `financeiro_descontar`,
 `financeiro_renegociar`, `financeiro_cancelar_cobranca`, `financeiro_definir_exito`,
-`financeiro_encerrar_mensal`, `financeiro_resolver_horario` (and undo), `financeiro_salvar_despesa`,
-`financeiro_pagar_despesa` (and undo), `financeiro_cancelar_despesa`, `financeiro_anexar_comprovante`.
+~~`financeiro_encerrar_mensal`,~~ `financeiro_resolver_horario` (and undo), `financeiro_salvar_despesa`,
+`financeiro_pagar_despesa` (and undo), `financeiro_cancelar_despesa`, `financeiro_anexar_comprovante`. Second round: `financeiro_salvar_servico`, `financeiro_remover_servico`.
 A refusal is `raise exception` with a stable code that the route maps to 409 or 422 and a sentence.
 
 Reads: all `security invoker`, `p_client_id` FIRST and filtered on top of RLS (a user can belong to two
@@ -247,19 +252,19 @@ companies, and RLS alone would mix them), `revoke execute from public, anon` and
   renegotiated ones never enter). `contato_nome` and `referencia` are copied
   to the installment as `busca`, with a trigram index, so the search filters the same table before the
   limit and joins the charge only for the 10 rows. Every path that
-  inserts an installment fills it (creation, monthly job, renegotiation, success). The anonymization clears it.
+  inserts an installment fills it (creation, renegotiation, success). The anonymization clears it.
 - `financeiro_falta_lancar(p_client_id, p_fora, cursor, p_limite)`: `(inicio desc, id desc)` over `agendamentos`,
   anti-join with live charges and `financeiro_horarios`; `financeiro_falta_lancar_total` counts up to 100 ("99+").
 - `financeiro_despesas_pagina(p_client_id, p_situacao, cursor, p_limite)`: RLS already limits it to the owner.
 - `financeiro_resumo(p_client_id, p_mes date)`: raises unless the caller is `dono` of THAT company. Entrou (valid
   payments dated in the month), A receber no mês (balance due from today to the end of the month; for
-  another month, the balance due in it), Atrasado (all open balance due before today, any month), Contas pagas,
+  another month, the balance due in it), Atrasado (all open balance due before today, any month), Contas pagas, Contas a pagar of the current month also counts unpaid bills of earlier months (S10).
   Contas a pagar no mês, Sobra = Entrou - Contas pagas. One aggregate row, never rows to add up.
 - `financeiro_contato_resumo(p_client_id, p_phone)`: open and late balance of one contact, any member.
 
-**Monthly job**: `financeiro_gerar_mensais()`, `pg_cron` daily at `20 6 * * *` UTC, pure SQL, only for
-`mensal_sem_fim` charges not canceled. Idempotent by `unique (cobranca_id, numero)` and by the
-last `mensal` due date. The schedule lives in its OWN migration file: the local test Postgres has no `pg_cron`.
+**(REPLACED, S11, there is no job: do not follow)** ~~**Monthly job**: `financeiro_gerar_mensais()`, `pg_cron` daily at `20 6 * * *` UTC, pure SQL, only for~~
+**(REPLACED, S11: do not follow)** ~~`mensal_sem_fim` charges not canceled. Idempotent by `unique (cobranca_id, numero)` and by the~~
+**(REPLACED, S11: do not follow)** ~~last `mensal` due date. The schedule lives in its OWN migration file: the local test Postgres has no `pg_cron`.~~
 
 **Retention**: financial rows have no expiry. All new tables enter `TABELAS_DO_CLIENTE`
 (`lib/admin-purga.ts`, children first) and therefore the LGPD export and "Apagar de vez".
@@ -273,7 +278,7 @@ migration**: applying the migration without the code breaks contact deletion in 
 New function `apagar_contato_e_financeiro` (same parameters): in ONE transaction nulls phone, name,
 description (becomes "Contato apagado"), reference, payment notes, reasons and receipt paths of that
 phone, clears `busca`, writes off every open balance (untouched installments canceled, partly paid ones get
-the balance as discount, with an event), ends endless monthly charges, stamps `anonimizada_em`, then calls `apagar_contato`. It returns
+the balance as discount, with an event), ~~ends endless monthly charges,~~ (S11) turns the item names into "Contato apagado", stamps `anonimizada_em`, then calls `apagar_contato`. It returns
 the receipt paths and the route removes the files after the rows, as it does with media. The dialog
 says the values stay without the person's name. Every write on an anonymized
 charge is refused, undo and discount included.
@@ -301,13 +306,13 @@ the gate, `loading.tsx`, TanStack Query with a key factory, tabs, filter, month 
   receber, Atrasado, Contas pagas, Sobra. Tabs: **A receber** (default; filter Atrasadas, A vencer,
   Pagas), **Falta lançar** (with a count; hidden when the agenda is off and nothing is pending), **A
   pagar** (owner). The attendant sees no Stat line.
-- **Row of A receber**: contact, description and "2 de 3", balance, "há 12 dias" or due date, Receber.
+- **Row of A receber**: see section 0 (service, "2 de 4", missing, "de R$ total", Registrar pagamento). Late uses the state color plus the words. Click opens the customer sheet.
   Late uses the state color plus the words. Click opens the charge.
-- **Charge sheet**: balance on top, installments, payments, history (owner), actions by role.
+- ~~Charge sheet with history~~ **(REPLACED: the customer sheet of section 0; the events are still recorded, no screen lists them)**
 - **Contact card** (`FichaContato`, both surfaces): block "Financeiro" with open balance, last 10
   charges with "Ver mais" and Nova cobrança. Loaded with `dynamic()` so the conversation keeps its JS budget.
 - **Agenda**: the detail of a past appointment gets, in the footer, Lançar valor, Faltou, Sem cobrança;
-  resolved shows the result and a link to the charge. Service settings get an optional price.
+  resolved shows the result and a link to the charge. ~~Service settings get an optional price.~~ (REMOVED, section 0)
 - **Mobile**: cards instead of table rows, dialogs as full-height sheets, 44px touch targets, numeric keypad for money.
 - **Empty and error states** for each tab. Blocked company: reads, with no action (routes answer 402).
 - **Realtime**: none in this version. The tables do not enter the publication and no screen subscribes;
@@ -322,20 +327,20 @@ the gate, `loading.tsx`, TanStack Query with a key factory, tabs, filter, month 
 |---|---|---|
 | See charges, installments, payments, receipts; Falta lançar | yes | yes |
 | Create a charge, receive, attach a receipt, Faltou, Sem cobrança, Definir êxito, Encerrar sem êxito | yes | yes |
-| Undo payment, discount, renegotiate, cancel charge, close monthly | yes | 403 |
-| Company totals, payables, history | yes | 403, and RLS returns nothing |
-| Service price | yes | 403 (as the settings today) |
+| Undo payment, discount, renegotiate, cancel charge | yes | 403 |
+| Company totals, payables, events | yes | 403, and RLS returns nothing |
+| Rename, price or remove a saved service | yes | 403 |
 
 Every route: `sessaoDaRota` (`ativa: true` on writes, `revalidar: true` on the owner-only ones), Zod
 schema, tenant from the session. **AI**: `features/nucleo` and `lib/agent-*` never read `financeiro_*`
-nor `agenda_servicos.preco`; a test greps for it.
+(`financeiro_servicos` included); a test greps for it.
 
 ## 10. Phases
 
 | Phase | Delivers alone | Risk in one sentence | Real proof | Tests |
 |---|---|---|---|---|
 | 1. Charge and payment | Contact card: new charge with every deal of O4, receive, undo, discount, renegotiate, cancel | The balance shown is not what was paid, or a company sees another's money | OBS, contact DDD 00: 1.200,00 as 300 + 3 x 300, receive 300 then 100: balance 800, first installment 200 | unit of `lib/financeiro.ts`; SQL for each function, two companies, double click, invariant |
-| 2. From the agenda | Falta lançar, three answers, service price | A rescheduled or canceled slot is charged, or the AI stops booking | OBS: book, reschedule, let it end: one row, launch, it leaves | SQL of the queue; agenda schemas; `agenda.design` |
+| 2. From the agenda | Falta lançar, three answers, suggested price from the saved list | A rescheduled or canceled slot is charged, or the AI stops booking | OBS: book, reschedule, let it end: one row, launch, it leaves | SQL of the queue; agenda schemas; `agenda.design` |
 | 3. Financeiro screen | Totals and lists | The attendant sees the revenue, or the month closes at the wrong day | OBS: payment on the last day at 23h São Paulo counts in that month | SQL of the summary by role; `financeiro.design` |
 | 4. Receipt | File on the payment | A file from another company opens | OBS: attach a PDF, open, expired link | route schema and path pattern |
 | 5. Payables | A pagar and Sobra | Sobra counts an unpaid bill | OBS: 500 in, bill of 200 unpaid then paid: 500, then 300 | SQL of the summary |
@@ -343,7 +348,7 @@ nor `agenda_servicos.preco`; a test greps for it.
 
 Phase 6 ships together with phase 1 whatever the order of the code (section 6).
 SQL proof runs on the local disposable Postgres (project `sql` of Vitest), never on production.
-`scripts/sql-teste/preparar.mjs` applies only `*_nucleo_*` files today: it also applies `*_financeiro_*` but the schedule file.
+`scripts/sql-teste/preparar.mjs` applies the `*_nucleo_*` and `*_financeiro_*` files.
 Until the migrations are applied, the new entries of `lib/database.types.ts` are written by hand in the
 generator's order (as in 28/10 and 07/12) and regenerated at the release.
 
@@ -367,24 +372,23 @@ Undo: revert the deploy, then drop the new objects (exact statements in each mig
 
 Technical choices made while building, none of them a business rule.
 
-- **Migrations** `20261227120000` to `20261227120700`: base, write functions, reads, agenda, payables
+- **Migrations** `20261227120000` to `20261227120600`: base, write functions, reads, agenda, payables and summary, receipts bucket, contact deletion (the schedule file was deleted, S11). Apply them all together and in order:
   and summary, receipts bucket, contact deletion, schedule. Apply them all together and in order:
   `financeiro_criar_cobranca` reads `financeiro_horarios`, created by the agenda file.
 - **Retries**: every write (not only the ones listed in section 5) records the key in
   `financeiro_eventos.chave` with the request (ids, cents, dates) and the result; the same key with
   another action, record or value is `chave_reusada`. Free text is compared against the row for
   charges and bills; a changed note or reason with the same key is treated as the same request.
-- **Extra functions** beyond section 5: `financeiro_cobrancas_do_contato` (contact card, 10 per
-  page with totals), `financeiro_falta_lancar_total`, `financeiro_dia_sp`, `financeiro_gerar_mensais`
-  with an optional day for tests.
+- **Extra functions** beyond section 5: `financeiro_cobrancas_do_contato` and `financeiro_pagamentos_do_contato` (customer sheet, 10 per page),
+  `financeiro_contato_resumo`, `financeiro_falta_lancar_total`, `financeiro_dia_sp`, `financeiro_servicos_busca`, `financeiro_servicos_pagina`.
 - **Author name**: the write functions also take `p_por_nome` (the member name from the e-mail).
-- **Monthly** "12 ahead" = 12 monthly installments due from today on.
+- ~~**Monthly** "12 ahead" = 12 monthly installments due from today on.~~ **(REPLACED, S11: do not follow)**
 - **Success**: a previous success installment that has a payment or was renegotiated is never
   replaced (`exito_com_pagamento`).
 - **Receipt** is per payment ROW; a receipt of money split into two installments has two rows. A path
   already used by another payment is refused.
-- **Receive** without `parcelaId` picks the first open installment by due date, even a monthly one of
-  a later month; only the spill skips those.
+- **Receive** without `parcelaId` picks the first open part by due date.
+
 - **Contact deletion**: an installment with no payment and open balance is canceled, even if it had a
   discount.
 - **Notices number**: left out of the lists and of Falta lancar; the month totals count every payment.
