@@ -3,9 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import { ROTULO_DO_HORARIO, chaveDoServico, type SituacaoDoHorario } from "@/lib/financeiro";
 import { useBuscaDeServicos, useDoHorario, useResolverHorario } from "../hooks/useFinanceiro";
 import { FaixaDeErro, ProvedorDoFinanceiro, useFinanceiro, type AmbienteDoFinanceiro } from "./contexto";
+import { fraseDoHorario } from "./FaltaLancar";
 import NovaCobranca from "./NovaCobranca";
 import RegistrarPagamento from "./RegistrarPagamento";
 
@@ -27,18 +29,25 @@ export default function HorarioFinanceiro({ ambiente, horario }: { ambiente: Amb
 }
 
 function Acoes({ horario }: { horario: HorarioDaAgenda }) {
-  const { fonte, leitura, avisar, limpar } = useFinanceiro();
+  const { fonte, leitura, avisar, limpar, confirmar } = useFinanceiro();
   const q = useDoHorario(fonte, horario.id);
   const precos = useBuscaDeServicos(fonte, horario.servicoNome);
   const resolver = useResolverHorario(fonte, avisar);
   const [lancando, setLancando] = useState(false);
   const [pagando, setPagando] = useState<number | null>(null);
-  if (!q.data) return null;
+  if (!q.data) {
+    if (!q.isError) return null;
+    return (
+      <div className="border-t border-line px-6 py-3" data-financeiro="horario-acoes">
+        <ErroDoBloco frase="Não deu para ver a cobrança deste horário." aoTentar={() => void q.refetch()} tentando={q.isFetching} />
+      </div>
+    );
+  }
   const { cobrancaId, situacao } = q.data;
 
   function marcar(s: SituacaoDoHorario | null) {
     limpar();
-    resolver.mutate({ id: horario.id, situacao: s, chave: crypto.randomUUID() });
+    resolver.mutate({ id: horario.id, situacao: s }, { onSuccess: () => confirmar(fraseDoHorario(s)) });
   }
 
   return (

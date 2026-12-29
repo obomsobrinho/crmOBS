@@ -1,17 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CampoBusca } from "@/components/ui/campo-busca";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import { Input } from "@/components/ui/input";
 import { NOME_DO_ITEM_MAXIMO, dinheiro } from "@/lib/financeiro";
 import { useDebounce } from "@/lib/use-debounce";
-import { useFimDaLista } from "@/lib/use-fim-da-lista";
 import type { Servico } from "../api/fonte";
 import { useAtualizarFinanceiro, useServicos } from "../hooks/useFinanceiro";
-import { fraseDoErro, useFinanceiro } from "./contexto";
-import { Campo, CampoDeValor, Dialogo, useChave } from "./pecas";
+import { useFinanceiro } from "./contexto";
+import { useEnvio } from "./envio";
+import { Campo, CampoDeValor, Dialogo, FimDaLista } from "./pecas";
 
 /** The saved list of services (owner): search, rename, price, remove. 10 at a time. */
 export default function ServicosDialogo({ onFechar }: { onFechar: () => void }) {
@@ -19,12 +19,19 @@ export default function ServicosDialogo({ onFechar }: { onFechar: () => void }) 
   const [busca, setBusca] = useState("");
   const q = useServicos(fonte, useDebounce(busca.trim(), 300));
   const [editando, setEditando] = useState<number | null>(null);
-  const fim = useFimDaLista(!!q.hasNextPage, q.isFetchingNextPage, () => void q.fetchNextPage());
+  const [edicao, setEdicao] = useState({ sujo: false, travado: false });
 
   return (
-    <Dialogo titulo="Serviços" descricao="Os nomes e preços sugeridos em Nova cobrança." onFechar={onFechar} rodape={null} data-financeiro="servicos-dialogo">
+    <Dialogo
+      titulo="Serviços"
+      descricao="Os nomes e preços sugeridos em Nova cobrança."
+      onFechar={onFechar}
+      {...edicao}
+      rodape={null}
+      data-financeiro="servicos-dialogo"
+    >
       <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Buscar serviço" rotulo="Buscar serviço" className="max-md:h-11" />
-      {q.isError ? (
+      {q.isError && !q.itens.length ? (
         <ErroDoBloco frase="Não deu para carregar os serviços." aoTentar={() => void q.refetch()} tentando={q.isFetching} />
       ) : q.isPending ? (
         <p className="text-apoio text-ink-3">Carregando…</p>
@@ -36,7 +43,15 @@ export default function ServicosDialogo({ onFechar }: { onFechar: () => void }) 
         <ul className="flex flex-col divide-y divide-line-soft rounded-lg border border-line-soft">
           {q.itens.map((s) =>
             editando === s.id ? (
-              <Edicao key={s.id} servico={s} onFechar={() => setEditando(null)} />
+              <Edicao
+                key={s.id}
+                servico={s}
+                onEstado={setEdicao}
+                onFechar={() => {
+                  setEditando(null);
+                  setEdicao({ sujo: false, travado: false });
+                }}
+              />
             ) : (
               <li key={s.id} className="flex items-center gap-2 px-3 py-2" data-financeiro="servico">
                 <span className="min-w-0 flex-1 break-words text-apoio">{s.nome}</span>
@@ -49,33 +64,42 @@ export default function ServicosDialogo({ onFechar }: { onFechar: () => void }) 
           )}
         </ul>
       )}
-      {q.hasNextPage && <div ref={fim} className="h-6" aria-hidden />}
+      <FimDaLista q={q} />
     </Dialogo>
   );
 }
 
-function Edicao({ servico, onFechar }: { servico: Servico; onFechar: () => void }) {
-  const { fonte } = useFinanceiro();
+function Edicao({
+  servico,
+  onFechar,
+  onEstado,
+}: {
+  servico: Servico;
+  onFechar: () => void;
+  onEstado: (e: { sujo: boolean; travado: boolean }) => void;
+}) {
+  const { fonte, confirmar } = useFinanceiro();
   const atualizar = useAtualizarFinanceiro();
-  const chave = useChave();
-  const chaveDaRemocao = useChave();
   const [nome, setNome] = useState(servico.nome);
   const [preco, setPreco] = useState(servico.preco);
-  const [enviando, setEnviando] = useState<"salvar" | "remover" | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
+  const { enviar: mandar, enviando, erro } = useEnvio<"salvar" | "remover">();
+  const sujo = nome !== servico.nome || preco !== servico.preco;
+  const travado = !!enviando;
+  useEffect(() => onEstado({ sujo, travado }), [sujo, travado, onEstado]);
 
   async function enviar(qual: "salvar" | "remover") {
-    setEnviando(qual);
-    setErro(null);
-    try {
-      if (qual === "salvar") await fonte.salvarServico(servico.id, { chave, nome: nome.trim(), preco });
-      else await fonte.removerServico(servico.id, { chave: chaveDaRemocao });
-      await atualizar();
-      onFechar();
-    } catch (e) {
-      setErro(fraseDoErro(e));
-      setEnviando(null);
-    }
+    const r = await mandar(
+      `${qual}-servico:${servico.id}`,
+      (chave) =>
+        qual === "salvar"
+          ? fonte.salvarServico(servico.id, { chave, nome: nome.trim(), preco })
+          : fonte.removerServico(servico.id, { chave }),
+      qual
+    );
+    if (!r.ok) return;
+    await atualizar();
+    confirmar(qual === "salvar" ? "Serviço salvo" : "Serviço removido");
+    onFechar();
   }
 
   return (

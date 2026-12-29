@@ -8,9 +8,7 @@ import { CampoBusca } from "@/components/ui/campo-busca";
 import { CampoData } from "@/components/ui/campo-data";
 import { Input } from "@/components/ui/input";
 import {
-  chaveDoServico,
   ITENS_MAXIMO,
-  NOME_DO_ITEM_MAXIMO,
   PARCELAS_MAXIMO,
   diferencaDaSoma,
   dinheiro,
@@ -22,10 +20,16 @@ import {
 } from "@/lib/financeiro";
 import { prettyPhone } from "@/lib/format";
 import { useDebounce } from "@/lib/use-debounce";
+import { cn } from "@/lib/utils";
 import { chavesDoFinanceiro } from "../api/chaves";
-import { useAtualizarFinanceiro, useBuscaDeServicos } from "../hooks/useFinanceiro";
-import { fraseDoErro, useFinanceiro } from "./contexto";
-import { Campo, CampoDeValor, Dialogo, useChave } from "./pecas";
+import type { Lancamento } from "../api/fonte";
+import { useAtualizarFinanceiro } from "../hooks/useFinanceiro";
+import { useFinanceiro } from "./contexto";
+import { useEnvio } from "./envio";
+import LinhasDoPlano from "./LinhasDoPlano";
+import NomeDoServico from "./NomeDoServico";
+import { Campo, CampoDeValor, Dialogo, nomeNaTela } from "./pecas";
+import { usePlanoEditavel } from "./plano";
 
 export interface InicioDaCobranca {
   /** Fixed contact (contact card, appointment). Absent: the dialog searches. */
@@ -37,40 +41,58 @@ export interface InicioDaCobranca {
 
 /** `sugerido` = the price filled by picking from the list, replaced by the next pick. */
 type Item = { id: number; nome: string; valor: number | null; sugerido: number | null };
-type Linha = { vencimento: string; valor: number | null };
+
+/** What "Corrigir" fills the form with: what is charged today, in the installments it has today. */
+function doLancamento(c: Lancamento) {
+  const partes = c.parcelas
+    .filter((p) => p.tipo === "parte" && !p.canceladaEm)
+    .map((p) => ({ vencimento: p.vencimento, valor: p.valor - p.desconto - p.renegociado }))
+    .filter((p) => p.valor > 0);
+  const desconto = Math.max(0, c.valorBruto - totalDosItens(partes));
+  return {
+    itens: c.itens.map((i, id) => ({ id, nome: i.nome, valor: i.valor || null, sugerido: null })),
+    partes,
+    desconto: desconto || null,
+  };
+}
 
 export default function NovaCobranca({
   inicio = {},
+  corrigir,
   onFechar,
   onSalvar,
 }: {
   inicio?: InicioDaCobranca;
+  /** "Corrigir" (owner): the contact stays, saving replaces this charge. */
+  corrigir?: Lancamento;
   onFechar: () => void;
   /** `pagar` = "Salvar e registrar pagamento". */
   onSalvar?: (cobrancaId: number, pagar: boolean) => void;
 }) {
-  const { fonte, hoje } = useFinanceiro();
+  const { fonte, hoje, dono, confirmar } = useFinanceiro();
   const atualizar = useAtualizarFinanceiro();
-  const chave = useChave();
-  const proximoItem = useRef(1);
+  const [antigo] = useState(() => (corrigir ? doLancamento(corrigir) : null));
+  const proximoItem = useRef(antigo?.itens.length ?? 1);
   const [contato, setContato] = useState(inicio.contato ?? null);
-  const [itens, setItens] = useState<Item[]>(() => [
-    { id: 0, nome: inicio.item?.nome ?? "", valor: inicio.item?.valor ?? null, sugerido: inicio.item?.valor ?? null },
-  ]);
-  const [desconto, setDesconto] = useState<number | null>(null);
-  const [motivo, setMotivo] = useState("");
-  const [dividir, setDividir] = useState(false);
-  const [vencimento, setVencimento] = useState(hoje);
+  const [itens, setItens] = useState<Item[]>(
+    () => antigo?.itens ?? [{ id: 0, nome: inicio.item?.nome ?? "", valor: inicio.item?.valor ?? null, sugerido: inicio.item?.valor ?? null }]
+  );
+  const [desconto, setDesconto] = useState<number | null>(antigo?.desconto ?? null);
+  const [motivo, setMotivo] = useState(corrigir?.descontoMotivo ?? "");
+  const [dividir, setDividir] = useState((antigo?.partes.length ?? 0) > 1);
+  const [vencimentoDado, setVencimento] = useState<string | null>(
+    antigo?.partes.length === 1 ? antigo.partes[0].vencimento : null
+  );
+  const vencimento = vencimentoDado ?? hoje;
   const [entrada, setEntrada] = useState<number | null>(null);
-  const [vezes, setVezes] = useState("");
-  const [mais, setMais] = useState(false);
-  const [referencia, setReferencia] = useState("");
-  const [percentual, setPercentual] = useState("");
-  // Values and dates edited in the preview; any change of what generates it starts over.
-  const [edicao, setEdicao] = useState<{ base: string; linhas: Linha[] } | null>(null);
+  const [vezes, setVezes] = useState(antigo && antigo.partes.length > 1 ? String(antigo.partes.length) : "");
+  const [mais, setMais] = useState(!!corrigir?.referencia || !!corrigir?.exitoPercentual);
+  const [referencia, setReferencia] = useState(corrigir?.referencia ?? "");
+  const [percentual, setPercentual] = useState(
+    corrigir?.exitoPercentual ? String(corrigir.exitoPercentual).replace(".", ",") : ""
+  );
   const [tentou, setTentou] = useState(false);
-  const [enviando, setEnviando] = useState<"salvar" | "pagar" | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
+  const { enviar, enviando, erro } = useEnvio<"salvar" | "pagar">();
 
   const bruto = totalDosItens(itens.map((i) => ({ valor: i.valor ?? 0 })));
   const total = bruto - (desconto ?? 0);
@@ -86,23 +108,33 @@ export default function NovaCobranca({
           primeiroVencimento: somarMeses(hoje, 1),
         })
       : null;
-  const base = `${total}|${entrada}|${n}`;
-  const linhas: Linha[] | null = gerado ? (edicao?.base === base ? edicao.linhas : gerado) : null;
+  const plano = usePlanoEditavel(gerado, `${total}|${entrada}|${n}`, entrada ? 1 : 0, antigo && antigo.partes.length > 1 ? antigo.partes : undefined);
+  const linhas = plano.linhas;
   const diferenca = linhas ? diferencaDaSoma(total, linhas.map((l) => ({ valor: l.valor ?? 0 }))) : 0;
-  const parcelas: ParcelaNova[] = dividir
-    ? (linhas ?? []).map((l) => ({ vencimento: l.vencimento, valor: l.valor ?? 0 }))
-    : total > 0
-      ? [{ vencimento, valor: total }]
-      : [];
+  const parcelas: ParcelaNova[] =
+    total <= 0
+      ? []
+      : dividir
+        ? (linhas ?? []).map((l) => ({ vencimento: l.vencimento, valor: l.valor ?? 0 }))
+        : [{ vencimento, valor: total }];
   const percentualN = Number(percentual.replace(",", "."));
   const comExito = percentual.trim() !== "";
+  const nomeados = itens.every((i) => i.nome.trim());
+  const cortesia = total === 0 && !comExito && nomeados;
+
+  // Anything the person changed since the dialog opened.
+  const agora = JSON.stringify([
+    inicio.contato ? null : contato,
+    itens.map((i) => [i.nome, i.valor]),
+    desconto, motivo, dividir, vencimentoDado, entrada, vezes, referencia, percentual, plano.editado,
+  ]);
+  const [inicial] = useState(agora);
 
   function problema(): string | null {
-    if (!contato) return "Escolha o contato.";
-    if (itens.some((i) => !i.nome.trim())) return "Escreva o nome do serviço.";
+    if (!corrigir && !contato) return "Escolha o contato.";
+    if (!nomeados) return "Escreva o nome do serviço.";
     if (total < 0) return "O desconto passa do valor dos serviços.";
     if (comExito && !percentualValido(percentualN)) return "O percentual vai de 0,01 a 100, com até duas casas.";
-    if (total === 0 && !comExito) return "Informe o valor da cobrança.";
     if (entradaDemais) return "A entrada precisa ser menor que o total.";
     if (dividir && total > 0 && !linhas) return `Informe em quantas vezes, de 2 a ${PARCELAS_MAXIMO}.`;
     if (linhas?.some((l) => !l.valor)) return "Nenhuma parcela pode ser zero.";
@@ -113,36 +145,45 @@ export default function NovaCobranca({
   async function salvar(pagar: boolean) {
     setTentou(true);
     if (problema()) return;
-    setEnviando(pagar ? "pagar" : "salvar");
-    setErro(null);
-    try {
-      const r = await fonte.criar({
-        chave,
-        ...(inicio.agendamentoId ? { agendamentoId: inicio.agendamentoId } : { phone: contato!.phone }),
-        itens: itens.map((i) => ({ nome: i.nome.trim(), valor: i.valor ?? 0 })),
-        desconto: desconto ?? 0,
-        descontoMotivo: desconto ? motivo.trim() || null : null,
-        referencia: referencia.trim() || null,
-        parcelas,
-        exitoPercentual: comExito ? percentualN : null,
-      });
-      void atualizar();
-      onFechar();
-      onSalvar?.(r.cobrancaId, pagar);
-    } catch (e) {
-      setErro(fraseDoErro(e));
-      setEnviando(null);
-    }
+    const corpo = {
+      itens: itens.map((i) => ({ nome: i.nome.trim(), valor: i.valor ?? 0 })),
+      desconto: desconto ?? 0,
+      descontoMotivo: desconto ? motivo.trim() || null : null,
+      referencia: referencia.trim() || null,
+      parcelas,
+      exitoPercentual: comExito ? percentualN : null,
+    };
+    const escopo = corrigir ? `corrigir:${corrigir.id}` : `criar:${inicio.agendamentoId ?? contato!.phone}`;
+    const r = await enviar(
+      escopo,
+      (chave) =>
+        corrigir
+          ? fonte.corrigir(corrigir.id, { chave, ...corpo })
+          : fonte.criar({
+              chave,
+              ...(inicio.agendamentoId ? { agendamentoId: inicio.agendamentoId } : { phone: contato!.phone }),
+              ...corpo,
+            }),
+      pagar ? "pagar" : "salvar"
+    );
+    void atualizar();
+    if (!r.ok) return;
+    confirmar(corrigir ? "Cobrança corrigida" : cortesia ? "Cortesia salva" : "Cobrança salva");
+    onFechar();
+    onSalvar?.(r.valor.cobrancaId, pagar);
   }
 
   const mudarItem = (id: number, p: Partial<Item>) => setItens((lista) => lista.map((i) => (i.id === id ? { ...i, ...p } : i)));
-  const podePagar = parcelas.length > 0;
+  const podePagar = !corrigir && parcelas.length > 0;
   const mostrado = erro ?? (tentou ? problema() : null);
 
   return (
     <Dialogo
-      titulo="Nova cobrança"
+      titulo={corrigir ? "Corrigir cobrança" : "Nova cobrança"}
+      descricao={corrigir ? "Salvar troca a cobrança anterior por esta. A anterior fica no histórico." : undefined}
       onFechar={onFechar}
+      travado={!!enviando}
+      sujo={agora !== inicial}
       data-financeiro="nova"
       rodape={
         <>
@@ -153,7 +194,7 @@ export default function NovaCobranca({
             carregando={enviando === "salvar"}
             onClick={() => void salvar(false)}
           >
-            Salvar
+            {corrigir ? "Salvar correção" : cortesia ? "Salvar cortesia" : "Salvar"}
           </Button>
           {podePagar && (
             <Button size="field" className="justify-center px-4 max-sm:w-full max-md:h-11" carregando={enviando === "pagar"} onClick={() => void salvar(true)}>
@@ -163,9 +204,9 @@ export default function NovaCobranca({
         </>
       }
     >
-      {inicio.contato ? (
-        <p className="text-corpo font-semibold" data-financeiro="contato">
-          {inicio.contato.nome || prettyPhone(inicio.contato.phone)}
+      {inicio.contato || corrigir ? (
+        <p className="line-clamp-2 break-words text-corpo font-semibold" data-financeiro="contato">
+          {corrigir ? nomeNaTela(corrigir.contatoNome, corrigir.phone) : inicio.contato!.nome || prettyPhone(inicio.contato!.phone)}
         </p>
       ) : (
         <EscolherContato escolhido={contato} onEscolher={setContato} />
@@ -173,8 +214,9 @@ export default function NovaCobranca({
 
       <ul className="flex flex-col gap-2" data-financeiro="itens">
         {itens.map((item, i) => (
-          <li key={item.id} className="flex flex-wrap items-start gap-2" data-financeiro="item">
+          <li key={item.id} className={cn("flex items-start gap-2", itens.length > 1 && "max-sm:flex-wrap")} data-financeiro="item">
             <NomeDoServico
+              className={itens.length > 1 ? "max-sm:basis-full" : undefined}
               rotulo={itens.length > 1 ? `Serviço ${i + 1}` : "Serviço"}
               nome={item.nome}
               onNome={(nome) => mudarItem(item.id, { nome })}
@@ -185,7 +227,7 @@ export default function NovaCobranca({
                 })
               }
             />
-            <div className="w-28 shrink-0">
+            <div className={cn("w-36 shrink-0 max-sm:w-32", itens.length > 1 && "max-sm:flex-1")}>
               <Campo rotulo="Valor (R$)">
                 <CampoDeValor valor={item.valor} aoMudar={(valor) => mudarItem(item.id, { valor })} />
               </Campo>
@@ -216,21 +258,24 @@ export default function NovaCobranca({
         </Button>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
-        <Campo rotulo="Desconto (opcional)" erro={total < 0 ? "Passa do valor dos serviços." : null}>
-          <CampoDeValor valor={desconto} aoMudar={setDesconto} />
-        </Campo>
-        {!!desconto && (
-          <Campo rotulo="Motivo (opcional)">
-            <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={200} />
+      {dono && (
+        <div className="grid grid-cols-2 gap-3">
+          <Campo rotulo="Desconto (opcional)" erro={total < 0 ? "Passa do valor dos serviços." : null}>
+            <CampoDeValor valor={desconto} aoMudar={setDesconto} />
           </Campo>
-        )}
-      </div>
+          {!!desconto && (
+            <Campo rotulo="Motivo (opcional)">
+              <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={200} />
+            </Campo>
+          )}
+        </div>
+      )}
 
-      <div className="flex items-baseline justify-between gap-2 rounded-xl border border-line bg-bloco px-4 py-3" data-financeiro="total-final">
-        <span className="text-rotulo text-ink-3">Total</span>
+      <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-line bg-bloco px-4 py-3" data-financeiro="total-final">
+        <span className="text-rotulo text-ink-3">{cortesia ? "Total · Cortesia" : "Total"}</span>
         <span className="text-numero tabular-nums">{dinheiro(Math.max(0, total))}</span>
       </div>
+      {cortesia && <p className="-mt-1 text-legenda text-ink-3">Fica no histórico do contato, sem nada a receber.</p>}
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex gap-1.5" role="group" aria-label="Como vai ser pago">
@@ -263,6 +308,7 @@ export default function NovaCobranca({
 
       {dividir && (
         <section className="flex flex-col gap-3 rounded-lg border border-line-soft bg-bloco p-3" data-financeiro="parcelado">
+          <p className="text-legenda text-ink-3">Cartão parcelado? Deixe À vista e escolha as vezes no pagamento.</p>
           <div className="grid grid-cols-2 items-start gap-3">
             <Campo rotulo="Entrada (opcional)" erro={entradaDemais ? "A entrada precisa ser menor que o total." : null}>
               <CampoDeValor valor={entrada} aoMudar={setEntrada} aria-invalid={entradaDemais} />
@@ -271,26 +317,7 @@ export default function NovaCobranca({
               <Input inputMode="numeric" value={vezes} onChange={(e) => setVezes(e.target.value.replace(/\D/g, ""))} maxLength={2} />
             </Campo>
           </div>
-          {linhas && (
-            <ul className="flex flex-col gap-1.5" data-financeiro="previa">
-              {linhas.map((l, i) => {
-                const rotulo = `${i + 1} de ${linhas.length}`;
-                const mudar = (p: Partial<Linha>) => setEdicao({ base, linhas: linhas.map((x, j) => (j === i ? { ...x, ...p } : x)) });
-                return (
-                  <li key={i} className="grid grid-cols-[52px_1fr_104px] items-center gap-2">
-                    <span className="text-apoio tabular-nums">{rotulo}</span>
-                    <CampoData value={l.vencimento} onValueChange={(v) => mudar({ vencimento: v })} aria-label={`Vencimento, ${rotulo}`} />
-                    <CampoDeValor valor={l.valor} aoMudar={(valor) => mudar({ valor })} aria-label={`Valor, ${rotulo}`} />
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {linhas && diferenca !== 0 && (
-            <p role="alert" className="text-apoio text-danger-ink" data-financeiro="soma">
-              A soma não fecha: {diferenca > 0 ? "faltam" : "sobram"} {dinheiro(Math.abs(diferenca))}.
-            </p>
-          )}
+          <LinhasDoPlano plano={plano} diferenca={diferenca} />
         </section>
       )}
 
@@ -306,6 +333,11 @@ export default function NovaCobranca({
             <Input inputMode="decimal" value={percentual} onChange={(e) => setPercentual(e.target.value.replace(/[^\d,.]/g, ""))} maxLength={6} />
           </Campo>
           {comExito && <p className="text-legenda text-ink-3 sm:col-span-2">Não entra nos totais até você definir o valor obtido.</p>}
+          {corrigir?.exitoSituacao && corrigir.exitoSituacao !== "a_definir" && (
+            <p className="text-legenda text-ink-2 sm:col-span-2" data-financeiro="exito-volta">
+              O êxito já definido volta a ficar a definir na cobrança corrigida.
+            </p>
+          )}
         </section>
       )}
 
@@ -315,76 +347,6 @@ export default function NovaCobranca({
         </p>
       )}
     </Dialogo>
-  );
-}
-
-/** Type any name, or pick one of the saved and agenda services (server search, 10 at most). */
-function NomeDoServico({
-  rotulo,
-  nome,
-  onNome,
-  onEscolher,
-}: {
-  rotulo: string;
-  nome: string;
-  onNome: (nome: string) => void;
-  onEscolher: (s: { nome: string; preco: number | null }) => void;
-}) {
-  const { fonte } = useFinanceiro();
-  const [aberto, setAberto] = useState(false);
-  const busca = useDebounce(nome.trim(), 250);
-  const q = useBuscaDeServicos(fonte, busca, aberto);
-  // The answer may still be of the previous letters: only what matches now is shown.
-  const digitado = chaveDoServico(nome);
-  const sugestoes = (q.data ?? []).filter((s) => s.nome !== nome && chaveDoServico(s.nome).includes(digitado));
-  return (
-    <div
-      className="relative min-w-0 flex-1 basis-40"
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setAberto(false);
-      }}
-    >
-      <Campo rotulo={rotulo}>
-        <Input
-          value={nome}
-          // Opened by a click or by typing, never by the dialog's own focus.
-          onClick={() => setAberto(true)}
-          onChange={(e) => {
-            onNome(e.target.value);
-            setAberto(true);
-          }}
-          maxLength={NOME_DO_ITEM_MAXIMO}
-          autoComplete="off"
-          placeholder="Digite ou escolha"
-        />
-      </Campo>
-      {aberto && sugestoes.length > 0 && (
-        // Over what comes below: a list that pushed the screen would move the button being clicked.
-        <ul
-          className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-line bg-raised shadow-[var(--panel-shadow)]"
-          data-financeiro="sugestoes"
-        >
-          {sugestoes.map((s) => (
-            <li key={s.nome}>
-              <Button
-                variant="linha"
-                size="linha"
-                className="min-h-11 w-full"
-                // Keeps the focus in the field, so the list does not close before the click.
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  onEscolher(s);
-                  setAberto(false);
-                }}
-              >
-                <span className="min-w-0 flex-1 truncate">{s.nome}</span>
-                {s.preco !== null && <span className="shrink-0 text-legenda tabular-nums text-ink-3">{dinheiro(s.preco)}</span>}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }
 
@@ -407,8 +369,8 @@ function EscolherContato({
   if (escolhido) {
     return (
       <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-bloco px-3 py-2" data-financeiro="contato">
-        <span className="min-w-0 truncate text-corpo font-semibold">{escolhido.nome || prettyPhone(escolhido.phone)}</span>
-        <Button variant="link" size="link" onClick={() => onEscolher(null)}>
+        <span className="line-clamp-2 min-w-0 break-words text-corpo font-semibold">{escolhido.nome || prettyPhone(escolhido.phone)}</span>
+        <Button variant="link" size="link" className="max-md:h-11" onClick={() => onEscolher(null)}>
           Trocar
         </Button>
       </div>
@@ -419,13 +381,15 @@ function EscolherContato({
       <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Buscar contato por nome ou telefone" rotulo="Buscar contato" className="max-md:h-11" />
       {q.length >= 2 && (
         <div className="mt-1.5 rounded-lg border border-line">
-          {resultado.isPending ? (
+          {resultado.isError ? (
+            <p className="px-3 py-2 text-legenda text-danger-ink">Não deu para buscar. Digite de novo.</p>
+          ) : resultado.isPending ? (
             <p className="px-3 py-2 text-legenda text-ink-3">Buscando…</p>
           ) : (resultado.data ?? []).length === 0 ? (
             <p className="px-3 py-2 text-legenda text-ink-3">Nenhum contato encontrado.</p>
           ) : (
             resultado.data!.map((c) => (
-              <Button key={c.phone} variant="linha" size="linha" className="w-full min-h-11" onClick={() => onEscolher(c)}>
+              <Button key={c.phone} variant="linha" size="linha" className="min-h-11 w-full" onClick={() => onEscolher(c)}>
                 <span className="min-w-0 flex-1 truncate">{c.nome || prettyPhone(c.phone)}</span>
                 <span className="shrink-0 text-legenda text-ink-3">{prettyPhone(c.phone)}</span>
               </Button>

@@ -10,6 +10,7 @@ import { AGENDA_PADRAO, horarioDaAgenda, segundaDaSemana } from "@/lib/agenda";
 import { diaIsoSP } from "@/lib/fuso";
 import { agoraMs } from "@/lib/periodo";
 import { useSessao } from "@/lib/sessao";
+import { useHojeSP } from "@/lib/use-hoje";
 import { buscarContatosDoFinanceiro, fonteDoFinanceiroDoNavegador } from "@/features/financeiro/api/navegador";
 import { chavesDaAgenda } from "../api/chaves";
 import type { FonteAgenda } from "../api/fonte";
@@ -35,6 +36,7 @@ export default function TelaDaAgenda() {
   const router = useRouter();
   const qc = useQueryClient();
   const [agora] = useState(agoraMs);
+  const hoje = useHojeSP();
   const semanaDaUrl = useSemanaNaUrl()[0];
   // A semana com que a tela ABRIU (a da URL num refresh, senão a de hoje); navegar entre
   // semanas é com a própria tela, que lê a semana nova pela fonte.
@@ -90,7 +92,7 @@ export default function TelaDaAgenda() {
             buscarContatos: buscarContatosDoFinanceiro(s.clientId, s.avisos),
             dono: s.papel === "dono",
             leitura: s.access.blocked,
-            hoje: diaIsoSP(agora),
+            hoje,
           }}
         />
       )}

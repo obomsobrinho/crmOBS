@@ -49,6 +49,8 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
   const mostraFalta = agendaAtiva || (total.data ?? 0) > 0;
   const aba: Aba = (url.aba === "pagar" && !dono) || (url.aba === "falta" && !mostraFalta && !total.isPending) ? "receber" : url.aba;
   const mes = url.mes ?? hoje.slice(0, 7);
+  // The attendant picks a month only to see what was received in it.
+  const comMes = dono || (aba === "receber" && url.filtro === "recebidos");
 
   const lancar = (h: HorarioPendente) =>
     setNova({
@@ -64,7 +66,7 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
     >
       <header className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3 max-md:px-4">
         <h1 className="text-pagina">Financeiro</h1>
-        {dono && (
+        {comMes && (
           <div className="flex items-center gap-1" role="group" aria-label="Mês">
             <Button variant="ghost" size="icon-control" className="max-md:size-11" aria-label="Mês anterior" onClick={() => void url.setU({ mes: somarMes(mes, -1) })}>
               <ChevronLeft size={16} />
@@ -94,7 +96,7 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
       <AreaRolavel className="min-h-0 flex-1">
         <div className="flex flex-col gap-4 p-5 max-md:p-4">
           {leitura && <p className="text-apoio text-ink-2">Conta em modo de leitura: nada muda até regularizar.</p>}
-          {dono && <Totais mes={mes} />}
+          {dono && <Totais mes={mes} onEntrou={() => void url.setU({ aba: null, filtro: "recebidos", q: null, contas: null })} />}
           <FaixaDeErro />
           <Tabs value={aba} onValueChange={(v) => void url.setU({ aba: v === "receber" ? null : (v as Aba), q: null, filtro: null, contas: null })}>
             <TabsList variant="filtro" className="justify-start gap-5 border-b border-line">
@@ -114,7 +116,7 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
               )}
             </TabsList>
           </Tabs>
-          {aba === "receber" && <AReceber onPagar={(cobrancaId, parcelaId) => setPagando({ cobrancaId, parcelaId })} />}
+          {aba === "receber" && <AReceber mes={mes} onPagar={(cobrancaId, parcelaId) => setPagando({ cobrancaId, parcelaId })} />}
           {aba === "falta" && <FaltaLancar resolvidos={resolvidos} setResolvidos={setResolvidos} onLancar={lancar} />}
           {aba === "pagar" && <APagar />}
         </div>
@@ -133,31 +135,42 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
   );
 }
 
-/** The owner's numbers of the month. "Atrasado" is up to today, whatever the month on screen. */
-function Totais({ mes }: { mes: string }) {
+/** The owner's numbers of the month. "Atrasado" and "Em aberto" are of today, whatever the month on screen. */
+function Totais({ mes, onEntrou }: { mes: string; onEntrou: () => void }) {
   const { fonte } = useFinanceiro();
   const q = useResumo(fonte, mes, true);
-  if (q.isError) return <ErroDoBloco frase="Não deu para carregar os totais." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
+  if (q.isError && !q.data) return <ErroDoBloco frase="Não deu para carregar os totais." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
   const r = q.data;
   const periodo = `em ${mesAnoDoDia(`${mes}-01`)}`;
   const linhas = [
-    ["Entrou", r?.entrou, periodo],
+    ["Entrou", r?.entrou, `${periodo} · ver recebidos`],
     ["A receber", r?.aReceber, `vence ${periodo}`],
     ["Atrasado", r?.atrasado, "até hoje"],
+    ["Em aberto", r?.emAberto, "tudo o que falta receber"],
     ["Contas pagas", r?.contasPagas, r ? `a pagar no mês: ${dinheiro(r.contasAPagar)}` : periodo],
     ["Sobra", r?.sobra, "entrou menos contas pagas"],
   ] as const;
+  // Millions do not fit two cards a row on a phone: one a row, so no number breaks in the middle.
+  const grande = linhas.some(([, valor]) => Math.abs(valor ?? 0) >= 100_000_000);
   return (
-    <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5" data-financeiro="totais">
-      {linhas.map(([rotulo, valor, legenda]) => (
-        <Stat key={rotulo} tamanho="compacto" data-financeiro="total" className="min-w-0 max-md:p-3 last:max-md:col-span-2">
-          <StatRotulo>{rotulo}</StatRotulo>
-          <StatValor tamanho="compacto" className={cn("break-words", rotulo === "Atrasado" && !!valor && "text-danger-ink")}>
-            {valor === undefined ? "…" : dinheiro(valor)}
-          </StatValor>
-          <StatLegenda>{legenda}</StatLegenda>
-        </Stat>
-      ))}
+    <div className={cn("grid grid-cols-2 gap-2 md:grid-cols-3", grande && "max-md:grid-cols-1")} data-financeiro="totais">
+      {linhas.map(([rotulo, valor, legenda]) => {
+        const cartao = (
+          <Stat key={rotulo} tamanho="compacto" data-financeiro="total" className="min-w-0 max-md:p-3">
+            <StatRotulo>{rotulo}</StatRotulo>
+            <StatValor tamanho="compacto" className={cn("break-words", rotulo === "Atrasado" && !!valor && "text-danger-ink")}>
+              {valor === undefined ? "…" : dinheiro(valor)}
+            </StatValor>
+            <StatLegenda>{legenda}</StatLegenda>
+          </Stat>
+        );
+        if (rotulo !== "Entrou") return cartao;
+        return (
+          <Button key={rotulo} variant="nu" size="none" className="min-w-0 flex-col items-stretch text-left hover:opacity-80" onClick={onEntrou}>
+            {cartao}
+          </Button>
+        );
+      })}
     </div>
   );
 }

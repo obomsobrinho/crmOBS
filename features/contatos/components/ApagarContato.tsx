@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -11,6 +12,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { chavesDoFinanceiro } from "@/features/financeiro/api/chaves";
 import { prettyPhone } from "@/lib/format";
 import { CabecalhoBloco } from "@/components/ContactFields";
 
@@ -29,6 +31,7 @@ export default function ApagarContato({
   phone: string;
 }) {
   const router = useRouter();
+  const qc = useQueryClient();
   const [aberto, setAberto] = useState(false);
   const [texto, setTexto] = useState("");
   const [erro, setErro] = useState<string | null>(null);
@@ -48,6 +51,8 @@ export default function ApagarContato({
         const corpo = (await res.json().catch(() => null)) as { error?: string } | null;
         throw new Error(corpo?.error ?? "não foi possível apagar");
       }
+      // What the Financeiro has cached of this person is stale now.
+      void qc.invalidateQueries({ queryKey: chavesDoFinanceiro.tudo });
       router.push("/contatos");
     } catch (e) {
       setErro(e instanceof Error ? e.message : "não foi possível apagar");
@@ -61,8 +66,8 @@ export default function ApagarContato({
       <CabecalhoBloco rotulo="Apagar este contato" />
       <p className="mt-3 text-apoio text-ink-1">
         Apaga as mensagens, o resumo, as pendências e as lembranças da IA deste contato, nesta
-        empresa. No Financeiro, o que já foi recebido continua nos totais sem o nome da pessoa, o que
-        faltava receber é baixado e as mensalidades acabam. Não tem volta.
+        empresa. No Financeiro, o que já foi recebido continua nos totais sem o nome da pessoa, os
+        comprovantes são apagados e o que faltava receber é baixado. Não tem volta.
       </p>
       <Button variant="outline" className="mt-3" onClick={() => setAberto(true)}>
         Apagar contato

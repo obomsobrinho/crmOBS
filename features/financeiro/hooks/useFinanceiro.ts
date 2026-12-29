@@ -1,8 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { PAGINA_FINANCEIRO, type Distribuicao, type SituacaoDoHorario } from "@/lib/financeiro";
-import { remendarLinha, tirarDaPagina } from "@/lib/query/cache";
-import { opcoesDeTirar } from "@/lib/query/escrita";
+import { PAGINA_FINANCEIRO, type SituacaoDoHorario } from "@/lib/financeiro";
 import { chavesDoFinanceiro as chaves } from "../api/chaves";
+import { comChave } from "../components/envio";
 import type {
   Despesa,
   DonoDosPagamentos,
@@ -12,11 +11,12 @@ import type {
   LinhaDeParcela,
   Pagamento,
   Servico,
-  Recebimento,
+  Evento,
+  Recebido,
   SituacaoDeDespesa,
 } from "../api/fonte";
 
-// The Financeiro reads and the optimistic writes (docs/plano-financeiro.md, section 8). No realtime:
+// The Financeiro reads and the optimistic write (docs/plano-financeiro.md, section 8). No realtime:
 // the focus return rereads.
 
 /** One infinite keyset list, 10 at a time; `depois` is the last row. */
@@ -55,6 +55,8 @@ export function useLancamento(fonte: FonteFinanceiro, id: number | null) {
     enabled: id !== null,
     queryKey: chaves.lancamento(id ?? 0),
     queryFn: () => fonte.lancamento(id as number),
+    // A dialog of money never starts from a cached answer.
+    refetchOnMount: "always",
     refetchOnWindowFocus: true,
   });
 }
@@ -112,60 +114,28 @@ export function useAtualizarFinanceiro() {
   return () => qc.invalidateQueries({ queryKey: chaves.tudo });
 }
 
-export type PedidoDeRecebimento = Recebimento & { cobrancaId: number; partes: Distribuicao["partes"] };
-
-/** "Registrar pagamento", optimistic: the balances drop at the click; a refusal rereads and says why. */
-export function useReceber(fonte: FonteFinanceiro, aoRecusar: (erro: Error) => void) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationKey: chaves.escrita("parcela", "receber"),
-    mutationFn: ({ cobrancaId, partes, ...r }: PedidoDeRecebimento) => {
-      void partes;
-      return fonte.receber(cobrancaId, r);
-    },
-    onMutate: async (p) => {
-      await qc.cancelQueries({ queryKey: chaves.tudo });
-      for (const { parcela, valor } of p.partes) {
-        const resta = parcela.saldo - valor;
-        for (const [chave] of qc.getQueriesData({ queryKey: chaves.parcelas() })) {
-          qc.setQueryData(
-            chave,
-            resta === 0
-              ? tirarDaPagina<LinhaDeParcela>(parcela.id)
-              : remendarLinha<LinhaDeParcela>(parcela.id, (l) => ({ ...l, saldo: resta, pago: l.pago + valor }))
-          );
-        }
-      }
-      const pago = (c: Lancamento): Lancamento => {
-        const parcelas = c.parcelas.map((x) => {
-          const parte = p.partes.find((y) => y.parcela.id === x.id);
-          return parte ? { ...x, saldo: x.saldo - parte.valor, pago: x.pago + parte.valor } : x;
-        });
-        const total = p.partes.reduce((s, y) => s + y.valor, 0);
-        return { ...c, parcelas, pago: c.pago + total, saldo: c.saldo - total };
-      };
-      qc.setQueryData<Lancamento | null>(chaves.lancamento(p.cobrancaId), (c) => (c ? pago(c) : c));
-      qc.setQueriesData({ queryKey: chaves.lancamentos() }, remendarLinha<Lancamento>(p.cobrancaId, pago));
-    },
-    onError: aoRecusar,
-    onSettled: () => void qc.invalidateQueries({ queryKey: chaves.tudo }),
-  });
-}
-
 /**
- * "Faltou", "Sem cobrança" and undoing them. The list of "Falta lançar" is NOT reread here: the row
+ * "Faltou", "Sem cobrança" and undoing them, optimistic: a refusal (offline included, `always` makes
+ * it fail at once) puts back what was there. The list of "Falta lançar" is NOT reread here: the row
  * stays with "Desfazer" until the person leaves the screen.
  */
-export function useResolverHorario(fonte: FonteFinanceiro, aoRecusar: (erro: Error, id: number) => void) {
+export function useResolverHorario(fonte: FonteFinanceiro, aoRecusar: (erro: Error, v: PedidoDeHorario) => void) {
   const qc = useQueryClient();
   return useMutation({
     mutationKey: chaves.escrita("horario", "resolver"),
-    mutationFn: ({ id, situacao, chave }: { id: number; situacao: SituacaoDoHorario | null; chave: string }) =>
-      fonte.resolverHorario(id, { chave, situacao }),
-    onMutate: ({ id, situacao }) => {
+    networkMode: "always",
+    mutationFn: ({ id, situacao }: PedidoDeHorario) =>
+      comChave(`horario:${id}:${situacao}`, (chave) => fonte.resolverHorario(id, { chave, situacao })),
+    onMutate: async ({ id, situacao }) => {
+      await qc.cancelQueries({ queryKey: chaves.doHorario(id) });
+      const antes = qc.getQueryData(chaves.doHorario(id));
       qc.setQueryData(chaves.doHorario(id), { situacao, cobrancaId: null });
+      return { antes };
     },
-    onError: (e, v) => aoRecusar(e, v.id),
+    onError: (e, v, ctx) => {
+      if (ctx) qc.setQueryData(chaves.doHorario(v.id), ctx.antes);
+      aoRecusar(e, v);
+    },
     onSettled: (_r, _e, v) => {
       void qc.invalidateQueries({ queryKey: chaves.faltaLancarTotal() });
       void qc.invalidateQueries({ queryKey: chaves.doHorario(v.id) });
@@ -173,23 +143,17 @@ export function useResolverHorario(fonte: FonteFinanceiro, aoRecusar: (erro: Err
   });
 }
 
-/** "Paguei": the bill leaves the open list at the click. */
-export function usePagarDespesa(fonte: FonteFinanceiro, aoRecusar: (erro: Error) => void) {
-  const qc = useQueryClient();
-  const base = opcoesDeTirar<number>({
-    qc,
-    listas: chaves.listaDeDespesas("a_pagar"),
-    entidade: ["financeiro", "despesa"],
-    acao: "pagar",
-    executar: (id) => fonte.mudarDespesa(id, { acao: "pagar", chave: crypto.randomUUID() }),
-  });
-  return useMutation({
-    ...base,
-    onError: aoRecusar,
-    onSettled: (...a) => {
-      base.onSettled?.(...a);
-      void qc.invalidateQueries({ queryKey: chaves.resumos() });
-      void qc.invalidateQueries({ queryKey: chaves.listaDeDespesas("pagas") });
-    },
-  });
+/** `antes` is what the row showed, for the screen to put back on a refusal. */
+export interface PedidoDeHorario {
+  id: number;
+  situacao: SituacaoDoHorario | null;
+  antes?: SituacaoDoHorario | null;
+}
+
+export function useRecebidos(fonte: FonteFinanceiro, mes: string, busca: string) {
+  return usePaginas<Recebido>(chaves.doMes(mes, busca), (d) => fonte.recebidos({ mes, busca }, d));
+}
+
+export function useHistorico(fonte: FonteFinanceiro, cobrancaId: number, ativa: boolean) {
+  return usePaginas<Evento>(chaves.historico(cobrancaId), (d) => fonte.historico(cobrancaId, d), ativa);
 }

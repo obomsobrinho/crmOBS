@@ -1,6 +1,6 @@
 import NavRail from "@/components/NavRail";
 import BannerLimiteIa from "@/components/BannerLimiteIa";
-import FichaContato from "@/components/FichaContato";
+import FichaDeMemoria from "./FichaDeMemoria";
 import ListaClientes from "@/features/contatos/components/ListaClientes";
 import { Card } from "@/components/ui/card";
 import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
@@ -109,7 +109,8 @@ export default async function DesignContatosPage({
         >
           {aberto ? (
             <AreaRolavel className="min-h-0 flex-1">
-              <FichaContato
+              <FichaDeMemoria
+                agora={agora}
                 key={aberto.id}
                 superficie="clientes"
                 name={aberto.display_name ?? aberto.nomewpp}
@@ -123,7 +124,6 @@ export default async function DesignContatosPage({
                   aberto.id === 17 ? null : diasSemContato(iso(ultimos[aberto.id - 1] * D), agora)
                 }
                 clientId=""
-                financeiroPreview={{ agora }}
                 editableName={aberto.display_name}
                 customFields={aberto.custom_fields}
                 email={aberto.email}

@@ -7,16 +7,17 @@ import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { ROTULO_DO_HORARIO, dinheiro, type SituacaoDoHorario } from "@/lib/financeiro";
 import { diaMesCurtoHoraSP } from "@/lib/fuso";
-import { useFimDaLista } from "@/lib/use-fim-da-lista";
 import type { HorarioPendente } from "../api/fonte";
 import { useFaltaLancar, useResolverHorario } from "../hooks/useFinanceiro";
 import { useFinanceiro } from "./contexto";
-import { nomeNaTela } from "./pecas";
+import { FimDaLista, nomeNaTela } from "./pecas";
 
 export type Resolvidos = Record<number, { item: HorarioPendente; situacao: SituacaoDoHorario }>;
 
 export const nomeDoHorario = (h: HorarioPendente) =>
   nomeNaTela(h.displayName || h.nomeDoAgendamento || h.nomeWpp, h.phone);
+
+export const fraseDoHorario = (s: SituacaoDoHorario | null) => (s ? `Marcado: ${ROTULO_DO_HORARIO[s].toLowerCase()}` : "Desfeito");
 
 /**
  * Past confirmed appointments with no charge. "Faltou" and "Sem cobrança" are one click; the row
@@ -31,28 +32,28 @@ export default function FaltaLancar({
   setResolvidos: (f: (r: Resolvidos) => Resolvidos) => void;
   onLancar: (h: HorarioPendente) => void;
 }) {
-  const { fonte, leitura, avisar, limpar } = useFinanceiro();
+  const { fonte, leitura, avisar, limpar, confirmar } = useFinanceiro();
   const q = useFaltaLancar(fonte, true);
-  const resolver = useResolverHorario(fonte, (e, id) => {
+  const semO = (r: Resolvidos, id: number) => Object.fromEntries(Object.entries(r).filter(([k]) => Number(k) !== id));
+  const resolver = useResolverHorario(fonte, (e, v) => {
     avisar(e);
-    setResolvidos((r) => Object.fromEntries(Object.entries(r).filter(([k]) => Number(k) !== id)));
+    const item = resolvidos[v.id]?.item ?? q.itens.find((h) => h.id === v.id);
+    setResolvidos((r) => (v.antes && item ? { ...r, [v.id]: { item, situacao: v.antes } } : semO(r, v.id)));
   });
-  const temMais = !!q.hasNextPage;
-  const fim = useFimDaLista(temMais, q.isFetchingNextPage, () => void q.fetchNextPage());
   const itens = [...q.itens];
   for (const { item } of Object.values(resolvidos)) if (!itens.some((x) => x.id === item.id)) itens.push(item);
   itens.sort((a, b) => b.inicio.localeCompare(a.inicio) || b.id - a.id);
 
   function mudar(item: HorarioPendente, situacao: SituacaoDoHorario | null) {
     limpar();
-    setResolvidos((r) => {
-      const resto = Object.fromEntries(Object.entries(r).filter(([id]) => Number(id) !== item.id));
-      return situacao ? { ...resto, [item.id]: { item, situacao } } : resto;
-    });
-    resolver.mutate({ id: item.id, situacao, chave: crypto.randomUUID() });
+    const antes = resolvidos[item.id]?.situacao ?? null;
+    setResolvidos((r) => (situacao ? { ...semO(r, item.id), [item.id]: { item, situacao } } : semO(r, item.id)));
+    resolver.mutate({ id: item.id, situacao, antes }, { onSuccess: () => confirmar(fraseDoHorario(situacao)) });
   }
 
-  if (q.isError) return <ErroDoBloco frase="Não deu para carregar os horários." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
+  if (q.isError && !q.itens.length) {
+    return <ErroDoBloco frase="Não deu para carregar os horários." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
+  }
   if (q.isPending) return <Esqueleto forma="bloco" className="h-40" />;
   if (itens.length === 0) return <EstadoVazio icone={CalendarCheck} texto="Nenhum horário esperando lançamento." />;
 
@@ -65,7 +66,7 @@ export default function FaltaLancar({
             <li key={h.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line-soft px-3 py-2.5" data-financeiro="horario">
               <div className="min-w-0 flex-1 basis-48">
                 <p className="truncate text-corpo font-semibold">{nomeDoHorario(h)}</p>
-                <p className="truncate text-legenda text-ink-3">
+                <p className="line-clamp-2 break-words text-legenda text-ink-3">
                   {h.servicoNome} · {diaMesCurtoHoraSP(h.inicio)}
                   {h.preco ? ` · ${dinheiro(h.preco)}` : ""}
                 </p>
@@ -74,7 +75,13 @@ export default function FaltaLancar({
                 <div className="flex items-center gap-2">
                   <span className="text-apoio text-ink-2">{ROTULO_DO_HORARIO[feito]}</span>
                   {!leitura && (
-                    <Button variant="link" size="link" className="max-md:h-11" onClick={() => mudar(h, null)}>
+                    <Button
+                      variant="link"
+                      size="link"
+                      className="max-md:h-11"
+                      carregando={resolver.isPending && resolver.variables?.id === h.id}
+                      onClick={() => mudar(h, null)}
+                    >
                       Desfazer
                     </Button>
                   )}
@@ -98,7 +105,7 @@ export default function FaltaLancar({
           );
         })}
       </ul>
-      {temMais && <div ref={fim} className="h-6" aria-hidden />}
+      <FimDaLista q={q} />
     </>
   );
 }

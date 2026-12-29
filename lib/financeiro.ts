@@ -143,13 +143,18 @@ export interface ItemNovo {
 
 export const totalDosItens = (itens: { valor: number }[]) => itens.reduce((s, i) => s + i.valor, 0);
 
+/** Worth zero, with no success to define later: it is in the history and in no total. */
+export function ehCortesia(c: { valorBruto: number; desconto: number; exitoPercentual: number | null }): boolean {
+  return c.valorBruto === c.desconto && c.exitoPercentual === null;
+}
+
 // ---------------------------------------------------------------------------
 // Installments
 // ---------------------------------------------------------------------------
 
 /**
  * `dia` plus `n` months, anchored on `ancora` (the original day) and clamped to the end of the month:
- * 31/01, 28/02, 31/03. SQL: `financeiro_criar_cobranca` and `financeiro_dia_do_mes`.
+ * 31/01, 28/02, 31/03. Screen only: the installments reach SQL already dated.
  */
 export function somarMeses(dia: string, n: number, ancora: number = Number(dia.slice(8, 10))): string {
   const mes = somarMes(dia.slice(0, 7), n);

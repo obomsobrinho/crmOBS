@@ -16,6 +16,7 @@ import {
   EXTENSAO_DO_COMPROVANTE,
   ROTULO_DO_ESTADO,
   dinheiro,
+  ehCortesia,
   estadoDaParcela,
   ordemNaCobranca,
   rotuloDaForma,
@@ -24,13 +25,15 @@ import {
 } from "@/lib/financeiro";
 import { diaBR, diaIsoSP } from "@/lib/fuso";
 import { ErroDaApi } from "@/lib/query/erro";
-import { useFimDaLista } from "@/lib/use-fim-da-lista";
 import { cn } from "@/lib/utils";
 import type { DonoDosPagamentos, Lancamento, Pagamento } from "../api/fonte";
 import { useAtualizarFinanceiro, useLancamento, useLancamentos, usePagamentos, useResumoDoContato } from "../hooks/useFinanceiro";
 import AcoesDaCobranca, { type AcaoDaCobranca } from "./AcoesDaCobranca";
 import { FaixaDeErro, useFinanceiro } from "./contexto";
-import { nomeNaTela, useChave } from "./pecas";
+import { comChave } from "./envio";
+import Historico from "./Historico";
+import NovaCobranca from "./NovaCobranca";
+import { FimDaLista, nomeNaTela } from "./pecas";
 import RegistrarPagamento from "./RegistrarPagamento";
 
 const TOM = {
@@ -138,7 +141,7 @@ function Ficha({
       <AreaRolavel className="min-h-0 flex-1">
         <div className="flex flex-col gap-4 px-5 pb-6 pt-5">
           <div>
-            <SheetTitle className="break-words">{nome}</SheetTitle>
+            <SheetTitle className="line-clamp-2 break-words">{nome}</SheetTitle>
             <SheetDescription className="sr-only">Serviços e pagamentos</SheetDescription>
             {phone && (
               <Button variant="link" size="link" className="mt-1 max-md:h-11" asChild>
@@ -149,7 +152,7 @@ function Ficha({
               </Button>
             )}
           </div>
-          <dl className="grid grid-cols-3 gap-2 rounded-xl border border-line bg-bloco px-3 py-3" data-financeiro="numeros">
+          <dl className="grid grid-cols-3 gap-2 rounded-xl border border-line bg-bloco px-3 py-3 max-sm:grid-cols-1 max-sm:gap-1" data-financeiro="numeros">
             {(
               [
                 ["Total", numeros?.total, false],
@@ -157,7 +160,7 @@ function Ficha({
                 ["Falta", numeros?.saldo, !!numeros?.atrasado],
               ] as const
             ).map(([rotulo, valor, atrasado]) => (
-              <div key={rotulo} className="min-w-0">
+              <div key={rotulo} className="min-w-0 max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-3">
                 <dt className="text-rotulo text-ink-3">{rotulo}</dt>
                 <dd className={cn("break-words text-cartao tabular-nums", atrasado && "text-danger-ink")}>
                   {valor === undefined ? "…" : dinheiro(valor)}
@@ -193,14 +196,17 @@ function Ficha({
 function Servicos({ phone, aberta }: { phone: string; aberta: number }) {
   const { fonte } = useFinanceiro();
   const q = useLancamentos(fonte, phone);
-  const [abertos, setAbertos] = useState<Record<number, boolean>>({ [aberta]: true });
-  const achada = q.itens.some((c) => c.id === aberta);
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = q;
+  const [abertos, setAbertos] = useState<Record<number, boolean>>({});
+  const [corrigidas, setCorrigidas] = useState(false);
+  const achado = q.itens.find((c) => c.id === aberta);
+  // A replaced charge sends to the one that took its place.
+  const alvo = achado?.substituidaPor ?? aberta;
+  const achada = q.itens.some((c) => c.id === alvo);
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = q;
   // An older charge is further down: keep reading pages until its card exists.
   useEffect(() => {
-    if (!achada && hasNextPage && !isFetchingNextPage) void fetchNextPage();
-  }, [achada, hasNextPage, isFetchingNextPage, fetchNextPage]);
-  const fim = useFimDaLista(!!hasNextPage, isFetchingNextPage, () => void fetchNextPage());
+    if (!achada && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage();
+  }, [achada, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
   // Once, when the card of the row the sheet was opened from appears.
   const rolou = useRef(false);
   const trazer = useCallback((el: HTMLLIElement | null) => {
@@ -209,22 +215,36 @@ function Servicos({ phone, aberta }: { phone: string; aberta: number }) {
     el.scrollIntoView({ block: "nearest" });
   }, []);
 
-  if (q.isError) return <ErroDoBloco frase="Não deu para carregar os serviços." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
+  if (q.isError && !q.itens.length) {
+    return <ErroDoBloco frase="Não deu para carregar os serviços." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
+  }
   if (q.isPending) return <p className="text-apoio text-ink-3">Carregando…</p>;
+  const substituidas = q.itens.filter((c) => c.substituidaPor !== null).length;
   return (
     <>
       <ul className="flex flex-col gap-2">
-        {q.itens.map((c) => (
-          <Cartao
-            key={c.id}
-            ref={c.id === aberta ? trazer : undefined}
-            lancamento={c}
-            aberto={!!abertos[c.id]}
-            alternar={() => setAbertos((a) => ({ ...a, [c.id]: !a[c.id] }))}
-          />
-        ))}
+        {q.itens
+          .filter((c) => corrigidas || c.substituidaPor === null)
+          .map((c) => {
+            const aberto = abertos[c.id] ?? c.id === alvo;
+            return (
+              <Cartao
+                key={c.id}
+                ref={c.id === alvo ? trazer : undefined}
+                lancamento={c}
+                aberto={aberto}
+                alternar={() => setAbertos((a) => ({ ...a, [c.id]: !aberto }))}
+                onCorrigida={(novo) => setAbertos((a) => ({ ...a, [novo]: true }))}
+              />
+            );
+          })}
       </ul>
-      {hasNextPage && <div ref={fim} className="h-6" aria-hidden />}
+      {substituidas > 0 && (
+        <Button variant="link-discreto" size="link" className="self-start max-md:h-11" aria-pressed={corrigidas} onClick={() => setCorrigidas(!corrigidas)}>
+          {corrigidas ? "Esconder as corrigidas" : `Mostrar corrigidas (${substituidas})`}
+        </Button>
+      )}
+      <FimDaLista q={q} />
     </>
   );
 }
@@ -234,33 +254,49 @@ function Cartao({
   lancamento: c,
   aberto,
   alternar,
+  onCorrigida,
   ref,
 }: {
   lancamento: Lancamento;
   aberto: boolean;
   alternar: () => void;
+  onCorrigida?: (novoId: number) => void;
   ref?: React.Ref<HTMLLIElement>;
 }) {
   const { dono, leitura, hoje } = useFinanceiro();
   const [acao, setAcao] = useState<AcaoDaCobranca | null>(null);
   const [pagando, setPagando] = useState<number | null>(null);
+  const [corrigindo, setCorrigindo] = useState(false);
+  const cortesia = !c.canceladaEm && ehCortesia(c);
+  const corrigida = c.substituidaPor !== null;
   const viva = !c.canceladaEm && !c.anonimizadaEm;
   const age = viva && !leitura;
   const exitoTravado = c.parcelas.some((p) => p.tipo === "exito" && !p.canceladaEm && (p.pago > 0 || p.renegociado > 0));
   const data = diaBR(diaIsoSP(Date.parse(c.criadoEm)));
-  const resumo = c.canceladaEm ? "Cancelada" : c.saldo > 0 ? `Falta ${dinheiro(c.saldo)}` : c.pago > 0 ? "Quitada" : "Sem saldo";
+  const resumo = corrigida
+    ? "Corrigida"
+    : c.canceladaEm
+      ? "Cancelada"
+      : c.saldo > 0
+        ? `Falta ${dinheiro(c.saldo)}`
+        : c.pago > 0
+          ? "Quitada"
+          : cortesia
+            ? "Cortesia"
+            : "Sem saldo";
 
   return (
     <li ref={ref} className="rounded-lg border border-line-soft" data-financeiro="cartao" data-aberto={aberto ? "sim" : undefined}>
       <div className="flex items-start gap-1 pr-1">
-        <Button variant="linha" size="linha-alta" className="min-w-0 flex-1 flex-row items-center rounded-lg py-2.5" aria-expanded={aberto} onClick={alternar}>
+        <Button variant="linha" size="linha-alta" className="min-w-0 flex-1 flex-row items-center gap-2 rounded-lg py-2.5" aria-expanded={aberto} onClick={alternar}>
           <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-            <span className="w-full whitespace-normal break-words text-left text-apoio font-semibold">{c.descricao}</span>
+            <span className="line-clamp-2 w-full whitespace-normal break-words text-left text-apoio font-semibold">{c.descricao}</span>
             <span className={cn("text-legenda font-normal", c.atrasado > 0 ? "text-danger-ink" : "text-ink-3")}>
               {data} · {resumo}
             </span>
+            {c.total > 0 && <span className="text-apoio font-semibold tabular-nums sm:hidden">{dinheiro(c.total)}</span>}
           </span>
-          <span className="shrink-0 text-apoio font-semibold tabular-nums">{c.total > 0 ? dinheiro(c.total) : ""}</span>
+          <span className="shrink-0 text-apoio font-semibold tabular-nums max-sm:hidden">{c.total > 0 ? dinheiro(c.total) : ""}</span>
           <ChevronDown size={15} className={cn("shrink-0 text-ink-3", aberto && "rotate-180")} aria-hidden />
         </Button>
         {age && dono && (
@@ -271,6 +307,7 @@ function Cartao({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              {c.pago === 0 && <DropdownMenuItem onSelect={() => setCorrigindo(true)}>Corrigir</DropdownMenuItem>}
               {c.saldo > 0 && (
                 <>
                   <DropdownMenuItem onSelect={() => setAcao({ tipo: "descontar", saldo: c.saldo })}>Desconto no total</DropdownMenuItem>
@@ -300,12 +337,20 @@ function Cartao({
           </ul>
           <dl className="flex flex-col gap-0.5 border-t border-line-soft pt-2 text-apoio" data-financeiro="conta">
             {c.desconto > 0 && <Linha rotulo="Desconto" valor={`- ${dinheiro(c.desconto)}`} />}
-            <Linha rotulo="Total" valor={dinheiro(c.total)} />
-            <Linha rotulo="Pago" valor={dinheiro(c.pago)} />
-            <Linha rotulo="Falta" valor={dinheiro(c.saldo)} perigo={c.atrasado > 0} />
+            <Linha rotulo={cortesia ? "Total · Cortesia" : "Total"} valor={dinheiro(c.total)} />
+            {!cortesia && !c.canceladaEm && (
+              <>
+                <Linha rotulo="Pago" valor={dinheiro(c.pago)} />
+                <Linha rotulo="Falta" valor={dinheiro(c.saldo)} perigo={c.atrasado > 0} />
+              </>
+            )}
           </dl>
           {c.desconto > 0 && c.descontoMotivo && <p className="text-legenda text-ink-3">Motivo do desconto: {c.descontoMotivo}</p>}
-          {c.canceladaEm && <p className="text-legenda text-ink-2">Cobrança cancelada. Motivo: {c.motivoCancelamento ?? "não informado"}.</p>}
+          {corrigida ? (
+            <p className="text-legenda text-ink-2">Cobrança corrigida: vale a que entrou no lugar.</p>
+          ) : (
+            c.canceladaEm && <p className="text-legenda text-ink-2">Cobrança cancelada. Motivo: {c.motivoCancelamento ?? "não informado"}.</p>
+          )}
           {c.anonimizadaEm && <p className="text-legenda text-ink-2">O contato foi apagado: esta cobrança não muda mais.</p>}
 
           {c.exitoPercentual !== null && c.exitoSituacao && (
@@ -354,8 +399,10 @@ function Cartao({
               })}
             </ul>
           )}
+          {dono && <Historico cobrancaId={c.id} />}
         </div>
       )}
+      {corrigindo && <NovaCobranca corrigir={c} onFechar={() => setCorrigindo(false)} onSalvar={(novo) => onCorrigida?.(novo)} />}
       {acao && <AcoesDaCobranca cobrancaId={c.id} acao={acao} onFechar={() => setAcao(null)} />}
       {pagando !== null && <RegistrarPagamento cobrancaId={c.id} parcelaId={pagando} onFechar={() => setPagando(null)} />}
     </li>
@@ -375,8 +422,7 @@ function Pagamentos({ de, podeAgir }: { de: DonoDosPagamentos; podeAgir: boolean
   const { fonte, dono } = useFinanceiro();
   const q = usePagamentos(fonte, de);
   const [desfazendo, setDesfazendo] = useState<Pagamento | null>(null);
-  const fim = useFimDaLista(!!q.hasNextPage, q.isFetchingNextPage, () => void q.fetchNextPage());
-  if (q.isError) return <ErroDoBloco frase="Não deu para carregar os pagamentos." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
+  if (q.isError && !q.itens.length) return <ErroDoBloco frase="Não deu para carregar os pagamentos." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
   if (q.isPending) return <p className="text-apoio text-ink-3">Carregando…</p>;
   if (!q.itens.length) return <p className="text-apoio text-ink-3">Nenhum pagamento registrado.</p>;
   return (
@@ -391,7 +437,7 @@ function Pagamentos({ de, podeAgir }: { de: DonoDosPagamentos; podeAgir: boolean
           />
         ))}
       </ul>
-      {q.hasNextPage && <div ref={fim} className="h-6" aria-hidden />}
+      <FimDaLista q={q} />
       {desfazendo && (
         <AcoesDaCobranca
           cobrancaId={desfazendo.cobrancaId}
@@ -404,9 +450,8 @@ function Pagamentos({ de, podeAgir }: { de: DonoDosPagamentos; podeAgir: boolean
 }
 
 function LinhaDoPagamento({ p, podeAgir, onDesfazer }: { p: Pagamento; podeAgir: boolean; onDesfazer?: () => void }) {
-  const { fonte, avisar, limpar } = useFinanceiro();
+  const { fonte, dono, avisar, limpar, confirmar } = useFinanceiro();
   const atualizar = useAtualizarFinanceiro();
-  const chave = useChave();
   const arquivo = useRef<HTMLInputElement>(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -418,8 +463,11 @@ function LinhaDoPagamento({ p, podeAgir, onDesfazer }: { p: Pagamento; podeAgir:
     }
     setEnviando(true);
     try {
-      await fonte.anexarComprovante(p.comprovanteDe, f, p.temComprovante ? crypto.randomUUID() : chave);
+      await comChave(`comprovante:${p.comprovanteDe}:${f.name}:${f.size}:${f.lastModified}`, (chave) =>
+        fonte.anexarComprovante(p.comprovanteDe, f, chave)
+      );
       await atualizar();
+      confirmar("Comprovante anexado");
     } catch (e) {
       avisar(e);
     } finally {
@@ -450,7 +498,7 @@ function LinhaDoPagamento({ p, podeAgir, onDesfazer }: { p: Pagamento; podeAgir:
           {dinheiro(p.valor)}
         </span>
       </div>
-      <p className="break-words text-legenda text-ink-3">{p.descricao}</p>
+      <p className="line-clamp-2 break-words text-legenda text-ink-3">{p.descricao}</p>
       {p.observacao && <p className="text-legenda text-ink-3">{p.observacao}</p>}
       {p.estornadoEm && <p className="text-legenda text-ink-3">Desfeito. Motivo: {p.motivoEstorno}</p>}
       <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -460,7 +508,8 @@ function LinhaDoPagamento({ p, podeAgir, onDesfazer }: { p: Pagamento; podeAgir:
             Abrir comprovante
           </Button>
         )}
-        {podeAgir && !p.estornadoEm && (
+        {/* Replacing a file is the owner's: a replaced one is gone. */}
+        {podeAgir && !p.estornadoEm && (dono || !p.temComprovante) && (
           <>
             <Input
               ref={arquivo}

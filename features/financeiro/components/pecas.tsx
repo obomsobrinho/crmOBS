@@ -4,18 +4,14 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
+import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import { Input } from "@/components/ui/input";
 import { digitarValor, lerCentavos, valorNoCampo } from "@/lib/financeiro";
 import { prettyPhone } from "@/lib/format";
 import { diaBR, diaMes } from "@/lib/fuso";
+import { useFimDaLista } from "@/lib/use-fim-da-lista";
 
 // Small pieces shared by the Financeiro screens.
-
-/** The key of one dialog: made when it opens, kept for its retries. */
-export function useChave(): string {
-  const [chave] = useState(() => crypto.randomUUID());
-  return chave;
-}
 
 export function Campo({ rotulo, erro, children }: { rotulo: string; erro?: string | null; children: React.ReactNode }) {
   return (
@@ -77,11 +73,17 @@ export function CampoDeValor({
   );
 }
 
-/** A form dialog: full screen on the phone, header, scrolling body and fixed footer. */
+/**
+ * A form dialog: full screen on the phone, header, scrolling body and fixed footer. While `travado`
+ * (sending) nothing closes it. With `sujo` (something was filled) a click outside is ignored, and Esc
+ * and Voltar ask before discarding.
+ */
 export function Dialogo({
   titulo,
   descricao,
   onFechar,
+  travado = false,
+  sujo = false,
   rodape,
   children,
   ...props
@@ -89,29 +91,76 @@ export function Dialogo({
   titulo: string;
   descricao?: string;
   onFechar: () => void;
+  travado?: boolean;
+  sujo?: boolean;
   rodape: React.ReactNode;
   children: React.ReactNode;
   "data-financeiro": string;
 }) {
+  const [perguntando, setPerguntando] = useState(false);
+  const fechar = () => {
+    if (travado) return;
+    if (sujo) setPerguntando(true);
+    else onFechar();
+  };
   return (
-    <Dialog open onOpenChange={(v) => !v && onFechar()}>
-      <DialogContent tamanho="gestao" aria-describedby={undefined} {...props}>
+    <Dialog open onOpenChange={(v) => !v && fechar()}>
+      <DialogContent
+        tamanho="gestao"
+        aria-describedby={undefined}
+        onInteractOutside={(e) => {
+          if (travado || sujo) e.preventDefault();
+        }}
+        // Esc with a suggestion list open closes only the list.
+        onEscapeKeyDown={(e) => {
+          if ((e.target as HTMLElement).closest?.('input[role="combobox"][aria-expanded="true"]')) e.preventDefault();
+        }}
+        {...props}
+      >
         <div className="border-b border-line px-5 py-4">
           <DialogTitle>{titulo}</DialogTitle>
-          {descricao && <DialogDescription className="mt-1">{descricao}</DialogDescription>}
+          {descricao && <DialogDescription className="mt-1 line-clamp-2 break-words">{descricao}</DialogDescription>}
         </div>
         <AreaRolavel className="min-h-0 flex-1">
           <div className="flex flex-col gap-3 px-5 py-4">{children}</div>
         </AreaRolavel>
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3">
-          <Button variant="outline" size="field" className="mr-auto px-4 max-md:h-11" onClick={onFechar}>
+          <Button variant="outline" size="field" className="mr-auto px-4 max-md:h-11" disabled={travado} onClick={fechar}>
             Voltar
           </Button>
           {rodape}
         </div>
+        {perguntando && (
+          <Dialog open onOpenChange={(v) => !v && setPerguntando(false)}>
+            <DialogContent aria-describedby={undefined} data-financeiro="descartar">
+              <DialogTitle>Descartar o que foi preenchido?</DialogTitle>
+              <div className="mt-4 flex flex-wrap justify-end gap-2">
+                <Button variant="outline" size="field" className="px-4 max-md:h-11" onClick={() => setPerguntando(false)}>
+                  Continuar editando
+                </Button>
+                <Button variant="danger" size="field" className="px-4 max-md:h-11" onClick={onFechar}>
+                  Descartar
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        )}
       </DialogContent>
     </Dialog>
   );
+}
+
+/** The end of an infinite list: the next page, or a retry when it failed (never a loop). */
+export function FimDaLista({
+  q,
+}: {
+  q: { hasNextPage: boolean; isFetchingNextPage: boolean; isFetchNextPageError: boolean; fetchNextPage: () => unknown };
+}) {
+  const fim = useFimDaLista(q.hasNextPage && !q.isFetchNextPageError, q.isFetchingNextPage, () => void q.fetchNextPage());
+  if (q.isFetchNextPageError) {
+    return <ErroDoBloco frase="Não deu para carregar o resto da lista." aoTentar={() => void q.fetchNextPage()} tentando={q.isFetchingNextPage} />;
+  }
+  return q.hasNextPage ? <div ref={fim} className="h-6" aria-hidden /> : null;
 }
 
 export function nomeNaTela(nome: string | null, phone: string | null): string {

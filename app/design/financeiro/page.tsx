@@ -5,7 +5,8 @@ import { agoraMs } from "@/lib/periodo";
 
 // Preview of /financeiro (dev-only, open by the proxy), no database. `?empresa=advocacia`,
 // `?papel=atendente`, `?vazio=1`, `?muitos=1`, `?leitura=1` (blocked company), `?semagenda=1`,
-// `?aba=`, `?agora=` (ISO instant, so the screenshots do not move).
+// `?aba=`, `?agora=` (ISO instant, so the screenshots do not move), `?pior=1` (worst case),
+// `?falha=perdida:receber` and `?demora=` (`features/financeiro/api/previa.ts`).
 export const dynamic = "force-dynamic";
 
 export default async function DesignFinanceiroPage({
@@ -23,7 +24,7 @@ export default async function DesignFinanceiroPage({
     <div className="flex h-dvh flex-col bg-canvas md:flex-row md:gap-3 md:p-3">
       <NavRail clientName={NOME_DA_EMPRESA[empresa]} activeHref="/financeiro" role={dono ? "dono" : "atendente"} agendaAtiva={agendaAtiva} />
       <PreviaDoFinanceiro
-        key={`${empresa}-${p.vazio}-${p.muitos}-${p.papel}-${p.agora}`}
+        key={`${empresa}-${p.vazio}-${p.muitos}-${p.pior}-${p.papel}-${p.agora}-${p.falha}-${p.demora}`}
         agora={agora}
         empresa={empresa}
         vazio={p.vazio === "1"}
@@ -31,6 +32,9 @@ export default async function DesignFinanceiroPage({
         dono={dono}
         leitura={p.leitura === "1"}
         agendaAtiva={agendaAtiva}
+        pior={p.pior === "1"}
+        falha={p.falha}
+        demora={Number(p.demora) || 0}
       />
     </div>
   );

@@ -80,6 +80,8 @@ export interface OpcoesDaMemoria {
   servicos?: [string, number | null][];
   /** 22 extra installments, to prove the pages of 10. */
   muitos?: boolean;
+  /** The worst case for the screens: 20 services, 60 parts, long names, huge values. */
+  pior?: boolean;
   /** A function lets one instance be seen by both roles (the parity test). */
   dono?: boolean | (() => boolean);
   /** Digit spellings of the notices number, as the database source receives them. */
@@ -424,7 +426,17 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       criar(1, [["Contrato de locação", 80000]], [[dia(12), 80000]]);
       criar(3, [["Acordo de família", 0]], [], { exitoPercentual: 20 });
     }
+    if (o.pior) {
+      contatos[0].nome = "Maria Aparecida dos Santos Albuquerque de Vasconcelos Figueiredo Junior";
+      const nome = (i: number) => `Procedimento completo de reabilitação com acompanhamento e revisão, etapa ${i}`;
+      const itens = Array.from({ length: 20 }, (_, i): [string, number] => [nome(i + 1), 4_999_999_900]);
+      const total = 20 * 4_999_999_900;
+      const parte = Math.floor(total / 60);
+      const partes = Array.from({ length: 60 }, (_, i): [string, number] => [somarMeses(dia(-40), i), i === 0 ? total - parte * 59 : parte]);
+      pagar(criar(0, itens, partes), parte, dia(-2), "cartao_credito", 24);
+    }
     if (o.muitos) {
+      for (let i = 1; i <= 12; i++) criar(i % contatos.length, [[`Cobrança antiga ${i}`, 1000 * i]], [[dia(-30 - i), 1000 * i]]);
       for (let i = 1; i <= 22; i++) criar(i % contatos.length, [[`Cobrança extra ${i}`, 1000 * i]], [[dia(20 + i), 1000 * i]]);
     }
     const conta = (descricao: string, valor: number, vencimento: string, pagoEm: string | null = null) =>

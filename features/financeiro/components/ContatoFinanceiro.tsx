@@ -5,12 +5,11 @@ import { Plus } from "lucide-react";
 import { CabecalhoBloco } from "@/components/ContactFields";
 import { Button } from "@/components/ui/button";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
-import { dinheiro, rotuloDoExito } from "@/lib/financeiro";
-import { diaIsoSP } from "@/lib/fuso";
+import { dinheiro, ehCortesia, rotuloDoExito } from "@/lib/financeiro";
 import { ProvedorDeDados } from "@/lib/query/provedor";
 import { useSessaoOpcional } from "@/lib/sessao";
-import type { Lancamento } from "../api/fonte";
-import { fonteDaMemoriaFinanceiro } from "../api/memoria";
+import { useHojeSP } from "@/lib/use-hoje";
+import type { FonteFinanceiro, Lancamento } from "../api/fonte";
 import { buscarContatosDoFinanceiro, fonteDoFinanceiroDoNavegador } from "../api/navegador";
 import { useLancamentos, useResumoDoContato } from "../hooks/useFinanceiro";
 import { FaixaDeErro, ProvedorDoFinanceiro, useFinanceiro, type AmbienteDoFinanceiro } from "./contexto";
@@ -18,11 +17,12 @@ import FichaDoCliente from "./FichaDoCliente";
 import NovaCobranca from "./NovaCobranca";
 import RegistrarPagamento from "./RegistrarPagamento";
 
-/** `/design` only: the block over the memory source. */
+/** `/design` only: the page passes the source in (this file never imports the memory one). */
 export interface PreviaDoBloco {
-  agora: number;
+  fonte: FonteFinanceiro;
+  buscarContatos: AmbienteDoFinanceiro["buscarContatos"];
+  hoje: string;
   dono?: boolean;
-  vazio?: boolean;
 }
 
 /**
@@ -31,14 +31,15 @@ export interface PreviaDoBloco {
  */
 export default function ContatoFinanceiro({ phone, nome, preview }: { phone: string; nome: string | null; preview?: PreviaDoBloco }) {
   const sessao = useSessaoOpcional();
-  if (preview) return <ComMemoria phone={phone} nome={nome} preview={preview} />;
+  const hoje = useHojeSP();
+  if (preview) return <ComPrevia phone={phone} nome={nome} preview={preview} />;
   if (!sessao) return null;
   const ambiente: AmbienteDoFinanceiro = {
     fonte: fonteDoFinanceiroDoNavegador(sessao.clientId, sessao.avisos),
     buscarContatos: buscarContatosDoFinanceiro(sessao.clientId, sessao.avisos),
     dono: sessao.papel === "dono",
     leitura: sessao.access.blocked,
-    hoje: diaIsoSP(new Date().getTime()),
+    hoje,
   };
   return (
     <ProvedorDoFinanceiro ambiente={ambiente}>
@@ -47,14 +48,11 @@ export default function ContatoFinanceiro({ phone, nome, preview }: { phone: str
   );
 }
 
-function ComMemoria({ phone, nome, preview }: { phone: string; nome: string | null; preview: PreviaDoBloco }) {
-  const [fonte] = useState(() =>
-    fonteDaMemoriaFinanceiro({ agora: preview.agora, dono: preview.dono, vazio: preview.vazio, telefoneDoContato: phone })
-  );
+function ComPrevia({ phone, nome, preview }: { phone: string; nome: string | null; preview: PreviaDoBloco }) {
   return (
     <ProvedorDeDados identidade={`design-ficha:${phone}`}>
       <ProvedorDoFinanceiro
-        ambiente={{ fonte, buscarContatos: fonte.contatos, dono: preview.dono ?? true, leitura: false, hoje: diaIsoSP(preview.agora) }}
+        ambiente={{ fonte: preview.fonte, buscarContatos: preview.buscarContatos, dono: preview.dono ?? true, leitura: false, hoje: preview.hoje }}
       >
         <Bloco key={phone} phone={phone} nome={nome} />
       </ProvedorDoFinanceiro>
@@ -63,7 +61,8 @@ function ComMemoria({ phone, nome, preview }: { phone: string; nome: string | nu
 }
 
 function situacao(c: Lancamento): { texto: string; atrasado: boolean } {
-  if (c.canceladaEm) return { texto: "Cancelada", atrasado: false };
+  if (c.canceladaEm) return { texto: c.substituidaPor ? "Corrigida" : "Cancelada", atrasado: false };
+  if (ehCortesia(c)) return { texto: "Cortesia", atrasado: false };
   if (c.atrasado > 0) return { texto: `Atrasado ${dinheiro(c.atrasado)}`, atrasado: true };
   if (c.saldo > 0) return { texto: `Falta ${dinheiro(c.saldo)}`, atrasado: false };
   if (c.exitoPercentual !== null && c.exitoSituacao && c.exitoSituacao !== "definido") {
@@ -90,19 +89,19 @@ function Bloco({ phone, nome }: { phone: string; nome: string | null }) {
           {resumo.data.atrasado > 0 && <span className="text-danger-ink"> (atrasado {dinheiro(resumo.data.atrasado)})</span>}
         </p>
       )}
-      {q.isError ? (
+      {q.isError && !q.itens.length ? (
         <ErroDoBloco frase="Não deu para carregar as cobranças." aoTentar={() => void q.refetch()} tentando={q.isFetching} />
       ) : (
         !q.isPending && q.itens.length === 0 && <p className="text-legenda text-ink-3">Nenhuma cobrança deste contato.</p>
       )}
       <ul className="flex flex-col gap-1.5">
-        {q.itens.map((c) => {
+        {q.itens.filter((c) => c.substituidaPor === null).map((c) => {
           const s = situacao(c);
           return (
             <li key={c.id} className="rounded-lg border border-line-soft bg-bloco">
-              <Button variant="linha" size="linha-alta" className="w-full flex-row items-center rounded-lg" onClick={() => setAberta(c.id)}>
+              <Button variant="linha" size="linha-alta" className="w-full flex-row items-center gap-2 rounded-lg" onClick={() => setAberta(c.id)}>
                 <span className="flex min-w-0 flex-1 flex-col items-start">
-                  <span className="w-full truncate text-apoio font-medium">{c.descricao}</span>
+                  <span className="line-clamp-2 w-full whitespace-normal break-words text-left text-apoio font-medium">{c.descricao}</span>
                   <span className={s.atrasado ? "text-legenda font-normal text-danger-ink" : "text-legenda font-normal text-ink-3"}>{s.texto}</span>
                 </span>
                 <span className="shrink-0 text-apoio tabular-nums">{c.total > 0 ? dinheiro(c.total) : ""}</span>

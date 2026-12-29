@@ -19,19 +19,21 @@ export default function LinhaDaParcela({
 }) {
   const { hoje, leitura } = useFinanceiro();
   const quando = prazo(l.vencimento, hoje);
-  const complemento = [l.descricao, rotuloDaParcela(l.tipo, l.ordem, l.ordemTotal), l.referencia]
-    .filter(Boolean)
-    .join(" · ");
+  const ordem = rotuloDaParcela(l.tipo, l.ordem, l.ordemTotal);
+  const complemento = [l.descricao, l.referencia].filter(Boolean).join(" · ");
   // With more than one part or a partial payment, the value missing is not the whole: say of how much.
   const deQuanto = l.total > l.saldo;
 
   return (
     <li className="flex flex-wrap items-center gap-x-2 rounded-lg border border-line-soft pr-2" data-financeiro="linha">
-      <Button variant="linha" size="linha-alta" className="min-w-0 flex-1 basis-56 flex-row items-center rounded-lg py-2.5" onClick={onAbrir}>
+      <Button variant="linha" size="linha-alta" className="min-w-0 flex-1 basis-56 flex-row items-center gap-3 rounded-lg py-2.5" onClick={onAbrir}>
         <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
           <span className="w-full truncate text-corpo font-semibold">{nomeNaTela(l.contatoNome, l.phone)}</span>
           <span className="w-full truncate text-legenda font-normal text-ink-3">{complemento}</span>
-          <span className={cn("text-legenda font-normal", quando.atrasada ? "text-danger-ink" : "text-ink-2")}>{quando.texto}</span>
+          {/* The part and the date never cut: the service name above is what gives way. */}
+          <span className={cn("whitespace-normal text-left text-legenda font-normal", quando.atrasada ? "text-danger-ink" : "text-ink-2")}>
+            {[ordem, quando.texto].filter(Boolean).join(" · ")}
+          </span>
         </span>
         <span className="shrink-0 text-right text-corpo font-semibold tabular-nums">
           {deQuanto && <span className="block text-legenda font-normal text-ink-3">Falta</span>}
