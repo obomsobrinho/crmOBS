@@ -589,6 +589,23 @@ test.describe("Financeiro: falha, demora e sem internet", () => {
     await expect(semRespostaDeAntes(page)).toHaveCount(0);
   });
 
+  test("resposta perdida: no diálogo aberto a chave não vence, nem em 11 minutos nem na virada do dia", async ({ page }) => {
+    for (const [quando, espera] of [["2026-12-28T15:00:00Z", "11:00"], ["2026-12-29T02:58:00Z", "03:00"]]) {
+      await page.clock.install({ time: new Date(quando) });
+      await ir(page, "&falha=perdida:receber");
+      await registrar(linha(page, "Marina Souza")).click();
+      await valorRecebido(page).fill("10000");
+      await pagarCom(page);
+      await expect(dialogoReceber(page).getByRole("alert")).toContainText("Não foi possível falar com o servidor");
+      await page.clock.runFor(espera);
+      await dialogoReceber(page).getByRole("button", { name: "Confirmar pagamento" }).click();
+      await expect(dialogoReceber(page)).toHaveCount(0);
+      await abrirFicha(page, "Marina Souza");
+      await ficha(page).getByRole("tab", { name: "Pagamentos" }).click();
+      await expect(ficha(page).locator('[data-financeiro="pagamento"]').filter({ hasText: "R$ 100,00" })).toHaveCount(1);
+    }
+  });
+
   test("enquanto envia, nada fecha o diálogo", async ({ page }) => {
     await ir(page, "&demora=2500");
     await registrar(linha(page, "Beatriz Lima")).click();

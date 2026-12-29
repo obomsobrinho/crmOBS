@@ -8,10 +8,12 @@ import { fraseDoErro } from "./contexto";
 
 // The life of the key of one write. While the outcome is unknown (network, 5xx, timeout) the key is
 // kept, even if the dialog is closed and opened again, so the database records it once; it expires
-// after 10 minutes or when the day turns. A success or a definite refusal drops it: the next try is a
+// after 10 minutes or when the day turns, but never under a dialog that is still open (`doDialogo`):
+// there "Tente de novo" is always the same write. A success or a definite refusal drops it: the next try is a
 // new write. `escopo` names the record and the action.
 
-const chaves = new Map<string, { chave: string; desde: number; dia: string; semResposta?: boolean }>();
+type Envio = { chave: string; desde: number; dia: string; semResposta?: boolean };
+const chaves = new Map<string, Envio>();
 const PRAZO_MS = 30_000;
 const VALIDADE_MS = 10 * 60_000;
 
@@ -39,8 +41,12 @@ function comPrazo<T>(promessa: Promise<T>): Promise<T> {
   return Promise.race([promessa, fim]).finally(() => clearTimeout(relogio));
 }
 
-export async function comChave<T>(escopo: string, chamar: (chave: string) => Promise<T>): Promise<T> {
-  const retida = retidaDe(escopo);
+export async function comChave<T>(
+  escopo: string,
+  chamar: (chave: string) => Promise<T>,
+  doDialogo?: Envio
+): Promise<T> {
+  const retida = doDialogo ?? retidaDe(escopo);
   const envio = retida ?? { chave: crypto.randomUUID(), desde: Date.now(), dia: diaIsoSP(Date.now()) };
   chaves.set(escopo, envio);
   try {
@@ -71,6 +77,7 @@ export function useEnvio<Q extends string = "salvar">() {
   const emVoo = useRef(false);
   const atualizar = useAtualizarFinanceiro();
   const incerto = useRef(false);
+  const retido = useRef<{ escopo: string; envio: Envio } | null>(null);
   const aoSair = useRef(atualizar);
   useEffect(() => {
     aoSair.current = atualizar;
@@ -91,12 +98,18 @@ export function useEnvio<Q extends string = "salvar">() {
     setEnviando(qual);
     setErro(null);
     try {
-      const valor = await comChave(escopo, chamar);
+      const valor = await comChave(
+        escopo,
+        chamar,
+        retido.current?.escopo === escopo ? retido.current.envio : undefined
+      );
       incerto.current = false;
       return { ok: true, valor };
     } catch (e) {
       emVoo.current = false;
       incerto.current = semResposta(e);
+      const envio = chaves.get(escopo);
+      retido.current = incerto.current && envio ? { escopo, envio } : null;
       if (incerto.current) void atualizar();
       setEnviando(null);
       setErro(fraseDoErro(e));
