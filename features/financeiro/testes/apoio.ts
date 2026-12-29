@@ -62,7 +62,7 @@ export function ferramentas(pool: pg.Pool) {
   async function parcelas(cobrancaId: number) {
     const { rows } = await pool.query(
       `select id::int, numero, tipo, vencimento::text vencimento, valor::int, desconto::int, renegociado::int,
-              pago::int, saldo::int, quitada_em is not null quitada, cancelada_em is not null cancelada, busca
+              pago::int, saldo::int, cancelada_em is not null cancelada, busca
          from public.financeiro_parcelas where cobranca_id = $1 order by numero`,
       [cobrancaId],
     );
@@ -76,7 +76,6 @@ export function ferramentas(pool: pg.Pool) {
       renegociado: number;
       pago: number;
       saldo: number;
-      quitada: boolean;
       cancelada: boolean;
       busca: string | null;
     }[];

@@ -51,7 +51,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: writes", () => {
     const ps = await f.parcelas(c.cobrancaId);
     expect(ps.map((p) => [p.numero, p.tipo, p.valor])).toEqual([1, 2, 3, 4].map((n) => [n, "parte", 30000]));
     expect(ps.map((p) => p.saldo)).toEqual([0, 20000, 30000, 30000]);
-    expect(ps[0]).toMatchObject({ quitada: true, pago: 30000, busca: "Ana Souza proc 1" });
+    expect(ps[0]).toMatchObject({ pago: 30000, busca: "Ana Souza proc 1" });
     const linhas = (await pool.query("select ordem, ordem_total, total::int from public.financeiro_parcelas_pagina($1,'a_vencer') order by ordem", [e.id])).rows;
     expect(linhas).toEqual([2, 3, 4].map((ordem) => ({ ordem, ordem_total: 4, total: 120000 })));
     expect(await f.invariante(e.id)).toBe(true);
@@ -60,7 +60,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: writes", () => {
     for (const segredo of ["Ana", "Serviço", "proc 1", "5500911110000"]) expect(det.t).not.toContain(segredo);
   });
 
-  it("refuses a sum different from the total, a down payment above it, an empty charge and a zero installment", async () => {
+  it("refuses a sum different from the total, a down payment above it, no items and a zero installment", async () => {
     const um1000 = [{ nome: "Serviço", valor: 1000 }];
     await expect(f.criar(e, { p_itens: um1000, p_parcelas: linhas([900]) })).rejects.toThrow("soma_diferente");
     // A down payment equal to or above the total can only come with a zero or with a sum that does not close.
@@ -72,7 +72,6 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: writes", () => {
     await expect(f.criar(e, { p_itens: [{ nome: "  ", valor: 1 }] })).rejects.toThrow("item_invalido");
     await expect(f.criar(e, { p_itens: Array.from({ length: 21 }, () => ({ nome: "x", valor: 0 })) })).rejects.toThrow("item_invalido");
     await expect(f.criar(e, { p_itens: [{ nome: "x", valor: -1 }] })).rejects.toThrow("valor_invalido");
-    await expect(f.criar(e, { p_itens: [{ nome: "x", valor: 0 }] })).rejects.toThrow("cobranca_vazia");
     expect(await cobrancas()).toBe(0);
   });
 
@@ -129,15 +128,12 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: writes", () => {
     expect(previsto.partes.map((p) => [p.parcela.numero, p.valor])).toEqual([[3, 3333], [2, 167]]);
     await descontar(3500);
     expect((await f.parcelas(c.cobrancaId)).map((p) => [p.desconto, p.saldo])).toEqual([[0, 2334], [167, 3166], [3333, 0]]);
-    expect((await f.parcelas(c.cobrancaId))[2].quitada).toBe(false);
     expect((await cabecalho(c.cobrancaId)).desconto).toBe("3500");
     await expect(descontar(5501)).rejects.toThrow("desconto_acima");
     await descontar(5500);
     expect((await f.parcelas(c.cobrancaId)).map((p) => p.saldo)).toEqual([0, 0, 0]);
     await expect(descontar(1)).rejects.toThrow("sem_saldo");
     expect((await f.parcelas(c.cobrancaId))[0]).toMatchObject({ pago: 1000, desconto: 2334 });
-    const pagas = (await pool.query("select numero from public.financeiro_parcelas_pagina($1,'pagas')", [e.id])).rows;
-    expect(pagas).toEqual([{ numero: 1 }]); // the ones wiped by the discount are not "Pagas"
   });
 
   it("a card in 3x is ONE payment with its times; times only on credit", async () => {
@@ -182,9 +178,9 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: writes", () => {
     const c = await f.criar(e, { p_parcelas: linhas([10000, 10000]) });
     const r = await f.receber(e, c.cobrancaId, 4000);
     await f.escrever("financeiro_descontar", e, { p_cobranca_id: c.cobrancaId, p_valor: 16000, p_motivo: "acordo" });
-    expect((await f.parcelas(c.cobrancaId))[0]).toMatchObject({ saldo: 0, quitada: true, desconto: 6000 });
+    expect((await f.parcelas(c.cobrancaId))[0]).toMatchObject({ saldo: 0, desconto: 6000 });
     await f.escrever("financeiro_estornar", e, { p_cobranca_id: c.cobrancaId, p_recebimento_id: r.recebimentoId, p_motivo: "errado" });
-    expect((await f.parcelas(c.cobrancaId))[0]).toMatchObject({ saldo: 4000, quitada: false, pago: 0 });
+    expect((await f.parcelas(c.cobrancaId))[0]).toMatchObject({ saldo: 4000, pago: 0 });
     // The discount stays on the second one; only the first owes.
     await expect(f.escrever("financeiro_estornar", e, { p_cobranca_id: c.cobrancaId, p_recebimento_id: r.recebimentoId, p_motivo: "de novo" })).rejects.toThrow("ja_estornado");
 
@@ -193,7 +189,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: writes", () => {
     await f.escrever("financeiro_renegociar", e, { p_cobranca_id: c.cobrancaId, p_parcelas: [{ vencimento: somarDias(hoje, 30), valor: 3000 }] });
     let ps = await f.parcelas(c.cobrancaId);
     expect(ps.map((p) => p.saldo)).toEqual([0, 0, 3000]);
-    expect(ps[0]).toMatchObject({ renegociado: 3000, quitada: false });
+    expect(ps[0]).toMatchObject({ renegociado: 3000 });
     await f.escrever("financeiro_estornar", e, { p_cobranca_id: c.cobrancaId, p_recebimento_id: r2.recebimentoId, p_motivo: "errado" });
     ps = await f.parcelas(c.cobrancaId);
     expect(ps[0]).toMatchObject({ saldo: 1000, renegociado: 3000 });
@@ -208,7 +204,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: writes", () => {
     await expect(cancelar()).rejects.toThrow("tem_pagamento");
     await f.escrever("financeiro_estornar", e, { p_cobranca_id: c.cobrancaId, p_recebimento_id: r.recebimentoId, p_motivo: "x" });
     await cancelar();
-    expect((await f.parcelas(c.cobrancaId)).every((p) => p.cancelada && p.saldo === 0 && !p.quitada)).toBe(true);
+    expect((await f.parcelas(c.cobrancaId)).every((p) => p.cancelada && p.saldo === 0)).toBe(true);
     await expect(f.receber(e, c.cobrancaId, 100)).rejects.toThrow("cobranca_cancelada");
   });
 
@@ -284,7 +280,10 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: writes", () => {
     expect((await anexar(a, chave)).anterior).toBeNull();
     const b = `${e.id}/${randomUUID()}.png`;
     await expect(anexar(b, chave)).rejects.toThrow("chave_reusada");
-    expect((await anexar(b)).anterior).toBe(a);
+    // Replacing is refused unless the route says the author is the owner.
+    await expect(anexar(b)).rejects.toThrow("comprovante_so_dono");
+    const troca = await f.escrever<{ anterior: string | null }>("financeiro_anexar_comprovante", e, { p_pagamento_id: pag, p_path: b, p_pode_trocar: true });
+    expect(troca.anterior).toBe(a);
   });
 
   it("the same key twice returns the first result and changes nothing; with another value it is refused", async () => {
@@ -400,5 +399,20 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: writes", () => {
     expect(y).toEqual(x);
     expect((await f.parcelas(c.cobrancaId)).map((p) => p.pago)).toEqual([10000, 0]);
     expect(await f.invariante(e.id)).toBe(true);
+  });
+
+  it("a split part that gets its balance back after an undo is counted again in n de N", async () => {
+    const c = await f.criar(e, { p_parcelas: linhas([10000, 10000]) });
+    const r = await f.receber(e, c.cobrancaId, 4000);
+    await f.escrever("financeiro_renegociar", e, { p_cobranca_id: c.cobrancaId, p_parcelas: linhas([16000]) });
+    await f.escrever("financeiro_estornar", e, { p_cobranca_id: c.cobrancaId, p_recebimento_id: r.recebimentoId, p_motivo: "erro" });
+    const { rows } = await pool.query(
+      "select numero, ordem, ordem_total, saldo::int from public.financeiro_parcelas_pagina($1,'a_vencer') order by numero",
+      [e.id],
+    );
+    expect(rows).toEqual([
+      { numero: 1, ordem: 1, ordem_total: 2, saldo: 4000 },
+      { numero: 3, ordem: 2, ordem_total: 2, saldo: 16000 },
+    ]);
   });
 });

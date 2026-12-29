@@ -79,7 +79,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: deleting a contact", () => {
     const ps = await f.parcelas(emA.c.cobrancaId);
     expect(ps.every((p) => p.saldo === 0)).toBe(true);
     // Partly paid: the rest became a discount; untouched: canceled.
-    expect(ps[1]).toMatchObject({ pago: 400, desconto: 600, cancelada: false, quitada: true });
+    expect(ps[1]).toMatchObject({ pago: 400, desconto: 600, cancelada: false });
     expect(ps[2]).toMatchObject({ pago: 0, cancelada: true });
     const cab = await um<{ descricao: string; phone: string | null; anonimizada: boolean }>(
       pool,

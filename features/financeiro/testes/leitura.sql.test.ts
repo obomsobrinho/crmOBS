@@ -58,8 +58,8 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: reads", () => {
 
   const pagina = (userId: string, clientId: string, filtro: string, extra: unknown[] = []) =>
     f.como(userId, async (c) => {
-      const { rows } = await c.query("select * from public.financeiro_parcelas_pagina($1,$2,$3,$4,$5,$6,$7,$8)", [
-        clientId, filtro, extra[0] ?? null, extra[1] ?? [], extra[2] ?? null, extra[3] ?? null, extra[4] ?? null, extra[5] ?? 10,
+      const { rows } = await c.query("select * from public.financeiro_parcelas_pagina($1,$2,$3,$4,$5,$6,$7)", [
+        clientId, filtro, extra[0] ?? null, extra[1] ?? [], extra[2] ?? null, extra[3] ?? null, extra[4] ?? 10,
       ]);
       return rows;
     });
@@ -126,7 +126,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: reads", () => {
     const c = await f.criar(a, { p_parcelas: [{ vencimento: hoje, valor: 50000 }, { vencimento: fimDoMes, valor: 700 }, { vencimento: somarMeses(hoje, 1), valor: 900 }] });
     const r = await f.receber(a, c.cobrancaId, 50000);
     const d = await f.escrever<{ despesaId: number }>("financeiro_salvar_despesa", a, { p_descricao: "Luz", p_valor: 20000, p_vencimento: hoje });
-    expect(numeros(await resumo(a.dono, a.id, hoje))).toEqual({ entrou: 50000, a_receber: 700, atrasado: 0, contas_pagas: 0, contas_a_pagar: 20000, sobra: 50000 });
+    expect(numeros(await resumo(a.dono, a.id, hoje))).toEqual({ entrou: 50000, a_receber: 700, atrasado: 0, contas_pagas: 0, contas_a_pagar: 20000, sobra: 50000, em_aberto: 1600 });
     await f.escrever("financeiro_pagar_despesa", a, { p_id: d.despesaId });
     expect(numeros(await resumo(a.dono, a.id, hoje))).toMatchObject({ contas_pagas: 20000, contas_a_pagar: 0, sobra: 30000 });
     await f.escrever("financeiro_estornar", a, { p_cobranca_id: c.cobrancaId, p_recebimento_id: r.recebimentoId, p_motivo: "x" });
@@ -141,7 +141,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: reads", () => {
     expect(p1).toHaveLength(10);
     const ultimo = p1[9];
     const venc = await um<{ v: string }>(pool, "select vencimento::text v from public.financeiro_parcelas where id = $1", [ultimo.id]);
-    const p2 = await pagina(a.atendente, a.id, "atrasadas", [null, [], venc.v, null, ultimo.id]);
+    const p2 = await pagina(a.atendente, a.id, "atrasadas", [null, [], venc.v, ultimo.id]);
     expect([...p1, ...p2].map((l) => Number(l.valor))).toEqual(Array.from({ length: 12 }, (_, i) => 100 + i));
     expect(await pagina(a.dono, a.id, "a_vencer")).toHaveLength(1);
     expect((await pagina(a.dono, a.id, "atrasadas", ["ana souza"])).length).toBe(10);
@@ -149,13 +149,9 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: reads", () => {
     expect(await pagina(a.dono, a.id, "a_vencer", ["nada"])).toHaveLength(0);
     expect(await pagina(a.dono, a.id, "a_vencer", [null, ["5500911110000"]])).toHaveLength(0);
 
+    // A paid part leaves the list (there is no paid filter: "Recebidos" reads the payments).
     await f.receber(a, ref.cobrancaId, 999);
-    await f.receber(a, Number(p1[0].cobranca_id), 100);
-    const pagas = await pagina(a.dono, a.id, "pagas");
-    expect(pagas.map((l) => Number(l.valor))).toEqual([100, 999]);
-    const corte = await um<{ q: string }>(pool, "select quitada_em::text q from public.financeiro_parcelas where id = $1", [pagas[0].id]);
-    const resto = await pagina(a.dono, a.id, "pagas", [null, [], null, corte.q, pagas[0].id]);
-    expect(resto.map((l) => Number(l.valor))).toEqual([999]);
+    expect(await pagina(a.dono, a.id, "a_vencer")).toHaveLength(0);
   });
 
   it("the customer sheet: totals equal to the sum of its charges, across pages, for one company only", async () => {
