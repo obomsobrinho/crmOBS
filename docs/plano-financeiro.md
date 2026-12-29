@@ -63,6 +63,27 @@ patient record; a debt links back to its treatment.
 - The list row shows the service, "2 de 4", the value missing and, when there is more than one part or a partial payment, "de R$ total".
 - Tabs, permissions, preview, mobile and copy rules of sections 8 and 9 stay.
 
+## 0b. Third round (29/12/2026): gaps found by three reviews. WINS over section 0 where it differs
+
+The owner asked for a finished version instead of one more round with him, so these are the builder's
+choices, PROVISIONAL like table 2b, each easy to undo.
+| # | Choice | Why |
+|---|---|---|
+| T1 | Discount is owner only, at creation too (403; the attendant does not see the field) | Same rule as the discount given later |
+| T2 | A lançamento may be worth zero ("Cortesia"): no parts, in the customer's history, in no total | The history must show every service done |
+| T3 | The owner sees "Quem fez o quê" inside each lançamento (created, received, undone, discount, split, canceled, fixed) | The record existed with no screen |
+| T4 | "Corrigir" (owner, only with no valid payment): the form opens filled; saving cancels the old one and creates the new one in ONE transaction, tied in the history | A typing mistake is the most common need |
+| T5 | The filter "Pagas" becomes "Recebidos": every valid payment of the month in the selector, newest first, partial ones included, so the list explains "Entrou" | Pagas listed parts, never the money |
+| T6 | The owner sees "Em aberto: total" (all open balance, any date) | "How much do they owe me in all?" had no answer |
+| T7 | Replacing a receipt is owner only; attaching the first one stays open to all | A replaced file is gone |
+| T8 | "Paguei" on a bill asks the date (today by default) and the row offers "Desfazer" | One click changed the month with no way back in view |
+| T9 | The dialog of a payment stays open until the answer; every save shows a short confirmation | A lost answer could register the money twice |
+
+Data rules added: contact deletion and charge creation take the same advisory lock per company and phone, and
+creation refuses a contact that no longer exists; a charge from the agenda uses the phone spelling of the
+existing contact (`grafiasDeDigitos`); the database itself refuses to move or cancel a charged appointment; lists,
+search and sheet show the CURRENT contact name, the snapshot only when there is none.
+
 ## 1. The problem
 
 The owner of a small clinic or law office cannot tell, without a notebook and a spreadsheet, **who
