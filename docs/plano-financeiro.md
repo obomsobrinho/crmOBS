@@ -63,6 +63,30 @@ patient record; a debt links back to its treatment.
 - The list row shows the service, "2 de 4", the value missing and, when there is more than one part or a partial payment, "de R$ total".
 - Tabs, permissions, preview, mobile and copy rules of sections 8 and 9 stay.
 
+## 0d. Fifth round (2026-12-29): it wins over 0c and everything below
+
+The owner found "Paga depois / Pagou agora / Dividir" confusing (splitting and paying now overlap: a split at
+the counter is normally the credit card) and the cards too tall. He asked for a market reading first.
+
+**Market reading.** Mais Terapias: the entry has "Status atual" ("Em aberto" / "Recebido"), "Como será
+recebido?" (the method) and an optional "Parcelamento" ("À vista" / "Parcelado"); a card in N times is one
+entry with the full value. 4Medic: "Pago" yes or no, the method, and "Pagamento restante" for what stays open.
+iClinic: "forma de pagamento" and "recebido"; "Parcelar" with an optional "entrada". Conta Azul: payables and
+receivables apart, each with late, open and done.
+
+- **Two situations only: "A receber" and "Já recebido".** A receber: due date and "Parcelas" (À vista, 2x, 3x).
+  Já recebido: value received, date, "Forma de pagamento" and, on the credit card, "Parcelas no cartão" (one
+  payment, full value). Received less than the total: "Falta receber R$ x" with its own due date and "Parcelas"; that
+  is the down payment, so the separate "Entrada" field is gone. In two or more, the part received is
+  installment 1 and the payment falls on it.
+- The same payment fields serve "Registrar pagamento".
+- **One short row of cards: "A receber", "A pagar", "Saldo"** (received minus paid). The two first have the same
+  shape and rule: what is owed in the period, plus the late ones when it is running today; below, "Atrasado" (only
+  in the running period) and "Recebido" or "Pago". (P) The chart, the comparison and the methods open in "Ver gráfico";
+  the phone shows the two first cards.
+- (P) "Falta receber, no total" left the cards; the list "Em aberto" still shows every open installment. "Vencem no
+  período" is now "Do período" in both tabs, and adds up to its card.
+
 ## 0c. Fourth round (2026-12-29): it wins over 0b, over 0 and over the rest
 
 What the owner asked after testing, and how it was answered. The answers marked (P) are proposals of the

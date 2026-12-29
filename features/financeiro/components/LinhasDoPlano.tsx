@@ -9,9 +9,12 @@ import type { usePlanoEditavel } from "./plano";
 export default function LinhasDoPlano({
   plano,
   diferenca,
+  antes = 0,
 }: {
   plano: ReturnType<typeof usePlanoEditavel>;
   diferenca: number;
+  /** Installments of the charge before these ones (the part already paid). */
+  antes?: number;
 }) {
   const { linhas } = plano;
   if (!linhas) return null;
@@ -24,7 +27,7 @@ export default function LinhasDoPlano({
       )}
       <ul className="flex flex-col gap-1.5" data-financeiro="previa">
         {linhas.map((l, i) => {
-          const rotulo = `${i + 1} de ${linhas.length}`;
+          const rotulo = `${antes + i + 1} de ${antes + linhas.length}`;
           return (
             <li key={i} className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[64px_minmax(0,1fr)_160px]">
               <span className="text-apoio tabular-nums text-ink-2 max-sm:col-span-2 max-sm:mt-1">{rotulo}</span>

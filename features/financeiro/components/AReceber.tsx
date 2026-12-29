@@ -45,7 +45,7 @@ export default function AReceber({
     // Second, so a phone shows it without scrolling the row.
     ...(semValor === null ? [] : [["sem_valor", "Sem valor"] as [FiltroDaLista, string]]),
     ["atrasadas", "Atrasadas"],
-    ["no_periodo", "Vencem no período"],
+    ["no_periodo", "Do período"],
     ["recebidos", "Recebidos"],
   ];
 
@@ -131,7 +131,7 @@ function EmAberto({
     return carregando ? (
       <Esqueleto forma="bloco" className="h-40" />
     ) : (
-      <EstadoVazio icone={Wallet} texto={busca ? "Nada encontrado com essa busca." : filtro === "no_periodo" ? `Nada em aberto que vença ${noPeriodo(periodo, hoje)}.` : VAZIO[filtro ?? "aberto"]} />
+      <EstadoVazio icone={Wallet} texto={busca ? "Nada encontrado com essa busca." : filtro === "no_periodo" ? `Nada a receber ${noPeriodo(periodo, hoje)}.` : VAZIO[filtro ?? "aberto"]} />
     );
   }
   return (

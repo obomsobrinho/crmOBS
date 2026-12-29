@@ -180,14 +180,14 @@ end $$;
 
 -- Every number of the owner's cards, in one read so they always agree. Only the owner of THAT company.
 -- The period is p_de to p_ate (at most 366 days: lib/financeiro-periodo.ts); p_antes_* is what "entrou" is compared
--- with; p_grafico_* is the window of the chart (one day is drawn inside its week). atrasado and em_aberto
--- are of today, whatever the period. grafico: [{dia, entrou, saiu}] with only the days (or months, in a
+-- with; p_grafico_* is the window of the chart (one day is drawn inside its week). atrasado and contas_atrasadas
+-- are of today, whatever the period; a_receber and contas_a_pagar follow the same rule of what is owed in it. grafico: [{dia, entrou, saiu}] with only the days (or months, in a
 -- window above 62 days) that had money. formas: [{forma, valor}] of the period, adding up to entrou.
 create function public.financeiro_resumo(
   p_client_id uuid, p_de date, p_ate date, p_antes_de date, p_antes_ate date,
   p_grafico_de date, p_grafico_ate date)
 returns table (entrou bigint, entrou_antes bigint, a_receber bigint, atrasado bigint, contas_pagas bigint,
-  contas_a_pagar bigint, em_aberto bigint, grafico jsonb, formas jsonb)
+  contas_a_pagar bigint, contas_atrasadas bigint, grafico jsonb, formas jsonb)
 language plpgsql stable set search_path = '' as $$
 #variable_conflict use_column
 declare
@@ -198,7 +198,7 @@ declare
   v_atrasado bigint;
   v_pagas bigint;
   v_pagar bigint;
-  v_aberto bigint;
+  v_contas_atrasadas bigint;
   v_grafico jsonb;
   v_formas jsonb;
 begin
@@ -220,16 +220,17 @@ begin
    where g.client_id = p_client_id and g.estornado_em is null and g.pago_em >= p_antes_de and g.pago_em <= p_antes_ate;
   select coalesce(sum(p.saldo), 0) into v_receber from public.financeiro_parcelas p
    where p.client_id = p_client_id and p.saldo > 0 and p.cancelada_em is null
-     and p.vencimento >= p_de and p.vencimento <= p_ate;
-  select coalesce(sum(p.saldo), 0), coalesce(sum(p.saldo) filter (where p.vencimento < v_hoje), 0)
-    into v_aberto, v_atrasado from public.financeiro_parcelas p
-   where p.client_id = p_client_id and p.saldo > 0 and p.cancelada_em is null;
+     -- The period running today also owes what is late from earlier ones (lib/financeiro-periodo.ts devidaNoPeriodo).
+     and p.vencimento <= p_ate and (p.vencimento >= p_de or v_hoje between p_de and p_ate);
+  select coalesce(sum(p.saldo), 0) into v_atrasado from public.financeiro_parcelas p
+   where p.client_id = p_client_id and p.saldo > 0 and p.cancelada_em is null and p.vencimento < v_hoje;
   select coalesce(sum(d.valor), 0) into v_pagas from public.financeiro_despesas d
    where d.client_id = p_client_id and d.cancelada_em is null and d.pago_em >= p_de and d.pago_em <= p_ate;
   select coalesce(sum(d.valor), 0) into v_pagar from public.financeiro_despesas d
    where d.client_id = p_client_id and d.cancelada_em is null and d.pago_em is null
-     -- The period running today also owes what is late from earlier ones.
      and d.vencimento <= p_ate and (d.vencimento >= p_de or v_hoje between p_de and p_ate);
+  select coalesce(sum(d.valor), 0) into v_contas_atrasadas from public.financeiro_despesas d
+   where d.client_id = p_client_id and d.cancelada_em is null and d.pago_em is null and d.vencimento < v_hoje;
   select coalesce(jsonb_agg(jsonb_build_object('dia', x.dia, 'entrou', x.entrou, 'saiu', x.saiu) order by x.dia), '[]'::jsonb)
     into v_grafico
     from (select case when p_grafico_ate - p_grafico_de >= 62 then date_trunc('month', m.dia::timestamp)::date else m.dia end as dia,
@@ -242,7 +243,7 @@ begin
                    where d.client_id = p_client_id and d.cancelada_em is null
                      and d.pago_em >= p_grafico_de and d.pago_em <= p_grafico_ate) m
            group by 1) x;
-  return query select v_entrou, v_antes, v_receber, v_atrasado, v_pagas, v_pagar, v_aberto, v_grafico, v_formas;
+  return query select v_entrou, v_antes, v_receber, v_atrasado, v_pagas, v_pagar, v_contas_atrasadas, v_grafico, v_formas;
 end $$;
 
 do $$

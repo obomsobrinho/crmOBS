@@ -116,7 +116,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
     expect(await d.parcelas({ filtro: "atrasadas", busca: "" }, null)).toEqual([]);
     expect((await d.pagamentos({ phone: e.fone }, null))[0]).toMatchObject({ valor: 1500, motivoEstorno: "erro" });
     expect(await d.pagamentos({ cobrancaId: c.cobrancaId }, null)).toHaveLength(1);
-    expect((await d.resumo(doMes(hoje))).emAberto).toBe(5500);
+    expect((await d.resumo(pedidoDoResumo(periodoLivre(hoje, somarDias(hoje, 90)), hoje))).aReceber).toBe(5500);
     expect((await todas<Evento>((p) => d.historico(c.cobrancaId, p, 2))).map((x) => [x.acao, x.porNome])).toEqual(
       ["estornar", "renegociar", "descontar", "receber", "criar_cobranca"].map((a) => [a, "dono"]),
     );
@@ -132,7 +132,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
     // Worth zero: in the history, with no parts and in no total.
     const zero = await d.criar(nova(e, [], { itens: [{ nome: "Cortesia", valor: 900 }], desconto: 900 }));
     expect((await d.lancamento(zero.cobrancaId))!).toMatchObject({ total: 0, parcelas: [], valorBruto: 900 });
-    expect((await d.resumo(doMes(hoje))).emAberto).toBe(5500);
+    expect((await d.resumo(pedidoDoResumo(periodoLivre(hoje, somarDias(hoje, 90)), hoje))).aReceber).toBe(5500);
     expect(await recusa(d.lancamento(zero.cobrancaId).then(() => d.receber(zero.cobrancaId, { chave: chave(), valor: 1, forma: "pix" })))).toMatchObject({ codigo: "sem_saldo" });
   });
 

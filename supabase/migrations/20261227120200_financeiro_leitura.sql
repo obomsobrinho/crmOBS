@@ -11,8 +11,8 @@
 --     public.financeiro_servicos_busca(uuid, text, integer),
 --     public.financeiro_servicos_pagina(uuid, text, text, bigint, integer);
 
--- The open installments. p_filtro: atrasadas | a_vencer | no_periodo (due from p_de to p_ate, the late
--- ones of it included, so the list adds up to a_receber of financeiro_resumo); cursor: p_cursor_data, p_cursor_id.
+-- The open installments. p_filtro: atrasadas | a_vencer | no_periodo (owed from p_de to p_ate, plus the
+-- late ones when it is running today, so the list adds up to a_receber of financeiro_resumo); cursor: p_cursor_data, p_cursor_id.
 -- p_fora: digit spellings of the notices number (lib/inbox-lista.ts foraDaLista).
 create function public.financeiro_parcelas_pagina(
   p_client_id uuid, p_filtro text default 'atrasadas', p_busca text default null,
@@ -31,12 +31,13 @@ declare
   v_lim integer := greatest(1, least(coalesce(p_limite, 10), 50));
   v_fora text[] := coalesce(p_fora, '{}');
   v_ids bigint[];
+  v_de date := case when v_hoje between p_de and p_ate then null else p_de end;
 begin
   if p_filtro = 'no_periodo' then
     select array_agg(x.id) into v_ids from (
       select p.id from public.financeiro_parcelas p
        where p.client_id = p_client_id and p.saldo > 0 and p.cancelada_em is null
-         and p.vencimento >= p_de and p.vencimento <= p_ate
+         and (v_de is null or p.vencimento >= v_de) and p.vencimento <= p_ate
          and (p_cursor_id is null or (p.vencimento, p.id) > (p_cursor_data, p_cursor_id))
          and (v_q is null or public.sem_acento(p.busca) like '%' || v_q || '%')
          and (cardinality(v_fora) = 0 or not exists (select 1 from public.financeiro_cobrancas c

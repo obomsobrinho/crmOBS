@@ -28,14 +28,14 @@ import { useResumo } from "../hooks/useFinanceiro";
 import { useFinanceiro } from "./contexto";
 
 /** Where each number leads: the list that adds up to it. */
-export type DestinoDoNumero = "recebidos" | "atrasadas" | "no_periodo" | "aberto" | "a_pagar" | "pagas";
+export type DestinoDoNumero = "a_receber" | "atrasadas" | "recebidos" | "a_pagar" | "pagas";
 
-const CARTAO = cn(cardVariants(), "flex min-w-0 flex-col px-[18px] py-4 max-md:px-3 max-md:py-2.5");
+const CARTAO = cn(cardVariants(), "flex min-w-0 flex-col gap-1 px-[18px] py-3.5 max-md:px-3 max-md:py-2.5");
 
 /**
- * The owner's cards, in the language of the Painel: what came in with its chart, what is still to come,
- * and the bills. "Em aberto" and "Atrasado" are of today; the rest is of the period on screen. A phone
- * shows the first number of the two first cards and keeps the rest behind "Ver mais".
+ * The owner's numbers in one short row: what is to receive, what is to pay, and the balance. The two first
+ * have the same shape: the period on screen, then what is late and what is already done. The chart and
+ * the methods open on demand.
  */
 export default function NumerosDoDono({
   periodo: pedidoNaTela,
@@ -46,136 +46,105 @@ export default function NumerosDoDono({
 }) {
   const { fonte, hoje } = useFinanceiro();
   const q = useResumo(fonte, pedidoNaTela, hoje);
-  const [mais, setMais] = useState(false);
+  const [aberto, setAberto] = useState(false);
   if (q.isError && !q.data) {
     return <ErroDoBloco frase="Não deu para carregar os totais." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
   }
   const r = q.data;
-  if (!r) return <Esqueleto forma="bloco" className="h-[292px] rounded-xl max-md:h-24" />;
+  if (!r) return <Esqueleto forma="bloco" className="h-[104px] rounded-xl max-md:h-24" />;
   const { pedido, periodo } = r;
   const quando = noPeriodo(periodo, hoje);
-  const extra = cn(!mais && "max-md:hidden");
+  // Late money belongs to the period running today; in another one it would not add up.
+  const agora = contem(periodo, hoje);
   const delta = calcularDelta({ atual: r.entrou, anterior: r.entrouAntes, direcao: "maior-melhor", piso: 0, semBase: "" });
 
   return (
-    <div className={cn("flex flex-col gap-1 transition-opacity", q.isPlaceholderData && "opacity-50")} aria-busy={q.isPlaceholderData} data-financeiro="totais">
-      <div className="grid grid-cols-2 gap-3 max-md:gap-2 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <section className={cn(CARTAO, "md:max-xl:col-span-2", mais && "max-md:col-span-2")} aria-label="Entrou">
-          <Numero rotulo={<>Entrou<span className={extra}> {quando}</span></>} valor={r.entrou} aoAbrir={() => irPara("recebidos")}>
-            {/* A period that has not started has nothing to compare; above ten times, the one before is no base. */}
-            {periodo.de <= hoje && delta.tipo === "selo" && r.entrou <= r.entrouAntes * 10 && (
-              <span className="max-md:hidden">
-                <Selo delta={delta} solto sufixo={contra(pedido.antes)} />
-              </span>
-            )}
-          </Numero>
-          <div className={cn("flex min-h-0 flex-1 flex-col", extra)}>
-            <Grafico r={r} pedido={pedido} periodo={periodo} hoje={hoje} />
-            {r.formas.length > 0 && (
-              <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-0.5 border-t border-line-soft pt-2.5 text-legenda text-ink-2" data-financeiro="formas">
-                {r.formas.map((f) => (
-                  <li key={f.forma}>
-                    {ROTULO_DA_FORMA[f.forma]} <b className="font-semibold tabular-nums text-ink">{dinheiro(f.valor)}</b>
-                  </li>
-                ))}
-              </ul>
-            )}
+    <div className={cn("flex flex-col gap-3 transition-opacity max-md:gap-1", q.isPlaceholderData && "opacity-50")} aria-busy={q.isPlaceholderData} data-financeiro="totais">
+      <div className="grid grid-cols-2 gap-3 max-md:gap-2 md:grid-cols-3">
+        <section className={CARTAO} aria-label="A receber">
+          <Numero rotulo="A receber" quando={quando} valor={r.aReceber} aoAbrir={() => irPara("a_receber")} />
+          <div className="flex flex-wrap gap-x-4 gap-y-0.5">
+            {agora && <Parte rotulo="Atrasado" valor={r.atrasado} alerta aoAbrir={() => irPara("atrasadas")} />}
+            <Parte rotulo="Recebido" valor={r.entrou} aoAbrir={() => irPara("recebidos")} />
           </div>
         </section>
-
-        <section className={cn(CARTAO, mais && "max-md:col-span-2")} aria-label="Falta receber">
-          <Numero rotulo="Falta receber, no total" valor={r.emAberto} aoAbrir={() => irPara("aberto")} />
-          <div aria-hidden className="mt-4 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-[var(--chip-bg)] max-md:mt-2 max-md:h-1.5">
-            {r.atrasado > 0 && <span className="min-w-1.5 bg-danger" style={{ flexGrow: r.atrasado, flexBasis: 0 }} />}
-            {r.emAberto > r.atrasado && <span className="painel-dia-ia min-w-1.5" style={{ flexGrow: r.emAberto - r.atrasado, flexBasis: 0 }} />}
-          </div>
-          <div className="mt-auto flex flex-col pt-3 max-md:pt-1">
-            <Linha rotulo="Atrasado" valor={r.atrasado} alerta aoAbrir={() => irPara("atrasadas")} />
-            <Linha className={extra} rotulo="Ainda no prazo" valor={r.emAberto - r.atrasado} />
-            <Linha className={extra} rotulo="Vence neste período" valor={r.aReceber} aoAbrir={() => irPara("no_periodo")} />
+        <section className={CARTAO} aria-label="A pagar">
+          <Numero rotulo="A pagar" quando={quando} valor={r.contasAPagar} aoAbrir={() => irPara("a_pagar")} />
+          <div className="flex flex-wrap gap-x-4 gap-y-0.5">
+            {agora && <Parte rotulo="Atrasado" valor={r.contasAtrasadas} alerta aoAbrir={() => irPara("a_pagar")} />}
+            <Parte rotulo="Pago" valor={r.contasPagas} aoAbrir={() => irPara("pagas")} />
           </div>
         </section>
-
-        <section className={cn(CARTAO, extra, "max-md:col-span-2")} aria-label="Contas">
-          <Numero rotulo={`Sobrou ${quando}`} valor={r.sobra} />
-          <p className="mt-1 text-legenda text-ink-3">O que entrou menos as contas pagas.</p>
-          <div className="mt-auto flex flex-col pt-3">
-            <Linha rotulo="Entrou" valor={r.entrou} />
-            <Linha rotulo="Contas pagas" valor={r.contasPagas} aoAbrir={() => irPara("pagas")} />
-            <Linha rotulo="Contas a pagar" valor={r.contasAPagar} aoAbrir={() => irPara("a_pagar")} />
+        <section className={cn(CARTAO, "max-md:col-span-2", !aberto && "max-md:hidden")} aria-label="Saldo">
+          <Numero rotulo="Saldo" quando={quando} valor={r.sobra} />
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+            <span className="text-legenda text-ink-3">Recebido menos pago</span>
+            <Button variant="link-discreto" size="link" className="max-md:hidden" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
+              {aberto ? "Fechar gráfico" : "Ver gráfico"}
+            </Button>
           </div>
         </section>
       </div>
-      <Button variant="link-discreto" size="link" className="self-end py-1.5 md:hidden" aria-expanded={mais} onClick={() => setMais(!mais)}>
-        {mais ? "Ver menos" : "Ver gráfico e contas"}
+      <Button variant="link-discreto" size="link" className="self-end py-1.5 md:hidden" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
+        {aberto ? "Fechar saldo e gráfico" : "Ver saldo e gráfico"}
       </Button>
+      {aberto && (
+        <section className={CARTAO} aria-label="Movimento">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <h2 className="text-cartao">Movimento {quando}</h2>
+            {/* A period that has not started has nothing to compare; above ten times, the one before is no base. */}
+            {periodo.de <= hoje && delta.tipo === "selo" && r.entrou <= r.entrouAntes * 10 && (
+              <span data-financeiro="comparacao">
+                <Selo delta={delta} solto sufixo={contra(pedido.antes)} />
+              </span>
+            )}
+          </div>
+          <Grafico r={r} pedido={pedido} periodo={periodo} hoje={hoje} />
+          {r.formas.length > 0 && (
+            <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-0.5 border-t border-line-soft pt-2.5 text-legenda text-ink-2" data-financeiro="formas">
+              {r.formas.map((f) => (
+                <li key={f.forma}>
+                  {ROTULO_DA_FORMA[f.forma]} <b className="font-semibold tabular-nums text-ink">{dinheiro(f.valor)}</b>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </div>
   );
 }
 
-function Numero({
-  rotulo,
-  valor,
-  aoAbrir,
-  children,
-}: {
-  rotulo: React.ReactNode;
-  valor: number;
-  aoAbrir?: () => void;
-  children?: React.ReactNode;
-}) {
+function Numero({ rotulo, quando, valor, aoAbrir }: { rotulo: string; quando: string; valor: number; aoAbrir?: () => void }) {
   const miolo = (
     <>
-      <span className="text-cartao text-ink max-md:text-legenda max-md:text-ink-2">{rotulo}</span>
+      <span className="text-apoio text-ink-2 max-md:text-legenda">
+        <b className="font-semibold text-ink">{rotulo}</b>
+        <span className="max-md:hidden"> {quando}</span>
+      </span>
       <span className="break-words text-numero tabular-nums text-ink max-md:text-cartao">
         <NumeroAnimado valor={valor} formatar={dinheiro} />
       </span>
     </>
   );
-  return (
-    <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1" data-financeiro="total">
-      {aoAbrir ? (
-        <Button variant="nu" size="none" className="min-w-0 flex-col items-start gap-1 whitespace-normal text-left hover:opacity-75" onClick={aoAbrir}>
-          {miolo}
-        </Button>
-      ) : (
-        <div className="flex min-w-0 flex-col items-start gap-1">{miolo}</div>
-      )}
-      {children}
+  const classe = "min-w-0 flex-col items-start gap-0.5 whitespace-normal text-left";
+  return aoAbrir ? (
+    <Button variant="nu" size="none" className={cn(classe, "self-start hover:opacity-75")} data-financeiro="total" onClick={aoAbrir}>
+      {miolo}
+    </Button>
+  ) : (
+    <div className={cn("flex", classe)} data-financeiro="total">
+      {miolo}
     </div>
   );
 }
 
-function Linha({
-  rotulo,
-  valor,
-  alerta,
-  aoAbrir,
-  className,
-}: {
-  rotulo: string;
-  valor: number;
-  alerta?: boolean;
-  aoAbrir?: () => void;
-  className?: string;
-}) {
-  const miolo = (
-    <>
-      <span className="min-w-0 text-apoio text-ink-2 max-md:text-legenda">{rotulo}</span>
-      <span className={cn("shrink-0 text-apoio font-semibold tabular-nums max-md:text-legenda", alerta && valor > 0 ? "text-danger-ink" : "text-ink")}>
-        {dinheiro(valor)}
-      </span>
-    </>
-  );
-  const linha = "flex w-full items-baseline justify-between gap-2 whitespace-normal border-t border-line-soft py-2 text-left max-md:flex-wrap max-md:gap-y-0 max-md:border-0 max-md:py-1";
-  return aoAbrir ? (
-    <Button variant="nu" size="none" className={cn(linha, "hover:opacity-75", className)} data-financeiro="total" onClick={aoAbrir}>
-      {miolo}
+function Parte({ rotulo, valor, alerta, aoAbrir }: { rotulo: string; valor: number; alerta?: boolean; aoAbrir: () => void }) {
+  return (
+    <Button variant="nu" size="none" className="flex-wrap items-baseline gap-x-1.5 whitespace-normal text-left text-legenda text-ink-2 hover:opacity-75 max-md:py-0.5" data-financeiro="parte" onClick={aoAbrir}>
+      {rotulo}
+      <span className={cn("font-semibold tabular-nums", alerta && valor > 0 ? "text-danger-ink" : "text-ink")}>{dinheiro(valor)}</span>
     </Button>
-  ) : (
-    <div className={cn(linha, className)} data-financeiro="total">
-      {miolo}
-    </div>
   );
 }
 
@@ -195,16 +164,16 @@ function Grafico({ r, pedido, periodo, hoje }: { r: Resumo; pedido: PedidoDoResu
   const quando = (dia: string) => (mensal ? primeiraMaiuscula(mesAnoDoDia(dia)) : `${primeiraMaiuscula(diaDaSemana(dia))}, ${diaMes(dia)}`);
   const naFrente = (dia: string) => (mensal ? dia.slice(0, 7) > hoje.slice(0, 7) : dia > hoje);
   const pulo = Math.ceil(dados.length / (mensal ? 13 : 8));
-  const titulo = `Entrou e saiu por ${mensal ? "mês" : "dia"}`;
+  const titulo = `Recebido e pago por ${mensal ? "mês" : "dia"}`;
 
   return (
     <>
       <ul className="mt-3 flex flex-wrap gap-x-3.5 gap-y-0.5 text-legenda text-ink-2">
-        <ItemDaLegenda amostra={<Amostra className="painel-dia-ia" />}>Entrou</ItemDaLegenda>
-        {saiuAlgo && <ItemDaLegenda amostra={<Amostra className="painel-risquinho" />}>Contas pagas</ItemDaLegenda>}
+        <ItemDaLegenda amostra={<Amostra className="painel-dia-ia" />}>Recebido</ItemDaLegenda>
+        {saiuAlgo && <ItemDaLegenda amostra={<Amostra className="painel-risquinho" />}>Pago</ItemDaLegenda>}
       </ul>
       {maior === 0 ? (
-        <p className="m-auto py-10 text-center text-apoio text-ink-3">Nada entrou nem saiu {noPeriodo(periodo, hoje)}.</p>
+        <p className="m-auto py-10 text-center text-apoio text-ink-3">Nenhum movimento {noPeriodo(periodo, hoje)}.</p>
       ) : (
         <>
           <AreaDoGrafico
@@ -219,8 +188,8 @@ function Grafico({ r, pedido, periodo, hoje }: { r: Resumo; pedido: PedidoDoResu
               return (
                 <>
                   <b className="block">{quando(c.dia)}</b>
-                  {naFrente(c.dia) && !c.entrou && !c.saiu ? "ainda não chegou" : `Entrou ${dinheiro(c.entrou)}`}
-                  {c.saiu > 0 && <span className="block">Contas pagas {dinheiro(c.saiu)}</span>}
+                  {naFrente(c.dia) && !c.entrou && !c.saiu ? "ainda não chegou" : `Recebido ${dinheiro(c.entrou)}`}
+                  {c.saiu > 0 && <span className="block">Pago {dinheiro(c.saiu)}</span>}
                 </>
               );
             }}
@@ -268,7 +237,7 @@ function Grafico({ r, pedido, periodo, hoje }: { r: Resumo; pedido: PedidoDoResu
           </div>
           <TabelaDoGrafico
             titulo={titulo}
-            colunas={[mensal ? "Mês" : "Dia", "Entrou", "Contas pagas"]}
+            colunas={[mensal ? "Mês" : "Dia", "Recebido", "Pago"]}
             linhas={dados.filter((c) => contem(pedido.grafico, c.dia) || mensal).map((c) => [quando(c.dia), dinheiro(c.entrou), dinheiro(c.saiu)])}
           />
         </>

@@ -60,7 +60,7 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
       q: null,
       aba: d === "a_pagar" || d === "pagas" ? "pagar" : null,
       contas: d === "pagas" ? "pagas" : d === "a_pagar" ? "no_periodo" : null,
-      filtro: d === "recebidos" || d === "atrasadas" || d === "no_periodo" ? d : null,
+      filtro: d === "recebidos" || d === "atrasadas" ? d : d === "a_receber" ? "no_periodo" : null,
     });
 
   return (

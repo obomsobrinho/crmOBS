@@ -3781,7 +3781,7 @@ export type Database = {
           atrasado: number
           contas_a_pagar: number
           contas_pagas: number
-          em_aberto: number
+          contas_atrasadas: number
           entrou: number
           entrou_antes: number
           formas: Json

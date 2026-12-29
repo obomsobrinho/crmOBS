@@ -47,7 +47,10 @@ export function vizinho(p: PeriodoDoFinanceiro, n: -1 | 1): PeriodoDoFinanceiro 
 
 export const contem = (p: Intervalo, dia: string) => p.de <= dia && dia <= p.ate;
 
-/** An open bill owed in the period; the one running today also owes the late ones. SQL: financeiro_resumo and financeiro_despesas_pagina. */
+/**
+ * Open money (to receive or to pay) of the period; the one running today also holds the late ones.
+ * SQL: financeiro_resumo, financeiro_parcelas_pagina and financeiro_despesas_pagina.
+ */
 export const devidaNoPeriodo = (p: Intervalo, vencimento: string, hoje: string) =>
   vencimento <= p.ate && (vencimento >= p.de || contem(p, hoje));
 

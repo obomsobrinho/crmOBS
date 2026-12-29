@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { chavesDoFinanceiro } from "../api/chaves";
 import type { Lancamento } from "../api/fonte";
 import { useAtualizarFinanceiro } from "../hooks/useFinanceiro";
-import ComoFoiPago, { MEIO_VAZIO, meioNoEnvio } from "./ComoFoiPago";
+import ComoFoiPago, { CampoDeVezes, MEIO_VAZIO, meioNoEnvio } from "./ComoFoiPago";
 import { useFinanceiro } from "./contexto";
 import { jaRegistrado, semResposta, useEnvio } from "./envio";
 import LinhasDoPlano from "./LinhasDoPlano";
@@ -40,12 +40,11 @@ export interface InicioDaCobranca {
   item?: { nome: string; valor: number | null };
 }
 
-/** How the charge stands when it is saved. "agora" records the payment together, in the same write. */
-type Modo = "depois" | "agora" | "dividir";
-const MODOS: [Modo, string][] = [
-  ["depois", "Paga depois"],
-  ["agora", "Pagou agora"],
-  ["dividir", "Dividir"],
+/** Still to be received, or already received: then the payment is recorded together, in the same write. */
+type Situacao = "a_receber" | "recebido";
+const SITUACOES: [Situacao, string][] = [
+  ["a_receber", "A receber"],
+  ["recebido", "Já recebido"],
 ];
 
 /** `sugerido` = the price filled by picking from the list, replaced by the next pick. */
@@ -89,20 +88,16 @@ export default function NovaCobranca({
   );
   const [desconto, setDesconto] = useState<number | null>(antigo?.desconto ?? null);
   const [motivo, setMotivo] = useState(corrigir?.descontoMotivo ?? "");
-  const [modo, setModo] = useState<Modo>((antigo?.partes.length ?? 0) > 1 ? "dividir" : "depois");
-  const dividir = modo === "dividir";
+  const [situacao, setSituacao] = useState<Situacao>("a_receber");
+  const recebido = situacao === "recebido";
+  // A receber: the first due date and in how many installments.
+  const [vencimento, setVencimento] = useState(antigo?.partes[0]?.vencimento ?? hoje);
+  const [vezes, setVezes] = useState(Math.max(1, antigo?.partes.length ?? 1));
+  // Já recebido: undefined follows the total; less than it leaves the rest to receive.
   const [meio, setMeio] = useState(MEIO_VAZIO);
-  // "Pagou agora": undefined follows the total; less than it leaves the rest open.
-  const [recebidoDado, setRecebido] = useState<number | null | undefined>(undefined);
-  const [vencimentoDoResto, setVencimentoDoResto] = useState<string | null>(null);
-  // "Dividir": the first installment (the down payment) was already paid.
-  const [primeiraPaga, setPrimeiraPaga] = useState(false);
-  const [vencimentoDado, setVencimento] = useState<string | null>(
-    antigo?.partes.length === 1 ? antigo.partes[0].vencimento : null
-  );
-  const vencimento = vencimentoDado ?? hoje;
-  const [entrada, setEntrada] = useState<number | null>(null);
-  const [vezes, setVezes] = useState(antigo && antigo.partes.length > 1 ? String(antigo.partes.length) : "");
+  const [valorDado, setValorDado] = useState<number | null | undefined>(undefined);
+  const [vencimentoDoResto, setVencimentoDoResto] = useState(somarMeses(hoje, 1));
+  const [vezesDoResto, setVezesDoResto] = useState(1);
   const [mais, setMais] = useState(!!corrigir?.referencia || !!corrigir?.exitoPercentual);
   const [referencia, setReferencia] = useState(corrigir?.referencia ?? "");
   const [percentual, setPercentual] = useState(
@@ -115,34 +110,39 @@ export default function NovaCobranca({
 
   const bruto = totalDosItens(itens.map((i) => ({ valor: i.valor ?? 0 })));
   const total = bruto - (desconto ?? 0);
-  const n = Number(vezes);
-  const entradaDemais = dividir && !!entrada && entrada >= total;
-  const gerado =
-    dividir && total > 0 && Number.isInteger(n) && n >= 2
-      ? planoDeParcelas({
-          total,
-          entrada: entrada ?? 0,
-          vencimentoDaEntrada: hoje,
-          vezes: n,
-          primeiroVencimento: somarMeses(hoje, 1),
-        })
-      : null;
-  const plano = usePlanoEditavel(gerado, `${total}|${entrada}|${n}`, entrada ? 1 : 0, antigo && antigo.partes.length > 1 ? antigo.partes : undefined);
+  const valorPago = valorDado === undefined ? Math.max(0, total) : valorDado;
+  const resto = recebido && !!valorPago && valorPago < total ? total - valorPago : 0;
+  const planoDoTotal = usePlanoEditavel(
+    total > 0 && vezes > 1 ? planoDeParcelas({ total, vezes, primeiroVencimento: vencimento }) : null,
+    `${total}|${vezes}`,
+    0,
+    antigo && antigo.partes.length > 1 ? antigo.partes : undefined
+  );
+  const planoDoResto = usePlanoEditavel(
+    resto > 0 && vezesDoResto > 1 ? planoDeParcelas({ total: resto, vezes: vezesDoResto, primeiroVencimento: vencimentoDoResto }) : null,
+    `${resto}|${vezesDoResto}`,
+    0
+  );
+  const plano = recebido ? planoDoResto : planoDoTotal;
   const linhas = plano.linhas;
-  const diferenca = linhas ? diferencaDaSoma(total, linhas.map((l) => ({ valor: l.valor ?? 0 }))) : 0;
-  const recebido = recebidoDado === undefined ? Math.max(0, total) : recebidoDado;
-  const restoAberto = modo === "agora" && !!recebido && recebido < total ? total - recebido : 0;
-  // Paid in full, it was due the day it was paid.
-  const vencimentoDaUnica =
-    modo === "agora" ? (restoAberto ? (vencimentoDoResto ?? somarMeses(hoje, 1)) : (meio.data ?? hoje)) : vencimento;
+  const aDividir = recebido ? resto : total;
+  const emVezes = aDividir > 0 ? (recebido ? vezesDoResto : vezes) : 1;
+  const diferenca = linhas ? diferencaDaSoma(aDividir, linhas.map((l) => ({ valor: l.valor ?? 0 }))) : 0;
+  const divididas: ParcelaNova[] = (linhas ?? []).map((l) => ({ vencimento: l.vencimento, valor: l.valor ?? 0 }));
+  const pagoEm = meio.data ?? hoje;
   const parcelas: ParcelaNova[] =
     total <= 0
       ? []
-      : dividir
-        ? (linhas ?? []).map((l) => ({ vencimento: l.vencimento, valor: l.valor ?? 0 }))
-        : [{ vencimento: vencimentoDaUnica, valor: total }];
-  const pagando = !corrigir && parcelas.length > 0 && (modo === "agora" || (dividir && primeiraPaga));
-  const valorPago = modo === "agora" ? recebido : (parcelas[0]?.valor ?? 0);
+      : !recebido
+        ? emVezes > 1
+          ? divididas
+          : [{ vencimento, valor: total }]
+        : emVezes > 1
+          ? // The part already received is the first installment, and the payment falls on it.
+            [{ vencimento: pagoEm, valor: valorPago ?? 0 }, ...divididas]
+          : // Received in full, it was due the day it was paid.
+            [{ vencimento: resto ? vencimentoDoResto : pagoEm, valor: total }];
+  const pagando = !corrigir && recebido && total > 0;
   const percentualN = Number(percentual.replace(",", "."));
   const comExito = percentual.trim() !== "";
   const nomeados = itens.every((i) => i.nome.trim());
@@ -155,8 +155,8 @@ export default function NovaCobranca({
   const agora = JSON.stringify([
     inicio.contato ? null : contato,
     itens.map((i) => [i.nome, i.valor]),
-    desconto, motivo, modo, vencimentoDado, entrada, vezes, referencia, percentual, plano.editado,
-    meio, recebidoDado ?? null, vencimentoDoResto, primeiraPaga,
+    desconto, motivo, situacao, vencimento, vezes, referencia, percentual, planoDoTotal.editado,
+    meio, valorDado ?? null, vencimentoDoResto, vezesDoResto, planoDoResto.editado,
   ]);
   const [inicial] = useState(agora);
 
@@ -166,15 +166,14 @@ export default function NovaCobranca({
     if (semValor) return SEM_VALOR;
     if (total < 0) return "O desconto passa do valor dos serviços.";
     if (comExito && !percentualValido(percentualN)) return "O percentual vai de 0,01 a 100, com até duas casas.";
-    if (entradaDemais) return "A entrada precisa ser menor que o total.";
-    if (dividir && total > 0 && !linhas) return `Informe em quantas vezes, de 2 a ${PARCELAS_MAXIMO}.`;
+    if (emVezes > 1 && !linhas) return `O valor é pequeno para dividir em ${emVezes} vezes.`;
     if (linhas?.some((l) => !l.valor)) return "Nenhuma parcela pode ser zero.";
-    if (diferenca !== 0) return "A soma das parcelas precisa ser igual ao total.";
-    if (modo === "agora" && !cortesia && total === 0) return "Para registrar o pagamento agora, informe o valor.";
+    if (diferenca !== 0) return recebido ? "A soma das parcelas precisa ser igual ao que falta." : "A soma das parcelas precisa ser igual ao total.";
+    if (recebido && !cortesia && total === 0) return "Para lançar como recebido, informe o valor.";
     if (pagando) {
-      if (!valorPago) return "Informe quanto foi pago.";
-      if (valorPago > total) return "O valor pago passa do total.";
-      if (!meio.forma) return "Escolha como foi pago.";
+      if (!valorPago) return "Informe o valor recebido.";
+      if (valorPago > total) return "O valor recebido passa do total.";
+      if (!meio.forma) return "Escolha a forma de pagamento.";
       if (meio.data && meio.data > hoje) return "A data do pagamento não pode ser no futuro.";
     }
     return null;
@@ -253,9 +252,7 @@ export default function NovaCobranca({
               ? "Salvar outra cobrança"
               : cortesia
                 ? "Salvar cortesia"
-                : pagando
-                  ? "Salvar com pagamento"
-                  : "Salvar"}
+                : "Salvar"}
         </Button>
       }
     >
@@ -338,69 +335,52 @@ export default function NovaCobranca({
       {cortesia && <p className="-mt-1 text-legenda text-ink-3">Fica no histórico do contato, sem nada a receber.</p>}
 
       {!cortesia && (
-        <div role="group" aria-label="Como vai ser pago">
-          <p className="mb-1 text-rotulo text-ink-3">Pagamento</p>
-          <div className={cn("grid gap-1.5", corrigir ? "grid-cols-2" : "grid-cols-3")}>
-            {MODOS.filter(([m]) => !corrigir || m !== "agora").map(([m, rotulo]) => (
-              <Button
-                key={m}
-                variant="alternavel"
-                size="field"
-                className="justify-center px-2 max-md:h-11"
-                aria-pressed={modo === m}
-                onClick={() => setModo(m)}
-              >
-                {rotulo}
-              </Button>
-            ))}
-          </div>
-        </div>
-      )}
-      {!cortesia && modo === "depois" && (
-        <Campo rotulo="Vencimento">
-          <CampoData value={vencimento} onValueChange={setVencimento} />
-        </Campo>
-      )}
-      {!cortesia && modo === "agora" && (
-        <section className="flex flex-col gap-3 rounded-lg border border-line-soft bg-bloco p-3" data-financeiro="pagou-agora">
-          <Campo rotulo="Valor pago (R$)" erro={!!recebido && total > 0 && recebido > total ? "Passa do total." : null}>
-            <CampoDeValor valor={recebido} aoMudar={setRecebido} />
-          </Campo>
-          <ComoFoiPago meio={meio} aoMudar={setMeio} />
-          {restoAberto > 0 && (
-            <Campo rotulo={`Faltam ${dinheiro(restoAberto)}, vencem em`}>
-              <CampoData value={vencimentoDaUnica} onValueChange={setVencimentoDoResto} />
-            </Campo>
+        <section className="flex flex-col gap-3" aria-label="Pagamento" data-financeiro="pagamento-da-cobranca">
+          {!corrigir && (
+            <div role="group" aria-label="Situação">
+              <p className="mb-1 text-rotulo text-ink-3">Situação</p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {SITUACOES.map(([s, rotulo]) => (
+                  <Button key={s} variant="alternavel" size="field" className="justify-center max-md:h-11" aria-pressed={situacao === s} onClick={() => setSituacao(s)}>
+                    {rotulo}
+                  </Button>
+                ))}
+              </div>
+            </div>
           )}
-        </section>
-      )}
-
-      {dividir && (
-        <section className="flex flex-col gap-3 rounded-lg border border-line-soft bg-bloco p-3" data-financeiro="parcelado">
-          <p className="text-legenda text-ink-3">Cartão parcelado? Use Pagou agora e escolha as vezes: é um pagamento só.</p>
-          <div className="grid grid-cols-2 items-start gap-3">
-            <Campo rotulo="Entrada (opcional)" erro={entradaDemais ? "A entrada precisa ser menor que o total." : null}>
-              <CampoDeValor valor={entrada} aoMudar={setEntrada} aria-invalid={entradaDemais} />
-            </Campo>
-            <Campo rotulo="Em quantas vezes">
-              <Input inputMode="numeric" value={vezes} onChange={(e) => setVezes(e.target.value.replace(/\D/g, ""))} maxLength={2} />
-            </Campo>
-          </div>
-          <LinhasDoPlano plano={plano} diferenca={diferenca} />
-          {!corrigir && linhas && (
-            <>
-              <Button
-                variant="alternavel"
-                size="field"
-                className="justify-center max-md:h-11"
-                aria-pressed={primeiraPaga}
-                onClick={() => setPrimeiraPaga(!primeiraPaga)}
-              >
-                {entrada ? "A entrada já foi paga" : "A primeira já foi paga"}
-              </Button>
-              {primeiraPaga && <ComoFoiPago meio={meio} aoMudar={setMeio} />}
-            </>
+          {recebido && (
+            <ComoFoiPago meio={meio} aoMudar={setMeio}>
+              <Campo rotulo="Valor recebido (R$)" erro={!!valorPago && total > 0 && valorPago > total ? "Passa do total." : null}>
+                <CampoDeValor valor={valorPago} aoMudar={setValorDado} />
+              </Campo>
+            </ComoFoiPago>
           )}
+          {resto > 0 && (
+            <p className="border-t border-line-soft pt-3 text-apoio" data-financeiro="resto">
+              Falta receber <strong className="tabular-nums">{dinheiro(resto)}</strong>
+            </p>
+          )}
+          {(!recebido || resto > 0) && (
+            <div className="grid grid-cols-2 items-start gap-3">
+              <Campo rotulo={emVezes > 1 ? "Primeiro vencimento" : "Vencimento"}>
+                <CampoData
+                  value={linhas?.[0]?.vencimento ?? (recebido ? vencimentoDoResto : vencimento)}
+                  onValueChange={(v) => {
+                    (recebido ? setVencimentoDoResto : setVencimento)(v);
+                    plano.mudarData(0, v);
+                  }}
+                />
+              </Campo>
+              <CampoDeVezes
+                rotulo="Parcelas"
+                valor={recebido ? vezesDoResto : vezes}
+                aoMudar={recebido ? setVezesDoResto : setVezes}
+                maximo={recebido ? PARCELAS_MAXIMO - 1 : PARCELAS_MAXIMO}
+                uma={recebido ? "1x" : "À vista"}
+              />
+            </div>
+          )}
+          <LinhasDoPlano plano={plano} diferenca={diferenca} antes={recebido ? 1 : 0} />
         </section>
       )}
 

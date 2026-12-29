@@ -101,7 +101,7 @@ function Formulario({
   const d = alvo && valor ? distribuirPagamento(parcelas, valor, alvo.id) : null;
   const falta = d && d.excesso > 0 ? d.cabe : null;
   const futura = !!data && data > hoje;
-  const porque = !valor ? "Informe o valor." : !forma ? "Escolha como foi pago." : null;
+  const porque = !valor ? "Informe o valor." : !forma ? "Escolha a forma de pagamento." : null;
   const parte = alvo && lancamento.parcelas.find((p) => p.id === alvo.id);
   const ordem = parte ? rotuloDaParcela(parte.tipo, ...ordemNaCobranca(lancamento.parcelas, parte)) : "";
 
@@ -188,10 +188,11 @@ function Formulario({
         </div>
       ) : (
         <>
-          <Campo rotulo="Valor (R$)" erro={falta !== null ? `O valor passa do que falta: ${dinheiro(falta)}.` : null}>
-            <CampoDeValor valor={valor} aoMudar={setDigitado} />
-          </Campo>
-          <ComoFoiPago meio={meio} aoMudar={setMeio} />
+          <ComoFoiPago meio={meio} aoMudar={setMeio}>
+            <Campo rotulo="Valor (R$)" erro={falta !== null ? `O valor passa do que falta: ${dinheiro(falta)}.` : null}>
+              <CampoDeValor valor={valor} aoMudar={setDigitado} />
+            </Campo>
+          </ComoFoiPago>
           <Campo rotulo="Observação (opcional)">
             <Input value={observacao} onChange={(e) => setObservacao(e.target.value)} maxLength={200} />
           </Campo>

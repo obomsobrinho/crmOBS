@@ -162,7 +162,7 @@ export interface Servico extends SugestaoDeServico {
   id: number;
 }
 
-/** The owner's cards. `atrasado` and `emAberto` are of today; the rest is of the period. */
+/** The owner's cards. `atrasado` and `contasAtrasadas` are of today; the rest is of the period. */
 export interface Resumo {
   entrou: number;
   /** The same, in the period it is compared with. */
@@ -173,7 +173,7 @@ export interface Resumo {
   contasPagas: number;
   contasAPagar: number;
   sobra: number;
-  emAberto: number;
+  contasAtrasadas: number;
   /** Only the days (or months, in a long window) that had money. */
   grafico: { dia: string; entrou: number; saiu: number }[];
   /** How it was paid, the biggest first, adding up to `entrou`. */
@@ -387,7 +387,7 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
         contasPagas: r?.contas_pagas ?? 0,
         contasAPagar: r?.contas_a_pagar ?? 0,
         sobra: (r?.entrou ?? 0) - (r?.contas_pagas ?? 0),
-        emAberto: r?.em_aberto ?? 0,
+        contasAtrasadas: r?.contas_atrasadas ?? 0,
         grafico: lerJson(colunasDoResumo, r?.grafico ?? []),
         formas: lerJson(formasDoResumo, r?.formas ?? []),
       };

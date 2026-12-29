@@ -620,14 +620,14 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       return {
         entrou,
         entrouAntes: soma(vivos.filter((p) => contem(r.antes, p.pagoEm)).map((p) => p.valor)),
-        aReceber: soma(abertas.filter((p) => contem(r, p.vencimento)).map((p) => p.saldo)),
+        aReceber: soma(abertas.filter((p) => devidaNoPeriodo(r, p.vencimento, hoje)).map((p) => p.saldo)),
         atrasado: soma(abertas.filter((p) => p.vencimento < hoje).map((p) => p.saldo)),
         contasPagas,
         contasAPagar: soma(
           contas.filter((d) => !d.pagoEm && devidaNoPeriodo(r, d.vencimento, hoje)).map((d) => d.valor)
         ),
         sobra: entrou - contasPagas,
-        emAberto: soma(abertas.map((p) => p.saldo)),
+        contasAtrasadas: soma(contas.filter((d) => !d.pagoEm && d.vencimento < hoje).map((d) => d.valor)),
         grafico: [...colunas.values()].sort((a, b) => texto(a.dia, b.dia)),
         formas: FORMAS.map((forma) => ({ forma, valor: soma(doPeriodo.filter((p) => p.forma === forma).map((p) => p.valor)) }))
           .filter((f) => f.valor > 0)
@@ -641,7 +641,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
           (p) =>
             p.saldo > 0 &&
             (filtro === "no_periodo"
-              ? !!periodo && contem(periodo, p.vencimento)
+              ? !!periodo && devidaNoPeriodo(periodo, p.vencimento, hoje)
               : estadoDaParcela(p, hoje) === (filtro === "atrasadas" ? "atrasada" : "a_vencer"))
         )
         .map(linhaDe)
