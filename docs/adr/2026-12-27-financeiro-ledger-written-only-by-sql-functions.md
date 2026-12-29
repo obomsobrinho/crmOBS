@@ -26,6 +26,13 @@ installments is one payment with `vezes`; the only price list is `financeiro_ser
 (`agenda_servicos.preco` removed). The migrations had never been applied, so they were edited in place.
 Statements below about monthly charges or the agenda price are history.
 
+## Third round (29/12/2026, chosen by the builder, PROVISIONAL, spec section 0b)
+Three reviews found gaps, and the screens had only ever run on the memory source. Added: one advisory lock per
+company and phone (a deletion and a creation could cross and leave a name behind), `financeiro_corrigir_cobranca`,
+the month of payments ("Recebidos") in place of the paid filter, the current contact name kept by a trigger, a
+database refusal to move or cancel a charged appointment, and end to end plus parity tests over the real SQL.
+The "n de N" count hid a part that got its balance back after an undo; it now hides only a part fully replaced.
+
 ## Decision
 - Money in integer cents. Charges hold installments; payments are separate rows tied by
   `recebimento_id`. `saldo` is a generated column; state is derived.
@@ -40,6 +47,8 @@ Statements below about monthly charges or the agenda price are history.
 
 ## Consequences
 - A correction is a new event, so history is complete and past months change only by an explicit undo.
+- A problem after release is fixed forward: dropping the tables destroys recorded money, and reverting only the
+  deploy leaves contact deletion broken (spec section 12).
 - The migrations and the deploy go together: `financeiro_cobrancas` has a phone column, and
   `apagar_contato` aborts for a table it does not know (spec section 12).
 - Commission later has what it needs: dated payment rows per installment (spec section 11).

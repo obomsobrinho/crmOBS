@@ -227,7 +227,7 @@ civil `date`; "today" is `(now() at time zone 'America/Sao_Paulo')::date` in SQL
 | `financeiro_cobrancas` | `phone text` (null only when anonymized), `contato_nome` (snapshot), `descricao` (built from the item names, 1 to 200), `referencia`, `agendamento_id`, `valor_bruto`, `desconto`, `desconto_motivo`, `exito_percentual`, `exito_base`, `exito_situacao`, `chave`, `criado_por`, cancel and anonymization columns. No `mensal_*` (S11) |
 | `financeiro_itens` | `cobranca_id`, `nome`, `valor`, `ordem` (section 0) |
 | `financeiro_servicos` | `nome`, `preco` null, `ativo` (section 0) |
-| `financeiro_parcelas` | `cobranca_id`, `numero`, `tipo`, `vencimento`, `valor`, `desconto`, `renegociado`, `pago` (all default 0 but `valor`), `saldo` generated stored, `quitada_em`, `busca text`, `cancelada_em` |
+| `financeiro_parcelas` | `cobranca_id`, `numero`, `tipo`, `vencimento`, `valor`, `desconto`, `renegociado`, `pago` (all default 0 but `valor`), `saldo` generated stored, `busca text`, `cancelada_em` |
 | `financeiro_pagamentos` | `cobranca_id`, `parcela_id`, `recebimento_id uuid`, `valor`, `pago_em date`, `forma`, `vezes` (null, 2 to 24, credit card only), `observacao` (up to 200), `comprovante_path`, `registrado_por`, `estornado_em`, `estornado_por`, `motivo_estorno` |
 | `financeiro_horarios` | `agendamento_id` unique `-> agendamentos on delete cascade`, `situacao` (`faltou|sem_cobranca`), `por` |
 | `financeiro_despesas` | `descricao`, `valor`, `vencimento`, `pago_em`, `chave uuid`, `criado_por`, `cancelada_em` |
@@ -261,16 +261,14 @@ Functions (all `p_client_id` first, `p_por uuid`, `set search_path = ''`, execut
 `financeiro_criar_cobranca`, `financeiro_receber`, `financeiro_estornar`, `financeiro_descontar`,
 `financeiro_renegociar`, `financeiro_cancelar_cobranca`, `financeiro_definir_exito`,
 ~~`financeiro_encerrar_mensal`,~~ `financeiro_resolver_horario` (and undo), `financeiro_salvar_despesa`,
-`financeiro_pagar_despesa` (and undo), `financeiro_cancelar_despesa`, `financeiro_anexar_comprovante`. Second round: `financeiro_salvar_servico`, `financeiro_remover_servico`.
+`financeiro_pagar_despesa` (and undo), `financeiro_cancelar_despesa`, `financeiro_anexar_comprovante`. Second round: `financeiro_salvar_servico`, `financeiro_remover_servico`. Third round: `financeiro_corrigir_cobranca`.
 A refusal is `raise exception` with a stable code that the route maps to 409 or 422 and a sentence.
 
 Reads: all `security invoker`, `p_client_id` FIRST and filtered on top of RLS (a user can belong to two
 companies, and RLS alone would mix them), `revoke execute from public, anon` and `grant execute to authenticated`, 10 per page with infinite scroll:
 - `financeiro_parcelas_pagina(p_client_id, p_filtro, p_busca, p_fora, cursor, p_limite)`: `atrasadas` and `a_vencer`
-  by `(vencimento, id)` ascending over a partial index (`saldo > 0 and cancelada_em is null`); `pagas` by
-  `(quitada_em desc, id desc)` over its own partial index (`quitada_em` is written whenever the balance reaches 0
-  by payment or discount with `pago > 0`, write-off included, and cleared whenever it goes back above 0;
-  renegotiated ones never enter). `contato_nome` and `referencia` are copied
+  by `(vencimento, id)` ascending over a partial index (`saldo > 0 and cancelada_em is null`). There is no paid
+  filter (T5): the money received is `financeiro_recebidos_pagina`. `contato_nome` and `referencia` are copied
   to the installment as `busca`, with a trigram index, so the search filters the same table before the
   limit and joins the charge only for the 10 rows. Every path that
   inserts an installment fills it (creation, renegotiation, success). The anonymization clears it.
@@ -387,7 +385,43 @@ attendance hours and only with his word:
 2. Apply the migrations, rename the files to the recorded versions if they differ, regenerate `lib/database.types.ts`.
 3. Merge and deploy right after. Until then nobody can delete a contact: keep the interval to minutes.
 4. Real proofs of section 10 on OBS with the DDD 00 contact.
-Undo: revert the deploy, then drop the new objects (exact statements in each migration header).
+What breaks in each half state:
+- **Deploy before migrating**: the team's cancel and reschedule of an appointment answer 503 (the route asks
+  a table that does not exist yet).
+- **Between migration and deploy**: contact deletion and "Apagar de vez" abort (the code in production does
+  not know the new tables).
+- **Reverting only the deploy** leaves contact deletion broken for the same reason.
+
+So the way back from a problem is a **hotfix forward**. The drop statements in the migration headers
+destroy recorded money: they serve only while nothing has been recorded.
+
+## Build notes (third round backend, 29/12/2026)
+
+Technical choices, none of them a business rule.
+
+- **One queue per contact**: `financeiro_travar_contato` (advisory transaction lock on company and phone) is
+  taken BEFORE any row lock by `financeiro_criar_cobranca`, `financeiro_corrigir_cobranca` and
+  `apagar_contato_e_financeiro`. No other function takes it, so the order cannot invert. Proved with two
+  connections in both orders (`testes/ponta-a-ponta.sql.test.ts`).
+- **Current contact name**: the copied `contato_nome` and `busca` are refreshed by a trigger on
+  `dados_cliente` (insert, `display_name`, `nomewpp`), the naming rule of `lib/inbox.ts` repeated as
+  `financeiro_nome_do_contato`. Chosen over joining `dados_cliente` at read time because the search stays on
+  the trigram index of the installments and the keyset read stays on one table. An empty new name keeps the
+  last one; a renamed contact costs one update of that contact's rows.
+- **Recebidos** (`financeiro_recebidos_pagina`) reads one month over `(client_id, pago_em desc, id desc)`; its
+  search filters inside that month. Its sum equals `resumo.entrou` except for the notices number (S12).
+- **Corrigir** is cancel plus create in one function with the browser's key; the old charge keeps
+  `substituida_por`. A success value already defined goes back to "a definir" on the new charge.
+- **Receipt**: the storage path is derived from company, payment, key, type and size, so a retry after a lost
+  answer finds the same object and changes nothing. No upsert. Replacing is refused to the attendant by the
+  route and again by `financeiro_anexar_comprovante` (`p_pode_trocar`). A file that could not be removed is
+  logged with company and payment ids only.
+- **Appointment**: the trigger `financeiro_horario_cobrado` refuses a change of status, start or end while a
+  live charge exists (`horario_ja_lancado`, 409 in the team's route).
+- `quitada_em` and the paid filter are gone. `financeiro_resumo` also returns `em_aberto` (T6).
+- **Tests**: `testes/ponta-a-ponta.sql.test.ts` runs the real browser source, the real routes and the real SQL
+  with RLS (only session, Supabase clients and Storage are fake), and compares the memory source of the
+  preview with it, method by method. A rule changed in SQL changes in `api/memoria.ts` too.
 
 ## Build notes (backend, 27/12/2026)
 
