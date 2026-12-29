@@ -408,6 +408,11 @@ Technical choices, none of them a business rule.
   `financeiro_nome_do_contato`. Chosen over joining `dados_cliente` at read time because the search stays on
   the trigram index of the installments and the keyset read stays on one table. An empty new name keeps the
   last one; a renamed contact costs one update of that contact's rows.
+- **Part label**: `financeiro_recebidos_pagina` and `financeiro_pagamentos_do_contato` also answer `ordens`,
+  `ordem_total` and `com_exito` (`financeiro_partes_do_recebimento`, one call per row of the page inside the
+  read); the screen writes "1 e 2 de 4" (`rotuloDasPartes`), and nothing for a single part.
+- **An empty value is not zero**: every named service needs a typed value; a courtesy is a typed 0,00 or a
+  full discount.
 - **Recebidos** (`financeiro_recebidos_pagina`) reads one month over `(client_id, pago_em desc, id desc)`; its
   search filters inside that month. Its sum equals `resumo.entrou` except for the notices number (S12).
 - **Corrigir** is cancel plus create in one function with the browser's key; the old charge keeps

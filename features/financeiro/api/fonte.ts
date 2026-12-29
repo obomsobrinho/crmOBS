@@ -103,6 +103,10 @@ export interface Pagamento {
   temComprovante: boolean;
   estornadoEm: string | null;
   motivoEstorno: string | null;
+  /** Which parts it paid (`rotuloDasPartes`). */
+  ordens: number[];
+  ordemTotal: number;
+  comExito: boolean;
 }
 
 /** A line of "Recebidos": one receipt of the month with whom it came from. */
@@ -416,6 +420,9 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
         phone: g.phone,
         contatoNome: g.contato_nome,
         referencia: g.referencia,
+        ordens: g.ordens,
+        ordemTotal: g.ordem_total,
+        comExito: g.com_exito,
       }));
     },
     async historico(cobrancaId, depois, n = PAGINA_FINANCEIRO) {
@@ -462,6 +469,9 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
         temComprovante: g.tem_comprovante,
         estornadoEm: g.estornado_em,
         motivoEstorno: g.motivo_estorno,
+        ordens: g.ordens,
+        ordemTotal: g.ordem_total,
+        comExito: g.com_exito,
       }));
     },
     async resumoDoContato(phone) {

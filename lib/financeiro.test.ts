@@ -13,6 +13,7 @@ import {
   lerCentavos,
   ordemNaCobranca,
   percentualValido,
+  rotuloDasPartes,
   planoDeParcelas,
   rotuloDaForma,
   rotuloDaParcela,
@@ -44,6 +45,22 @@ describe("money", () => {
     expect(digitarValor("0,0")).toBeNull();
     expect(digitarValor("")).toBeNull();
     expect(digitarValor("999999999999999")).toBeUndefined();
+  });
+  it("takes a typed zero only where zero means something", () => {
+    expect(digitarValor("0", "")).toBe(0);
+    expect(digitarValor("0,000", "0,00")).toBe(0);
+    expect(digitarValor("0", "250,00")).toBe(0);
+    expect(digitarValor("0,0", "0,00")).toBeNull();
+    expect(digitarValor("", "0,00")).toBeNull();
+  });
+  it("says which parts a receipt paid", () => {
+    expect(rotuloDasPartes([2], 4, false)).toBe("2 de 4");
+    expect(rotuloDasPartes([1, 2], 4, false)).toBe("1 e 2 de 4");
+    expect(rotuloDasPartes([1, 3], 4, false)).toBe("1 e 3 de 4");
+    expect(rotuloDasPartes([1, 2, 3, 4, 5], 12, false)).toBe("1 a 5 de 12");
+    expect(rotuloDasPartes([1], 1, false)).toBe("");
+    expect(rotuloDasPartes([], 1, true)).toBe("Êxito");
+    expect(rotuloDasPartes([2], 2, true)).toBe("2 de 2 e êxito");
   });
   it("reads a paste in both writings", () => {
     expect(lerCentavos("1.234,56")).toBe(123456);

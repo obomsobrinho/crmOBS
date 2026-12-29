@@ -145,6 +145,8 @@ test.describe("Financeiro: os caminhos contados", () => {
     const d = await novaCobranca(page, "Helena", "");
     await d.getByRole("button", { name: "Mais opções" }).click();
     await d.getByLabel("Percentual no êxito (%)").fill("30");
+    // Success only: the value is typed as zero, an empty one does not save.
+    await valorDo(d).fill("0");
     await d.getByRole("button", { name: "Salvar", exact: true }).click();
     await expect(dialogoNova(page)).toHaveCount(0);
 
@@ -637,6 +639,62 @@ test.describe("Financeiro: falha, demora e sem internet", () => {
   });
 });
 
+test.describe("Financeiro: envio anterior já registrado, e o dia que vira", () => {
+  const fecharEDescartar = async (page: Page, d: Locator) => {
+    await d.getByRole("button", { name: "Voltar" }).click();
+    await descartar(page).getByRole("button", { name: "Descartar" }).click();
+  };
+
+  test("pagamento: valores mudados depois de resposta perdida não gravam de novo", async ({ page }) => {
+    await ir(page, "&falha=perdida:receber");
+    await registrar(linha(page, "Marina Souza")).click();
+    await valorRecebido(page).fill("10000");
+    await pagarCom(page);
+    await expect(dialogoReceber(page).getByRole("alert")).toContainText("Não foi possível falar com o servidor");
+    await valorRecebido(page).fill("5000");
+    await confirmarPagamento(page).click();
+    const aviso = dialogoReceber(page).locator('[data-financeiro="ja-registrado"]');
+    await expect(aviso).toContainText("já tinha sido registrado. Em aberto agora: R$ 800,00");
+    await expect(valorRecebido(page)).toHaveValue("200,00");
+    // A new key: the next one is a new payment and goes through.
+    await valorRecebido(page).fill("5000");
+    await pagarCom(page);
+    await expect(confirmacao(page)).toContainText("Pagamento de R$ 50,00 registrado");
+    await expect.poll(async () => {
+      await abrirFicha(page, "Marina Souza");
+      return numeros(page);
+    }).toEqual([160000, 85000, 75000]);
+  });
+
+  test("cobrança: valores mudados depois de resposta perdida não duplicam", async ({ page }) => {
+    await ir(page, "&falha=perdida:criar");
+    const d = await novaCobranca(page, "Pedro", "10000");
+    await d.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(d.getByRole("alert")).toContainText("Não foi possível falar com o servidor");
+    await valorDo(d).fill("20000");
+    await d.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(d.locator('[data-financeiro="ja-registrado"]')).toContainText("Em aberto agora: R$ 100,00");
+    await expect(d.getByRole("button", { name: "Salvar outra cobrança" })).toBeVisible();
+    await fecharEDescartar(page, d);
+    await expect(page.locator('[data-financeiro="linha"]').filter({ hasText: "Pedro Alves" })).toHaveCount(1);
+  });
+
+  test("a aba volta ou o dia vira: hoje, o mês e os atrasos acompanham", async ({ page }) => {
+    await page.clock.install({ time: new Date("2027-01-01T02:59:00Z") });
+    await page.goto("/design/financeiro?agora=2027-01-01T02:59:00Z&relogio=1");
+    const mes = page.locator('[data-financeiro="mes"]');
+    await expect(mes).toContainText(/dezembro de 2026/i);
+    const atraso = async () => Number((await linha(page, "Marina Souza").innerText()).match(/Atrasada há (\d+)/)![1]);
+    const antes = await atraso();
+    await page.clock.runFor("02:00");
+    await expect(mes).toContainText(/janeiro de 2027/i);
+    expect(await atraso()).toBe(antes + 1);
+    await page.clock.setSystemTime(new Date("2027-01-02T12:00:00Z"));
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect.poll(atraso).toBe(antes + 2);
+  });
+});
+
 test.describe("Financeiro: formulários", () => {
   test("com algo preenchido, fora não fecha e Esc e Voltar perguntam", async ({ page }) => {
     await ir(page);
@@ -724,6 +782,20 @@ test.describe("Financeiro: formulários", () => {
     await expect(recebidos.filter({ hasText: "Dinheiro" })).toHaveCount(0);
   });
 
+  test("Recebidos e Pagamentos dizem a parcela paga; parcela única não diz nada", async ({ page }) => {
+    await ir(page);
+    await registrar(linha(page, "Marina Souza")).click();
+    await valorRecebido(page).fill("40000");
+    await pagarCom(page);
+    await page.getByRole("button", { name: "Recebidos", exact: true }).click();
+    const recebidos = page.locator('[data-financeiro="recebido"]');
+    await expect(recebidos.filter({ hasText: "Marina Souza" })).toContainText("2 e 3 de 4");
+    await expect(recebidos.filter({ hasText: "Rafael Nogueira" })).not.toContainText(/ de \d/);
+    await recebidos.filter({ hasText: "Marina Souza" }).getByRole("button").click();
+    await ficha(page).getByRole("tab", { name: "Pagamentos" }).click();
+    await expect(ficha(page).locator('[data-financeiro="partes"]')).toHaveText(["2 e 3 de 4", "1 de 4"]);
+  });
+
   test("atendente: mês só em Recebidos, sem desconto, sem histórico e sem trocar comprovante", async ({ page }) => {
     await ir(page, "&papel=atendente");
     await expect(page.locator('[data-financeiro="mes"]')).toHaveCount(0);
@@ -766,6 +838,13 @@ test.describe("Financeiro: formulários", () => {
   test("valor zero salva como Cortesia, sem parcela nem pagamento", async ({ page }) => {
     await ir(page);
     const d = await novaCobranca(page, "Pedro", "");
+    // An empty value is not zero: nothing is saved until one is typed.
+    await expect(d.getByRole("button", { name: "Salvar cortesia" })).toHaveCount(0);
+    await d.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(d.locator('[data-financeiro="sem-valor"]')).toHaveText("Digite o valor (0,00 para cortesia)");
+    await expect(confirmacao(page)).toHaveCount(0);
+    await valorDo(d).fill("0");
+    await expect(valorDo(d)).toHaveValue("0,00");
     await expect(d.locator('[data-financeiro="total-final"]')).toContainText("Cortesia");
     await expect(d.getByRole("button", { name: "Salvar e registrar pagamento" })).toHaveCount(0);
     await d.getByRole("button", { name: "Salvar cortesia" }).click();

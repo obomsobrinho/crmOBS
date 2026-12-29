@@ -114,12 +114,16 @@ export function valorNoCampo(centavos: number): string {
 /**
  * What a money field holds after a keystroke: its digits filled from the cents, as in bank apps
  * (1, 0, 0, 0, 0 is 100,00). Null is an empty field (zero included, so it can be erased);
- * undefined is above the limit and the keystroke is ignored.
+ * undefined is above the limit and the keystroke is ignored. With `anterior` (the text before the
+ * keystroke) the field takes a typed zero (0,00), and a backspace on zero empties it.
  */
-export function digitarValor(texto: string): number | null | undefined {
-  const centavos = Number(texto.replace(/\D/g, ""));
+export function digitarValor(texto: string, anterior?: string): number | null | undefined {
+  const digitos = texto.replace(/\D/g, "");
+  const centavos = Number(digitos);
   if (centavos > VALOR_MAXIMO) return undefined;
-  return centavos || null;
+  if (centavos) return centavos;
+  if (anterior === undefined || !digitos) return null;
+  return anterior && texto === anterior.slice(0, -1) ? null : 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -245,7 +249,7 @@ export interface ParcelaNumerada {
 }
 
 /** Out of the "n de N" only when entirely replaced by a new split: renegotiated, nothing paid, nothing left. */
-const contaNaOrdem = (p: ParcelaNumerada) =>
+export const contaNaOrdem = (p: ParcelaNumerada) =>
   p.tipo === "parte" && !p.canceladaEm && !(p.renegociado > 0 && p.pago === 0 && p.saldo === 0);
 
 /** "2 de 4": position and count (SQL: `financeiro_parcelas_pagina`). */
@@ -258,6 +262,25 @@ export function ordemNaCobranca(todas: ParcelaNumerada[], p: ParcelaNumerada): [
 export function rotuloDaParcela(tipo: TipoDeParcela, ordem: number, total: number): string {
   if (tipo === "exito") return "Êxito";
   return total > 1 ? `${ordem} de ${total}` : "";
+}
+
+/**
+ * The parts one receipt paid: "2 de 4", "1 e 2 de 4", "1 a 5 de 12" for a long run, with "êxito" when
+ * it reached the success part. Nothing for the only installment.
+ */
+export function rotuloDasPartes(ordens: number[], total: number, comExito: boolean): string {
+  let partes = "";
+  if (total > 1 && ordens.length) {
+    const seguidas = ordens.length > 3 && ordens[ordens.length - 1] - ordens[0] === ordens.length - 1;
+    const lista = seguidas
+      ? `${ordens[0]} a ${ordens[ordens.length - 1]}`
+      : ordens.length > 1
+        ? `${ordens.slice(0, -1).join(", ")} e ${ordens[ordens.length - 1]}`
+        : String(ordens[0]);
+    partes = `${lista} de ${total}`;
+  }
+  if (!comExito) return partes;
+  return partes ? `${partes} e êxito` : "Êxito";
 }
 
 export interface ParcelaAberta {

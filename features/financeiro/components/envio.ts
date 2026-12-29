@@ -11,6 +11,10 @@ import { fraseDoErro } from "./contexto";
 const chaves = new Map<string, string>();
 const PRAZO_MS = 30_000;
 
+/** The answer to a changed retry of a write the database had already recorded. */
+export const ENVIO_ANTERIOR = "envio_anterior";
+export const jaRegistrado = (e: unknown) => e instanceof ErroDaApi && e.codigo === ENVIO_ANTERIOR;
+
 export const semResposta = (e: unknown) => !(e instanceof ErroDaApi) || e.status >= 500 || e.status === 408;
 
 function comPrazo<T>(promessa: Promise<T>): Promise<T> {
@@ -33,7 +37,7 @@ export async function comChave<T>(escopo: string, chamar: (chave: string) => Pro
     if (semResposta(e)) throw e;
     chaves.delete(escopo);
     if (retida && e instanceof ErroDaApi && e.codigo === "chave_reusada") {
-      throw new ErroDaApi(409, "O envio anterior chegou a ser registrado. Confira antes de registrar outro.", e.codigo);
+      throw new ErroDaApi(409, "O envio anterior já tinha sido registrado. Confira antes de registrar outro.", ENVIO_ANTERIOR);
     }
     throw e;
   }

@@ -6,7 +6,7 @@ import { CampoBusca } from "@/components/ui/campo-busca";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
-import { dinheiro, rotuloDaForma } from "@/lib/financeiro";
+import { dinheiro, rotuloDaForma, rotuloDasPartes } from "@/lib/financeiro";
 import { diaBR, mesAnoDoDia } from "@/lib/fuso";
 import { useDebounce } from "@/lib/use-debounce";
 import { useParcelas, useRecebidos } from "../hooks/useFinanceiro";
@@ -147,7 +147,7 @@ function Recebidos({ mes, busca }: { mes: string; busca: string }) {
                 <span className="w-full truncate text-corpo font-semibold">{nomeNaTela(r.contatoNome, r.phone)}</span>
                 <span className="w-full truncate text-legenda font-normal text-ink-3">{r.descricao}</span>
                 <span className="text-legenda font-normal text-ink-2">
-                  {diaBR(r.pagoEm)} · {rotuloDaForma(r.forma, r.vezes)}
+                  {[diaBR(r.pagoEm), rotuloDaForma(r.forma, r.vezes), rotuloDasPartes(r.ordens, r.ordemTotal, r.comExito)].filter(Boolean).join(" · ")}
                 </span>
               </span>
               <span className="shrink-0 text-corpo font-semibold tabular-nums">{dinheiro(r.valor)}</span>

@@ -20,6 +20,7 @@ import {
   estadoDaParcela,
   ordemNaCobranca,
   rotuloDaForma,
+  rotuloDasPartes,
   rotuloDaParcela,
   rotuloDoExito,
 } from "@/lib/financeiro";
@@ -499,6 +500,11 @@ function LinhaDoPagamento({ p, podeAgir, onDesfazer }: { p: Pagamento; podeAgir:
         </span>
       </div>
       <p className="line-clamp-2 break-words text-legenda text-ink-3">{p.descricao}</p>
+      {rotuloDasPartes(p.ordens, p.ordemTotal, p.comExito) && (
+        <p className="text-legenda text-ink-2" data-financeiro="partes">
+          {rotuloDasPartes(p.ordens, p.ordemTotal, p.comExito)}
+        </p>
+      )}
       {p.observacao && <p className="text-legenda text-ink-3">{p.observacao}</p>}
       {p.estornadoEm && <p className="text-legenda text-ink-3">Desfeito. Motivo: {p.motivoEstorno}</p>}
       <div className="mt-1 flex flex-wrap items-center gap-2">

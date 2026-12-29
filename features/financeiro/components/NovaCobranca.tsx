@@ -25,7 +25,7 @@ import { chavesDoFinanceiro } from "../api/chaves";
 import type { Lancamento } from "../api/fonte";
 import { useAtualizarFinanceiro } from "../hooks/useFinanceiro";
 import { useFinanceiro } from "./contexto";
-import { useEnvio } from "./envio";
+import { jaRegistrado, semResposta, useEnvio } from "./envio";
 import LinhasDoPlano from "./LinhasDoPlano";
 import NomeDoServico from "./NomeDoServico";
 import { Campo, CampoDeValor, Dialogo, nomeNaTela } from "./pecas";
@@ -42,6 +42,8 @@ export interface InicioDaCobranca {
 /** `sugerido` = the price filled by picking from the list, replaced by the next pick. */
 type Item = { id: number; nome: string; valor: number | null; sugerido: number | null };
 
+const SEM_VALOR = "Digite o valor (0,00 para cortesia)";
+
 /** What "Corrigir" fills the form with: what is charged today, in the installments it has today. */
 function doLancamento(c: Lancamento) {
   const partes = c.parcelas
@@ -50,7 +52,7 @@ function doLancamento(c: Lancamento) {
     .filter((p) => p.valor > 0);
   const desconto = Math.max(0, c.valorBruto - totalDosItens(partes));
   return {
-    itens: c.itens.map((i, id) => ({ id, nome: i.nome, valor: i.valor || null, sugerido: null })),
+    itens: c.itens.map((i, id) => ({ id, nome: i.nome, valor: i.valor, sugerido: null })),
     partes,
     desconto: desconto || null,
   };
@@ -92,6 +94,8 @@ export default function NovaCobranca({
     corrigir?.exitoPercentual ? String(corrigir.exitoPercentual).replace(".", ",") : ""
   );
   const [tentou, setTentou] = useState(false);
+  // Set when a changed retry found the previous one already recorded: saving again is another charge.
+  const [anterior, setAnterior] = useState<string | null>(null);
   const { enviar, enviando, erro } = useEnvio<"salvar" | "pagar">();
 
   const bruto = totalDosItens(itens.map((i) => ({ valor: i.valor ?? 0 })));
@@ -120,7 +124,9 @@ export default function NovaCobranca({
   const percentualN = Number(percentual.replace(",", "."));
   const comExito = percentual.trim() !== "";
   const nomeados = itens.every((i) => i.nome.trim());
-  const cortesia = total === 0 && !comExito && nomeados;
+  // An empty value is not zero: a courtesy is typed (0,00) or comes from a full discount.
+  const semValor = itens.some((i) => i.nome.trim() && i.valor === null);
+  const cortesia = total === 0 && !comExito && nomeados && !semValor;
 
   // Anything the person changed since the dialog opened.
   const agora = JSON.stringify([
@@ -133,6 +139,7 @@ export default function NovaCobranca({
   function problema(): string | null {
     if (!corrigir && !contato) return "Escolha o contato.";
     if (!nomeados) return "Escreva o nome do serviço.";
+    if (semValor) return SEM_VALOR;
     if (total < 0) return "O desconto passa do valor dos serviços.";
     if (comExito && !percentualValido(percentualN)) return "O percentual vai de 0,01 a 100, com até duas casas.";
     if (entradaDemais) return "A entrada precisa ser menor que o total.";
@@ -166,8 +173,23 @@ export default function NovaCobranca({
             }),
       pagar ? "pagar" : "salvar"
     );
+    if (!r.ok) {
+      // Unknown outcome: nothing is reread, so a charge being corrected does not leave under the dialog.
+      if (semResposta(r.erro)) return;
+      if (jaRegistrado(r.erro)) {
+        const phone = corrigir ? corrigir.phone : contato?.phone;
+        const resumo = phone ? await fonte.resumoDoContato(phone).catch(() => null) : null;
+        const saldo = resumo ? ` Em aberto agora: ${dinheiro(resumo.saldo)}.` : "";
+        if (corrigir) {
+          confirmar(`A correção anterior já tinha sido registrada. O que mudou agora não foi salvo.${saldo}`);
+          onFechar();
+        } else setAnterior(`A cobrança anterior já tinha sido registrada.${saldo} Salve de novo só se for outra cobrança.`);
+      }
+      void atualizar();
+      return;
+    }
     void atualizar();
-    if (!r.ok) return;
+    setAnterior(null);
     confirmar(corrigir ? "Cobrança corrigida" : cortesia ? "Cortesia salva" : "Cobrança salva");
     onFechar();
     onSalvar?.(r.valor.cobrancaId, pagar);
@@ -175,7 +197,7 @@ export default function NovaCobranca({
 
   const mudarItem = (id: number, p: Partial<Item>) => setItens((lista) => lista.map((i) => (i.id === id ? { ...i, ...p } : i)));
   const podePagar = !corrigir && parcelas.length > 0;
-  const mostrado = erro ?? (tentou ? problema() : null);
+  const mostrado = (anterior ? null : erro) ?? (tentou ? problema() : null);
 
   return (
     <Dialogo
@@ -194,7 +216,7 @@ export default function NovaCobranca({
             carregando={enviando === "salvar"}
             onClick={() => void salvar(false)}
           >
-            {corrigir ? "Salvar correção" : cortesia ? "Salvar cortesia" : "Salvar"}
+            {corrigir ? "Salvar correção" : anterior ? "Salvar outra cobrança" : cortesia ? "Salvar cortesia" : "Salvar"}
           </Button>
           {podePagar && (
             <Button size="field" className="justify-center px-4 max-sm:w-full max-md:h-11" carregando={enviando === "pagar"} onClick={() => void salvar(true)}>
@@ -214,7 +236,7 @@ export default function NovaCobranca({
 
       <ul className="flex flex-col gap-2" data-financeiro="itens">
         {itens.map((item, i) => (
-          <li key={item.id} className={cn("flex items-start gap-2", itens.length > 1 && "max-sm:flex-wrap")} data-financeiro="item">
+          <li key={item.id} className="flex flex-wrap items-start gap-2" data-financeiro="item">
             <NomeDoServico
               className={itens.length > 1 ? "max-sm:basis-full" : undefined}
               rotulo={itens.length > 1 ? `Serviço ${i + 1}` : "Serviço"}
@@ -229,9 +251,14 @@ export default function NovaCobranca({
             />
             <div className={cn("w-36 shrink-0 max-sm:w-32", itens.length > 1 && "max-sm:flex-1")}>
               <Campo rotulo="Valor (R$)">
-                <CampoDeValor valor={item.valor} aoMudar={(valor) => mudarItem(item.id, { valor })} />
+                <CampoDeValor zero aria-invalid={tentou && !!item.nome.trim() && item.valor === null} valor={item.valor} aoMudar={(valor) => mudarItem(item.id, { valor })} />
               </Campo>
             </div>
+            {tentou && item.nome.trim() && item.valor === null && (
+              <p className="basis-full self-end text-legenda text-danger-ink" data-financeiro="sem-valor">
+                {SEM_VALOR}
+              </p>
+            )}
             {itens.length > 1 && (
               <Button
                 variant="ghost"
@@ -341,6 +368,11 @@ export default function NovaCobranca({
         </section>
       )}
 
+      {anterior && (
+        <p role="alert" className="rounded-lg border border-line bg-bloco px-3 py-2 text-apoio" data-financeiro="ja-registrado">
+          {anterior}
+        </p>
+      )}
       {mostrado && (
         <p role="alert" className="text-apoio text-danger-ink">
           {mostrado}

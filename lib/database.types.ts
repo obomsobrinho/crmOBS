@@ -3588,6 +3588,18 @@ export type Database = {
         }
         Returns: number
       }
+      financeiro_partes_do_recebimento: {
+        Args: {
+          p_client_id: string
+          p_cobranca_id: number
+          p_recebimento_id: string
+        }
+        Returns: {
+          com_exito: boolean
+          ordem_total: number
+          ordens: number[]
+        }[]
+      }
       financeiro_pagamentos_do_contato: {
         Args: {
           p_client_id: string
@@ -3599,6 +3611,7 @@ export type Database = {
         }
         Returns: {
           cobranca_id: number
+          com_exito: boolean
           comprovante_pagamento_id: number
           descricao: string
           estornado_em: string
@@ -3606,6 +3619,8 @@ export type Database = {
           id: number
           motivo_estorno: string
           observacao: string
+          ordem_total: number
+          ordens: number[]
           pago_em: string
           recebimento_id: string
           tem_comprovante: boolean
@@ -3686,12 +3701,15 @@ export type Database = {
         }
         Returns: {
           cobranca_id: number
+          com_exito: boolean
           comprovante_pagamento_id: number
           contato_nome: string
           descricao: string
           forma: string
           id: number
           observacao: string
+          ordem_total: number
+          ordens: number[]
           pago_em: string
           phone: string
           recebimento_id: string

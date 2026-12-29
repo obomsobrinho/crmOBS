@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { diaIsoSP } from "./fuso";
 
 /** Today in São Paulo, read again when the tab comes back and when the day turns. */
-export function useHojeSP(): string {
-  const [hoje, setHoje] = useState(() => diaIsoSP(Date.now()));
+export function useHojeSP(inicial?: string): string {
+  const [hoje, setHoje] = useState(() => inicial ?? diaIsoSP(Date.now()));
   useEffect(() => {
     const ver = () => setHoje(diaIsoSP(Date.now()));
     const relogio = setInterval(ver, 60_000);

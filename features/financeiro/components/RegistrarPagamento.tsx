@@ -20,7 +20,7 @@ import { diaBR } from "@/lib/fuso";
 import type { Lancamento, Parcela } from "../api/fonte";
 import { useAtualizarFinanceiro, useLancamento } from "../hooks/useFinanceiro";
 import { useFinanceiro } from "./contexto";
-import { semResposta, useEnvio } from "./envio";
+import { jaRegistrado, semResposta, useEnvio } from "./envio";
 import { Campo, CampoDeValor, Dialogo, nomeNaTela } from "./pecas";
 
 const TITULO = "Registrar pagamento";
@@ -44,6 +44,8 @@ export default function RegistrarPagamento({
   const q = useLancamento(fonte, cobrancaId);
   // A cached answer may be older than the last payment: the form starts from a fresh one.
   const [aberto, setAberto] = useState(false);
+  // Counts the restarts after "the previous payment was already recorded": the form starts over.
+  const [versao, setVersao] = useState(0);
   if (!aberto && q.data && (q.isFetchedAfterMount || !q.isFetching)) setAberto(true);
   if (!aberto || !q.data) {
     return (
@@ -56,12 +58,35 @@ export default function RegistrarPagamento({
       </Dialogo>
     );
   }
-  return <Formulario lancamento={q.data} parcelaId={parcelaId} onFechar={onFechar} />;
+  const aindaAberta = q.data.parcelas.some((p) => p.id === parcelaId && p.saldo > 0);
+  return (
+    <Formulario
+      key={versao}
+      lancamento={q.data}
+      parcelaId={versao && !aindaAberta ? undefined : parcelaId}
+      retomado={versao > 0}
+      onJaRegistrado={() => setVersao((v) => v + 1)}
+      onFechar={onFechar}
+    />
+  );
 }
 
 const primeiraAberta = (parcelas: Parcela[]) => distribuirPagamento(parcelas, 1)?.partes[0]?.parcela;
 
-function Formulario({ lancamento, parcelaId, onFechar }: { lancamento: Lancamento; parcelaId?: number; onFechar: () => void }) {
+function Formulario({
+  lancamento,
+  parcelaId,
+  retomado,
+  onJaRegistrado,
+  onFechar,
+}: {
+  lancamento: Lancamento;
+  parcelaId?: number;
+  retomado: boolean;
+  onJaRegistrado: () => void;
+  onFechar: () => void;
+}) {
+  const [atualizando, setAtualizando] = useState(false);
   const { fonte, hoje, confirmar } = useFinanceiro();
   const atualizar = useAtualizarFinanceiro();
   const { enviar, enviando, erro } = useEnvio();
@@ -102,6 +127,11 @@ function Formulario({ lancamento, parcelaId, onFechar }: { lancamento: Lancament
     );
     if (!r.ok) {
       if (semResposta(r.erro)) setCongeladas(parcelas);
+      else if (jaRegistrado(r.erro)) {
+        setAtualizando(true);
+        await atualizar();
+        onJaRegistrado();
+      }
       else {
         setCongeladas(null);
         void atualizar();
@@ -128,7 +158,7 @@ function Formulario({ lancamento, parcelaId, onFechar }: { lancamento: Lancament
             <Button
               size="field"
               className="px-5 max-md:h-11"
-              carregando={!!enviando}
+              carregando={!!enviando || atualizando}
               disabled={!!porque || falta !== null || futura}
               onClick={() => void registrar()}
             >
@@ -138,6 +168,11 @@ function Formulario({ lancamento, parcelaId, onFechar }: { lancamento: Lancament
         )
       }
     >
+      {retomado && (
+        <p role="alert" className="rounded-lg border border-line bg-bloco px-3 py-2 text-apoio" data-financeiro="ja-registrado">
+          O pagamento anterior já tinha sido registrado. Em aberto agora: <strong className="tabular-nums">{dinheiro(lancamento.saldo)}</strong>.
+        </p>
+      )}
       {!alvo ? (
         <div className="flex flex-col items-start gap-3" data-financeiro="ja-paga">
           <p className="text-corpo">

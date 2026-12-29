@@ -34,13 +34,16 @@ export function Campo({ rotulo, erro, children }: { rotulo: string; erro?: strin
 export function CampoDeValor({
   valor,
   aoMudar,
+  zero,
   ...props
 }: Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "type"> & {
   valor: number | null;
   aoMudar: (centavos: number | null) => void;
+  /** A typed 0,00 is a value, different from an empty field. */
+  zero?: boolean;
 }) {
   const campo = useRef<HTMLInputElement>(null);
-  const texto = valor ? valorNoCampo(valor) : "";
+  const texto = valor || (zero && valor === 0) ? valorNoCampo(valor) : "";
   const irAoFim = (el: HTMLInputElement) => el.setSelectionRange(el.value.length, el.value.length);
   useLayoutEffect(() => {
     if (campo.current && document.activeElement === campo.current) irAoFim(campo.current);
@@ -55,13 +58,13 @@ export function CampoDeValor({
       inputMode="numeric"
       value={texto}
       onChange={(e) => {
-        const v = digitarValor(e.target.value);
+        const v = digitarValor(e.target.value, zero ? texto : undefined);
         if (v !== undefined) aoMudar(v);
       }}
       onPaste={(e) => {
         e.preventDefault();
         const v = lerCentavos(e.clipboardData.getData("text"));
-        if (v !== null) aoMudar(v || null);
+        if (v !== null) aoMudar(zero ? v : v || null);
       }}
       // A click in the middle goes back to the end; selecting everything to replace it still works.
       onSelect={(e) => {

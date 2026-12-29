@@ -3,6 +3,7 @@ import { ErroDaApi } from "@/lib/query/erro";
 import {
   PAGINA_FINANCEIRO,
   chaveDoServico,
+  contaNaOrdem,
   descricaoDosItens,
   diferencaDaSoma,
   distribuirDesconto,
@@ -494,6 +495,14 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
   /** One line per receipt of money. */
   const recibos = (de: (c: LinhaLancamento) => boolean): Pagamento[] => {
     const lista = new Map<string, Pagamento>();
+    const somarParte = (r: Pagamento, parcelaId: number) => {
+      const todas = daCobranca(r.cobrancaId);
+      const p = todas.find((x) => x.id === parcelaId)!;
+      const [ordem, total] = ordemNaCobranca(todas, p);
+      r.ordemTotal = total;
+      if (p.tipo === "exito") r.comExito = true;
+      if (contaNaOrdem(p)) r.ordens = [...r.ordens, ordem].sort((a, b) => a - b);
+    };
     for (const g of pagamentos) {
       const c = acharCobranca(g.cobrancaId);
       if (!de(c)) continue;
@@ -501,10 +510,11 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       const ja = lista.get(k);
       if (ja) {
         ja.valor += g.valor;
+        somarParte(ja, g.parcelaId);
         if (g.comprovante && !ja.temComprovante) Object.assign(ja, { comprovanteDe: g.id, temComprovante: true });
         continue;
       }
-      lista.set(k, {
+      const novo: Pagamento = {
         id: g.id,
         cobrancaId: g.cobrancaId,
         descricao: c.descricao,
@@ -518,7 +528,12 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         temComprovante: g.comprovante !== null,
         estornadoEm: g.estornadoEm,
         motivoEstorno: g.motivoEstorno,
-      });
+        ordens: [],
+        ordemTotal: ordemNaCobranca(daCobranca(g.cobrancaId), daCobranca(g.cobrancaId)[0])[1],
+        comExito: false,
+      };
+      somarParte(novo, g.parcelaId);
+      lista.set(k, novo);
     }
     return [...lista.values()];
   };

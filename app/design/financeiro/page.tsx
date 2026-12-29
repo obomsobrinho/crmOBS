@@ -6,7 +6,8 @@ import { agoraMs } from "@/lib/periodo";
 // Preview of /financeiro (dev-only, open by the proxy), no database. `?empresa=advocacia`,
 // `?papel=atendente`, `?vazio=1`, `?muitos=1`, `?leitura=1` (blocked company), `?semagenda=1`,
 // `?aba=`, `?agora=` (ISO instant, so the screenshots do not move), `?pior=1` (worst case),
-// `?falha=perdida:receber` and `?demora=` (`features/financeiro/api/previa.ts`).
+// `?falha=perdida:receber` and `?demora=` (`features/financeiro/api/previa.ts`), `?relogio=1` (today
+// follows the browser clock).
 export const dynamic = "force-dynamic";
 
 export default async function DesignFinanceiroPage({
@@ -35,6 +36,7 @@ export default async function DesignFinanceiroPage({
         pior={p.pior === "1"}
         falha={p.falha}
         demora={Number(p.demora) || 0}
+        relogio={p.relogio === "1"}
       />
     </div>
   );

@@ -4,6 +4,7 @@
 -- Rollback:
 --   drop function public.financeiro_parcelas_pagina(uuid, text, text, text[], date, bigint, integer),
 --     public.financeiro_recebidos_pagina(uuid, date, text, text[], date, bigint, integer),
+--     public.financeiro_partes_do_recebimento(uuid, bigint, uuid),
 --     public.financeiro_cobrancas_do_contato(uuid, text, bigint, integer, bigint),
 --     public.financeiro_pagamentos_do_contato(uuid, text, date, bigint, integer, bigint),
 --     public.financeiro_contato_resumo(uuid, text),
@@ -69,6 +70,29 @@ begin
      order by u.n;
 end $$;
 
+-- Which parts of the lancamento one receipt paid: "2 de 4", or "1 e 2 de 4" when it was spread. Same
+-- rule of ordem/ordem_total as financeiro_parcelas_pagina (lib/financeiro.ts `ordemNaCobranca`).
+create function public.financeiro_partes_do_recebimento(p_client_id uuid, p_cobranca_id bigint, p_recebimento_id uuid)
+returns table (ordens integer[], ordem_total integer, com_exito boolean)
+language sql stable set search_path = '' as $$
+  with x as (
+    select o.id, o.numero, o.tipo,
+           o.cancelada_em is null and o.tipo = 'parte' and not (o.renegociado > 0 and o.pago = 0 and o.saldo = 0) as conta
+      from public.financeiro_parcelas o
+     where o.client_id = p_client_id and o.cobranca_id = p_cobranca_id),
+  n as (
+    select x.id, x.tipo, x.conta,
+           (count(*) filter (where x.conta) over (order by x.numero))::integer as ordem
+      from x)
+  select coalesce(array_agg(n.ordem order by n.ordem) filter (where n.conta), '{}'),
+         (select (count(*) filter (where x.conta))::integer from x),
+         coalesce(bool_or(n.tipo = 'exito'), false)
+    from n
+   where n.id in (select g.parcela_id from public.financeiro_pagamentos g
+                   where g.client_id = p_client_id and g.cobranca_id = p_cobranca_id
+                     and g.recebimento_id = p_recebimento_id)
+$$;
+
 -- The lancamentos of one contact, newest first, with their services and installments (customer sheet
 -- and contact card). With p_id, that one only, whatever the contact (a deleted one has no phone).
 create function public.financeiro_cobrancas_do_contato(
@@ -125,7 +149,8 @@ create function public.financeiro_pagamentos_do_contato(
 returns table (
   id bigint, cobranca_id bigint, descricao text, recebimento_id uuid, valor bigint, pago_em date,
   forma text, vezes smallint, observacao text, comprovante_pagamento_id bigint,
-  tem_comprovante boolean, estornado_em timestamptz, motivo_estorno text)
+  tem_comprovante boolean, estornado_em timestamptz, motivo_estorno text,
+  ordens integer[], ordem_total integer, com_exito boolean)
 language plpgsql stable set search_path = '' set plan_cache_mode = 'force_custom_plan' as $$
 #variable_conflict use_column
 declare
@@ -150,7 +175,7 @@ begin
   return query
     select g.id, g.cobranca_id, c.descricao, g.recebimento_id, t.valor, g.pago_em, g.forma, g.vezes,
            g.observacao, coalesce(t.com_arquivo, g.id), t.com_arquivo is not null, g.estornado_em,
-           g.motivo_estorno
+           g.motivo_estorno, pt.ordens, pt.ordem_total, pt.com_exito
       from unnest(v_ids) with ordinality as u(id, n)
       join public.financeiro_pagamentos g on g.client_id = p_client_id and g.id = u.id
       join public.financeiro_cobrancas c on c.client_id = p_client_id and c.id = g.cobranca_id
@@ -159,6 +184,7 @@ begin
                min(o.id) filter (where o.comprovante_path is not null) as com_arquivo
           from public.financeiro_pagamentos o
          where o.client_id = p_client_id and o.recebimento_id = g.recebimento_id and o.cobranca_id = g.cobranca_id) t
+      cross join lateral public.financeiro_partes_do_recebimento(p_client_id, g.cobranca_id, g.recebimento_id) pt
      order by u.n;
 end $$;
 
@@ -172,7 +198,8 @@ create function public.financeiro_recebidos_pagina(
 returns table (
   id bigint, cobranca_id bigint, descricao text, recebimento_id uuid, valor bigint, pago_em date,
   forma text, vezes smallint, observacao text, comprovante_pagamento_id bigint,
-  tem_comprovante boolean, phone text, contato_nome text, referencia text)
+  tem_comprovante boolean, phone text, contato_nome text, referencia text,
+  ordens integer[], ordem_total integer, com_exito boolean)
 language plpgsql stable set search_path = '' set plan_cache_mode = 'force_custom_plan' as $$
 #variable_conflict use_column
 declare
@@ -197,7 +224,7 @@ begin
   return query
     select g.id, g.cobranca_id, c.descricao, g.recebimento_id, t.valor, g.pago_em, g.forma, g.vezes,
            g.observacao, coalesce(t.com_arquivo, g.id), t.com_arquivo is not null, c.phone,
-           c.contato_nome, c.referencia
+           c.contato_nome, c.referencia, pt.ordens, pt.ordem_total, pt.com_exito
       from unnest(v_ids) with ordinality as u(id, n)
       join public.financeiro_pagamentos g on g.client_id = p_client_id and g.id = u.id
       join public.financeiro_cobrancas c on c.client_id = p_client_id and c.id = g.cobranca_id
@@ -206,6 +233,7 @@ begin
                min(o.id) filter (where o.comprovante_path is not null) as com_arquivo
           from public.financeiro_pagamentos o
          where o.client_id = p_client_id and o.recebimento_id = g.recebimento_id and o.cobranca_id = g.cobranca_id) t
+      cross join lateral public.financeiro_partes_do_recebimento(p_client_id, g.cobranca_id, g.recebimento_id) pt
      order by u.n;
 end $$;
 
@@ -268,6 +296,7 @@ begin
   foreach f in array array[
     'financeiro_parcelas_pagina(uuid, text, text, text[], date, bigint, integer)',
     'financeiro_recebidos_pagina(uuid, date, text, text[], date, bigint, integer)',
+    'financeiro_partes_do_recebimento(uuid, bigint, uuid)',
     'financeiro_cobrancas_do_contato(uuid, text, bigint, integer, bigint)',
     'financeiro_pagamentos_do_contato(uuid, text, date, bigint, integer, bigint)',
     'financeiro_contato_resumo(uuid, text)',
