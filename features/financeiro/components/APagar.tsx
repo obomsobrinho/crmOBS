@@ -10,6 +10,7 @@ import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { Input } from "@/components/ui/input";
 import { dinheiro } from "@/lib/financeiro";
+import type { Intervalo } from "@/lib/financeiro-periodo";
 import { diaBR } from "@/lib/fuso";
 import { cn } from "@/lib/utils";
 import { chavesDoFinanceiro } from "../api/chaves";
@@ -21,11 +22,11 @@ import { useFinanceiroNaUrl } from "./na-url";
 import { AvisoSemResposta, Campo, CampoDeValor, Dialogo, FimDaLista, prazo } from "./pecas";
 
 /** The owner's bills, ordered by due date: the late ones of any month stay at the top. */
-export default function APagar() {
+export default function APagar({ periodo }: { periodo: Intervalo }) {
   const { fonte, leitura, hoje, avisar, limpar, confirmar } = useFinanceiro();
-  const { contas, setU } = useFinanceiroNaUrl();
+  const { contas, setU } = useFinanceiroNaUrl(hoje);
   const pagas = contas === "pagas";
-  const q = useDespesas(fonte, pagas ? "pagas" : "a_pagar", true);
+  const q = useDespesas(fonte, pagas ? "pagas" : "a_pagar", pagas ? periodo : undefined);
   const atualizar = useAtualizarFinanceiro();
   const [conta, setConta] = useState<Despesa | "nova" | null>(null);
   const [pagando, setPagando] = useState<Despesa | null>(null);
@@ -93,7 +94,7 @@ export default function APagar() {
       ) : q.isPending ? (
         <Esqueleto forma="bloco" className="h-40" />
       ) : lista.length === 0 ? (
-        <EstadoVazio icone={Receipt} texto={pagas ? "Nenhuma conta paga ainda." : "Nenhuma conta em aberto."} />
+        <EstadoVazio icone={Receipt} texto={pagas ? "Nenhuma conta paga neste período." : "Nenhuma conta em aberto."} />
       ) : (
         <ul className="flex flex-col gap-2" data-financeiro="lista">
           {lista.map((d) => {

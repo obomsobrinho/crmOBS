@@ -69,8 +69,20 @@ const somaFecha = (c: Conteudo) => diferencaDaSoma(totalDosItens(c.itens) - (c.d
 const DESCONTO_ACIMA = "O desconto passa do valor dos serviços.";
 const SOMA_DIFERENTE = "A soma das parcelas é diferente do total.";
 
+/** How the money came: the method, and in how many times a credit card was split (still one payment). */
+const comoFoiPago = {
+  valor: centavos,
+  pagoEm: data.optional(),
+  forma: z.enum(FORMAS, "Escolha como foi pago."),
+  vezes: z.int().min(1).max(VEZES_MAXIMO, `No máximo ${VEZES_MAXIMO} vezes.`).optional(),
+};
+const vezesSoNoCredito = (c: { vezes?: number; forma: string }) => (c.vezes ?? 1) === 1 || c.forma === "cartao_credito";
+const VEZES_SO_NO_CREDITO = "Só o cartão de crédito é em vezes.";
+
 export const corpoDaCobranca = conteudoDaCobranca
   .safeExtend({
+    /** "Pagou agora": recorded with the charge, in the same transaction. */
+    pagamento: z.strictObject(comoFoiPago).refine(vezesSoNoCredito, VEZES_SO_NO_CREDITO).optional(),
     /** The contact's WhatsApp (`dados_cliente.telefone`). Not needed with `agendamentoId`. */
     phone: z.string().trim().min(1).max(60).optional(),
     agendamentoId: id.optional(),
@@ -85,15 +97,11 @@ export const corpoDaCorrecao = conteudoDaCobranca.refine(descontoCabe, DESCONTO_
 export const corpoDoRecebimento = z
   .strictObject({
     chave,
-    valor: centavos,
-    pagoEm: data.optional(),
-    forma: z.enum(FORMAS, "Escolha como foi pago."),
-    /** A card split in installments: still one payment. */
-    vezes: z.int().min(1).max(VEZES_MAXIMO, `No máximo ${VEZES_MAXIMO} vezes.`).optional(),
+    ...comoFoiPago,
     observacao: z.string().trim().max(200, "A observação passa de 200 caracteres.").nullish(),
     parcelaId: id.optional(),
   })
-  .refine((c) => (c.vezes ?? 1) === 1 || c.forma === "cartao_credito", "Só o cartão de crédito é em vezes.");
+  .refine(vezesSoNoCredito, VEZES_SO_NO_CREDITO);
 
 export const corpoDoEstorno = z.strictObject({ chave, recebimentoId: z.uuid("Pagamento inválido."), motivo });
 
@@ -119,7 +127,7 @@ export const corpoDoExito = z
 
 export const corpoDoHorario = z.strictObject({
   chave,
-  situacao: z.enum(["faltou", "sem_cobranca"]).nullable(),
+  situacao: z.literal("faltou").nullable(),
 });
 
 export const corpoDaDespesa = z.strictObject({ chave, descricao, valor: centavos, vencimento: data });

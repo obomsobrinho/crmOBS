@@ -128,7 +128,6 @@ function Bloco({ phone, nome }: { phone: string; nome: string | null }) {
         <NovaCobranca
           inicio={{ contato: { phone, nome } }}
           onFechar={() => setNova(false)}
-          onSalvar={(id, pagar) => pagar && setPagando(id)}
         />
       )}
       {pagando !== null && <RegistrarPagamento cobrancaId={pagando} onFechar={() => setPagando(null)} />}

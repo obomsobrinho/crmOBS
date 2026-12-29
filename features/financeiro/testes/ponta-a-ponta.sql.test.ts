@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { novoPool, URL_DE_TESTE } from "../../nucleo/testes/banco";
 import { um } from "../../nucleo/testes/fila";
 import { listaDeTabelasDoContato, TABELAS_MANTIDAS_DO_CONTATO } from "../../../lib/apagar-contato";
+import { pedidoDoResumo, periodoDe, periodoLivre } from "../../../lib/financeiro-periodo";
 import { diaIsoSP, somarDias } from "../../../lib/fuso";
 import { CONTATOS_DE_EXEMPLO, fonteDaMemoriaFinanceiro, type AgendamentoDeExemplo } from "../api/memoria";
 import type { Evento, FonteFinanceiro, HorarioPendente, LinhaDeParcela, NovaCobranca, Recebido, Servico } from "../api/fonte";
@@ -51,6 +52,9 @@ async function todas<T>(ler: (depois: T | null) => Promise<T[]>): Promise<T[]> {
     if (linhas.length > 200) throw new Error("cursor does not advance");
   }
 }
+
+const mesDe = (dia: string) => periodoDe("mes", dia);
+const doMes = (dia: string) => pedidoDoResumo(mesDe(dia), dia);
 
 describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
   let pool: pg.Pool;
@@ -112,7 +116,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
     expect(await d.parcelas({ filtro: "atrasadas", busca: "" }, null)).toEqual([]);
     expect((await d.pagamentos({ phone: e.fone }, null))[0]).toMatchObject({ valor: 1500, motivoEstorno: "erro" });
     expect(await d.pagamentos({ cobrancaId: c.cobrancaId }, null)).toHaveLength(1);
-    expect((await d.resumo(hoje.slice(0, 7))).emAberto).toBe(5500);
+    expect((await d.resumo(doMes(hoje))).emAberto).toBe(5500);
     expect((await todas<Evento>((p) => d.historico(c.cobrancaId, p, 2))).map((x) => [x.acao, x.porNome])).toEqual(
       ["estornar", "renegociar", "descontar", "receber", "criar_cobranca"].map((a) => [a, "dono"]),
     );
@@ -128,7 +132,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
     // Worth zero: in the history, with no parts and in no total.
     const zero = await d.criar(nova(e, [], { itens: [{ nome: "Cortesia", valor: 900 }], desconto: 900 }));
     expect((await d.lancamento(zero.cobrancaId))!).toMatchObject({ total: 0, parcelas: [], valorBruto: 900 });
-    expect((await d.resumo(hoje.slice(0, 7))).emAberto).toBe(5500);
+    expect((await d.resumo(doMes(hoje))).emAberto).toBe(5500);
     expect(await recusa(d.lancamento(zero.cobrancaId).then(() => d.receber(zero.cobrancaId, { chave: chave(), valor: 1, forma: "pix" })))).toMatchObject({ codigo: "sem_saldo" });
   });
 
@@ -177,10 +181,10 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
     for (const [nome, p] of escritas) {
       expect({ nome, ...(await recusa(p)) }).toMatchObject({ nome, status: 403, codigo: "sem_permissao" });
     }
-    expect((await recusa(a.resumo(hoje.slice(0, 7)))).codigo).toBe("sem_permissao");
-    expect(await a.despesas("a_pagar", null)).toEqual([]);
+    expect((await recusa(a.resumo(doMes(hoje)))).codigo).toBe("sem_permissao");
+    expect(await a.despesas({ situacao: "a_pagar" }, null)).toEqual([]);
     expect(await a.historico(c.cobrancaId, null)).toEqual([]);
-    expect(await a.recebidos({ mes: hoje.slice(0, 7), busca: "" }, null)).toHaveLength(1);
+    expect(await a.recebidos({ periodo: mesDe(hoje), busca: "" }, null)).toHaveLength(1);
     expect((await a.lancamento(c.cobrancaId))!.saldo).toBe(900);
   });
 
@@ -220,9 +224,9 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
     const { despesaId } = await d.criarDespesa({ chave: chave(), descricao: "Aluguel", valor: 700, vencimento: hoje });
     await d.mudarDespesa(despesaId, { acao: "editar", chave: chave(), descricao: "Aluguel", valor: 800, vencimento: hoje });
     await d.mudarDespesa(despesaId, { acao: "pagar", chave: chave() });
-    expect((await d.despesas("pagas", null)).map((x) => [x.valor, x.pagoEm])).toEqual([[800, hoje]]);
+    expect((await d.despesas({ situacao: "pagas" }, null)).map((x) => [x.valor, x.pagoEm])).toEqual([[800, hoje]]);
     await d.mudarDespesa(despesaId, { acao: "desfazer", chave: chave() });
-    expect((await d.despesas("a_pagar", null)).map((x) => x.id)).toEqual([despesaId]);
+    expect((await d.despesas({ situacao: "a_pagar" }, null)).map((x) => x.id)).toEqual([despesaId]);
     await d.mudarDespesa(despesaId, { acao: "cancelar", chave: chave() });
     expect((await recusa(d.mudarDespesa(despesaId, { acao: "pagar", chave: chave() }))).codigo).toBe("despesa_cancelada");
 
@@ -260,9 +264,9 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
     const intruso = mundo.fonteDe({ clientId: e.id, userId: b.dono.userId, papel: "dono" });
     expect(await intruso.lancamento(c.cobrancaId)).toBeNull();
     expect(await intruso.parcelas({ filtro: "a_vencer", busca: "" }, null)).toEqual([]);
-    expect(await intruso.recebidos({ mes: hoje.slice(0, 7), busca: "" }, null)).toEqual([]);
+    expect(await intruso.recebidos({ periodo: mesDe(hoje), busca: "" }, null)).toEqual([]);
     expect(await intruso.historico(c.cobrancaId, null)).toEqual([]);
-    expect((await recusa(intruso.resumo(hoje.slice(0, 7)))).status).toBe(403);
+    expect((await recusa(intruso.resumo(doMes(hoje)))).status).toBe(403);
   });
 
   it("Recebidos adds up to Entrou except the notices number, page by page, and searches", async () => {
@@ -276,13 +280,12 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
       await d.receber(c.cobrancaId, { chave: chave(), valor: 100 * i + 5, forma: "pix", pagoEm: i === 12 ? somarDias(`${hoje.slice(0, 7)}-01`, -1) : hoje });
     }
     const tela = mundo.fonteDe(dono, ["5500922220000"]);
-    const mes = hoje.slice(0, 7);
-    const linhas = await todas<Recebido>((p) => tela.recebidos({ mes, busca: "" }, p, 5));
+    const linhas = await todas<Recebido>((p) => tela.recebidos({ periodo: mesDe(hoje), busca: "" }, p, 5));
     expect(linhas).toHaveLength(11);
-    const entrou = (await tela.resumo(mes)).entrou;
+    const entrou = (await tela.resumo(doMes(hoje))).entrou;
     expect(linhas.reduce((s, x) => s + x.valor, 0)).toBe(entrou - 50);
-    expect((await tela.recebidos({ mes, busca: "claream" }, null)).map((x) => x.valor)).toEqual([305]);
-    expect((await tela.recebidos({ mes, busca: "ANA SOUZA" }, null))).toHaveLength(10);
+    expect((await tela.recebidos({ periodo: mesDe(hoje), busca: "claream" }, null)).map((x) => x.valor)).toEqual([305]);
+    expect((await tela.recebidos({ periodo: mesDe(hoje), busca: "ANA SOUZA" }, null))).toHaveLength(10);
   });
 
   it("the current contact name shows in lists, sheet and search; the last one stays", async () => {
@@ -297,7 +300,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
     expect((await d.lancamento(c.cobrancaId))!.contatoNome).toBe("Júlia Prado");
     expect((await d.parcelas({ filtro: "a_vencer", busca: "julia" }, null))[0].contatoNome).toBe("Júlia Prado");
     expect(await d.parcelas({ filtro: "a_vencer", busca: "souza" }, null)).toEqual([]);
-    expect((await d.recebidos({ mes: hoje.slice(0, 7), busca: "prado" }, null))[0].contatoNome).toBe("Júlia Prado");
+    expect((await d.recebidos({ periodo: mesDe(hoje), busca: "prado" }, null))[0].contatoNome).toBe("Júlia Prado");
     await pool.query("update public.dados_cliente set display_name = ' ', nomewpp = 'Você' where client_id = $1", [e.id]);
     expect((await d.lancamento(c.cobrancaId))!.contatoNome).toBe("Júlia Prado");
   });
@@ -557,7 +560,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
 
 const IDS = new Set([
   "id", "cobrancaId", "parcelaId", "parcelaIds", "pagamentoId", "despesaId", "comprovanteDe", "agendamentoId",
-  "servicoId", "substituidaPor",
+  "servicoId", "substituidaPor", "recebimentoId",
 ]);
 const INSTANTES = new Set(["criadoEm", "canceladaEm", "anonimizadaEm", "estornadoEm"]);
 
@@ -583,7 +586,6 @@ async function roteiro(
   const contatos = CONTATOS_DE_EXEMPLO.clinica;
   const [marina, carlos, beatriz] = contatos.map((c) => c.phone);
   const avisos = contatos[5].phone;
-  const mes = hoje.slice(0, 7);
   let n = 0;
   const k = () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`;
   const em = (dias: number) => somarDias(hoje, dias);
@@ -625,6 +627,16 @@ async function roteiro(
     f().criar(nova(carlos, [["Manutenção", 9000]], [[5, 4000], [35, 4000]], { desconto: 1000, descontoMotivo: "cortesia" })));
   const zero = await passo("criar de graça", () => f().criar(nova(beatriz, [["Retorno", 0]], [])));
   const c3 = await passo("criar com exito", () => f().criar(nova(beatriz, [["Causa", 0]], [], { exitoPercentual: 20 })));
+
+  // paid at once
+  const paga = nova(carlos, [["Limpeza", 8000]], [[0, 8000]], { pagamento: { valor: 5000, forma: "cartao_credito", vezes: 2 } });
+  await passo("criar paga", () => f().criar(paga));
+  await passo("criar paga de novo", () => f().criar(paga));
+  await passo("criar paga, outro pagamento", () => f().criar({ ...paga, pagamento: { valor: 1, forma: "pix" } }));
+  await passo("entrada paga", () => f().criar(nova(carlos, [["B", 900]], [[0, 300], [30, 600]], { pagamento: { valor: 300, forma: "pix", pagoEm: em(-3) } })));
+  await passo("pagar acima na criacao", () => f().criar(nova(carlos, [["B", 900]], [[0, 900]], { pagamento: { valor: 901, forma: "pix" } })));
+  await passo("pagar no futuro na criacao", () => f().criar(nova(carlos, [["B", 900]], [[0, 900]], { pagamento: { valor: 900, forma: "pix", pagoEm: em(1) } })));
+  await passo("pagar cortesia", () => f().criar(nova(carlos, [["B", 0]], [], { pagamento: { valor: 1, forma: "pix" } })));
 
   // payments
   const chaveDoPagamento = k();
@@ -691,12 +703,18 @@ async function roteiro(
   const d1 = await passo("despesa", () => f().criarDespesa({ chave: k(), descricao: "Aluguel", valor: 1000, vencimento: em(-35) }));
   await passo("despesa 2", () => f().criarDespesa({ chave: k(), descricao: "Luz", valor: 200, vencimento: em(1) }));
   await passo("editar", () => f().mudarDespesa(d1.despesaId, { acao: "editar", chave: k(), descricao: "Aluguel", valor: 1100, vencimento: em(-35) }));
-  await paginas("a pagar", (d: Parameters<FonteFinanceiro["despesas"]>[1]) => f().despesas("a_pagar", d, 1));
+  await paginas("a pagar", (d: Parameters<FonteFinanceiro["despesas"]>[1]) => f().despesas({ situacao: "a_pagar" }, d, 1));
   await passo("pagar futuro", () => f().mudarDespesa(d1.despesaId, { acao: "pagar", chave: k(), pagoEm: em(1) }));
   await passo("pagar", () => f().mudarDespesa(d1.despesaId, { acao: "pagar", chave: k() }));
   await passo("pagar paga", () => f().mudarDespesa(d1.despesaId, { acao: "pagar", chave: k() }));
-  await passo("pagas", () => f().despesas("pagas", null));
-  await passo("resumo", () => f().resumo(mes));
+  await passo("pagas", () => f().despesas({ situacao: "pagas" }, null));
+  await passo("resumo", () => f().resumo(doMes(hoje)));
+  for (const p of [periodoDe("dia", hoje), periodoDe("semana", hoje), periodoDe("mes", em(-35)), periodoLivre(em(-60), em(40)), periodoLivre(em(-20), em(2))]) {
+    await passo(`resumo ${p.modo}`, () => f().resumo(pedidoDoResumo(p, hoje)));
+    await passo(`pagas ${p.modo}`, () => f().despesas({ situacao: "pagas", periodo: p }, null));
+    await paginas(`vencem ${p.modo}`, (d: Parameters<FonteFinanceiro["parcelas"]>[1]) => f().parcelas({ filtro: "no_periodo", busca: "", periodo: p }, d, 1));
+    await passo(`recebidos ${p.modo}`, () => f().recebidos({ periodo: p, busca: "" }, null));
+  }
   await passo("cancelar paga", () => f().mudarDespesa(d1.despesaId, { acao: "cancelar", chave: k() }));
   await passo("desfazer cancelada", () => f().mudarDespesa(d1.despesaId, { acao: "desfazer", chave: k() }));
 
@@ -717,7 +735,7 @@ async function roteiro(
     }
   }
   for (const busca of ["", "carlos", "limpeza"]) {
-    await paginas(`recebidos ${busca}`, (d: Parameters<FonteFinanceiro["recebidos"]>[1]) => f().recebidos({ mes, busca }, d, 1));
+    await paginas(`recebidos ${busca}`, (d: Parameters<FonteFinanceiro["recebidos"]>[1]) => f().recebidos({ periodo: mesDe(hoje), busca }, d, 1));
   }
   for (const phone of [marina, carlos, beatriz]) {
     await paginas("lancamentos", (d: Parameters<FonteFinanceiro["lancamentos"]>[1]) => f().lancamentos(phone, d, 1));
@@ -732,8 +750,8 @@ async function roteiro(
 
   // the attendant
   virar("atendente");
-  await passo("att resumo", () => f().resumo(mes));
-  await passo("att despesas", () => f().despesas("a_pagar", null));
+  await passo("att resumo", () => f().resumo(doMes(hoje)));
+  await passo("att despesas", () => f().despesas({ situacao: "a_pagar" }, null));
   await passo("att historico", () => f().historico(c1.cobrancaId, null));
   await passo("att desconto na criacao", () => f().criar(nova(carlos, [["A", 100]], [[1, 90]], { desconto: 10 })));
   await passo("att estornar", () => f().estornar(c1.cobrancaId, { chave: k(), recebimentoId: r1.recebimentoId, motivo: "m" }));

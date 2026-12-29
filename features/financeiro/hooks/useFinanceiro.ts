@@ -1,5 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { PAGINA_FINANCEIRO, type SituacaoDoHorario } from "@/lib/financeiro";
+import type { Intervalo, PedidoDoResumo } from "@/lib/financeiro-periodo";
 import { chavesDoFinanceiro as chaves } from "../api/chaves";
 import { comChave } from "../components/envio";
 import type {
@@ -36,15 +37,14 @@ function usePaginas<T>(chave: QueryKey, ler: (depois: T | null) => Promise<T[]>,
   return { ...q, itens: q.data?.pages.flatMap((p) => p.itens) ?? [] };
 }
 
-export function useParcelas(fonte: FonteFinanceiro, filtro: FiltroDeParcelas, busca: string, ativa = true) {
-  return usePaginas<LinhaDeParcela>(chaves.lista(filtro, busca), (d) => fonte.parcelas({ filtro, busca }, d), ativa);
+export function useParcelas(fonte: FonteFinanceiro, filtro: FiltroDeParcelas, busca: string, ativa = true, periodo?: Intervalo) {
+  return usePaginas<LinhaDeParcela>(chaves.lista(filtro, busca, periodo), (d) => fonte.parcelas({ filtro, busca, periodo }, d), ativa);
 }
 
-export function useResumo(fonte: FonteFinanceiro, mes: string, ativa: boolean) {
+export function useResumo(fonte: FonteFinanceiro, p: PedidoDoResumo) {
   return useQuery({
-    enabled: ativa,
-    queryKey: chaves.resumo(mes),
-    queryFn: () => fonte.resumo(mes),
+    queryKey: chaves.resumo(p),
+    queryFn: () => fonte.resumo(p),
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: true,
   });
@@ -104,8 +104,8 @@ export function useDoHorario(fonte: FonteFinanceiro, agendamentoId: number) {
   return useQuery({ queryKey: chaves.doHorario(agendamentoId), queryFn: () => fonte.doHorario(agendamentoId) });
 }
 
-export function useDespesas(fonte: FonteFinanceiro, situacao: SituacaoDeDespesa, ativa: boolean) {
-  return usePaginas<Despesa>(chaves.listaDeDespesas(situacao), (d) => fonte.despesas(situacao, d), ativa);
+export function useDespesas(fonte: FonteFinanceiro, situacao: SituacaoDeDespesa, periodo?: Intervalo) {
+  return usePaginas<Despesa>(chaves.listaDeDespesas(situacao, periodo), (d) => fonte.despesas({ situacao, periodo }, d));
 }
 
 /** Everything of the area gets stale after a write; only what is on screen rereads. */
@@ -115,8 +115,8 @@ export function useAtualizarFinanceiro() {
 }
 
 /**
- * "Faltou", "Sem cobrança" and undoing them, optimistic: a refusal (offline included, `always` makes
- * it fail at once) puts back what was there. The list of "Falta lançar" is NOT reread here: the row
+ * "Faltou" and undoing it, optimistic: a refusal (offline included, `always` makes
+ * it fail at once) puts back what was there. The list of appointments is NOT reread here: the row
  * stays with "Desfazer" until the person leaves the screen.
  */
 export function useResolverHorario(fonte: FonteFinanceiro, aoRecusar: (erro: Error, v: PedidoDeHorario) => void) {
@@ -150,8 +150,8 @@ export interface PedidoDeHorario {
   antes?: SituacaoDoHorario | null;
 }
 
-export function useRecebidos(fonte: FonteFinanceiro, mes: string, busca: string) {
-  return usePaginas<Recebido>(chaves.doMes(mes, busca), (d) => fonte.recebidos({ mes, busca }, d));
+export function useRecebidos(fonte: FonteFinanceiro, periodo: Intervalo, busca: string) {
+  return usePaginas<Recebido>(chaves.recebidosDe(periodo, busca), (d) => fonte.recebidos({ periodo, busca }, d));
 }
 
 export function useHistorico(fonte: FonteFinanceiro, cobrancaId: number, ativa: boolean) {

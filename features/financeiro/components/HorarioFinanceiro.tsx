@@ -9,7 +9,6 @@ import { useBuscaDeServicos, useDoHorario, useResolverHorario } from "../hooks/u
 import { FaixaDeErro, ProvedorDoFinanceiro, useFinanceiro, type AmbienteDoFinanceiro } from "./contexto";
 import { fraseDoHorario } from "./FaltaLancar";
 import NovaCobranca from "./NovaCobranca";
-import RegistrarPagamento from "./RegistrarPagamento";
 
 export interface HorarioDaAgenda {
   id: number;
@@ -33,8 +32,7 @@ function Acoes({ horario }: { horario: HorarioDaAgenda }) {
   const q = useDoHorario(fonte, horario.id);
   const precos = useBuscaDeServicos(fonte, horario.servicoNome);
   const resolver = useResolverHorario(fonte, avisar);
-  const [lancando, setLancando] = useState(false);
-  const [pagando, setPagando] = useState<number | null>(null);
+  const [lancando, setLancando] = useState<"valor" | "cortesia" | null>(null);
   if (!q.data) {
     if (!q.isError) return null;
     return (
@@ -72,15 +70,15 @@ function Acoes({ horario }: { horario: HorarioDaAgenda }) {
       ) : (
         !leitura && (
           <>
-            <Button size="field" className="justify-center max-md:h-11" onClick={() => setLancando(true)}>
-              Lançar valor
+            <Button size="field" className="justify-center max-md:h-11" onClick={() => setLancando("valor")}>
+              Informar valor
             </Button>
             <div className="grid grid-cols-2 gap-2">
               <Button variant="outline" size="field" className="justify-center max-md:h-11" onClick={() => marcar("faltou")}>
                 Faltou
               </Button>
-              <Button variant="ghost" size="field" className="justify-center max-md:h-11" onClick={() => marcar("sem_cobranca")}>
-                Sem cobrança
+              <Button variant="ghost" size="field" className="justify-center max-md:h-11" onClick={() => setLancando("cortesia")}>
+                Não cobrei
               </Button>
             </div>
           </>
@@ -93,14 +91,15 @@ function Acoes({ horario }: { horario: HorarioDaAgenda }) {
             agendamentoId: horario.id,
             item: {
               nome: horario.servicoNome,
-              valor: precos.data?.find((s) => chaveDoServico(s.nome) === chaveDoServico(horario.servicoNome))?.preco ?? null,
+              valor:
+                lancando === "cortesia"
+                  ? 0
+                  : (precos.data?.find((s) => chaveDoServico(s.nome) === chaveDoServico(horario.servicoNome))?.preco ?? null),
             },
           }}
-          onFechar={() => setLancando(false)}
-          onSalvar={(id, pagar) => pagar && setPagando(id)}
+          onFechar={() => setLancando(null)}
         />
       )}
-      {pagando !== null && <RegistrarPagamento cobrancaId={pagando} onFechar={() => setPagando(null)} />}
     </div>
   );
 }

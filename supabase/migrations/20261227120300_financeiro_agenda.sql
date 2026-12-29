@@ -41,7 +41,7 @@ create table public.financeiro_horarios (
   id bigint generated always as identity primary key,
   client_id uuid not null references public.clients(id) on delete cascade,
   agendamento_id bigint not null,
-  situacao text not null check (situacao in ('faltou', 'sem_cobranca')),
+  situacao text not null check (situacao = 'faltou'),
   por uuid,
   created_at timestamptz not null default now(),
   constraint financeiro_horarios_dono unique (client_id, id),

@@ -2,8 +2,8 @@
 -- p_client_id first and filtered on top of RLS (a user can belong to two companies), one keyset
 -- read per filter along a partial index, 10 per page. NOT applied in production.
 -- Rollback:
---   drop function public.financeiro_parcelas_pagina(uuid, text, text, text[], date, bigint, integer),
---     public.financeiro_recebidos_pagina(uuid, date, text, text[], date, bigint, integer),
+--   drop function public.financeiro_parcelas_pagina(uuid, text, text, text[], date, bigint, integer, date, date),
+--     public.financeiro_recebidos_pagina(uuid, date, date, text, text[], date, bigint, integer),
 --     public.financeiro_partes_do_recebimento(uuid, bigint, uuid),
 --     public.financeiro_cobrancas_do_contato(uuid, text, bigint, integer, bigint),
 --     public.financeiro_pagamentos_do_contato(uuid, text, date, bigint, integer, bigint),
@@ -11,12 +11,14 @@
 --     public.financeiro_servicos_busca(uuid, text, integer),
 --     public.financeiro_servicos_pagina(uuid, text, text, bigint, integer);
 
--- The open installments. p_filtro: atrasadas | a_vencer; cursor: p_cursor_data, p_cursor_id.
+-- The open installments. p_filtro: atrasadas | a_vencer | no_periodo (due from p_de to p_ate, the late
+-- ones of it included, so the list adds up to a_receber of financeiro_resumo); cursor: p_cursor_data, p_cursor_id.
 -- p_fora: digit spellings of the notices number (lib/inbox-lista.ts foraDaLista).
 create function public.financeiro_parcelas_pagina(
   p_client_id uuid, p_filtro text default 'atrasadas', p_busca text default null,
   p_fora text[] default '{}', p_cursor_data date default null,
-  p_cursor_id bigint default null, p_limite integer default 10)
+  p_cursor_id bigint default null, p_limite integer default 10,
+  p_de date default null, p_ate date default null)
 returns table (
   id bigint, cobranca_id bigint, numero integer, tipo text, ordem integer, ordem_total integer,
   vencimento date, valor bigint, pago bigint, saldo bigint, total bigint,
@@ -30,7 +32,17 @@ declare
   v_fora text[] := coalesce(p_fora, '{}');
   v_ids bigint[];
 begin
-  if p_filtro = 'a_vencer' then
+  if p_filtro = 'no_periodo' then
+    select array_agg(x.id) into v_ids from (
+      select p.id from public.financeiro_parcelas p
+       where p.client_id = p_client_id and p.saldo > 0 and p.cancelada_em is null
+         and p.vencimento >= p_de and p.vencimento <= p_ate
+         and (p_cursor_id is null or (p.vencimento, p.id) > (p_cursor_data, p_cursor_id))
+         and (v_q is null or public.sem_acento(p.busca) like '%' || v_q || '%')
+         and (cardinality(v_fora) = 0 or not exists (select 1 from public.financeiro_cobrancas c
+               where c.id = p.cobranca_id and split_part(c.phone, '@', 1) = any (v_fora)))
+       order by p.vencimento, p.id limit v_lim) x;
+  elsif p_filtro = 'a_vencer' then
     select array_agg(x.id) into v_ids from (
       select p.id from public.financeiro_parcelas p
        where p.client_id = p_client_id and p.saldo > 0 and p.cancelada_em is null and p.vencimento >= v_hoje
@@ -188,12 +200,12 @@ begin
      order by u.n;
 end $$;
 
--- "Recebidos": every valid receipt of the month of p_mes, newest first, one line each, so the list
+-- "Recebidos": every valid receipt from p_de to p_ate, newest first, one line each, so the list
 -- adds up to "Entrou" (financeiro_resumo) except the notices number (p_fora, S12). Walks
--- financeiro_pagamentos_do_mes inside the month and filters there: the search (contact name,
--- reference, services) never reads another month. Any member.
+-- financeiro_pagamentos_do_mes inside the period and filters there: the search (contact name,
+-- reference, services) never reads another period. Any member.
 create function public.financeiro_recebidos_pagina(
-  p_client_id uuid, p_mes date, p_busca text default null, p_fora text[] default '{}',
+  p_client_id uuid, p_de date, p_ate date, p_busca text default null, p_fora text[] default '{}',
   p_cursor_data date default null, p_cursor_id bigint default null, p_limite integer default 10)
 returns table (
   id bigint, cobranca_id bigint, descricao text, recebimento_id uuid, valor bigint, pago_em date,
@@ -203,8 +215,6 @@ returns table (
 language plpgsql stable set search_path = '' set plan_cache_mode = 'force_custom_plan' as $$
 #variable_conflict use_column
 declare
-  v_ini date := date_trunc('month', p_mes::timestamp)::date;
-  v_fim date := (date_trunc('month', p_mes::timestamp) + interval '1 month')::date;
   v_q text := nullif(public.sem_acento(btrim(coalesce(p_busca, ''))), '');
   v_fora text[] := coalesce(p_fora, '{}');
   v_ids bigint[];
@@ -212,7 +222,7 @@ begin
   select array_agg(x.id) into v_ids from (
     select g.id from public.financeiro_pagamentos g
       join public.financeiro_cobrancas c on c.client_id = g.client_id and c.id = g.cobranca_id
-     where g.client_id = p_client_id and g.estornado_em is null and g.pago_em >= v_ini and g.pago_em < v_fim
+     where g.client_id = p_client_id and g.estornado_em is null and g.pago_em >= p_de and g.pago_em <= p_ate
        and (p_cursor_id is null or (g.pago_em, g.id) < (p_cursor_data, p_cursor_id))
        and not exists (select 1 from public.financeiro_pagamentos a where a.client_id = g.client_id
              and a.recebimento_id = g.recebimento_id and a.cobranca_id = g.cobranca_id and a.id < g.id)
@@ -294,8 +304,8 @@ do $$
 declare f text;
 begin
   foreach f in array array[
-    'financeiro_parcelas_pagina(uuid, text, text, text[], date, bigint, integer)',
-    'financeiro_recebidos_pagina(uuid, date, text, text[], date, bigint, integer)',
+    'financeiro_parcelas_pagina(uuid, text, text, text[], date, bigint, integer, date, date)',
+    'financeiro_recebidos_pagina(uuid, date, date, text, text[], date, bigint, integer)',
     'financeiro_partes_do_recebimento(uuid, bigint, uuid)',
     'financeiro_cobrancas_do_contato(uuid, text, bigint, integer, bigint)',
     'financeiro_pagamentos_do_contato(uuid, text, date, bigint, integer, bigint)',

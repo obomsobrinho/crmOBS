@@ -18,6 +18,7 @@ export default function PreviaDoFinanceiro({
   leitura,
   agendaAtiva,
   pior,
+  movimento,
   falha,
   demora,
   relogio,
@@ -30,6 +31,7 @@ export default function PreviaDoFinanceiro({
   leitura: boolean;
   agendaAtiva: boolean;
   pior: boolean;
+  movimento: boolean;
   /** Failure and delay switches (`features/financeiro/api/previa.ts`). */
   falha?: string;
   demora: number;
@@ -37,7 +39,7 @@ export default function PreviaDoFinanceiro({
   relogio?: boolean;
 }) {
   const vivo = useHojeSP(diaIsoSP(agora));
-  const [fonte] = useState(() => comFalhas(fonteDaMemoriaFinanceiro({ agora, empresa, vazio, muitos, pior, dono }), falha, demora));
+  const [fonte] = useState(() => comFalhas(fonteDaMemoriaFinanceiro({ agora, empresa, vazio, muitos, pior, movimento, dono }), falha, demora));
   return (
     <ProvedorDeDados identidade={`design-financeiro:${empresa}-${vazio}-${dono}`}>
       <Financeiro

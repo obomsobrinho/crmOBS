@@ -5,7 +5,7 @@
 -- in cents when the sentence needs it. NOT applied in production.
 -- financeiro_criar_cobranca also reads financeiro_horarios, created by 20261227120300.
 -- Rollback:
---   drop function public.financeiro_criar_cobranca(uuid, uuid, text, uuid, text, text, jsonb, jsonb, bigint, text, text, bigint, numeric),
+--   drop function public.financeiro_criar_cobranca(uuid, uuid, text, uuid, text, text, jsonb, jsonb, bigint, text, text, bigint, numeric, jsonb),
 --     public.financeiro_receber(uuid, uuid, text, bigint, uuid, bigint, date, text, text, bigint, integer),
 --     public.financeiro_estornar(uuid, uuid, text, bigint, uuid, uuid, text),
 --     public.financeiro_descontar(uuid, uuid, text, bigint, uuid, bigint, text),
@@ -87,14 +87,19 @@ end $$;
 
 -- p_itens: [{nome, valor}] (1 to 20). p_desconto is on the whole. p_parcelas: [{vencimento, valor}]
 -- already split by lib/financeiro, summing exactly items minus discount. An item name not in the
--- saved list is saved with its value as the suggested price.
+-- saved list is saved with its value as the suggested price. p_pagamento {valor, forma, vezes, pagoEm} is
+-- "Pagou agora": the money goes in with the charge, in the SAME transaction, starting at the first
+-- installment sent. Its receipt key comes from p_chave, so a retry never records it twice.
 create function public.financeiro_criar_cobranca(
   p_client_id uuid, p_por uuid, p_por_nome text, p_chave uuid, p_phone text, p_contato_nome text,
   p_itens jsonb, p_parcelas jsonb default '[]'::jsonb, p_desconto bigint default 0,
   p_desconto_motivo text default null, p_referencia text default null,
-  p_agendamento_id bigint default null, p_exito_percentual numeric default null)
+  p_agendamento_id bigint default null, p_exito_percentual numeric default null,
+  p_pagamento jsonb default null)
 returns jsonb language plpgsql set search_path = '' as $$
 declare
+  v_pagamento jsonb := nullif(p_pagamento, 'null'::jsonb);
+  v_h text := md5(p_chave::text || ':pagamento');
   v_itens jsonb;
   v_valores jsonb;
   v_nomes text[];
@@ -142,7 +147,7 @@ begin
   v_descricao := btrim(left(array_to_string(v_nomes, ', '), 200));
   -- No name here: the items are compared against their rows on a retry.
   v_pedido := jsonb_build_object('valores', v_valores, 'desconto', v_desconto, 'parcelas', v_parcelas,
-    'exito', p_exito_percentual, 'agendamento', p_agendamento_id);
+    'exito', p_exito_percentual, 'agendamento', p_agendamento_id, 'pagamento', v_pagamento);
 
   -- The same key: the first result, or a refusal when anything differs.
   select * into v_ex from public.financeiro_cobrancas c where c.client_id = p_client_id and c.chave = p_chave;
@@ -167,6 +172,7 @@ begin
       if v_soma <> v_bruto - v_desconto then
         raise exception 'soma_diferente' using detail = (v_bruto - v_desconto - v_soma)::text;
       end if;
+      if v_pagamento is not null and jsonb_array_length(v_parcelas) = 0 then raise exception 'sem_saldo'; end if;
 
       -- FOR SHARE: a rename in flight waits, so the name copied here is never left behind.
       select d.display_name, d.nomewpp into v_contato from public.dados_cliente d
@@ -227,6 +233,12 @@ begin
       v_resultado := jsonb_build_object('cobrancaId', v_id, 'parcelaIds', to_jsonb(v_ids));
       perform public.financeiro_evento(p_client_id, 'cobranca', v_id, 'criar_cobranca', p_chave,
         jsonb_build_object('pedido', v_pedido, 'resultado', v_resultado), p_por, p_por_nome);
+      if v_pagamento is not null then
+        perform public.financeiro_receber(p_client_id, p_por, p_por_nome, v_id,
+          (substr(v_h, 1, 12) || '4' || substr(v_h, 14, 3) || '8' || substr(v_h, 18))::uuid,
+          (v_pagamento ->> 'valor')::bigint, (v_pagamento ->> 'pagoEm')::date, v_pagamento ->> 'forma', null,
+          v_ids[1], (v_pagamento ->> 'vezes')::integer);
+      end if;
       return v_resultado;
     exception when unique_violation then
       get stacked diagnostics v_restricao = constraint_name;
@@ -565,7 +577,8 @@ begin
   return v_resultado;
 end $$;
 
--- "Faltou" or "Sem cobranca" on a past appointment; p_situacao null is the undo.
+-- "Faltou" on a past appointment; p_situacao null is the undo. Someone who came and was not charged
+-- is a charge worth zero, so the service is in the history.
 create function public.financeiro_resolver_horario(
   p_client_id uuid, p_por uuid, p_por_nome text, p_agendamento_id bigint, p_chave uuid,
   p_situacao text default null)
@@ -581,7 +594,7 @@ begin
   if not found then raise exception 'nao_encontrado'; end if;
   v_resultado := public.financeiro_repetido(p_client_id, p_chave, 'resolver_horario', p_agendamento_id, v_pedido);
   if v_resultado is not null then return v_resultado; end if;
-  if p_situacao is not null and p_situacao not in ('faltou', 'sem_cobranca') then
+  if p_situacao is not null and p_situacao <> 'faltou' then
     raise exception 'situacao_invalida';
   end if;
   select h.situacao into v_antes from public.financeiro_horarios h
@@ -763,7 +776,7 @@ begin
     'financeiro_cobranca_para_escrita(uuid, bigint)',
     'financeiro_exigir_viva(timestamptz, timestamptz)',
     'financeiro_inserir_parcela(uuid, bigint, integer, text, date, bigint, text)',
-    'financeiro_criar_cobranca(uuid, uuid, text, uuid, text, text, jsonb, jsonb, bigint, text, text, bigint, numeric)',
+    'financeiro_criar_cobranca(uuid, uuid, text, uuid, text, text, jsonb, jsonb, bigint, text, text, bigint, numeric, jsonb)',
     'financeiro_receber(uuid, uuid, text, bigint, uuid, bigint, date, text, text, bigint, integer)',
     'financeiro_estornar(uuid, uuid, text, bigint, uuid, uuid, text)',
     'financeiro_descontar(uuid, uuid, text, bigint, uuid, bigint, text)',

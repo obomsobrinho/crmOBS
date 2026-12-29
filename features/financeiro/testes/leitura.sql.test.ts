@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { novoPool, URL_DE_TESTE } from "../../nucleo/testes/banco";
 import { um } from "../../nucleo/testes/fila";
 import { somarMeses } from "../../../lib/financeiro";
+import { pedidoDoResumo, periodoDe, periodoLivre, type PedidoDoResumo, type PeriodoDoFinanceiro } from "../../../lib/financeiro-periodo";
 import { somarDias } from "../../../lib/fuso";
 import { ferramentas, FONE, type Empresa } from "./apoio";
 
@@ -52,9 +53,15 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: reads", () => {
       return saida;
     });
 
-  const resumo = (userId: string, clientId: string, mes: string) =>
-    f.como(userId, async (c) => (await c.query("select * from public.financeiro_resumo($1, $2)", [clientId, mes])).rows[0]);
-  const numeros = (r: Record<string, string>) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Number(v)]));
+  const doPeriodo = (userId: string, clientId: string, p: PedidoDoResumo) =>
+    f.como(userId, async (c) =>
+      (await c.query("select *, grafico::text, formas::text from public.financeiro_resumo($1,$2,$3,$4,$5,$6,$7)", [
+        clientId, p.de, p.ate, p.antes.de, p.antes.ate, p.grafico.de, p.grafico.ate,
+      ])).rows[0]);
+  /** The month that holds `dia`. */
+  const resumo = (userId: string, clientId: string, dia: string) => doPeriodo(userId, clientId, pedidoDoResumo(periodoDe("mes", dia), hoje));
+  const numeros = (r: Record<string, string>) =>
+    Object.fromEntries(Object.entries(r).filter(([k]) => k !== "grafico" && k !== "formas").map(([k, v]) => [k, Number(v)]));
 
   const pagina = (userId: string, clientId: string, filtro: string, extra: unknown[] = []) =>
     f.como(userId, async (c) => {
@@ -96,7 +103,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: reads", () => {
     await expect(
       f.como(a.dono, async (c) => {
         await c.query("set local role anon");
-        await c.query("select * from public.financeiro_resumo($1, current_date)", [a.id]);
+        await c.query("select * from public.financeiro_resumo($1, $2, $2, $2, $2, $2, $2)", [a.id, hoje]);
       }),
     ).rejects.toThrow(NEGADO);
   });
@@ -121,17 +128,50 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: reads", () => {
     expect(numeros(await resumo(a.dono, a.id, hoje)).entrou).toBe(30);
   });
 
-  it("totals: 500 in, a bill of 200 unpaid then paid: Sobra 500 then 300; undone payments leave", async () => {
+  it("totals: 500 in, a bill of 200 unpaid then paid; undone payments leave", async () => {
     const fimDoMes = somarDias(somarMeses(`${hoje.slice(0, 7)}-01`, 1), -1);
     const c = await f.criar(a, { p_parcelas: [{ vencimento: hoje, valor: 50000 }, { vencimento: fimDoMes, valor: 700 }, { vencimento: somarMeses(hoje, 1), valor: 900 }] });
     const r = await f.receber(a, c.cobrancaId, 50000);
     const d = await f.escrever<{ despesaId: number }>("financeiro_salvar_despesa", a, { p_descricao: "Luz", p_valor: 20000, p_vencimento: hoje });
-    expect(numeros(await resumo(a.dono, a.id, hoje))).toEqual({ entrou: 50000, a_receber: 700, atrasado: 0, contas_pagas: 0, contas_a_pagar: 20000, sobra: 50000, em_aberto: 1600 });
+    expect(numeros(await resumo(a.dono, a.id, hoje))).toEqual({ entrou: 50000, entrou_antes: 0, a_receber: 700, atrasado: 0, contas_pagas: 0, contas_a_pagar: 20000, em_aberto: 1600 });
     await f.escrever("financeiro_pagar_despesa", a, { p_id: d.despesaId });
-    expect(numeros(await resumo(a.dono, a.id, hoje))).toMatchObject({ contas_pagas: 20000, contas_a_pagar: 0, sobra: 30000 });
+    expect(numeros(await resumo(a.dono, a.id, hoje))).toMatchObject({ entrou: 50000, contas_pagas: 20000, contas_a_pagar: 0 });
     await f.escrever("financeiro_estornar", a, { p_cobranca_id: c.cobrancaId, p_recebimento_id: r.recebimentoId, p_motivo: "x" });
-    expect(numeros(await resumo(a.dono, a.id, hoje))).toMatchObject({ entrou: 0, sobra: -20000 });
+    expect(numeros(await resumo(a.dono, a.id, hoje))).toMatchObject({ entrou: 0, contas_pagas: 20000 });
     expect(numeros(await resumo(a.dono, a.id, somarMeses(hoje, 1)))).toMatchObject({ a_receber: 900 });
+  });
+
+  it("any period: the day, the week, a chosen range; the chart and the methods add up to what came in", async () => {
+    const c = await f.criar(a, { p_parcelas: [-9, -2, 0, 3].map((n) => ({ vencimento: somarDias(hoje, n), valor: 1000 })) });
+    await f.receber(a, c.cobrancaId, 300, { p_pago_em: somarDias(hoje, -7) });
+    await f.receber(a, c.cobrancaId, 200, { p_pago_em: somarDias(hoje, -1), p_forma: "dinheiro" });
+    await f.receber(a, c.cobrancaId, 100, { p_pago_em: hoje });
+    const d = await f.escrever<{ despesaId: number }>("financeiro_salvar_despesa", a, { p_descricao: "Luz", p_valor: 70, p_vencimento: somarDias(hoje, -20) });
+    const ler = (p: PeriodoDoFinanceiro) => doPeriodo(a.dono, a.id, pedidoDoResumo(p, hoje));
+
+    // The day is compared with the same weekday of the week before; the late bill is owed today.
+    expect(numeros(await ler(periodoDe("dia", hoje)))).toMatchObject({ entrou: 100, entrou_antes: 300, a_receber: 1000, em_aberto: 3400, atrasado: 1400, contas_a_pagar: 70 });
+    // Tomorrow owes nothing of the past.
+    expect(numeros(await ler(periodoDe("dia", somarDias(hoje, 1))))).toMatchObject({ entrou: 0, a_receber: 0, contas_a_pagar: 0 });
+    await f.escrever("financeiro_pagar_despesa", a, { p_id: d.despesaId });
+    const r = await ler(periodoLivre(somarDias(hoje, -7), hoje));
+    expect(numeros(r)).toMatchObject({ entrou: 600, a_receber: 2000, contas_pagas: 70 });
+    expect(JSON.parse(r.formas)).toEqual([{ forma: "pix", valor: 400 }, { forma: "dinheiro", valor: 200 }]);
+    expect(JSON.parse(r.grafico)).toEqual([
+      { dia: somarDias(hoje, -7), entrou: 300, saiu: 0 },
+      { dia: somarDias(hoje, -1), entrou: 200, saiu: 0 },
+      { dia: hoje, entrou: 100, saiu: 70 },
+    ]);
+    // A long window comes by month, and still adds up.
+    const ano = JSON.parse((await ler(periodoLivre(somarDias(hoje, -365), hoje))).grafico) as { dia: string; entrou: number }[];
+    expect(ano.every((x) => x.dia.endsWith("-01"))).toBe(true);
+    expect(ano.reduce((s, x) => s + x.entrou, 0)).toBe(600);
+    await expect(doPeriodo(a.dono, a.id, { de: somarDias(hoje, -366), ate: hoje, antes: { de: hoje, ate: hoje }, grafico: { de: hoje, ate: hoje } })).rejects.toThrow("data_invalida");
+
+    // The list of the period adds up to its number, page by page.
+    const lista = await f.como(a.dono, async (x) =>
+      (await x.query("select saldo::int from public.financeiro_parcelas_pagina($1,'no_periodo',null,'{}',null,null,10,$2,$3)", [a.id, somarDias(hoje, -7), hoje])).rows);
+    expect(lista.reduce((s, l) => s + l.saldo, 0)).toBe(2000);
   });
 
   it("lists: filters, keyset pages, search without accents, the notices number left out", async () => {
@@ -230,7 +270,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: reads", () => {
     expect((await fila(a, ["5500911110000"])).total).toBe(0);
     // Charged leaves; canceling the charge brings it back.
     const c = await f.criar(a, { ...unica(100), p_agendamento_id: passado });
-    await f.escrever("financeiro_resolver_horario", a, { p_agendamento_id: novo, p_situacao: "sem_cobranca" });
+    await f.escrever("financeiro_resolver_horario", a, { p_agendamento_id: novo, p_situacao: "faltou" });
     expect((await fila(a)).total).toBe(0);
     await f.escrever("financeiro_cancelar_cobranca", a, { p_cobranca_id: c.cobrancaId, p_motivo: "x" });
     r = await fila(a);

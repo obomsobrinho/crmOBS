@@ -20,7 +20,7 @@ export const nomeDoHorario = (h: HorarioPendente) =>
 export const fraseDoHorario = (s: SituacaoDoHorario | null) => (s ? `Marcado: ${ROTULO_DO_HORARIO[s].toLowerCase()}` : "Desfeito");
 
 /**
- * Past confirmed appointments with no charge. "Faltou" and "Sem cobrança" are one click; the row
+ * Past confirmed appointments with no charge. "Faltou" is one click; the row
  * stays with "Desfazer" until the person leaves the screen (`resolvidos` lives in the screen).
  */
 export default function FaltaLancar({
@@ -30,7 +30,8 @@ export default function FaltaLancar({
 }: {
   resolvidos: Resolvidos;
   setResolvidos: (f: (r: Resolvidos) => Resolvidos) => void;
-  onLancar: (h: HorarioPendente) => void;
+  /** `cortesia` = "Não cobrei": the same form, with the value at zero. */
+  onLancar: (h: HorarioPendente, cortesia?: boolean) => void;
 }) {
   const { fonte, leitura, avisar, limpar, confirmar } = useFinanceiro();
   const q = useFaltaLancar(fonte, true);
@@ -52,13 +53,16 @@ export default function FaltaLancar({
   }
 
   if (q.isError && !q.itens.length) {
-    return <ErroDoBloco frase="Não deu para carregar os horários." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
+    return <ErroDoBloco frase="Não deu para carregar os atendimentos." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
   }
   if (q.isPending) return <Esqueleto forma="bloco" className="h-40" />;
-  if (itens.length === 0) return <EstadoVazio icone={CalendarCheck} texto="Nenhum horário esperando lançamento." />;
+  if (itens.length === 0) return <EstadoVazio icone={CalendarCheck} texto="Todo atendimento já tem valor." />;
 
   return (
     <>
+      <p className="text-apoio text-ink-2">
+        Atendimentos da agenda que já passaram e ainda não têm valor. Informe o valor, ou diga que não cobrou ou que a pessoa faltou.
+      </p>
       <ul className="flex flex-col gap-2" data-financeiro="lista">
         {itens.map((h) => {
           const feito = resolvidos[h.id]?.situacao;
@@ -90,13 +94,13 @@ export default function FaltaLancar({
                 !leitura && (
                   <div className="flex flex-wrap gap-1.5">
                     <Button size="control" className="max-md:h-11" onClick={() => onLancar(h)}>
-                      Lançar valor
+                      Informar valor
                     </Button>
                     <Button variant="outline" size="control" className="max-md:h-11" onClick={() => mudar(h, "faltou")}>
                       Faltou
                     </Button>
-                    <Button variant="ghost" size="control" className="max-md:h-11" onClick={() => mudar(h, "sem_cobranca")}>
-                      Sem cobrança
+                    <Button variant="ghost" size="control" className="max-md:h-11" onClick={() => onLancar(h, true)}>
+                      Não cobrei
                     </Button>
                   </div>
                 )

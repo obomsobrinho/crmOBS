@@ -60,6 +60,42 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: writes", () => {
     for (const segredo of ["Ana", "Serviço", "proc 1", "5500911110000"]) expect(det.t).not.toContain(segredo);
   });
 
+  it("Pagou agora: charge and payment in one transaction, once per key, or neither", async () => {
+    const chave = randomUUID();
+    const pedido = { p_chave: chave, p_parcelas: linhas([30000]), p_pagamento: { valor: 30000, forma: "cartao_credito", vezes: 3, pagoEm: null } };
+    const c = await f.criar(e, pedido);
+    expect(await f.criar(e, pedido)).toEqual(c);
+    expect((await f.parcelas(c.cobrancaId)).map((p) => [p.pago, p.saldo])).toEqual([[30000, 0]]);
+    expect([await cobrancas(), await eventos("criar_cobranca"), await eventos("receber")]).toEqual([1, 1, 1]);
+    const g = await um<{ forma: string; vezes: number; pago_em: string }>(pool, "select forma, vezes, pago_em::text from public.financeiro_pagamentos where client_id = $1", [e.id]);
+    expect(g).toEqual({ forma: "cartao_credito", vezes: 3, pago_em: hoje });
+    // The same key with another payment is another request.
+    await expect(f.criar(e, { ...pedido, p_pagamento: { valor: 100, forma: "pix" } })).rejects.toThrow("chave_reusada");
+    await expect(f.criar(e, { ...pedido, p_pagamento: null })).rejects.toThrow("chave_reusada");
+
+    // A down payment pays the first installment sent; a smaller value leaves the rest open.
+    const entrada = await f.criar(e, { p_parcelas: linhas([5000, 20000]), p_pagamento: { valor: 5000, forma: "pix" } });
+    expect((await f.parcelas(entrada.cobrancaId)).map((p) => p.saldo)).toEqual([0, 20000]);
+    const parte = await f.criar(e, { p_parcelas: linhas([10000]), p_pagamento: { valor: 4000, forma: "pix", pagoEm: somarDias(hoje, -1) } });
+    expect((await f.parcelas(parte.cobrancaId)).map((p) => [p.pago, p.saldo])).toEqual([[4000, 6000]]);
+
+    // A refused payment leaves no charge behind.
+    const antes = await cobrancas();
+    const tentar = (pagamento: object, partes = [1000]) => f.criar(e, { p_parcelas: linhas(partes), p_pagamento: pagamento });
+    await expect(tentar({ valor: 1001, forma: "pix" })).rejects.toThrow("valor_acima");
+    await expect(tentar({ valor: 1000, forma: "pix", pagoEm: somarDias(hoje, 1) })).rejects.toThrow("data_futura");
+    await expect(f.criar(e, { p_itens: [{ nome: "Retorno", valor: 0 }], p_parcelas: [], p_pagamento: { valor: 1, forma: "pix" } })).rejects.toThrow("sem_saldo");
+    expect(await cobrancas()).toBe(antes);
+    expect(await f.invariante(e.id)).toBe(true);
+  });
+
+  it("two sends of the same paid charge at the same time record one payment", async () => {
+    const pedido = { p_chave: randomUUID(), p_parcelas: linhas([700]), p_pagamento: { valor: 700, forma: "pix" } };
+    const [x, y] = await Promise.all([f.criar(e, pedido), f.criar(e, pedido)]);
+    expect(x).toEqual(y);
+    expect([await cobrancas(), await eventos("receber")]).toEqual([1, 1]);
+  });
+
   it("refuses a sum different from the total, a down payment above it, no items and a zero installment", async () => {
     const um1000 = [{ nome: "Serviço", valor: 1000 }];
     await expect(f.criar(e, { p_itens: um1000, p_parcelas: linhas([900]) })).rejects.toThrow("soma_diferente");
@@ -243,7 +279,8 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: writes", () => {
     await expect(f.criar(e, { p_parcelas: linhas([100]), p_agendamento_id: h })).rejects.toThrow("horario_ja_lancado");
     await expect(f.escrever("financeiro_resolver_horario", e, { p_agendamento_id: h, p_situacao: "faltou" })).rejects.toThrow("horario_ja_lancado");
     await f.escrever("financeiro_cancelar_cobranca", e, { p_cobranca_id: c.cobrancaId, p_motivo: "x" });
-    await f.escrever("financeiro_resolver_horario", e, { p_agendamento_id: h, p_situacao: "sem_cobranca" });
+    await expect(f.escrever("financeiro_resolver_horario", e, { p_agendamento_id: h, p_situacao: "sem_cobranca" })).rejects.toThrow("situacao_invalida");
+    await f.escrever("financeiro_resolver_horario", e, { p_agendamento_id: h, p_situacao: "faltou" });
     expect(await marcas()).toBe(1);
     await f.escrever("financeiro_resolver_horario", e, { p_agendamento_id: h, p_situacao: null });
     expect(await marcas()).toBe(0);

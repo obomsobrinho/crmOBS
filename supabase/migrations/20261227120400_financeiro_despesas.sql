@@ -4,8 +4,8 @@
 --   drop function public.financeiro_salvar_despesa(uuid, uuid, text, uuid, text, bigint, date, bigint),
 --     public.financeiro_pagar_despesa(uuid, uuid, text, uuid, bigint, date, boolean),
 --     public.financeiro_cancelar_despesa(uuid, uuid, text, uuid, bigint),
---     public.financeiro_despesas_pagina(uuid, text, date, bigint, integer),
---     public.financeiro_resumo(uuid, date);
+--     public.financeiro_despesas_pagina(uuid, text, date, bigint, integer, date, date),
+--     public.financeiro_resumo(uuid, date, date, date, date, date, date);
 --   drop table public.financeiro_despesas;
 
 create table public.financeiro_despesas (
@@ -145,11 +145,12 @@ begin
   return v_resultado;
 end $$;
 
--- p_situacao: a_pagar (by vencimento, ascending) | pagas (by pago_em, newest first). RLS keeps it
+-- p_situacao: a_pagar (every open one, by vencimento) | pagas (paid from p_de to p_ate, newest first). RLS keeps it
 -- to the owner. The cursor date is the vencimento or the pago_em of the last row.
 create function public.financeiro_despesas_pagina(
   p_client_id uuid, p_situacao text default 'a_pagar', p_cursor_data date default null,
-  p_cursor_id bigint default null, p_limite integer default 10)
+  p_cursor_id bigint default null, p_limite integer default 10,
+  p_de date default null, p_ate date default null)
 returns table (id bigint, descricao text, valor bigint, vencimento date, pago_em date)
 language plpgsql stable set search_path = '' set plan_cache_mode = 'force_custom_plan' as $$
 #variable_conflict use_column
@@ -159,6 +160,7 @@ begin
     return query
       select d.id, d.descricao, d.valor, d.vencimento, d.pago_em from public.financeiro_despesas d
        where d.client_id = p_client_id and d.pago_em is not null and d.cancelada_em is null
+         and (p_de is null or d.pago_em >= p_de) and (p_ate is null or d.pago_em <= p_ate)
          and (p_cursor_id is null or (d.pago_em, d.id) < (p_cursor_data, p_cursor_id))
        order by d.pago_em desc, d.id desc limit v_lim;
   else
@@ -170,47 +172,71 @@ begin
   end if;
 end $$;
 
--- One aggregate row of the month of p_mes. Only the owner of THAT company.
-create function public.financeiro_resumo(p_client_id uuid, p_mes date)
-returns table (entrou bigint, a_receber bigint, atrasado bigint, contas_pagas bigint,
-  contas_a_pagar bigint, sobra bigint, em_aberto bigint)
+-- Every number of the owner's cards, in one read so they always agree. Only the owner of THAT company.
+-- The period is p_de to p_ate (at most 366 days: lib/financeiro-periodo.ts); p_antes_* is what "entrou" is compared
+-- with; p_grafico_* is the window of the chart (one day is drawn inside its week). atrasado and em_aberto
+-- are of today, whatever the period. grafico: [{dia, entrou, saiu}] with only the days (or months, in a
+-- window above 62 days) that had money. formas: [{forma, valor}] of the period, adding up to entrou.
+create function public.financeiro_resumo(
+  p_client_id uuid, p_de date, p_ate date, p_antes_de date, p_antes_ate date,
+  p_grafico_de date, p_grafico_ate date)
+returns table (entrou bigint, entrou_antes bigint, a_receber bigint, atrasado bigint, contas_pagas bigint,
+  contas_a_pagar bigint, em_aberto bigint, grafico jsonb, formas jsonb)
 language plpgsql stable set search_path = '' as $$
 #variable_conflict use_column
 declare
   v_hoje date := public.financeiro_hoje();
-  v_ini date := date_trunc('month', p_mes::timestamp)::date;
-  v_fim date := (date_trunc('month', p_mes::timestamp) + interval '1 month')::date;
-  v_de date;
   v_entrou bigint;
+  v_antes bigint;
   v_receber bigint;
   v_atrasado bigint;
   v_pagas bigint;
   v_pagar bigint;
   v_aberto bigint;
+  v_grafico jsonb;
+  v_formas jsonb;
 begin
   if not exists (select 1 from public.user_clients uc
                   where uc.client_id = p_client_id and uc.user_id = (select auth.uid()) and uc.role = 'dono') then
     raise exception 'sem_permissao';
   end if;
-  -- In the current month only what is still to come; in another month, everything due in it.
-  v_de := case when v_hoje >= v_ini and v_hoje < v_fim then v_hoje else v_ini end;
-  select coalesce(sum(g.valor), 0) into v_entrou from public.financeiro_pagamentos g
-   where g.client_id = p_client_id and g.estornado_em is null and g.pago_em >= v_ini and g.pago_em < v_fim;
+  if p_ate < p_de or p_ate - p_de > 365 or p_grafico_ate < p_grafico_de or p_grafico_ate - p_grafico_de > 365
+     or p_antes_ate - p_antes_de > 365 then
+    raise exception 'data_invalida';
+  end if;
+  select coalesce(sum(x.valor), 0)::bigint, coalesce(jsonb_agg(jsonb_build_object('forma', x.forma, 'valor', x.valor)
+           order by x.valor desc, x.forma), '[]'::jsonb)
+    into v_entrou, v_formas
+    from (select g.forma, sum(g.valor)::bigint as valor from public.financeiro_pagamentos g
+           where g.client_id = p_client_id and g.estornado_em is null and g.pago_em >= p_de and g.pago_em <= p_ate
+           group by g.forma) x;
+  select coalesce(sum(g.valor), 0) into v_antes from public.financeiro_pagamentos g
+   where g.client_id = p_client_id and g.estornado_em is null and g.pago_em >= p_antes_de and g.pago_em <= p_antes_ate;
   select coalesce(sum(p.saldo), 0) into v_receber from public.financeiro_parcelas p
    where p.client_id = p_client_id and p.saldo > 0 and p.cancelada_em is null
-     and p.vencimento >= v_de and p.vencimento < v_fim;
-  -- "Em aberto": every open balance, whatever the due date or the month.
-  select coalesce(sum(p.saldo), 0) into v_aberto from public.financeiro_parcelas p
+     and p.vencimento >= p_de and p.vencimento <= p_ate;
+  select coalesce(sum(p.saldo), 0), coalesce(sum(p.saldo) filter (where p.vencimento < v_hoje), 0)
+    into v_aberto, v_atrasado from public.financeiro_parcelas p
    where p.client_id = p_client_id and p.saldo > 0 and p.cancelada_em is null;
-  select coalesce(sum(p.saldo), 0) into v_atrasado from public.financeiro_parcelas p
-   where p.client_id = p_client_id and p.saldo > 0 and p.cancelada_em is null and p.vencimento < v_hoje;
   select coalesce(sum(d.valor), 0) into v_pagas from public.financeiro_despesas d
-   where d.client_id = p_client_id and d.cancelada_em is null and d.pago_em >= v_ini and d.pago_em < v_fim;
+   where d.client_id = p_client_id and d.cancelada_em is null and d.pago_em >= p_de and d.pago_em <= p_ate;
   select coalesce(sum(d.valor), 0) into v_pagar from public.financeiro_despesas d
    where d.client_id = p_client_id and d.cancelada_em is null and d.pago_em is null
-     -- The current month also owes what is late from earlier ones.
-     and d.vencimento < v_fim and (v_de = v_hoje or d.vencimento >= v_ini);
-  return query select v_entrou, v_receber, v_atrasado, v_pagas, v_pagar, v_entrou - v_pagas, v_aberto;
+     -- The period running today also owes what is late from earlier ones.
+     and d.vencimento <= p_ate and (d.vencimento >= p_de or v_hoje between p_de and p_ate);
+  select coalesce(jsonb_agg(jsonb_build_object('dia', x.dia, 'entrou', x.entrou, 'saiu', x.saiu) order by x.dia), '[]'::jsonb)
+    into v_grafico
+    from (select case when p_grafico_ate - p_grafico_de >= 62 then date_trunc('month', m.dia::timestamp)::date else m.dia end as dia,
+                 sum(m.entrou)::bigint as entrou, sum(m.saiu)::bigint as saiu
+            from (select g.pago_em as dia, g.valor as entrou, 0::bigint as saiu from public.financeiro_pagamentos g
+                   where g.client_id = p_client_id and g.estornado_em is null
+                     and g.pago_em >= p_grafico_de and g.pago_em <= p_grafico_ate
+                  union all
+                  select d.pago_em, 0::bigint, d.valor from public.financeiro_despesas d
+                   where d.client_id = p_client_id and d.cancelada_em is null
+                     and d.pago_em >= p_grafico_de and d.pago_em <= p_grafico_ate) m
+           group by 1) x;
+  return query select v_entrou, v_antes, v_receber, v_atrasado, v_pagas, v_pagar, v_aberto, v_grafico, v_formas;
 end $$;
 
 do $$
@@ -225,8 +251,8 @@ begin
     execute format('grant execute on function public.%s to service_role', f);
   end loop;
   foreach f in array array[
-    'financeiro_despesas_pagina(uuid, text, date, bigint, integer)',
-    'financeiro_resumo(uuid, date)']
+    'financeiro_despesas_pagina(uuid, text, date, bigint, integer, date, date)',
+    'financeiro_resumo(uuid, date, date, date, date, date, date)']
   loop
     execute format('revoke execute on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated, service_role', f);

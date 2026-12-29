@@ -3,7 +3,7 @@ import { lerCorpo } from "@/lib/rota";
 import { corpoDoHorario } from "@/features/financeiro/schemas";
 import { erroDoFinanceiro, idDaRota, quemEscreve, resposta } from "@/features/financeiro/server/rota";
 
-// "Faltou" or "Sem cobrança" on a past appointment (any member); `situacao: null` undoes it.
+// "Faltou" on a past appointment (any member); `situacao: null` undoes it.
 export async function POST(req: NextRequest, ctx: RouteContext<"/api/financeiro/horarios/[id]">) {
   const r = await quemEscreve();
   if ("erro" in r) return r.erro;

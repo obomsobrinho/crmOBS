@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { chavesDoFinanceiro } from "../api/chaves";
 import type { Lancamento } from "../api/fonte";
 import { useAtualizarFinanceiro } from "../hooks/useFinanceiro";
+import ComoFoiPago, { MEIO_VAZIO, meioNoEnvio } from "./ComoFoiPago";
 import { useFinanceiro } from "./contexto";
 import { jaRegistrado, semResposta, useEnvio } from "./envio";
 import LinhasDoPlano from "./LinhasDoPlano";
@@ -38,6 +39,14 @@ export interface InicioDaCobranca {
   /** The service of the appointment and its suggested price (cents). */
   item?: { nome: string; valor: number | null };
 }
+
+/** How the charge stands when it is saved. "agora" records the payment together, in the same write. */
+type Modo = "depois" | "agora" | "dividir";
+const MODOS: [Modo, string][] = [
+  ["depois", "Paga depois"],
+  ["agora", "Pagou agora"],
+  ["dividir", "Dividir"],
+];
 
 /** `sugerido` = the price filled by picking from the list, replaced by the next pick. */
 type Item = { id: number; nome: string; valor: number | null; sugerido: number | null };
@@ -68,8 +77,7 @@ export default function NovaCobranca({
   /** "Corrigir" (owner): the contact stays, saving replaces this charge. */
   corrigir?: Lancamento;
   onFechar: () => void;
-  /** `pagar` = "Salvar e registrar pagamento". */
-  onSalvar?: (cobrancaId: number, pagar: boolean) => void;
+  onSalvar?: (cobrancaId: number) => void;
 }) {
   const { fonte, hoje, dono, confirmar } = useFinanceiro();
   const atualizar = useAtualizarFinanceiro();
@@ -81,7 +89,14 @@ export default function NovaCobranca({
   );
   const [desconto, setDesconto] = useState<number | null>(antigo?.desconto ?? null);
   const [motivo, setMotivo] = useState(corrigir?.descontoMotivo ?? "");
-  const [dividir, setDividir] = useState((antigo?.partes.length ?? 0) > 1);
+  const [modo, setModo] = useState<Modo>((antigo?.partes.length ?? 0) > 1 ? "dividir" : "depois");
+  const dividir = modo === "dividir";
+  const [meio, setMeio] = useState(MEIO_VAZIO);
+  // "Pagou agora": undefined follows the total; less than it leaves the rest open.
+  const [recebidoDado, setRecebido] = useState<number | null | undefined>(undefined);
+  const [vencimentoDoResto, setVencimentoDoResto] = useState<string | null>(null);
+  // "Dividir": the first installment (the down payment) was already paid.
+  const [primeiraPaga, setPrimeiraPaga] = useState(false);
   const [vencimentoDado, setVencimento] = useState<string | null>(
     antigo?.partes.length === 1 ? antigo.partes[0].vencimento : null
   );
@@ -96,7 +111,7 @@ export default function NovaCobranca({
   const [tentou, setTentou] = useState(false);
   // Set when a changed retry found the previous one already recorded: saving again is another charge.
   const [anterior, setAnterior] = useState<string | null>(null);
-  const { enviar, enviando, erro } = useEnvio<"salvar" | "pagar">();
+  const { enviar, enviando, erro } = useEnvio();
 
   const bruto = totalDosItens(itens.map((i) => ({ valor: i.valor ?? 0 })));
   const total = bruto - (desconto ?? 0);
@@ -115,12 +130,19 @@ export default function NovaCobranca({
   const plano = usePlanoEditavel(gerado, `${total}|${entrada}|${n}`, entrada ? 1 : 0, antigo && antigo.partes.length > 1 ? antigo.partes : undefined);
   const linhas = plano.linhas;
   const diferenca = linhas ? diferencaDaSoma(total, linhas.map((l) => ({ valor: l.valor ?? 0 }))) : 0;
+  const recebido = recebidoDado === undefined ? Math.max(0, total) : recebidoDado;
+  const restoAberto = modo === "agora" && !!recebido && recebido < total ? total - recebido : 0;
+  // Paid in full, it was due the day it was paid.
+  const vencimentoDaUnica =
+    modo === "agora" ? (restoAberto ? (vencimentoDoResto ?? somarMeses(hoje, 1)) : (meio.data ?? hoje)) : vencimento;
   const parcelas: ParcelaNova[] =
     total <= 0
       ? []
       : dividir
         ? (linhas ?? []).map((l) => ({ vencimento: l.vencimento, valor: l.valor ?? 0 }))
-        : [{ vencimento, valor: total }];
+        : [{ vencimento: vencimentoDaUnica, valor: total }];
+  const pagando = !corrigir && parcelas.length > 0 && (modo === "agora" || (dividir && primeiraPaga));
+  const valorPago = modo === "agora" ? recebido : (parcelas[0]?.valor ?? 0);
   const percentualN = Number(percentual.replace(",", "."));
   const comExito = percentual.trim() !== "";
   const nomeados = itens.every((i) => i.nome.trim());
@@ -133,7 +155,8 @@ export default function NovaCobranca({
   const agora = JSON.stringify([
     inicio.contato ? null : contato,
     itens.map((i) => [i.nome, i.valor]),
-    desconto, motivo, dividir, vencimentoDado, entrada, vezes, referencia, percentual, plano.editado,
+    desconto, motivo, modo, vencimentoDado, entrada, vezes, referencia, percentual, plano.editado,
+    meio, recebidoDado ?? null, vencimentoDoResto, primeiraPaga,
   ]);
   const [inicial] = useState(agora);
 
@@ -147,10 +170,17 @@ export default function NovaCobranca({
     if (dividir && total > 0 && !linhas) return `Informe em quantas vezes, de 2 a ${PARCELAS_MAXIMO}.`;
     if (linhas?.some((l) => !l.valor)) return "Nenhuma parcela pode ser zero.";
     if (diferenca !== 0) return "A soma das parcelas precisa ser igual ao total.";
+    if (modo === "agora" && !cortesia && total === 0) return "Para registrar o pagamento agora, informe o valor.";
+    if (pagando) {
+      if (!valorPago) return "Informe quanto foi pago.";
+      if (valorPago > total) return "O valor pago passa do total.";
+      if (!meio.forma) return "Escolha como foi pago.";
+      if (meio.data && meio.data > hoje) return "A data do pagamento não pode ser no futuro.";
+    }
     return null;
   }
 
-  async function salvar(pagar: boolean) {
+  async function salvar() {
     setTentou(true);
     if (problema()) return;
     const corpo = {
@@ -170,8 +200,8 @@ export default function NovaCobranca({
               chave,
               ...(inicio.agendamentoId ? { agendamentoId: inicio.agendamentoId } : { phone: contato!.phone }),
               ...corpo,
-            }),
-      pagar ? "pagar" : "salvar"
+              ...(pagando && meio.forma && valorPago ? { pagamento: { valor: valorPago, ...meioNoEnvio({ ...meio, forma: meio.forma }) } } : {}),
+            })
     );
     if (!r.ok) {
       // Unknown outcome: nothing is reread, so a charge being corrected does not leave under the dialog.
@@ -190,13 +220,20 @@ export default function NovaCobranca({
     }
     void atualizar();
     setAnterior(null);
-    confirmar(corrigir ? "Cobrança corrigida" : cortesia ? "Cortesia salva" : "Cobrança salva");
+    confirmar(
+      corrigir
+        ? "Cobrança corrigida"
+        : cortesia
+          ? "Cortesia salva"
+          : pagando && valorPago
+            ? `Cobrança salva e pagamento de ${dinheiro(valorPago)} registrado`
+            : "Cobrança salva"
+    );
     onFechar();
-    onSalvar?.(r.valor.cobrancaId, pagar);
+    onSalvar?.(r.valor.cobrancaId);
   }
 
   const mudarItem = (id: number, p: Partial<Item>) => setItens((lista) => lista.map((i) => (i.id === id ? { ...i, ...p } : i)));
-  const podePagar = !corrigir && parcelas.length > 0;
   const escopoDoEnvio = corrigir ? `corrigir:${corrigir.id}` : `criar:${inicio.agendamentoId ?? contato?.phone}`;
   const mostrado = (anterior ? null : erro) ?? (tentou ? problema() : null);
 
@@ -209,22 +246,17 @@ export default function NovaCobranca({
       sujo={agora !== inicial}
       data-financeiro="nova"
       rodape={
-        <>
-          <Button
-            variant={podePagar ? "outline" : "brand"}
-            size="field"
-            className="px-4 max-md:h-11"
-            carregando={enviando === "salvar"}
-            onClick={() => void salvar(false)}
-          >
-            {corrigir ? "Salvar correção" : anterior ? "Salvar outra cobrança" : cortesia ? "Salvar cortesia" : "Salvar"}
-          </Button>
-          {podePagar && (
-            <Button size="field" className="justify-center px-4 max-sm:w-full max-md:h-11" carregando={enviando === "pagar"} onClick={() => void salvar(true)}>
-              Salvar e registrar pagamento
-            </Button>
-          )}
-        </>
+        <Button size="field" className="px-4 max-md:h-11" carregando={!!enviando} onClick={() => void salvar()}>
+          {corrigir
+            ? "Salvar correção"
+            : anterior
+              ? "Salvar outra cobrança"
+              : cortesia
+                ? "Salvar cortesia"
+                : pagando
+                  ? "Salvar com pagamento"
+                  : "Salvar"}
+        </Button>
       }
     >
       {inicio.contato || corrigir ? (
@@ -305,38 +337,47 @@ export default function NovaCobranca({
       </div>
       {cortesia && <p className="-mt-1 text-legenda text-ink-3">Fica no histórico do contato, sem nada a receber.</p>}
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex gap-1.5" role="group" aria-label="Como vai ser pago">
-          {(
-            [
-              ["À vista", false],
-              ["Dividir", true],
-            ] as const
-          ).map(([rotulo, valor]) => (
-            <Button
-              key={rotulo}
-              variant="alternavel"
-              size="control"
-              className="max-md:h-11"
-              aria-pressed={dividir === valor}
-              onClick={() => setDividir(valor)}
-            >
-              {rotulo}
-            </Button>
-          ))}
-        </div>
-        {!dividir && (
-          <div className="min-w-36 flex-1">
-            <Campo rotulo="Vencimento">
-              <CampoData value={vencimento} onValueChange={setVencimento} />
-            </Campo>
+      {!cortesia && (
+        <div role="group" aria-label="Como vai ser pago">
+          <p className="mb-1 text-rotulo text-ink-3">Pagamento</p>
+          <div className={cn("grid gap-1.5", corrigir ? "grid-cols-2" : "grid-cols-3")}>
+            {MODOS.filter(([m]) => !corrigir || m !== "agora").map(([m, rotulo]) => (
+              <Button
+                key={m}
+                variant="alternavel"
+                size="field"
+                className="justify-center px-2 max-md:h-11"
+                aria-pressed={modo === m}
+                onClick={() => setModo(m)}
+              >
+                {rotulo}
+              </Button>
+            ))}
           </div>
-        )}
-      </div>
+        </div>
+      )}
+      {!cortesia && modo === "depois" && (
+        <Campo rotulo="Vencimento">
+          <CampoData value={vencimento} onValueChange={setVencimento} />
+        </Campo>
+      )}
+      {!cortesia && modo === "agora" && (
+        <section className="flex flex-col gap-3 rounded-lg border border-line-soft bg-bloco p-3" data-financeiro="pagou-agora">
+          <Campo rotulo="Valor pago (R$)" erro={!!recebido && total > 0 && recebido > total ? "Passa do total." : null}>
+            <CampoDeValor valor={recebido} aoMudar={setRecebido} />
+          </Campo>
+          <ComoFoiPago meio={meio} aoMudar={setMeio} />
+          {restoAberto > 0 && (
+            <Campo rotulo={`Faltam ${dinheiro(restoAberto)}, vencem em`}>
+              <CampoData value={vencimentoDaUnica} onValueChange={setVencimentoDoResto} />
+            </Campo>
+          )}
+        </section>
+      )}
 
       {dividir && (
         <section className="flex flex-col gap-3 rounded-lg border border-line-soft bg-bloco p-3" data-financeiro="parcelado">
-          <p className="text-legenda text-ink-3">Cartão parcelado? Deixe À vista e escolha as vezes no pagamento.</p>
+          <p className="text-legenda text-ink-3">Cartão parcelado? Use Pagou agora e escolha as vezes: é um pagamento só.</p>
           <div className="grid grid-cols-2 items-start gap-3">
             <Campo rotulo="Entrada (opcional)" erro={entradaDemais ? "A entrada precisa ser menor que o total." : null}>
               <CampoDeValor valor={entrada} aoMudar={setEntrada} aria-invalid={entradaDemais} />
@@ -346,6 +387,20 @@ export default function NovaCobranca({
             </Campo>
           </div>
           <LinhasDoPlano plano={plano} diferenca={diferenca} />
+          {!corrigir && linhas && (
+            <>
+              <Button
+                variant="alternavel"
+                size="field"
+                className="justify-center max-md:h-11"
+                aria-pressed={primeiraPaga}
+                onClick={() => setPrimeiraPaga(!primeiraPaga)}
+              >
+                {entrada ? "A entrada já foi paga" : "A primeira já foi paga"}
+              </Button>
+              {primeiraPaga && <ComoFoiPago meio={meio} aoMudar={setMeio} />}
+            </>
+          )}
         </section>
       )}
 
@@ -413,7 +468,8 @@ function EscolherContato({
   }
   return (
     <div>
-      <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Buscar contato por nome ou telefone" rotulo="Buscar contato" className="max-md:h-11" />
+      <p className="mb-1 text-rotulo text-ink-3">Contato</p>
+      <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Buscar por nome ou telefone" rotulo="Buscar contato" className="h-[var(--h-field)] max-md:h-11" />
       {q.length >= 2 && (
         <div className="mt-1.5 rounded-lg border border-line">
           {resultado.isError ? (

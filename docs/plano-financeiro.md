@@ -63,6 +63,32 @@ patient record; a debt links back to its treatment.
 - The list row shows the service, "2 de 4", the value missing and, when there is more than one part or a partial payment, "de R$ total".
 - Tabs, permissions, preview, mobile and copy rules of sections 8 and 9 stay.
 
+## 0c. Fourth round (2026-12-29): it wins over 0b, over 0 and over the rest
+
+What the owner asked after testing, and how it was answered. The answers marked (P) are proposals of the
+implementation, PROVISIONAL until the owner confirms them.
+
+- **Paying at once is part of "Nova cobrança".** The form asks how it stands: "Paga depois" (due date),
+  "Pagou agora" (value paid, method, card times, date) or "Dividir". Charge and payment go in ONE
+  transaction with one key (`financeiro_criar_cobranca.p_pagamento`): a retry never records either twice and
+  a refused payment leaves no charge. (P) A smaller value leaves the rest open, with its own due date.
+  (P) In a split, the down payment or the first installment can be marked as already paid.
+  "Salvar e registrar pagamento" and its second dialog are gone. "Paga depois" is the default, so money is
+  never recorded without choosing the method.
+- **"Falta lançar" is gone as a place (P).** Every attendance is a service. The ones with no value yet are
+  the filter "Sem valor" inside "A receber": "Informar valor", "Faltou" or "Não cobrei". "Não cobrei" opens the
+  same form at 0,00 and saves a courtesy, so the service stays in the customer's history. The situation
+  `sem_cobranca` does not exist any more. The charge is still born after the appointment (O1).
+- **One period for the whole screen**: day, week (Monday to Sunday), month or two chosen dates, at most 366
+  days (`lib/financeiro-periodo.ts`). It drives the cards, the chart, "Vencem no período", "Recebidos" and
+  "Pagas". "Atrasado", "Falta receber" and the open bills are of today. The period of today is not written in the URL.
+- **"Entrou" is compared with the period before (P)**, only up to the days already lived; one day is compared
+  with the same weekday of the week before.
+- **Cards in the language of the Painel (P)**: what came in with the chart per day (per month above 62 days)
+  and the methods; what is still to receive, late against in time; what was left and the bills. Each
+  number opens the list that adds up to it. The phone shows three numbers and "Ver gráfico e contas".
+- **Every field of "Nova cobrança" has the same height**, and the contact field has its label.
+
 ## 0b. Third round (29/12/2026): gaps found by three reviews. WINS over section 0 where it differs
 
 The owner asked for a finished version instead of one more round with him, so these are the builder's

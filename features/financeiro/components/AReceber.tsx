@@ -7,60 +7,83 @@ import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { dinheiro, rotuloDaForma, rotuloDasPartes } from "@/lib/financeiro";
-import { diaBR, mesAnoDoDia } from "@/lib/fuso";
+import { noPeriodo, type PeriodoDoFinanceiro } from "@/lib/financeiro-periodo";
+import { diaBR } from "@/lib/fuso";
 import { useDebounce } from "@/lib/use-debounce";
 import { useParcelas, useRecebidos } from "../hooks/useFinanceiro";
 import { useFinanceiro } from "./contexto";
 import LinhaDaParcela from "./LinhaDaParcela";
-import { useFinanceiroNaUrl } from "./na-url";
+import { useFinanceiroNaUrl, type FiltroDaLista } from "./na-url";
 import { FimDaLista, nomeNaTela } from "./pecas";
-
-const FILTROS = [
-  [null, "Em aberto"],
-  ["atrasadas", "Atrasadas"],
-  ["a_vencer", "A vencer"],
-  ["recebidos", "Recebidos"],
-] as const;
 
 const VAZIO = {
   aberto: "Nada a receber por enquanto. Lance uma cobrança em Nova cobrança.",
   atrasadas: "Nenhuma parcela atrasada.",
-  a_vencer: "Nenhuma parcela a vencer.",
 };
 
-export default function AReceber({ mes, onPagar }: { mes: string; onPagar: (cobrancaId: number, parcelaId: number) => void }) {
-  const { filtro, q, setU } = useFinanceiroNaUrl();
+export default function AReceber({
+  periodo,
+  semValor,
+  onPagar,
+  children,
+}: {
+  periodo: PeriodoDoFinanceiro;
+  /** Past appointments with no value yet; null hides the filter (no agenda). */
+  semValor: number | null;
+  onPagar: (cobrancaId: number, parcelaId: number) => void;
+  /** The list of those appointments. */
+  children: React.ReactNode;
+}) {
+  const { hoje } = useFinanceiro();
+  const { filtro: naUrl, q, setU } = useFinanceiroNaUrl(hoje);
+  const filtro = naUrl === "sem_valor" && semValor === null ? null : naUrl;
   const busca = useDebounce(q.trim(), 300);
+  const filtros: [FiltroDaLista | null, string][] = [
+    [null, "Em aberto"],
+    ["atrasadas", "Atrasadas"],
+    ["no_periodo", "Vencem no período"],
+    ["recebidos", "Recebidos"],
+    ...(semValor === null ? [] : [["sem_valor", "Sem valor"] as [FiltroDaLista, string]]),
+  ];
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <CampoBusca
-          valor={q}
-          aoMudar={(v) => void setU({ q: v || null })}
-          placeholder="Buscar por nome ou referência"
-          rotulo="Buscar"
-          className="w-full sm:w-64 max-md:h-11"
-        />
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtro">
-          {FILTROS.map(([valor, rotulo]) => (
+        {filtro !== "sem_valor" && (
+          <CampoBusca
+            valor={q}
+            aoMudar={(v) => void setU({ q: v || null })}
+            placeholder="Buscar por nome ou referência"
+            rotulo="Buscar"
+            className="w-full sm:w-64 max-md:h-11"
+          />
+        )}
+        <div
+          className="flex gap-1.5 max-md:-mx-3 max-md:w-[calc(100%+1.5rem)] max-md:overflow-x-auto max-md:px-3 max-md:[scrollbar-width:none]"
+          role="group"
+          aria-label="Filtro"
+        >
+          {filtros.map(([valor, rotulo]) => (
             <Button
               key={rotulo}
               variant="alternavel"
               size="chip"
-              className="max-md:h-11"
+              className="shrink-0 max-md:h-11"
               aria-pressed={filtro === valor}
               onClick={() => void setU({ filtro: valor })}
             >
               {rotulo}
+              {valor === "sem_valor" && !!semValor && <span className="tabular-nums">{semValor >= 100 ? "99+" : semValor}</span>}
             </Button>
           ))}
         </div>
       </div>
-      {filtro === "recebidos" ? (
-        <Recebidos mes={mes} busca={busca} />
+      {filtro === "sem_valor" ? (
+        children
+      ) : filtro === "recebidos" ? (
+        <Recebidos periodo={periodo} busca={busca} />
       ) : (
-        <EmAberto filtro={filtro} busca={busca} onPagar={onPagar} />
+        <EmAberto key={filtro ?? "aberto"} filtro={filtro} periodo={periodo} busca={busca} onPagar={onPagar} />
       )}
     </div>
   );
@@ -68,17 +91,19 @@ export default function AReceber({ mes, onPagar }: { mes: string; onPagar: (cobr
 
 function EmAberto({
   filtro,
+  periodo,
   busca,
   onPagar,
 }: {
-  filtro: "atrasadas" | "a_vencer" | null;
+  filtro: "atrasadas" | "no_periodo" | null;
+  periodo: PeriodoDoFinanceiro;
   busca: string;
   onPagar: (cobrancaId: number, parcelaId: number) => void;
 }) {
-  const { fonte } = useFinanceiro();
-  const { setU } = useFinanceiroNaUrl();
+  const { fonte, hoje } = useFinanceiro();
+  const { setU } = useFinanceiroNaUrl(hoje);
   // "Em aberto" is two keyset lists in a row: every late page first, then the ones to come.
-  const primeira = useParcelas(fonte, filtro ?? "atrasadas", busca);
+  const primeira = useParcelas(fonte, filtro ?? "atrasadas", busca, true, filtro === "no_periodo" ? periodo : undefined);
   const acabou = filtro === null && !primeira.isPending && !primeira.hasNextPage;
   const depois = useParcelas(fonte, "a_vencer", busca, acabou);
   // A cached second list is not shown before the first one ends.
@@ -103,7 +128,7 @@ function EmAberto({
     return carregando ? (
       <Esqueleto forma="bloco" className="h-40" />
     ) : (
-      <EstadoVazio icone={Wallet} texto={busca ? "Nada encontrado com essa busca." : VAZIO[filtro ?? "aberto"]} />
+      <EstadoVazio icone={Wallet} texto={busca ? "Nada encontrado com essa busca." : filtro === "no_periodo" ? `Nada em aberto que vença ${noPeriodo(periodo, hoje)}.` : VAZIO[filtro ?? "aberto"]} />
     );
   }
   return (
@@ -123,18 +148,18 @@ function EmAberto({
   );
 }
 
-/** Every valid receipt of the month on screen, newest first: what "Entrou" is made of. */
-function Recebidos({ mes, busca }: { mes: string; busca: string }) {
-  const { fonte } = useFinanceiro();
-  const { setU } = useFinanceiroNaUrl();
-  const q = useRecebidos(fonte, mes, busca);
+/** Every valid receipt of the period on screen, newest first: what "Entrou" is made of. */
+function Recebidos({ periodo, busca }: { periodo: PeriodoDoFinanceiro; busca: string }) {
+  const { fonte, hoje } = useFinanceiro();
+  const { setU } = useFinanceiroNaUrl(hoje);
+  const q = useRecebidos(fonte, periodo, busca);
   if (q.isError && !q.itens.length) {
     return <ErroDoBloco frase="Não deu para carregar os recebimentos." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
   }
   if (q.isPending) return <Esqueleto forma="bloco" className="h-40" />;
   if (!q.itens.length) {
     return (
-      <EstadoVazio icone={Wallet} texto={busca ? "Nada encontrado com essa busca." : `Nenhum recebimento em ${mesAnoDoDia(`${mes}-01`)}.`} />
+      <EstadoVazio icone={Wallet} texto={busca ? "Nada encontrado com essa busca." : `Nenhum recebimento ${noPeriodo(periodo, hoje)}.`} />
     );
   }
   return (

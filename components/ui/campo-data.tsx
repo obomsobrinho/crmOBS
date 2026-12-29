@@ -19,6 +19,7 @@ const PASSO: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -
 export function CampoData({
   value,
   onValueChange,
+  texto,
   min,
   max,
   className,
@@ -26,6 +27,8 @@ export function CampoData({
 }: Omit<React.ComponentProps<"button">, "value" | "onChange"> & {
   value: string;
   onValueChange: (dia: string) => void;
+  /** O que o gatilho escreve no lugar da data (um período inteiro, por exemplo). */
+  texto?: string;
   min?: string;
   max?: string;
 }) {
@@ -66,7 +69,7 @@ export function CampoData({
         data-valor={value}
         className={cn(gatilhoVariants({ size: "field" }), "w-full max-md:h-11", className)}
       >
-        <span className={cn("truncate tabular-nums", !value && "text-ink-3")}>{value ? diaBR(value) : "Escolher dia"}</span>
+        <span className={cn("truncate tabular-nums", !value && "text-ink-3")}>{texto ?? (value ? diaBR(value) : "Escolher dia")}</span>
         <CalendarDays size={15} className="text-ink-3" />
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>

@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { ErroDaApi } from "@/lib/query/erro";
 import {
+  FORMAS,
   PAGINA_FINANCEIRO,
   chaveDoServico,
   contaNaOrdem,
@@ -35,6 +36,7 @@ import {
   corpoDoRecebimento,
   corpoDoServico,
 } from "../schemas";
+import { contem, porMes } from "@/lib/financeiro-periodo";
 import type {
   AcaoDoHistorico,
   Correcao,
@@ -81,6 +83,8 @@ export interface OpcoesDaMemoria {
   servicos?: [string, number | null][];
   /** 22 extra installments, to prove the pages of 10. */
   muitos?: boolean;
+  /** Paid charges and bills over the last weeks, so the chart has something to show. */
+  movimento?: boolean;
   /** The worst case for the screens: 20 services, 60 parts, long names, huge values. */
   pior?: boolean;
   /** A function lets one instance be seen by both roles (the parity test). */
@@ -258,7 +262,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
     const desconto = c.desconto ?? 0;
     const pedido = [
       "criar", itens, desconto, c.parcelas, c.exitoPercentual ?? null, c.agendamentoId ?? null, referencia,
-      c.agendamentoId ? null : phone,
+      c.agendamentoId ? null : phone, c.pagamento ?? null,
     ];
     return umaVez(c.chave, pedido, () => {
       if (c.agendamentoId) {
@@ -269,6 +273,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       if (c.agendamentoId && cobrancas.some((x) => x.agendamentoId === c.agendamentoId && !x.canceladaEm)) {
         recusar("horario_ja_lancado");
       }
+      const tamanhos = [cobrancas, parcelas, salvos, eventos].map((lista): [unknown[], number] => [lista, lista.length]);
       const id = seq++;
       cobrancas.push({
         id,
@@ -294,8 +299,18 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       for (const i of itens) {
         if (!salvoComo(i.nome)) salvos.push({ id: seq++, nome: i.nome, preco: i.valor || null, ativo: true });
       }
-      if (c.agendamentoId) resolvidos.delete(c.agendamentoId);
       anotar(id, "criar_cobranca");
+      if (c.pagamento) {
+        try {
+          if (!ids.length) recusar("sem_saldo");
+          receber(id, { ...c.pagamento, chave: crypto.randomUUID(), parcelaId: ids[0] });
+        } catch (e) {
+          // One transaction: a refused payment leaves no charge behind.
+          tamanhos.forEach(([lista, n]) => lista.splice(n));
+          throw e;
+        }
+      }
+      if (c.agendamentoId) resolvidos.delete(c.agendamentoId);
       return { cobrancaId: id, parcelaIds: ids };
     });
   };
@@ -427,6 +442,17 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       criar(1, [["Contrato de locação", 80000]], [[dia(12), 80000]]);
       criar(3, [["Acordo de família", 0]], [], { exitoPercentual: 20 });
     }
+    if (o.movimento) {
+      const nomes = empresa === "clinica" ? ["Limpeza", "Clareamento", "Restauração", "Avaliação"] : ["Parecer", "Reunião", "Contrato", "Notificação"];
+      const formas = ["pix", "cartao_credito", "dinheiro", "pix", "cartao_debito"] as const;
+      const quantos = contatos.length;
+      for (let i = 0; i < 34; i++) {
+        const quando = dia(-Math.round(i * 1.9));
+        const valor = [18000, 32000, 24000, 45000, 15000, 61000, 28000][i % 7];
+        const id = criar(1 + (i % (quantos - 1)), [[nomes[i % 4], valor]], [[quando, valor]]);
+        pagar(id, valor, quando, formas[i % 5], i % 5 === 1 ? 3 : undefined);
+      }
+    }
     if (o.pior) {
       contatos[0].nome = "Maria Aparecida dos Santos Albuquerque de Vasconcelos Figueiredo Junior";
       const nome = (i: number) => `Procedimento completo de reabilitação com acompanhamento e revisão, etapa ${i}`;
@@ -446,6 +472,11 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
     conta("Energia", 34000, dia(6));
     conta("Internet", 12990, dia(11));
     conta("Material de limpeza", 8500, dia(-9), dia(-9));
+    if (o.movimento) {
+      conta("Aluguel", 220000, dia(-34), dia(-34));
+      conta("Telefone", 9900, dia(-15), dia(-15));
+      conta("Contador", 65000, dia(-20), dia(-20));
+    }
   }
 
   // ----- reads ---------------------------------------------------------------
@@ -568,39 +599,60 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       if (q.length < 2) return [];
       return contatos.filter((c) => c.nome.toLowerCase().includes(q) || c.phone.includes(q)).slice(0, 8);
     },
-    async resumo(mes) {
+    async resumo(r) {
       doDono();
-      const vivos = pagamentos.filter((p) => !p.estornadoEm && p.pagoEm.startsWith(mes));
+      const vivos = pagamentos.filter((p) => !p.estornadoEm);
       const abertas = parcelas.filter((p) => p.saldo > 0);
-      const entrou = soma(vivos.map((p) => p.valor));
-      const doMes = despesas.filter((d) => !d.canceladaEm);
-      const contasPagas = soma(doMes.filter((d) => d.pagoEm?.startsWith(mes)).map((d) => d.valor));
-      const atual = mes === hoje.slice(0, 7);
+      const contas = despesas.filter((d) => !d.canceladaEm);
+      const doPeriodo = vivos.filter((p) => contem(r, p.pagoEm));
+      const entrou = soma(doPeriodo.map((p) => p.valor));
+      const contasPagas = soma(contas.filter((d) => d.pagoEm && contem(r, d.pagoEm)).map((d) => d.valor));
+      const colunas = new Map<string, { dia: string; entrou: number; saiu: number }>();
+      const naColuna = (dia: string, qual: "entrou" | "saiu", valor: number) => {
+        if (!contem(r.grafico, dia)) return;
+        const k = porMes(r.grafico) ? `${dia.slice(0, 7)}-01` : dia;
+        const c = colunas.get(k) ?? { dia: k, entrou: 0, saiu: 0 };
+        c[qual] += valor;
+        colunas.set(k, c);
+      };
+      for (const p of vivos) naColuna(p.pagoEm, "entrou", p.valor);
+      for (const d of contas) if (d.pagoEm) naColuna(d.pagoEm, "saiu", d.valor);
       return {
         entrou,
-        aReceber: soma(abertas.filter((p) => p.vencimento.startsWith(mes) && (!atual || p.vencimento >= hoje)).map((p) => p.saldo)),
+        entrouAntes: soma(vivos.filter((p) => contem(r.antes, p.pagoEm)).map((p) => p.valor)),
+        aReceber: soma(abertas.filter((p) => contem(r, p.vencimento)).map((p) => p.saldo)),
         atrasado: soma(abertas.filter((p) => p.vencimento < hoje).map((p) => p.saldo)),
         contasPagas,
-        // The current month also owes what is late from earlier ones.
+        // The period running today also owes what is late from earlier ones.
         contasAPagar: soma(
-          doMes.filter((d) => !d.pagoEm && (d.vencimento.startsWith(mes) || (atual && d.vencimento < hoje))).map((d) => d.valor)
+          contas.filter((d) => !d.pagoEm && d.vencimento <= r.ate && (d.vencimento >= r.de || contem(r, hoje))).map((d) => d.valor)
         ),
         sobra: entrou - contasPagas,
         emAberto: soma(abertas.map((p) => p.saldo)),
+        grafico: [...colunas.values()].sort((a, b) => texto(a.dia, b.dia)),
+        formas: FORMAS.map((forma) => ({ forma, valor: soma(doPeriodo.filter((p) => p.forma === forma).map((p) => p.valor)) }))
+          .filter((f) => f.valor > 0)
+          .sort((a, b) => b.valor - a.valor || texto(a.forma, b.forma)),
       };
     },
-    async parcelas({ filtro, busca }, depois, n = PAGINA_FINANCEIRO) {
+    async parcelas({ filtro, busca, periodo }, depois, n = PAGINA_FINANCEIRO) {
       const q = chaveDoServico(busca);
       const linhas = parcelas
-        .filter((p) => p.saldo > 0 && estadoDaParcela(p, hoje) === (filtro === "atrasadas" ? "atrasada" : "a_vencer"))
+        .filter(
+          (p) =>
+            p.saldo > 0 &&
+            (filtro === "no_periodo"
+              ? !!periodo && contem(periodo, p.vencimento)
+              : estadoDaParcela(p, hoje) === (filtro === "atrasadas" ? "atrasada" : "a_vencer"))
+        )
         .map(linhaDe)
         .filter((l) => !deFora(l.phone) && chaveDoServico(`${l.contatoNome ?? ""} ${l.referencia ?? ""}`).includes(q));
       return pagina(linhas, depois, n, (a, b) => texto(a.vencimento, b.vencimento) || a.id - b.id);
     },
-    async recebidos({ mes, busca }, depois, n = PAGINA_FINANCEIRO) {
+    async recebidos({ periodo, busca }, depois, n = PAGINA_FINANCEIRO) {
       const q = chaveDoServico(busca);
       const linhas = recibos((c) => !deFora(c.phone))
-        .filter((g) => !g.estornadoEm && g.pagoEm.startsWith(mes))
+        .filter((g) => !g.estornadoEm && contem(periodo, g.pagoEm))
         .map(({ estornadoEm, motivoEstorno, ...g }): Recebido => {
           void estornadoEm;
           void motivoEstorno;
@@ -648,11 +700,11 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         cobrancaId: cobrancas.find((c) => c.agendamentoId === agendamentoId && !c.canceladaEm)?.id ?? null,
       };
     },
-    async despesas(situacao, depois, n = PAGINA_FINANCEIRO) {
+    async despesas({ situacao, periodo }, depois, n = PAGINA_FINANCEIRO) {
       if (!ehDono()) return [];
       const pagas = situacao === "pagas";
       const lista = despesas
-        .filter((d) => !d.canceladaEm && (pagas ? d.pagoEm : !d.pagoEm))
+        .filter((d) => !d.canceladaEm && (pagas ? d.pagoEm && (!periodo || contem(periodo, d.pagoEm)) : !d.pagoEm))
         .map((d) => ({ id: d.id, descricao: d.descricao, valor: d.valor, vencimento: d.vencimento, pagoEm: d.pagoEm }));
       return pagina(lista, depois, n, (a, b) =>
         pagas ? texto(b.pagoEm ?? "", a.pagoEm ?? "") || b.id - a.id : texto(a.vencimento, b.vencimento) || a.id - b.id

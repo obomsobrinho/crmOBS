@@ -27,7 +27,7 @@ export const RECUSAS = {
   data_invalida: [422, "Informe a data."],
   data_futura: [422, "A data do pagamento não pode ser no futuro."],
   forma_invalida: [422, "Escolha como foi pago."],
-  situacao_invalida: [422, "Escolha Faltou ou Sem cobrança."],
+  situacao_invalida: [422, "Situação inválida."],
   motivo_obrigatorio: [422, "Informe o motivo."],
   soma_diferente: [422, (d) => `A soma não fecha: ${d > 0 ? "faltam" : "sobram"} ${dinheiro(Math.abs(d))}.`],
   valor_acima: [422, (d) => `O valor passa do que falta: ${dinheiro(d)}.`],

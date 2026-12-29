@@ -3466,6 +3466,7 @@ export type Database = {
           p_desconto_motivo?: string
           p_exito_percentual?: number
           p_itens: Json
+          p_pagamento?: Json
           p_parcelas?: Json
           p_phone: string
           p_por: string
@@ -3501,8 +3502,10 @@ export type Database = {
       financeiro_despesas_pagina: {
         Args: {
           p_client_id: string
+          p_ate?: string
           p_cursor_data?: string
           p_cursor_id?: number
+          p_de?: string
           p_limite?: number
           p_situacao?: string
         }
@@ -3646,11 +3649,12 @@ export type Database = {
       }
       financeiro_parcelas_pagina: {
         Args: {
+          p_ate?: string
           p_busca?: string
           p_client_id: string
           p_cursor_data?: string
-          p_cursor_em?: string
           p_cursor_id?: number
+          p_de?: string
           p_filtro?: string
           p_fora?: string[]
           p_limite?: number
@@ -3692,12 +3696,13 @@ export type Database = {
       financeiro_recebidos_pagina: {
         Args: {
           p_busca?: string
+          p_ate: string
           p_client_id: string
           p_cursor_data?: string
           p_cursor_id?: number
+          p_de: string
           p_fora?: string[]
           p_limite?: number
-          p_mes: string
         }
         Returns: {
           cobranca_id: number
@@ -3762,7 +3767,15 @@ export type Database = {
         Returns: Json
       }
       financeiro_resumo: {
-        Args: { p_client_id: string; p_mes: string }
+        Args: {
+          p_antes_ate: string
+          p_antes_de: string
+          p_ate: string
+          p_client_id: string
+          p_de: string
+          p_grafico_ate: string
+          p_grafico_de: string
+        }
         Returns: {
           a_receber: number
           atrasado: number
@@ -3770,7 +3783,9 @@ export type Database = {
           contas_pagas: number
           em_aberto: number
           entrou: number
-          sobra: number
+          entrou_antes: number
+          formas: Json
+          grafico: Json
         }[]
       }
       financeiro_salvar_despesa: {

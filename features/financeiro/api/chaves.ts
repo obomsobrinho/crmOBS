@@ -1,3 +1,4 @@
+import type { Intervalo, PedidoDoResumo } from "@/lib/financeiro-periodo";
 import type { DonoDosPagamentos, FiltroDeParcelas, SituacaoDeDespesa } from "./fonte";
 
 /**
@@ -8,11 +9,12 @@ import type { DonoDosPagamentos, FiltroDeParcelas, SituacaoDeDespesa } from "./f
 export const chavesDoFinanceiro = {
   tudo: ["financeiro"] as const,
   resumos: () => ["financeiro", "resumo"] as const,
-  resumo: (mes: string) => [...chavesDoFinanceiro.resumos(), mes] as const,
+  resumo: (p: PedidoDoResumo) => [...chavesDoFinanceiro.resumos(), p] as const,
   parcelas: () => ["financeiro", "parcelas", "lista"] as const,
-  lista: (filtro: FiltroDeParcelas, busca: string) => [...chavesDoFinanceiro.parcelas(), { filtro, busca }] as const,
+  lista: (filtro: FiltroDeParcelas, busca: string, periodo?: Intervalo) =>
+    [...chavesDoFinanceiro.parcelas(), { filtro, busca, de: periodo?.de, ate: periodo?.ate }] as const,
   recebidos: () => ["financeiro", "recebidos", "lista"] as const,
-  doMes: (mes: string, busca: string) => [...chavesDoFinanceiro.recebidos(), { mes, busca }] as const,
+  recebidosDe: ({ de, ate }: Intervalo, busca: string) => [...chavesDoFinanceiro.recebidos(), { de, ate, busca }] as const,
   historico: (cobrancaId: number) => ["financeiro", "historico", "lista", cobrancaId] as const,
   um: () => ["financeiro", "cobrancas", "detalhe"] as const,
   lancamento: (id: number) => [...chavesDoFinanceiro.um(), id] as const,
@@ -25,7 +27,8 @@ export const chavesDoFinanceiro = {
   faltaLancarTotal: () => [...chavesDoFinanceiro.horarios(), "total"] as const,
   doHorario: (agendamentoId: number) => [...chavesDoFinanceiro.horarios(), "um", agendamentoId] as const,
   despesas: () => ["financeiro", "despesas"] as const,
-  listaDeDespesas: (situacao: SituacaoDeDespesa) => [...chavesDoFinanceiro.despesas(), "lista", situacao] as const,
+  listaDeDespesas: (situacao: SituacaoDeDespesa, periodo?: Intervalo) =>
+    [...chavesDoFinanceiro.despesas(), "lista", situacao, { de: periodo?.de, ate: periodo?.ate }] as const,
   buscaDeServicos: (busca: string) => ["financeiro", "servicos", "busca", busca] as const,
   servicos: (busca: string) => ["financeiro", "servicos", "lista", busca] as const,
   buscaDeContato: (busca: string) => ["financeiro", "busca", busca] as const,

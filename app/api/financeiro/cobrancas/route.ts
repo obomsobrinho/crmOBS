@@ -5,7 +5,7 @@ import { cleanName, nomeDoContato } from "@/lib/inbox";
 import { corpoDaCobranca } from "@/features/financeiro/schemas";
 import { erroDoFinanceiro, falhaDoBanco, quemEscreve, resposta, type Escritor } from "@/features/financeiro/server/rota";
 
-// Create a charge (any member; with a discount, owner only). The contact is one of this company (by
+// Create a charge (any member; with a discount, owner only), with its payment when the person paid at once. The contact is one of this company (by
 // `phone`) or the one of a past appointment, found by the ninth digit spellings when the appointment
 // has another one; the notices number never gets a charge (lib/avisos.ts).
 /**
@@ -75,5 +75,6 @@ export async function POST(req: NextRequest) {
     p_referencia: d.referencia ?? null,
     p_agendamento_id: d.agendamentoId ?? null,
     p_exito_percentual: d.exitoPercentual ?? null,
+    p_pagamento: d.pagamento ? { ...d.pagamento, pagoEm: d.pagamento.pagoEm ?? null, vezes: d.pagamento.vezes ?? null } : null,
   }));
 }

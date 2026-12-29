@@ -2,7 +2,9 @@ import { z } from "zod";
 import type { Supa } from "@/lib/supabase/tipos";
 import { chamarApi, comCorpo } from "@/lib/query/api";
 import { ErroDaApi, FRASE_SEM_RESPOSTA } from "@/lib/query/erro";
+import type { Intervalo, PedidoDoResumo } from "@/lib/financeiro-periodo";
 import {
+  FORMAS,
   PAGINA_FINANCEIRO,
   TIPOS_DE_PARCELA,
   type Forma,
@@ -21,7 +23,8 @@ import {
 // Money is cents, dates `AAAA-MM-DD`, instants ISO. The preview's memory implementation is written
 // against this interface.
 
-export type FiltroDeParcelas = "atrasadas" | "a_vencer";
+/** `no_periodo`: due inside the period on screen, the late ones of it included. */
+export type FiltroDeParcelas = "atrasadas" | "a_vencer" | "no_periodo";
 export type SituacaoDeDespesa = "a_pagar" | "pagas";
 
 export interface LinhaDeParcela {
@@ -109,7 +112,7 @@ export interface Pagamento {
   comExito: boolean;
 }
 
-/** A line of "Recebidos": one receipt of the month with whom it came from. */
+/** A line of "Recebidos": one receipt of the period with whom it came from. */
 export interface Recebido extends Omit<Pagamento, "estornadoEm" | "motivoEstorno"> {
   /** Null when the contact was deleted. */
   phone: string | null;
@@ -159,15 +162,22 @@ export interface Servico extends SugestaoDeServico {
   id: number;
 }
 
+/** The owner's cards. `atrasado` and `emAberto` are of today; the rest is of the period. */
 export interface Resumo {
   entrou: number;
+  /** The same, in the period it is compared with. */
+  entrouAntes: number;
+  /** Open balance due inside the period. */
   aReceber: number;
   atrasado: number;
   contasPagas: number;
   contasAPagar: number;
   sobra: number;
-  /** Every open balance, any date ("Em aberto"). */
   emAberto: number;
+  /** Only the days (or months, in a long window) that had money. */
+  grafico: { dia: string; entrou: number; saiu: number }[];
+  /** How it was paid, the biggest first, adding up to `entrou`. */
+  formas: { forma: Forma; valor: number }[];
 }
 
 export interface HorarioPendente {
@@ -209,10 +219,12 @@ export interface NovaCobranca {
   referencia?: string | null;
   parcelas: ParcelaNova[];
   exitoPercentual?: number | null;
+  /** "Pagou agora": starts at the first installment sent. */
+  pagamento?: { valor: number; forma: Forma; vezes?: number; pagoEm?: string };
 }
 
 /** "Corrigir": the contact and the appointment stay the old ones. */
-export type Correcao = Omit<NovaCobranca, "phone" | "agendamentoId">;
+export type Correcao = Omit<NovaCobranca, "phone" | "agendamentoId" | "pagamento">;
 
 export interface Recebimento {
   chave: string;
@@ -236,11 +248,12 @@ export type MudancaDeDespesa =
   | { acao: "cancelar"; chave: string };
 
 export interface FonteFinanceiro {
-  /** Owner only (the database refuses anyone else). `mes` is `AAAA-MM`. */
-  resumo(mes: string): Promise<Resumo>;
-  parcelas(p: { filtro: FiltroDeParcelas; busca: string }, depois: LinhaDeParcela | null, n?: number): Promise<LinhaDeParcela[]>;
-  /** "Recebidos": every valid receipt of the month `AAAA-MM`, newest first (they add up to `entrou`). */
-  recebidos(p: { mes: string; busca: string }, depois: Recebido | null, n?: number): Promise<Recebido[]>;
+  /** Owner only (the database refuses anyone else). */
+  resumo(p: PedidoDoResumo): Promise<Resumo>;
+  /** `periodo` is for the filter `no_periodo`. */
+  parcelas(p: { filtro: FiltroDeParcelas; busca: string; periodo?: Intervalo }, depois: LinhaDeParcela | null, n?: number): Promise<LinhaDeParcela[]>;
+  /** "Recebidos": every valid receipt of the period, newest first (they add up to `entrou`). */
+  recebidos(p: { periodo: Intervalo; busca: string }, depois: Recebido | null, n?: number): Promise<Recebido[]>;
   /** Newest first. Owner only: anyone else gets an empty list. */
   historico(cobrancaId: number, depois: Evento | null, n?: number): Promise<Evento[]>;
   lancamento(id: number): Promise<Lancamento | null>;
@@ -253,7 +266,8 @@ export interface FonteFinanceiro {
   /** Counts up to 100 ("99+"). */
   faltaLancarTotal(): Promise<number>;
   doHorario(agendamentoId: number): Promise<ResultadoDoHorario>;
-  despesas(situacao: SituacaoDeDespesa, depois: Despesa | null, n?: number): Promise<Despesa[]>;
+  /** `periodo` limits the paid ones by the date of payment. */
+  despesas(p: { situacao: SituacaoDeDespesa; periodo?: Intervalo }, depois: Despesa | null, n?: number): Promise<Despesa[]>;
   /** Saved services plus the active agenda ones, 10 at most. */
   buscarServicos(busca: string): Promise<SugestaoDeServico[]>;
   /** The saved list, by name, 10 at a time. */
@@ -270,7 +284,7 @@ export interface FonteFinanceiro {
   cancelar(cobrancaId: number, p: { chave: string; motivo: string }): Promise<unknown>;
   /** `base: null` is "Encerrar sem êxito". */
   definirExito(cobrancaId: number, p: { chave: string; base: number | null; vencimento?: string }): Promise<unknown>;
-  /** `situacao: null` undoes "Faltou" or "Sem cobrança". */
+  /** `situacao: null` undoes "Faltou". */
   resolverHorario(agendamentoId: number, p: { chave: string; situacao: SituacaoDoHorario | null }): Promise<unknown>;
   /** Owner only. */
   salvarServico(id: number, p: { chave: string; nome: string; preco: number | null }): Promise<unknown>;
@@ -290,6 +304,8 @@ function falhou(erro: { message: string; code?: string } | null): void {
   throw new ErroDaApi(status, status === 403 ? "Só o dono vê os totais da empresa." : FRASE_SEM_RESPOSTA, erro.message);
 }
 
+const colunasDoResumo = z.array(z.object({ dia: z.string(), entrou: z.number(), saiu: z.number() }));
+const formasDoResumo = z.array(z.object({ forma: z.enum(FORMAS), valor: z.number() }));
 const listaDeItens = z.array(z.object({ nome: z.string(), valor: z.number() }));
 const listaDeParcelas = z.array(
   z.object({
@@ -351,24 +367,37 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
   }
 
   return {
-    async resumo(mes) {
-      const { data, error } = await supabase.rpc("financeiro_resumo", { p_client_id: clientId, p_mes: `${mes}-01` });
+    async resumo(p) {
+      const { data, error } = await supabase.rpc("financeiro_resumo", {
+        p_client_id: clientId,
+        p_de: p.de,
+        p_ate: p.ate,
+        p_antes_de: p.antes.de,
+        p_antes_ate: p.antes.ate,
+        p_grafico_de: p.grafico.de,
+        p_grafico_ate: p.grafico.ate,
+      });
       falhou(error);
       const r = data?.[0];
       return {
         entrou: r?.entrou ?? 0,
+        entrouAntes: r?.entrou_antes ?? 0,
         aReceber: r?.a_receber ?? 0,
         atrasado: r?.atrasado ?? 0,
         contasPagas: r?.contas_pagas ?? 0,
         contasAPagar: r?.contas_a_pagar ?? 0,
-        sobra: r?.sobra ?? 0,
+        sobra: (r?.entrou ?? 0) - (r?.contas_pagas ?? 0),
         emAberto: r?.em_aberto ?? 0,
+        grafico: lerJson(colunasDoResumo, r?.grafico ?? []),
+        formas: lerJson(formasDoResumo, r?.formas ?? []),
       };
     },
-    async parcelas({ filtro, busca }, depois, n = PAGINA_FINANCEIRO) {
+    async parcelas({ filtro, busca, periodo }, depois, n = PAGINA_FINANCEIRO) {
       const { data, error } = await supabase.rpc("financeiro_parcelas_pagina", {
         p_client_id: clientId,
         p_filtro: filtro,
+        p_de: periodo?.de,
+        p_ate: periodo?.ate,
         p_busca: busca.trim() || undefined,
         p_fora: fora,
         p_cursor_data: depois?.vencimento,
@@ -394,10 +423,11 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
         referencia: l.referencia,
       }));
     },
-    async recebidos({ mes, busca }, depois, n = PAGINA_FINANCEIRO) {
+    async recebidos({ periodo, busca }, depois, n = PAGINA_FINANCEIRO) {
       const { data, error } = await supabase.rpc("financeiro_recebidos_pagina", {
         p_client_id: clientId,
-        p_mes: `${mes}-01`,
+        p_de: periodo.de,
+        p_ate: periodo.ate,
         p_busca: busca.trim() || undefined,
         p_fora: fora,
         p_cursor_data: depois?.pagoEm,
@@ -517,10 +547,12 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
       falhou(c.error);
       return { situacao: (h.data?.situacao as SituacaoDoHorario | undefined) ?? null, cobrancaId: c.data?.id ?? null };
     },
-    async despesas(situacao, depois, n = PAGINA_FINANCEIRO) {
+    async despesas({ situacao, periodo }, depois, n = PAGINA_FINANCEIRO) {
       const { data, error } = await supabase.rpc("financeiro_despesas_pagina", {
         p_client_id: clientId,
         p_situacao: situacao,
+        p_de: periodo?.de,
+        p_ate: periodo?.ate,
         p_cursor_data: depois ? (situacao === "pagas" ? (depois.pagoEm ?? undefined) : depois.vencimento) : undefined,
         p_cursor_id: depois?.id,
         p_limite: n,

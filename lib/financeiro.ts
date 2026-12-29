@@ -75,10 +75,10 @@ export const ROTULO_DO_ESTADO: Record<EstadoDaParcela, string> = {
 };
 
 export type SituacaoDoExito = "a_definir" | "definido" | "sem_exito";
-export type SituacaoDoHorario = "faltou" | "sem_cobranca";
+/** Came and was not charged is a charge worth zero, not a situation. */
+export type SituacaoDoHorario = "faltou";
 export const ROTULO_DO_HORARIO: Record<SituacaoDoHorario, string> = {
   faltou: "Faltou",
-  sem_cobranca: "Sem cobrança",
 };
 
 // ---------------------------------------------------------------------------
