@@ -90,13 +90,13 @@ export default function NovaCobranca({
   const [motivo, setMotivo] = useState(corrigir?.descontoMotivo ?? "");
   const [situacao, setSituacao] = useState<Situacao>("a_receber");
   const recebido = situacao === "recebido";
-  // A receber: the first due date and in how many installments.
-  const [vencimento, setVencimento] = useState(antigo?.partes[0]?.vencimento ?? hoje);
+  // A receber: in how many installments. The dates live in the plan (`plano.ts`), these are the first ones.
+  const [vencimento] = useState(antigo?.partes[0]?.vencimento ?? hoje);
   const [vezes, setVezes] = useState(Math.max(1, antigo?.partes.length ?? 1));
   // Já recebido: undefined follows the total; less than it leaves the rest to receive.
   const [meio, setMeio] = useState(MEIO_VAZIO);
   const [valorDado, setValorDado] = useState<number | null | undefined>(undefined);
-  const [vencimentoDoResto, setVencimentoDoResto] = useState(somarMeses(hoje, 1));
+  const [vencimentoDoResto] = useState(somarMeses(hoje, 1));
   const [vezesDoResto, setVezesDoResto] = useState(1);
   const [mais, setMais] = useState(!!corrigir?.referencia || !!corrigir?.exitoPercentual);
   const [referencia, setReferencia] = useState(corrigir?.referencia ?? "");
@@ -130,18 +130,19 @@ export default function NovaCobranca({
   const diferenca = linhas ? diferencaDaSoma(aDividir, linhas.map((l) => ({ valor: l.valor ?? 0 }))) : 0;
   const divididas: ParcelaNova[] = (linhas ?? []).map((l) => ({ vencimento: l.vencimento, valor: l.valor ?? 0 }));
   const pagoEm = meio.data ?? hoje;
+  const vencimentoUnico = plano.primeira ?? (recebido ? vencimentoDoResto : vencimento);
   const parcelas: ParcelaNova[] =
     total <= 0
       ? []
       : !recebido
         ? emVezes > 1
           ? divididas
-          : [{ vencimento, valor: total }]
+          : [{ vencimento: vencimentoUnico, valor: total }]
         : emVezes > 1
           ? // The part already received is the first installment, and the payment falls on it.
             [{ vencimento: pagoEm, valor: valorPago ?? 0 }, ...divididas]
           : // Received in full, it was due the day it was paid.
-            [{ vencimento: resto ? vencimentoDoResto : pagoEm, valor: total }];
+            [{ vencimento: resto ? vencimentoUnico : pagoEm, valor: total }];
   const pagando = !corrigir && recebido && total > 0;
   const percentualN = Number(percentual.replace(",", "."));
   const comExito = percentual.trim() !== "";
@@ -155,8 +156,8 @@ export default function NovaCobranca({
   const agora = JSON.stringify([
     inicio.contato ? null : contato,
     itens.map((i) => [i.nome, i.valor]),
-    desconto, motivo, situacao, vencimento, vezes, referencia, percentual, planoDoTotal.editado,
-    meio, valorDado ?? null, vencimentoDoResto, vezesDoResto, planoDoResto.editado,
+    desconto, motivo, situacao, vezes, referencia, percentual, planoDoTotal.editado,
+    meio, valorDado ?? null, vezesDoResto, planoDoResto.editado,
   ]);
   const [inicial] = useState(agora);
 
@@ -175,6 +176,7 @@ export default function NovaCobranca({
       if (valorPago > total) return "O valor recebido passa do total.";
       if (!meio.forma) return "Escolha a forma de pagamento.";
       if (meio.data && meio.data > hoje) return "A data do pagamento não pode ser no futuro.";
+      if (resto && parcelas.some((p) => p.vencimento < pagoEm)) return "O que falta não pode vencer antes da data do pagamento.";
     }
     return null;
   }
@@ -328,9 +330,9 @@ export default function NovaCobranca({
         </div>
       )}
 
-      <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-line bg-bloco px-4 py-3" data-financeiro="total-final">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg border border-line bg-bloco px-3 py-2" data-financeiro="total-final">
         <span className="text-rotulo text-ink-3">{cortesia ? "Total · Cortesia" : "Total"}</span>
-        <span className="text-numero tabular-nums">{dinheiro(Math.max(0, total))}</span>
+        <span className="text-cartao tabular-nums">{dinheiro(Math.max(0, total))}</span>
       </div>
       {cortesia && <p className="-mt-1 text-legenda text-ink-3">Fica no histórico do contato, sem nada a receber.</p>}
 
@@ -362,15 +364,6 @@ export default function NovaCobranca({
           )}
           {(!recebido || resto > 0) && (
             <div className="grid grid-cols-2 items-start gap-3">
-              <Campo rotulo={emVezes > 1 ? "Primeiro vencimento" : "Vencimento"}>
-                <CampoData
-                  value={linhas?.[0]?.vencimento ?? (recebido ? vencimentoDoResto : vencimento)}
-                  onValueChange={(v) => {
-                    (recebido ? setVencimentoDoResto : setVencimento)(v);
-                    plano.mudarData(0, v);
-                  }}
-                />
-              </Campo>
               <CampoDeVezes
                 rotulo="Parcelas"
                 valor={recebido ? vezesDoResto : vezes}
@@ -378,6 +371,12 @@ export default function NovaCobranca({
                 maximo={recebido ? PARCELAS_MAXIMO - 1 : PARCELAS_MAXIMO}
                 uma={recebido ? "1x" : "À vista"}
               />
+              {/* Split, each line has its own date and the first one drags the others. */}
+              {emVezes === 1 && (
+                <Campo rotulo="Vencimento">
+                  <CampoData value={vencimentoUnico} onValueChange={(v) => plano.mudarData(0, v)} />
+                </Campo>
+              )}
             </div>
           )}
           <LinhasDoPlano plano={plano} diferenca={diferenca} antes={recebido ? 1 : 0} />

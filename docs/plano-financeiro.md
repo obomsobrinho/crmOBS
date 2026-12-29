@@ -74,12 +74,13 @@ entry with the full value. 4Medic: "Pago" yes or no, the method, and "Pagamento 
 iClinic: "forma de pagamento" and "recebido"; "Parcelar" with an optional "entrada". Conta Azul: payables and
 receivables apart, each with late, open and done.
 
-- **Two situations only: "A receber" and "Já recebido".** A receber: due date and "Parcelas" (À vista, 2x, 3x).
+- **Two situations only: "A receber" and "Já recebido".** A receber: "Parcelas" (À vista, 2x, 3x) and the due date; split, each line has its own and the first drags the others.
   Já recebido: value received, date, "Forma de pagamento" and, on the credit card, "Parcelas no cartão" (one
   payment, full value). Received less than the total: "Falta receber R$ x" with its own due date and "Parcelas"; that
   is the down payment, so the separate "Entrada" field is gone. In two or more, the part received is
   installment 1 and the payment falls on it.
 - The same payment fields serve "Registrar pagamento".
+- What is left never falls due before the payment date.
 - **One short row of cards: "A receber", "A pagar", "Saldo"** (received minus paid). The two first have the same
   shape and rule: what is owed in the period, plus the late ones when it is running today; below, "Atrasado" (only
   in the running period) and "Recebido" or "Pago". (P) The chart, the comparison and the methods open in "Ver gráfico";

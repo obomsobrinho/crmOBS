@@ -378,9 +378,9 @@ test.describe("Financeiro: regras na tela", () => {
     await ir(page, "&aba=pagar");
     for (const [rotulo, valor] of [[/^A receber em dezembro/, "770,00"], [/^A pagar em dezembro/, "2.200,00"], [/^Saldo em dezembro/, "195,00"]] as const) await expect(total(page, rotulo)).toContainText(valor);
     await expect(parte(page, "A receber", "Atrasado")).toContainText("620,00");
-    await expect(parte(page, "A receber", "Recebido")).toContainText("280,00");
+    await expect(parte(page, "A receber", "Já recebido")).toContainText("280,00");
     await expect(parte(page, "A pagar", "Atrasado")).toContainText("2.200,00");
-    await expect(parte(page, "A pagar", "Pago")).toContainText("85,00");
+    await expect(parte(page, "A pagar", "Já pago")).toContainText("85,00");
     const contas = page.locator('[data-financeiro="conta"]');
     await expect(contas.first()).toContainText("Aluguel");
     await expect(contas.first()).toContainText("Atrasada há 4 dias");
@@ -799,6 +799,28 @@ test.describe("Financeiro: celular do dono", () => {
     await expect(total(page, /^Saldo/)).toBeVisible();
   });
 
+  test("o que falta não vence antes do pagamento", async ({ page }) => {
+    await ir(page);
+    const d = await novaCobranca(page, "Pedro", "30000");
+    await jaRecebido(d).click();
+    await escolher(d, "Forma de pagamento", "Pix");
+    await d.getByLabel("Valor recebido (R$)").fill("10000");
+    await d.locator('[data-slot="campo-data"]').last().click();
+    await page.getByRole("button", { name: "Mês anterior" }).last().click();
+    await page.locator('[data-dia="2026-12-27"]').click();
+    await d.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(d).toContainText("O que falta não pode vencer antes da data do pagamento.");
+  });
+
+  test("no tablet os valores dos cartões ficam numa linha", async ({ page }) => {
+    for (const width of [768, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      await ir(page);
+      await expect(total(page, /^A pagar/)).toContainText("2.200,00");
+      expect((await page.locator('[data-financeiro="totais"]').boundingBox())!.height, String(width)).toBeLessThanOrEqual(130);
+    }
+  });
+
   test("no computador os três cartões cabem numa faixa baixa", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await ir(page);
@@ -864,9 +886,11 @@ test.describe("Financeiro: formulários", () => {
     await page.locator('[data-dia="2026-12-15"]').click();
     await expect(data(2)).toContainText("15/01/2027");
     await expect(data(3)).toContainText("15/02/2027");
-    // The field above is the first line: one date, two places.
-    const primeiro = d.getByLabel("Primeiro vencimento").or(d.getByRole("button", { name: "Primeiro vencimento" })).first();
-    await expect(primeiro).toContainText("15/12/2026");
+    // The first date stays when the split is undone, and comes back with it.
+    await escolher(d, "Parcelas", "À vista");
+    await expect(d.locator('[data-slot="campo-data"]')).toContainText("15/12/2026");
+    await escolher(d, "Parcelas", "3x");
+    await expect(data(3)).toContainText("15/02/2027");
     await valor(1).fill("40000");
     await expect(data(2)).toContainText("15/01/2027");
     await expect(d.getByText("Valores recalculados")).toHaveCount(0);
@@ -885,7 +909,7 @@ test.describe("Financeiro: formulários", () => {
     await registrar(linha(page, "Marina Souza")).click();
     await valorRecebido(page).fill("10000");
     await pagarCom(page);
-    const entrou = parte(page, "A receber", "Recebido");
+    const entrou = parte(page, "A receber", "Já recebido");
     await expect(entrou).toContainText("R$ 380,00");
     await entrou.click();
     const recebidos = page.locator('[data-financeiro="recebido"]');
@@ -903,7 +927,7 @@ test.describe("Financeiro: formulários", () => {
 
   test("período: dia, semana, mês e datas escolhidas mudam números, gráfico e listas", async ({ page }) => {
     await ir(page, "&filtro=recebidos");
-    const entrou = parte(page, "A receber", "Recebido");
+    const entrou = parte(page, "A receber", "Já recebido");
     await page.getByRole("button", { name: "Ver gráfico" }).click();
     const recebidos = page.locator('[data-financeiro="recebido"]');
     const colunas = page.locator('[data-financeiro="grafico"] [data-i]');
@@ -955,7 +979,7 @@ test.describe("Financeiro: formulários", () => {
 
   test("os cartões levam para a lista certa e o gráfico bate com o Recebido", async ({ page }) => {
     await page.goto("/design/financeiro?agora=2026-12-28T15:00:00Z");
-    const entrou = parte(page, "A receber", "Recebido");
+    const entrou = parte(page, "A receber", "Já recebido");
     await expect(entrou).toContainText("R$ 4.");
     await page.getByRole("button", { name: "Ver gráfico" }).click();
     await expect(page.locator('[data-financeiro="comparacao"]')).toContainText("%");
@@ -966,7 +990,7 @@ test.describe("Financeiro: formulários", () => {
     await expect.poll(() => colunas.locator(".painel-dia-ia").evaluateAll((els) => Math.max(...els.map((e) => e.getBoundingClientRect().height)))).toBeGreaterThan(60);
     await parte(page, "A receber", "Atrasado").click();
     await expect(page.getByRole("button", { name: "Atrasadas", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await parte(page, "A pagar", "Pago").click();
+    await parte(page, "A pagar", "Já pago").click();
     await expect(page.getByRole("button", { name: "Pagas", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator('[data-financeiro="conta"]').first()).toContainText("Paga em");
     await total(page, /^A pagar/).click();

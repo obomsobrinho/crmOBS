@@ -65,14 +65,14 @@ export default function NumerosDoDono({
           <Numero rotulo="A receber" quando={quando} valor={r.aReceber} aoAbrir={() => irPara("a_receber")} />
           <div className="flex flex-wrap gap-x-4 gap-y-0.5">
             {agora && <Parte rotulo="Atrasado" valor={r.atrasado} alerta aoAbrir={() => irPara("atrasadas")} />}
-            <Parte rotulo="Recebido" valor={r.entrou} aoAbrir={() => irPara("recebidos")} />
+            <Parte rotulo="Já recebido" valor={r.entrou} aoAbrir={() => irPara("recebidos")} />
           </div>
         </section>
         <section className={CARTAO} aria-label="A pagar">
           <Numero rotulo="A pagar" quando={quando} valor={r.contasAPagar} aoAbrir={() => irPara("a_pagar")} />
           <div className="flex flex-wrap gap-x-4 gap-y-0.5">
             {agora && <Parte rotulo="Atrasado" valor={r.contasAtrasadas} alerta aoAbrir={() => irPara("a_pagar")} />}
-            <Parte rotulo="Pago" valor={r.contasPagas} aoAbrir={() => irPara("pagas")} />
+            <Parte rotulo="Já pago" valor={r.contasPagas} aoAbrir={() => irPara("pagas")} />
           </div>
         </section>
         <section className={cn(CARTAO, "max-md:col-span-2", !aberto && "max-md:hidden")} aria-label="Saldo">
@@ -122,7 +122,7 @@ function Numero({ rotulo, quando, valor, aoAbrir }: { rotulo: string; quando: st
         <b className="font-semibold text-ink">{rotulo}</b>
         <span className="max-md:hidden"> {quando}</span>
       </span>
-      <span className="break-words text-numero tabular-nums text-ink max-md:text-cartao">
+      <span className="break-words text-numero tabular-nums text-ink max-xl:text-cartao">
         <NumeroAnimado valor={valor} formatar={dinheiro} />
       </span>
     </>

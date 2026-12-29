@@ -31,6 +31,8 @@ export function usePlanoEditavel(
     })) ?? null;
   return {
     linhas,
+    /** The first date someone chose, also while there is a single installment and no preview. */
+    primeira: datas[0],
     recalculado: !!gerado && !!valores && valores.base !== base,
     mudarData: (i: number, vencimento: string) => setDatas((d) => ({ ...d, [i]: vencimento })),
     mudarValor: (i: number, valor: number | null) =>
