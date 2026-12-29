@@ -9,7 +9,8 @@
 --     public.financeiro_pagamentos_do_contato(uuid, text, date, bigint, integer, bigint),
 --     public.financeiro_contato_resumo(uuid, text),
 --     public.financeiro_servicos_busca(uuid, text, integer),
---     public.financeiro_servicos_pagina(uuid, text, text, bigint, integer);
+--     public.financeiro_servicos_pagina(uuid, text, text, bigint, integer),
+--     public.financeiro_formas_da_empresa(uuid);
 
 -- The open installments. p_filtro: atrasadas | a_vencer | no_periodo (owed from p_de to p_ate, plus the
 -- late ones when it is running today, so the list adds up to a_receber of financeiro_resumo); cursor: p_cursor_data, p_cursor_id.
@@ -161,7 +162,7 @@ create function public.financeiro_pagamentos_do_contato(
   p_cursor_id bigint default null, p_limite integer default 10, p_cobranca_id bigint default null)
 returns table (
   id bigint, cobranca_id bigint, descricao text, recebimento_id uuid, valor bigint, pago_em date,
-  forma text, vezes smallint, observacao text, comprovante_pagamento_id bigint,
+  forma text, forma_id bigint, forma_nome text, vezes smallint, observacao text, comprovante_pagamento_id bigint,
   tem_comprovante boolean, estornado_em timestamptz, motivo_estorno text,
   ordens integer[], ordem_total integer, com_exito boolean)
 language plpgsql stable set search_path = '' set plan_cache_mode = 'force_custom_plan' as $$
@@ -186,8 +187,8 @@ begin
      order by g.pago_em desc, g.id desc
      limit greatest(1, least(coalesce(p_limite, 10), 50))) x;
   return query
-    select g.id, g.cobranca_id, c.descricao, g.recebimento_id, t.valor, g.pago_em, g.forma, g.vezes,
-           g.observacao, coalesce(t.com_arquivo, g.id), t.com_arquivo is not null, g.estornado_em,
+    select g.id, g.cobranca_id, c.descricao, g.recebimento_id, t.valor, g.pago_em, g.forma, g.forma_id,
+           g.forma_nome, g.vezes, g.observacao, coalesce(t.com_arquivo, g.id), t.com_arquivo is not null, g.estornado_em,
            g.motivo_estorno, pt.ordens, pt.ordem_total, pt.com_exito
       from unnest(v_ids) with ordinality as u(id, n)
       join public.financeiro_pagamentos g on g.client_id = p_client_id and g.id = u.id
@@ -210,7 +211,7 @@ create function public.financeiro_recebidos_pagina(
   p_cursor_data date default null, p_cursor_id bigint default null, p_limite integer default 10)
 returns table (
   id bigint, cobranca_id bigint, descricao text, recebimento_id uuid, valor bigint, pago_em date,
-  forma text, vezes smallint, observacao text, comprovante_pagamento_id bigint,
+  forma text, forma_id bigint, forma_nome text, vezes smallint, observacao text, comprovante_pagamento_id bigint,
   tem_comprovante boolean, phone text, contato_nome text, referencia text,
   ordens integer[], ordem_total integer, com_exito boolean)
 language plpgsql stable set search_path = '' set plan_cache_mode = 'force_custom_plan' as $$
@@ -233,8 +234,8 @@ begin
      order by g.pago_em desc, g.id desc
      limit greatest(1, least(coalesce(p_limite, 10), 50))) x;
   return query
-    select g.id, g.cobranca_id, c.descricao, g.recebimento_id, t.valor, g.pago_em, g.forma, g.vezes,
-           g.observacao, coalesce(t.com_arquivo, g.id), t.com_arquivo is not null, c.phone,
+    select g.id, g.cobranca_id, c.descricao, g.recebimento_id, t.valor, g.pago_em, g.forma, g.forma_id,
+           g.forma_nome, g.vezes, g.observacao, coalesce(t.com_arquivo, g.id), t.com_arquivo is not null, c.phone,
            c.contato_nome, c.referencia, pt.ordens, pt.ordem_total, pt.com_exito
       from unnest(v_ids) with ordinality as u(id, n)
       join public.financeiro_pagamentos g on g.client_id = p_client_id and g.id = u.id
@@ -261,7 +262,7 @@ language sql stable set search_path = '' as $$
    where c.client_id = p_client_id and c.phone = p_phone
 $$;
 
--- The search of "Nova cobranca": saved services plus the active agenda ones, no name twice.
+-- The search of "Nova cobranca": the active services, in or out of the agenda.
 create function public.financeiro_servicos_busca(
   p_client_id uuid, p_busca text default null, p_limite integer default 10)
 returns table (nome text, preco bigint)
@@ -271,35 +272,42 @@ declare
   v_q text := public.sem_acento(btrim(coalesce(p_busca, '')));
 begin
   return query
-    select x.nome, x.preco from (
-      select s.nome, s.preco from public.financeiro_servicos s
-       where s.client_id = p_client_id and s.ativo and public.sem_acento(s.nome) like '%' || v_q || '%'
-      union all
-      select distinct on (public.sem_acento(a.nome)) a.nome, null::bigint from public.agenda_servicos a
-       where a.client_id = p_client_id and a.ativo and public.sem_acento(a.nome) like '%' || v_q || '%'
-         and not exists (select 1 from public.financeiro_servicos s where s.client_id = p_client_id
-               and s.ativo and public.sem_acento(s.nome) = public.sem_acento(a.nome))) x
-     order by public.sem_acento(x.nome)
+    select s.nome, s.preco from public.agenda_servicos s
+     where s.client_id = p_client_id and s.ativo and public.sem_acento(s.nome) like '%' || v_q || '%'
+     order by public.sem_acento(s.nome)
      limit greatest(1, least(coalesce(p_limite, 10), 50));
 end $$;
 
--- The saved list itself, for the "Servicos" dialog: keyset by name.
+-- The services themselves, for the settings dialog: keyset by name.
 create function public.financeiro_servicos_pagina(
   p_client_id uuid, p_busca text default null, p_cursor_nome text default null,
   p_cursor_id bigint default null, p_limite integer default 10)
-returns table (id bigint, nome text, preco bigint)
+returns table (id bigint, nome text, preco bigint, na_agenda boolean, duracao_min integer)
 language plpgsql stable set search_path = '' set plan_cache_mode = 'force_custom_plan' as $$
 #variable_conflict use_column
 declare
   v_q text := public.sem_acento(btrim(coalesce(p_busca, '')));
 begin
   return query
-    select s.id, s.nome, s.preco from public.financeiro_servicos s
+    select s.id, s.nome, s.preco, s.na_agenda, s.duracao_min from public.agenda_servicos s
      where s.client_id = p_client_id and s.ativo and public.sem_acento(s.nome) like '%' || v_q || '%'
        and (p_cursor_id is null or (public.sem_acento(s.nome), s.id) > (public.sem_acento(p_cursor_nome), p_cursor_id))
      order by public.sem_acento(s.nome), s.id
      limit greatest(1, least(coalesce(p_limite, 10), 50));
 end $$;
+
+-- The payment methods of the company, for the charge forms and the settings: the ready ones that are
+-- on, the installment limit and every custom one (a short list, the form shows only the active ones).
+create function public.financeiro_formas_da_empresa(p_client_id uuid)
+returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object(
+    'formas', to_jsonb(coalesce((select k.formas from public.financeiro_config k where k.client_id = p_client_id),
+      array['pix', 'cartao_credito', 'cartao_debito', 'dinheiro'])),
+    'vezesMaximo', coalesce((select k.vezes_maximo from public.financeiro_config k where k.client_id = p_client_id), 24),
+    'personalizadas', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'nome', x.nome, 'ativa', x.ativa)
+        order by public.sem_acento(x.nome), x.id)
+        from public.financeiro_formas x where x.client_id = p_client_id), '[]'::jsonb))
+$$;
 
 do $$
 declare f text;
@@ -312,7 +320,8 @@ begin
     'financeiro_pagamentos_do_contato(uuid, text, date, bigint, integer, bigint)',
     'financeiro_contato_resumo(uuid, text)',
     'financeiro_servicos_busca(uuid, text, integer)',
-    'financeiro_servicos_pagina(uuid, text, text, bigint, integer)']
+    'financeiro_servicos_pagina(uuid, text, text, bigint, integer)',
+    'financeiro_formas_da_empresa(uuid)']
   loop
     execute format('revoke execute on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated, service_role', f);

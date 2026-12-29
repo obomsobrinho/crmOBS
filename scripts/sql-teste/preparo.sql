@@ -149,12 +149,13 @@ alter table public.clients add column agenda_config jsonb, add column agent_conf
 create table public.agenda_servicos (
   id bigint generated always as identity primary key,
   client_id uuid not null references public.clients(id) on delete cascade,
-  nome text not null,
-  duracao_min integer not null,
+  nome text not null check (char_length(btrim(nome)) between 1 and 80),
+  duracao_min integer not null check (duracao_min between 5 and 480),
   ativo boolean not null default true,
   ordem integer not null default 0,
   created_at timestamptz not null default now()
 );
+create index agenda_servicos_do_tenant on public.agenda_servicos (client_id, ordem, id);
 create table public.agenda_bloqueios (
   id bigint generated always as identity primary key,
   client_id uuid not null references public.clients(id) on delete cascade,
@@ -210,6 +211,16 @@ language sql stable security invoker set search_path = '' as $$
 $$;
 revoke execute on function public.admin_lembretes_com_falha(uuid[]) from public, anon, authenticated;
 grant execute on function public.admin_lembretes_com_falha(uuid[]) to service_role;
+
+-- RLS and grants of the agenda, as in 20261028193508.
+alter table public.agenda_servicos enable row level security;
+alter table public.agendamentos enable row level security;
+create policy agenda_servicos_leitura_do_tenant on public.agenda_servicos for select to authenticated
+  using (client_id in (select uc.client_id from public.user_clients uc where uc.user_id = (select auth.uid())));
+create policy agendamentos_leitura_do_tenant on public.agendamentos for select to authenticated
+  using (client_id in (select uc.client_id from public.user_clients uc where uc.user_id = (select auth.uid())));
+revoke all on public.agenda_servicos, public.agendamentos from anon, authenticated;
+grant select on public.agenda_servicos, public.agendamentos to authenticated;
 
 -- Knowledge tables the core reads (columns as in production). Without pgvector here, the embedding is
 -- text, the same swap preparar.mjs makes in the migrations.

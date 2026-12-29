@@ -89,29 +89,35 @@ export type Database = {
           ativo: boolean
           client_id: string
           created_at: string
-          duracao_min: number
+          duracao_min: number | null
           id: number
+          na_agenda: boolean
           nome: string
           ordem: number
+          preco: number | null
         }
         ComputedFields: never
         Insert: {
           ativo?: boolean
           client_id: string
           created_at?: string
-          duracao_min: number
+          duracao_min?: number | null
           id?: never
+          na_agenda?: boolean
           nome: string
           ordem?: number
+          preco?: number | null
         }
         Update: {
           ativo?: boolean
           client_id?: string
           created_at?: string
-          duracao_min?: number
+          duracao_min?: number | null
           id?: never
+          na_agenda?: boolean
           nome?: string
           ordem?: number
+          preco?: number | null
         }
         Relationships: [
           {
@@ -1181,6 +1187,33 @@ export type Database = {
           },
         ]
       }
+      financeiro_config: {
+        Row: {
+          client_id: string
+          formas: string[]
+          vezes_maximo: number
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          formas: string[]
+          vezes_maximo: number
+        }
+        Update: {
+          client_id?: string
+          formas?: string[]
+          vezes_maximo?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financeiro_config_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       financeiro_despesas: {
         Row: {
           cancelada_em: string | null
@@ -1277,10 +1310,44 @@ export type Database = {
           },
         ]
       }
+      financeiro_formas: {
+        Row: {
+          ativa: boolean
+          client_id: string
+          created_at: string
+          id: number
+          nome: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativa?: boolean
+          client_id: string
+          created_at?: string
+          id?: never
+          nome: string
+        }
+        Update: {
+          ativa?: boolean
+          client_id?: string
+          created_at?: string
+          id?: never
+          nome?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financeiro_formas_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       financeiro_horarios: {
         Row: {
           agendamento_id: number
           client_id: string
+          cobranca_id: number | null
           created_at: string
           id: number
           por: string | null
@@ -1290,6 +1357,7 @@ export type Database = {
         Insert: {
           agendamento_id: number
           client_id: string
+          cobranca_id?: number | null
           created_at?: string
           id?: never
           por?: string | null
@@ -1298,6 +1366,7 @@ export type Database = {
         Update: {
           agendamento_id?: number
           client_id?: string
+          cobranca_id?: number | null
           created_at?: string
           id?: never
           por?: string | null
@@ -1317,6 +1386,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_horarios_cobranca"
+            columns: ["client_id", "cobranca_id"]
+            isOneToOne: false
+            referencedRelation: "financeiro_cobrancas"
+            referencedColumns: ["client_id", "id"]
           },
         ]
       }
@@ -1375,6 +1451,8 @@ export type Database = {
           estornado_em: string | null
           estornado_por: string | null
           forma: string
+          forma_id: number | null
+          forma_nome: string | null
           id: number
           motivo_estorno: string | null
           observacao: string | null
@@ -1394,6 +1472,8 @@ export type Database = {
           estornado_em?: string | null
           estornado_por?: string | null
           forma: string
+          forma_id?: number | null
+          forma_nome?: string | null
           id?: never
           motivo_estorno?: string | null
           observacao?: string | null
@@ -1412,6 +1492,8 @@ export type Database = {
           estornado_em?: string | null
           estornado_por?: string | null
           forma?: string
+          forma_id?: number | null
+          forma_nome?: string | null
           id?: never
           motivo_estorno?: string | null
           observacao?: string | null
@@ -1429,6 +1511,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_pagamentos_forma"
+            columns: ["client_id", "forma_id"]
+            isOneToOne: false
+            referencedRelation: "financeiro_formas"
+            referencedColumns: ["client_id", "id"]
           },
           {
             foreignKeyName: "financeiro_pagamentos_parcela"
@@ -1503,42 +1592,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "financeiro_cobrancas"
             referencedColumns: ["client_id", "id"]
-          },
-        ]
-      }
-      financeiro_servicos: {
-        Row: {
-          ativo: boolean
-          client_id: string
-          created_at: string
-          id: number
-          nome: string
-          preco: number | null
-        }
-        ComputedFields: never
-        Insert: {
-          ativo?: boolean
-          client_id: string
-          created_at?: string
-          id?: never
-          nome: string
-          preco?: number | null
-        }
-        Update: {
-          ativo?: boolean
-          client_id?: string
-          created_at?: string
-          id?: never
-          nome?: string
-          preco?: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "financeiro_servicos_client_id_fkey"
-            columns: ["client_id"]
-            isOneToOne: false
-            referencedRelation: "clients"
-            referencedColumns: ["id"]
           },
         ]
       }
@@ -3546,12 +3599,21 @@ export type Database = {
         }
         Returns: undefined
       }
+      financeiro_exigir_outro_servico: {
+        Args: {
+          p_agenda_config: Json
+          p_client_id: string
+          p_id: number
+        }
+        Returns: undefined
+      }
       financeiro_exigir_viva: {
         Args: { p_anonimizada: string; p_cancelada: string }
         Returns: undefined
       }
       financeiro_falta_lancar: {
         Args: {
+          p_busca?: string
           p_client_id: string
           p_cursor_em?: string
           p_cursor_id?: number
@@ -3572,8 +3634,27 @@ export type Database = {
         }[]
       }
       financeiro_falta_lancar_total: {
-        Args: { p_client_id: string; p_fora?: string[] }
+        Args: {
+          p_busca?: string
+          p_client_id: string
+          p_fora?: string[]
+        }
         Returns: number
+      }
+      financeiro_fones_do_contato: {
+        Args: {
+          p_client_id: string
+          p_phone: string
+        }
+        Returns: string[]
+      }
+      financeiro_formas_da_empresa: {
+        Args: { p_client_id: string }
+        Returns: Json
+      }
+      financeiro_grafias: {
+        Args: { p_phone: string }
+        Returns: string[]
       }
       financeiro_hoje: {
         Args: never
@@ -3590,6 +3671,41 @@ export type Database = {
           p_vencimento: string
         }
         Returns: number
+      }
+      financeiro_linha_do_tempo: {
+        Args: {
+          p_client_id: string
+          p_cursor_em?: string
+          p_cursor_id?: number
+          p_cursor_tipo?: string
+          p_limite?: number
+          p_phone: string
+        }
+        Returns: {
+          agendamento_id: number
+          atrasado: number
+          cancelada_em: string
+          cobranca_id: number
+          confirmado_em: string
+          desconto: number
+          em: string
+          exito_percentual: number
+          exito_situacao: string
+          fim: string
+          id: number
+          incluso_cobranca_id: number
+          origem: string
+          pago: number
+          preco: number
+          resposta: string
+          saldo: number
+          servico: string
+          status: string
+          tipo: string
+          total: number
+          ultimo_pagamento: string
+          valor_bruto: number
+        }[]
       }
       financeiro_partes_do_recebimento: {
         Args: {
@@ -3619,6 +3735,8 @@ export type Database = {
           descricao: string
           estornado_em: string
           forma: string
+          forma_id: number
+          forma_nome: string
           id: number
           motivo_estorno: string
           observacao: string
@@ -3677,12 +3795,55 @@ export type Database = {
           vencimento: string
         }[]
       }
+      financeiro_preco_do_horario: {
+        Args: {
+          p_client_id: string
+          p_servico_id: number
+          p_servico_nome: string
+        }
+        Returns: number
+      }
+      financeiro_previstos: {
+        Args: {
+          p_busca?: string
+          p_client_id: string
+          p_cursor_em?: string
+          p_cursor_id?: number
+          p_fora?: string[]
+          p_limite?: number
+        }
+        Returns: {
+          display_name: string
+          fim: string
+          id: number
+          inicio: string
+          nome: string
+          nomewpp: string
+          phone: string
+          preco: number
+          servico_id: number
+          servico_nome: string
+        }[]
+      }
+      financeiro_previstos_total: {
+        Args: {
+          p_busca?: string
+          p_client_id: string
+          p_fora?: string[]
+        }
+        Returns: {
+          quantidade: number
+          sem_valor: number
+          soma: number
+        }[]
+      }
       financeiro_receber: {
         Args: {
           p_chave: string
           p_client_id: string
           p_cobranca_id: number
           p_forma?: string
+          p_forma_id?: number
           p_observacao?: string
           p_pago_em?: string
           p_parcela_id?: number
@@ -3711,6 +3872,8 @@ export type Database = {
           contato_nome: string
           descricao: string
           forma: string
+          forma_id: number
+          forma_nome: string
           id: number
           observacao: string
           ordem_total: number
@@ -3760,6 +3923,7 @@ export type Database = {
           p_agendamento_id: number
           p_chave: string
           p_client_id: string
+          p_cobranca_id?: number
           p_por: string
           p_por_nome: string
           p_situacao?: string
@@ -3801,16 +3965,45 @@ export type Database = {
         }
         Returns: Json
       }
-      financeiro_salvar_servico: {
+      financeiro_salvar_forma: {
         Args: {
+          p_ativa?: boolean
           p_chave: string
           p_client_id: string
           p_id: number
           p_nome: string
           p_por: string
           p_por_nome: string
+        }
+        Returns: Json
+      }
+      financeiro_salvar_formas: {
+        Args: {
+          p_chave: string
+          p_client_id: string
+          p_formas: string[]
+          p_por: string
+          p_por_nome: string
+          p_vezes_maximo: number
+        }
+        Returns: Json
+      }
+      financeiro_salvar_servico: {
+        Args: {
+          p_chave: string
+          p_client_id: string
+          p_duracao_min?: number
+          p_id: number
+          p_na_agenda?: boolean
+          p_nome: string
+          p_por: string
+          p_por_nome: string
           p_preco?: number
         }
+        Returns: Json
+      }
+      financeiro_travar_empresa: {
+        Args: { p_client_id: string }
         Returns: Json
       }
       financeiro_servicos_busca: {
@@ -3829,7 +4022,9 @@ export type Database = {
           p_limite?: number
         }
         Returns: {
+          duracao_min: number
           id: number
+          na_agenda: boolean
           nome: string
           preco: number
         }[]

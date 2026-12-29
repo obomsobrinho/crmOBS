@@ -182,7 +182,8 @@ end $$;
 -- The period is p_de to p_ate (at most 366 days: lib/financeiro-periodo.ts); p_antes_* is what "entrou" is compared
 -- with; p_grafico_* is the window of the chart (one day is drawn inside its week). atrasado and contas_atrasadas
 -- are of today, whatever the period; a_receber and contas_a_pagar follow the same rule of what is owed in it. grafico: [{dia, entrou, saiu}] with only the days (or months, in a
--- window above 62 days) that had money. formas: [{forma, valor}] of the period, adding up to entrou.
+-- window above 62 days) that had money. formas: [{forma, formaId, formaNome, valor}] of the period,
+-- adding up to entrou; a custom method is one line by its id, with its CURRENT name.
 create function public.financeiro_resumo(
   p_client_id uuid, p_de date, p_ate date, p_antes_de date, p_antes_ate date,
   p_grafico_de date, p_grafico_ate date)
@@ -210,12 +211,14 @@ begin
      or p_antes_ate - p_antes_de > 365 then
     raise exception 'data_invalida';
   end if;
-  select coalesce(sum(x.valor), 0)::bigint, coalesce(jsonb_agg(jsonb_build_object('forma', x.forma, 'valor', x.valor)
-           order by x.valor desc, x.forma), '[]'::jsonb)
+  select coalesce(sum(x.valor), 0)::bigint, coalesce(jsonb_agg(jsonb_build_object('forma', x.forma,
+           'formaId', x.forma_id, 'formaNome', f.nome, 'valor', x.valor)
+           order by x.valor desc, x.forma, x.forma_id), '[]'::jsonb)
     into v_entrou, v_formas
-    from (select g.forma, sum(g.valor)::bigint as valor from public.financeiro_pagamentos g
+    from (select g.forma, g.forma_id, sum(g.valor)::bigint as valor from public.financeiro_pagamentos g
            where g.client_id = p_client_id and g.estornado_em is null and g.pago_em >= p_de and g.pago_em <= p_ate
-           group by g.forma) x;
+           group by g.forma, g.forma_id) x
+    left join public.financeiro_formas f on f.client_id = p_client_id and f.id = x.forma_id;
   select coalesce(sum(g.valor), 0) into v_antes from public.financeiro_pagamentos g
    where g.client_id = p_client_id and g.estornado_em is null and g.pago_em >= p_antes_de and g.pago_em <= p_antes_ate;
   select coalesce(sum(p.saldo), 0) into v_receber from public.financeiro_parcelas p

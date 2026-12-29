@@ -90,7 +90,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: deleting a contact", () => {
     const nomes = (await pool.query("select distinct nome from public.financeiro_itens where client_id = $1", [a.id])).rows;
     expect(nomes).toEqual([{ nome: "Contato apagado" }]);
     // The saved list is the company's, not the contact's.
-    const salvos = await um<{ n: string }>(pool, "select count(*) n from public.financeiro_servicos where client_id = $1", [a.id]);
+    const salvos = await um<{ n: string }>(pool, "select count(*) n from public.agenda_servicos where client_id = $1", [a.id]);
     expect(Number(salvos.n)).toBeGreaterThan(0);
 
     // Every write on an anonymized charge is refused.

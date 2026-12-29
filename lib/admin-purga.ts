@@ -48,10 +48,11 @@ export const TABELAS_DO_CLIENTE = [
   "financeiro_pagamentos",
   "financeiro_parcelas",
   "financeiro_itens",
-  "financeiro_cobrancas",
   "financeiro_horarios",
+  "financeiro_cobrancas",
   "financeiro_despesas",
-  "financeiro_servicos",
+  "financeiro_formas",
+  "financeiro_config",
   "financeiro_eventos",
   // Agenda propria (28/10/2026): agendamentos antes dos servicos (chave com set null).
   "agendamentos",

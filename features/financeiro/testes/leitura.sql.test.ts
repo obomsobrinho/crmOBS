@@ -10,7 +10,8 @@ import { ferramentas, FONE, type Empresa } from "./apoio";
 
 // The server message follows the locale of the local Postgres.
 const NEGADO = /permission denied|permissão negada/;
-const TABELAS = ["cobrancas", "itens", "servicos", "parcelas", "pagamentos", "horarios", "despesas", "eventos"];
+const TABELAS = ["cobrancas", "itens", "parcelas", "pagamentos", "horarios", "despesas", "eventos"].map((t) => [t, `financeiro_${t}`]);
+TABELAS.push(["servicos", "agenda_servicos"]);
 
 describe.skipIf(!URL_DE_TESTE)("Financeiro: reads", () => {
   let pool: pg.Pool;
@@ -43,9 +44,9 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: reads", () => {
   const contar = (userId: string, clientId?: string) =>
     f.como(userId, async (c) => {
       const saida: Record<string, number> = {};
-      for (const t of TABELAS) {
+      for (const [t, tabela] of TABELAS) {
         const { rows } = await c.query(
-          `select count(*)::int n from public.financeiro_${t} where $1::uuid is null or client_id = $1`,
+          `select count(*)::int n from public.${tabela} where $1::uuid is null or client_id = $1`,
           [clientId ?? null],
         );
         saida[t] = rows[0].n;
@@ -161,7 +162,10 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: reads", () => {
     await f.escrever("financeiro_pagar_despesa", a, { p_id: d.despesaId });
     const r = await ler(periodoLivre(somarDias(hoje, -7), hoje));
     expect(numeros(r)).toMatchObject({ entrou: 600, a_receber: 2400, contas_pagas: 70, contas_atrasadas: 0 });
-    expect(JSON.parse(r.formas)).toEqual([{ forma: "pix", valor: 400 }, { forma: "dinheiro", valor: 200 }]);
+    expect(JSON.parse(r.formas)).toEqual([
+      { forma: "pix", formaId: null, formaNome: null, valor: 400 },
+      { forma: "dinheiro", formaId: null, formaNome: null, valor: 200 },
+    ]);
     expect(JSON.parse(r.grafico)).toEqual([
       { dia: somarDias(hoje, -7), entrou: 300, saiu: 0 },
       { dia: somarDias(hoje, -1), entrou: 200, saiu: 0 },
@@ -257,8 +261,8 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: reads", () => {
 
   it("the queue: only past confirmed ones; rescheduled, canceled, held and future never enter", async () => {
     const servico = Number((await um<{ id: string }>(pool, "insert into public.agenda_servicos (client_id, nome, duracao_min) values ($1,'Corte',30) returning id", [a.id])).id);
-    // The suggested price comes from the saved service of the same name, whatever the case.
-    await pool.query("insert into public.financeiro_servicos (client_id, nome, preco) values ($1,'CORTE',4500)", [a.id]);
+    // The price is the CURRENT one of the appointment's service (servico_id, else the same name).
+    await pool.query("update public.agenda_servicos set preco = 4500 where id = $1", [servico]);
     const passado = await f.horario(a, 2, { servico });
     await f.horario(a, 4, { status: "cancelado" });
     await f.horario(a, 6, { status: "segurado" });

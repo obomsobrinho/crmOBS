@@ -126,7 +126,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: writes", () => {
   it("an unknown service is saved and found again, with accents and other case; a saved price is never changed", async () => {
     await f.criar(e, { p_itens: [{ nome: "Avaliação Ortodôntica", valor: 20000 }], p_parcelas: linhas([20000]) });
     await f.criar(e, { p_itens: [{ nome: "AVALIACAO ortodontica", valor: 99900 }, { nome: "Retorno", valor: 0 }, { nome: "retorno", valor: 10 }], p_parcelas: linhas([99910]) });
-    await pool.query("insert into public.agenda_servicos (client_id, nome, duracao_min) values ($1,'Avaliação ortodôntica',30), ($1,'Raio X',15)", [e.id]);
+    await pool.query("insert into public.agenda_servicos (client_id, nome, duracao_min) values ($1,'Raio X',15)", [e.id]);
     const buscar = async (q: string) =>
       (await pool.query("select nome, preco::int from public.financeiro_servicos_busca($1,$2)", [e.id, q])).rows;
     expect(await buscar("avaliacao")).toEqual([{ nome: "Avaliação Ortodôntica", preco: 20000 }]);
@@ -139,7 +139,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: writes", () => {
   it("the owner renames, prices and removes a saved service; a repeated name is refused", async () => {
     await f.criar(e, { p_itens: [{ nome: "Corte", valor: 3000 }, { nome: "Barba", valor: 2000 }], p_parcelas: linhas([5000]) });
     const id = async (nome: string) =>
-      Number((await um<{ id: string }>(pool, "select id from public.financeiro_servicos where client_id = $1 and nome = $2", [e.id, nome])).id);
+      Number((await um<{ id: string }>(pool, "select id from public.agenda_servicos where client_id = $1 and nome = $2", [e.id, nome])).id);
     const corte = await id("Corte");
     const chave = randomUUID();
     const salvar = (args: Record<string, unknown>) => f.escrever("financeiro_salvar_servico", e, { p_id: corte, p_nome: "Corte longo", p_preco: 3500, ...args });
@@ -375,9 +375,11 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: writes", () => {
       const d = await call("select public.financeiro_salvar_despesa($1,$2,'d',$3,'x',1,$4) r", [e.id, e.dono, randomUUID(), hoje]);
       await call("select public.financeiro_pagar_despesa($1,$2,'d',$3,$4) r", [e.id, e.dono, randomUUID(), d.despesaId]);
       await call("select public.financeiro_cancelar_despesa($1,$2,'d',$3,$4) r", [e.id, e.dono, randomUUID(), d.despesaId]);
-      const s = (await c.query("select id from public.financeiro_servicos where client_id = $1", [e.id])).rows[0].id;
+      const s = (await c.query("select id from public.agenda_servicos where client_id = $1", [e.id])).rows[0].id;
       await call("select public.financeiro_salvar_servico($1,$2,'d',$3,$4,'T',5) r", [e.id, e.dono, randomUUID(), s]);
       await call("select public.financeiro_remover_servico($1,$2,'d',$3,$4) r", [e.id, e.dono, randomUUID(), s]);
+      await call("select public.financeiro_salvar_formas($1,$2,'d',$3,'{pix}',3) r", [e.id, e.dono, randomUUID()]);
+      await call("select public.financeiro_salvar_forma($1,$2,'d',$3,null,'Convênio') r", [e.id, e.dono, randomUUID()]);
       const apagado = await call("select public.apagar_contato_e_financeiro($1,$2,$3,$4) r", [e.id, e.fone, listaDeTabelasDoContato(), [...TABELAS_MANTIDAS_DO_CONTATO]]);
       expect(apagado.apagou).toBe(true);
     } finally {
