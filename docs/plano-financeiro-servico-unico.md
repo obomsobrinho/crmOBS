@@ -185,6 +185,20 @@ the memory source too.
 
 One local commit per step. Lists go through `useInfiniteQuery` like the existing ones, writes only through SQL functions with an idempotency key.
 
+### Who does what (the owner's order, 2026-12-29)
+
+The main chat runs on Opus and ONLY orchestrates: it splits the work, writes each brief, reads the diff, decides the technical doubts,
+runs the final checks and commits. Smaller models write the code. Subagents are authorized for all of it.
+- **haiku**: reading, searching, listing usages. **sonnet**: implementing, tests, fixes, and the independent review (another agent, never the one that wrote it).
+- Always pass `model` explicitly. Never let a subagent inherit Opus.
+- Each brief names the step of this plan, the files it may touch, the rules of section 0 and the proof expected. The subagent does not commit.
+- Steps 1 and 2 run one after the other, they share files. After them, step 4 and step 5 may run at the same time, one agent each, with no
+  file in common; step 3 goes before both because they use its shared component. Never two writers on the same file.
+- One agent at a time runs Playwright or the SQL tests: they share the preview and the database.
+- The main chat checks the diff and the result of the tests itself before each commit; a subagent's report is not proof.
+- A subagent that fails twice on the same point: the main chat fixes that point itself and moves on.
+- The free models (skill `orquestrar-opencode`) are allowed but not needed: use the ones above.
+
 ## 7. Proofs
 
 Each risk needs its own test:
