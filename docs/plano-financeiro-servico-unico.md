@@ -233,3 +233,14 @@ passed after its fix), agenda and clientes 89/89, build ok.
   An ADR for the single service table, indexed in `docs/adr/README.md`. `docs/handoff.md` updated.
 - Everything committed locally, the tree clean, the preview running until the end.
 - The final message says what to test and where, the (P) points, and what was not proven: real login, receipt upload, migrations on the production schema.
+
+## 9. Last one out turns off the computer (the owner's order, 2026-12-29)
+
+Another chat, "Equipe parada e pendências" (folder `usina viva`), works at the same time. Whoever finishes LAST shuts the machine down.
+The marks live in `C:/Users/franck/.claude/apagar-a-luz/`: `financeiro.txt` is ours, `usina-viva.txt` is theirs.
+1. At the start: delete only our own old mark, if there is one.
+2. With section 8 done, or stopped for good on something only the owner can solve (everything safe committed, the reason in the final message): stop the
+   preview and the background jobs, write the final message's content to the mark file, and then look for `usina-viva.txt`.
+3. It is there: `shutdown /s /t 120`. It is not there: leave the machine on, the other chat turns it off when it finishes.
+Write the mark BEFORE looking at the other one, so two chats ending together never both leave it on. Never write or delete the other
+chat's mark, and never decide by the state of its session: one waiting for the owner's answer has not finished.
