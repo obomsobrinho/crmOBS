@@ -76,7 +76,7 @@ implementation, PROVISIONAL until the owner confirms them.
   "Salvar e registrar pagamento" and its second dialog are gone. "Paga depois" is the default, so money is
   never recorded without choosing the method.
 - **"Falta lançar" is gone as a place (P).** Every attendance is a service. The ones with no value yet are
-  the filter "Sem valor" inside "A receber": "Informar valor", "Faltou" or "Não cobrei". "Não cobrei" opens the
+  the filter "Sem valor" (second in the row, with its count) inside "A receber": "Informar valor", "Faltou" or "Não cobrei". "Não cobrei" opens the
   same form at 0,00 and saves a courtesy, so the service stays in the customer's history. The situation
   `sem_cobranca` does not exist any more. The charge is still born after the appointment (O1).
 - **One period for the whole screen**: day, week (Monday to Sunday), month or two chosen dates, at most 366
@@ -86,7 +86,8 @@ implementation, PROVISIONAL until the owner confirms them.
   with the same weekday of the week before.
 - **Cards in the language of the Painel (P)**: what came in with the chart per day (per month above 62 days)
   and the methods; what is still to receive, late against in time; what was left and the bills. Each
-  number opens the list that adds up to it. The phone shows three numbers and "Ver gráfico e contas".
+  number opens the list that adds up to it: "Contas a pagar" opens "Do período" (the late ones come along in the
+  period of today), beside "Em aberto" (every open bill) and "Pagas". The phone shows three numbers and "Ver gráfico e contas".
 - **Every field of "Nova cobrança" has the same height**, and the contact field has its label.
 
 ## 0b. Third round (29/12/2026): gaps found by three reviews. WINS over section 0 where it differs

@@ -154,7 +154,12 @@ create function public.financeiro_despesas_pagina(
 returns table (id bigint, descricao text, valor bigint, vencimento date, pago_em date)
 language plpgsql stable set search_path = '' set plan_cache_mode = 'force_custom_plan' as $$
 #variable_conflict use_column
-declare v_lim integer := greatest(1, least(coalesce(p_limite, 10), 50));
+declare
+  v_lim integer := greatest(1, least(coalesce(p_limite, 10), 50));
+  -- 'no_periodo': the bills "Contas a pagar" adds up (the same rule as financeiro_resumo below): due in the
+  -- period, plus the late ones when it is running today. 'a_pagar' is every open bill.
+  v_de date := case when p_situacao = 'no_periodo' and not (public.financeiro_hoje() between p_de and p_ate) then p_de end;
+  v_ate date := case when p_situacao = 'no_periodo' then p_ate end;
 begin
   if p_situacao = 'pagas' then
     return query
@@ -167,6 +172,7 @@ begin
     return query
       select d.id, d.descricao, d.valor, d.vencimento, d.pago_em from public.financeiro_despesas d
        where d.client_id = p_client_id and d.pago_em is null and d.cancelada_em is null
+         and (v_de is null or d.vencimento >= v_de) and (v_ate is null or d.vencimento <= v_ate)
          and (p_cursor_id is null or (d.vencimento, d.id) > (p_cursor_data, p_cursor_id))
        order by d.vencimento, d.id limit v_lim;
   end if;

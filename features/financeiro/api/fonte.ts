@@ -25,7 +25,7 @@ import {
 
 /** `no_periodo`: due inside the period on screen, the late ones of it included. */
 export type FiltroDeParcelas = "atrasadas" | "a_vencer" | "no_periodo";
-export type SituacaoDeDespesa = "a_pagar" | "pagas";
+export type SituacaoDeDespesa = "a_pagar" | "no_periodo" | "pagas";
 
 export interface LinhaDeParcela {
   id: number;

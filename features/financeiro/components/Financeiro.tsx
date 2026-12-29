@@ -59,7 +59,7 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
     void url.setU({
       q: null,
       aba: d === "a_pagar" || d === "pagas" ? "pagar" : null,
-      contas: d === "pagas" ? "pagas" : null,
+      contas: d === "pagas" ? "pagas" : d === "a_pagar" ? "no_periodo" : null,
       filtro: d === "recebidos" || d === "atrasadas" || d === "no_periodo" ? d : null,
     });
 

@@ -15,7 +15,6 @@ import {
   contra,
   diaDaSemana,
   noPeriodo,
-  pedidoDoResumo,
   porMes,
   type PedidoDoResumo,
   type PeriodoDoFinanceiro,
@@ -39,32 +38,32 @@ const CARTAO = cn(cardVariants(), "flex min-w-0 flex-col px-[18px] py-4 max-md:p
  * shows the first number of the two first cards and keeps the rest behind "Ver mais".
  */
 export default function NumerosDoDono({
-  periodo,
+  periodo: pedidoNaTela,
   irPara,
 }: {
   periodo: PeriodoDoFinanceiro;
   irPara: (d: DestinoDoNumero) => void;
 }) {
   const { fonte, hoje } = useFinanceiro();
-  const pedido = pedidoDoResumo(periodo, hoje);
-  const q = useResumo(fonte, pedido);
+  const q = useResumo(fonte, pedidoNaTela, hoje);
   const [mais, setMais] = useState(false);
   if (q.isError && !q.data) {
     return <ErroDoBloco frase="Não deu para carregar os totais." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
   }
   const r = q.data;
   if (!r) return <Esqueleto forma="bloco" className="h-[292px] rounded-xl max-md:h-24" />;
+  const { pedido, periodo } = r;
   const quando = noPeriodo(periodo, hoje);
   const extra = cn(!mais && "max-md:hidden");
   const delta = calcularDelta({ atual: r.entrou, anterior: r.entrouAntes, direcao: "maior-melhor", piso: 0, semBase: "" });
 
   return (
-    <div className="flex flex-col gap-1" data-financeiro="totais">
+    <div className={cn("flex flex-col gap-1 transition-opacity", q.isPlaceholderData && "opacity-50")} aria-busy={q.isPlaceholderData} data-financeiro="totais">
       <div className="grid grid-cols-2 gap-3 max-md:gap-2 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <section className={cn(CARTAO, "md:max-xl:col-span-2", mais && "max-md:col-span-2")} aria-label="Entrou">
           <Numero rotulo={<>Entrou<span className={extra}> {quando}</span></>} valor={r.entrou} aoAbrir={() => irPara("recebidos")}>
-            {/* Above ten times, the period before is no base: a percentage would only scare. */}
-            {delta.tipo === "selo" && r.entrou <= r.entrouAntes * 10 && (
+            {/* A period that has not started has nothing to compare; above ten times, the one before is no base. */}
+            {periodo.de <= hoje && delta.tipo === "selo" && r.entrou <= r.entrouAntes * 10 && (
               <span className="max-md:hidden">
                 <Selo delta={delta} solto sufixo={contra(pedido.antes)} />
               </span>

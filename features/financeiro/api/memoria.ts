@@ -36,7 +36,7 @@ import {
   corpoDoRecebimento,
   corpoDoServico,
 } from "../schemas";
-import { contem, porMes } from "@/lib/financeiro-periodo";
+import { type Intervalo, contem, porMes } from "@/lib/financeiro-periodo";
 import type {
   AcaoDoHistorico,
   Correcao,
@@ -253,6 +253,8 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
     p.saldo = saldoDaParcela(p);
   };
 
+  /** The period running today also owes what is late from earlier ones. */
+  const devidaNo = (p: Intervalo, vencimento: string) => vencimento <= p.ate && (vencimento >= p.de || contem(p, hoje));
   const salvoComo = (nome: string) => salvos.find((s) => s.ativo && chaveDoServico(s.nome) === chaveDoServico(nome));
 
   /** SQL `financeiro_criar_cobranca`: the key first, then the appointment, then the rows. */
@@ -623,9 +625,8 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         aReceber: soma(abertas.filter((p) => contem(r, p.vencimento)).map((p) => p.saldo)),
         atrasado: soma(abertas.filter((p) => p.vencimento < hoje).map((p) => p.saldo)),
         contasPagas,
-        // The period running today also owes what is late from earlier ones.
         contasAPagar: soma(
-          contas.filter((d) => !d.pagoEm && d.vencimento <= r.ate && (d.vencimento >= r.de || contem(r, hoje))).map((d) => d.valor)
+          contas.filter((d) => !d.pagoEm && devidaNo(r, d.vencimento)).map((d) => d.valor)
         ),
         sobra: entrou - contasPagas,
         emAberto: soma(abertas.map((p) => p.saldo)),
@@ -704,7 +705,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       if (!ehDono()) return [];
       const pagas = situacao === "pagas";
       const lista = despesas
-        .filter((d) => !d.canceladaEm && (pagas ? d.pagoEm && (!periodo || contem(periodo, d.pagoEm)) : !d.pagoEm))
+        .filter((d) => !d.canceladaEm && (pagas ? d.pagoEm && (!periodo || contem(periodo, d.pagoEm)) : !d.pagoEm && (situacao !== "no_periodo" || !periodo || devidaNo(periodo, d.vencimento))))
         .map((d) => ({ id: d.id, descricao: d.descricao, valor: d.valor, vencimento: d.vencimento, pagoEm: d.pagoEm }));
       return pagina(lista, depois, n, (a, b) =>
         pagas ? texto(b.pagoEm ?? "", a.pagoEm ?? "") || b.id - a.id : texto(a.vencimento, b.vencimento) || a.id - b.id

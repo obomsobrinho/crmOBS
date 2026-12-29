@@ -6,6 +6,7 @@ import type { FonteFinanceiro } from "./fonte";
  * `falha` is `kind:method` joined by `;`:
  * `offline` (the write never arrives), `perdida` (the first one is applied and its answer is lost),
  * `leitura` (the first read is refused), `pagina` (the first next page is refused).
+ * `lenta` (every read takes 1.5 s).
  * `demora` delays every write, in ms.
  */
 
@@ -33,6 +34,7 @@ export function comFalhas<T extends FonteFinanceiro>(fonte: T, falha = "", demor
       async (...args: unknown[]) => {
         const tipo = falhas.get(metodo);
         if (ESCRITAS.has(metodo) && demora) await new Promise((ok) => setTimeout(ok, demora));
+        if (tipo === "lenta") await new Promise((ok) => setTimeout(ok, 1500));
         if (tipo === "offline") throw semRede();
         if (tipo === "leitura" && primeira(metodo)) throw recusa();
         if (tipo === "pagina" && args[1] != null && primeira(metodo)) throw recusa();

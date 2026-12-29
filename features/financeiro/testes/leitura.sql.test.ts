@@ -153,6 +153,11 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: reads", () => {
     expect(numeros(await ler(periodoDe("dia", hoje)))).toMatchObject({ entrou: 100, entrou_antes: 300, a_receber: 1000, em_aberto: 3400, atrasado: 1400, contas_a_pagar: 70 });
     // Tomorrow owes nothing of the past.
     expect(numeros(await ler(periodoDe("dia", somarDias(hoje, 1))))).toMatchObject({ entrou: 0, a_receber: 0, contas_a_pagar: 0 });
+    // The bills list of a period is what its number adds up.
+    const contas = (de: string, ate: string) =>
+      f.como(a.dono, async (x) => (await x.query("select valor::int from public.financeiro_despesas_pagina($1,'no_periodo',null,null,10,$2,$3)", [a.id, de, ate])).rows.map((l) => l.valor));
+    expect(await contas(hoje, hoje)).toEqual([70]);
+    expect(await contas(somarDias(hoje, 1), somarDias(hoje, 1))).toEqual([]);
     await f.escrever("financeiro_pagar_despesa", a, { p_id: d.despesaId });
     const r = await ler(periodoLivre(somarDias(hoje, -7), hoje));
     expect(numeros(r)).toMatchObject({ entrou: 600, a_receber: 2000, contas_pagas: 70 });

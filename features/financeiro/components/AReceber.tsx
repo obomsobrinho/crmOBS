@@ -40,10 +40,11 @@ export default function AReceber({
   const busca = useDebounce(q.trim(), 300);
   const filtros: [FiltroDaLista | null, string][] = [
     [null, "Em aberto"],
+    // Second, so a phone shows it without scrolling the row.
+    ...(semValor === null ? [] : [["sem_valor", "Sem valor"] as [FiltroDaLista, string]]),
     ["atrasadas", "Atrasadas"],
     ["no_periodo", "Vencem no período"],
     ["recebidos", "Recebidos"],
-    ...(semValor === null ? [] : [["sem_valor", "Sem valor"] as [FiltroDaLista, string]]),
   ];
 
   return (
@@ -109,7 +110,9 @@ function EmAberto({
   // A cached second list is not shown before the first one ends.
   const itens = acabou ? [...primeira.itens, ...depois.itens] : primeira.itens;
   const atual = acabou ? depois : primeira;
-  const carregando = primeira.isPending || (acabou && depois.isPending);
+  // The rows of another period never stand under this one.
+  const trocando = filtro === "no_periodo" && primeira.isPlaceholderData;
+  const carregando = trocando || primeira.isPending || (acabou && depois.isPending);
   const falhou = (primeira.isError && !primeira.itens.length) || (acabou && depois.isError && !depois.itens.length);
 
   if (falhou) {
@@ -124,7 +127,7 @@ function EmAberto({
       />
     );
   }
-  if (itens.length === 0) {
+  if (trocando || itens.length === 0) {
     return carregando ? (
       <Esqueleto forma="bloco" className="h-40" />
     ) : (
@@ -156,7 +159,8 @@ function Recebidos({ periodo, busca }: { periodo: PeriodoDoFinanceiro; busca: st
   if (q.isError && !q.itens.length) {
     return <ErroDoBloco frase="Não deu para carregar os recebimentos." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
   }
-  if (q.isPending) return <Esqueleto forma="bloco" className="h-40" />;
+  // The rows of another period never stand under this one.
+  if (q.isPending || q.isPlaceholderData) return <Esqueleto forma="bloco" className="h-40" />;
   if (!q.itens.length) {
     return (
       <EstadoVazio icone={Wallet} texto={busca ? "Nada encontrado com essa busca." : `Nenhum recebimento ${noPeriodo(periodo, hoje)}.`} />

@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { PAGINA_FINANCEIRO, type SituacaoDoHorario } from "@/lib/financeiro";
-import type { Intervalo, PedidoDoResumo } from "@/lib/financeiro-periodo";
+import { pedidoDoResumo, type Intervalo, type PeriodoDoFinanceiro } from "@/lib/financeiro-periodo";
 import { chavesDoFinanceiro as chaves } from "../api/chaves";
 import { comChave } from "../components/envio";
 import type {
@@ -41,10 +41,12 @@ export function useParcelas(fonte: FonteFinanceiro, filtro: FiltroDeParcelas, bu
   return usePaginas<LinhaDeParcela>(chaves.lista(filtro, busca, periodo), (d) => fonte.parcelas({ filtro, busca, periodo }, d), ativa);
 }
 
-export function useResumo(fonte: FonteFinanceiro, p: PedidoDoResumo) {
+/** The numbers carry the period they are of: while another one loads, the old numbers keep their own label. */
+export function useResumo(fonte: FonteFinanceiro, periodo: PeriodoDoFinanceiro, hoje: string) {
+  const pedido = pedidoDoResumo(periodo, hoje);
   return useQuery({
-    queryKey: chaves.resumo(p),
-    queryFn: () => fonte.resumo(p),
+    queryKey: chaves.resumo(pedido),
+    queryFn: async () => ({ ...(await fonte.resumo(pedido)), pedido, periodo }),
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: true,
   });

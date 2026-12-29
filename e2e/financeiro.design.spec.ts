@@ -465,7 +465,7 @@ test.describe("Financeiro: regras na tela", () => {
     await page.getByRole("button", { name: "Pagas", exact: true }).click();
     await conta.getByRole("button", { name: "Desfazer" }).click();
     await expect(sobra).toContainText("R$ 195,00");
-    await page.getByRole("button", { name: "A pagar", exact: true }).click();
+    await page.getByRole("button", { name: "Em aberto", exact: true }).click();
     await conta.getByRole("button", { name: "Editar" }).click();
     await d.getByRole("button", { name: "Cancelar conta" }).click();
     await expect(conta).toHaveCount(0);
@@ -789,6 +789,8 @@ test.describe("Financeiro: celular do dono", () => {
     const menu = await page.getByRole("navigation").filter({ visible: true }).last().boundingBox();
     const segunda = await page.locator('[data-financeiro="linha"]').nth(1).boundingBox();
     expect(segunda!.y + segunda!.height).toBeLessThanOrEqual(menu!.y);
+    // The appointments with no value are seen without scrolling the row of filters.
+    await expect(page.getByRole("button", { name: /^Sem valor/ })).toBeInViewport({ ratio: 1 });
     await page.getByRole("button", { name: "Ver gráfico e contas" }).click();
     await expect(page.locator('[data-financeiro="grafico"]')).toBeVisible();
     await expect(total(page, /^Contas a pagar/)).toBeVisible();
@@ -941,7 +943,27 @@ test.describe("Financeiro: formulários", () => {
     await expect(page.getByRole("button", { name: "Pagas", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator('[data-financeiro="conta"]').first()).toContainText("Paga em");
     await total(page, /^Contas a pagar/).click();
-    await expect(page.getByRole("button", { name: "A pagar", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Do período", exact: true })).toHaveAttribute("aria-pressed", "true");
+    const contas = async () => (await page.locator('[data-financeiro="conta"]').allInnerTexts()).reduce((s, t) => s + centavos(t), 0);
+    await expect.poll(contas).toBe(centavos(await total(page, /^Contas a pagar/).innerText()));
+    // A month that has not started: its own bills, and no fall against the running one.
+    await page.getByRole("button", { name: "Próximo mês" }).click();
+    await expect(total(page, /^Entrou em janeiro/)).toContainText("R$ 0,00");
+    await expect(total(page, /^Entrou em janeiro/)).not.toContainText("%");
+    await expect.poll(contas).toBe(centavos(await total(page, /^Contas a pagar/).innerText()));
+  });
+
+  test("período novo demorando: o número antigo fica com o nome antigo, a lista antiga sai", async ({ page }) => {
+    await ir(page, "&filtro=recebidos&falha=lenta:resumo;lenta:recebidos");
+    await expect(total(page, "Entrou em dezembro de 2026")).toContainText("R$ 280,00");
+    await expect(page.locator('[data-financeiro="recebido"]')).toHaveCount(2);
+    await page.getByRole("button", { name: "Mês anterior" }).click();
+    await expect(periodo(page)).toContainText("novembro de 2026");
+    await expect(page.locator('[data-financeiro="totais"]')).toHaveAttribute("aria-busy", "true");
+    await expect(total(page, "Entrou em dezembro de 2026")).toContainText("R$ 280,00");
+    await expect(page.locator('[data-financeiro="recebido"]')).toHaveCount(0);
+    await expect(total(page, "Entrou em novembro de 2026")).toBeVisible();
+    await expect(page.locator('[data-financeiro="totais"]')).toHaveAttribute("aria-busy", "false");
   });
 
   test("Nova cobrança: todos os campos têm a mesma altura", async ({ page }) => {

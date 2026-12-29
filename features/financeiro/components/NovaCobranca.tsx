@@ -213,7 +213,7 @@ export default function NovaCobranca({
         if (corrigir) {
           confirmar(`A correção anterior já tinha sido registrada. O que mudou agora não foi salvo.${saldo}`);
           onFechar();
-        } else setAnterior(`A cobrança anterior já tinha sido registrada.${saldo} Salve de novo só se for outra cobrança.`);
+        } else setAnterior(`A cobrança anterior já tinha sido registrada. O que mudou agora não foi salvo${pagando ? ", nem este pagamento: para lançá-lo, feche e use Registrar pagamento" : ""}.${saldo} Salve de novo só se for outra cobrança.`);
       }
       void atualizar();
       return;

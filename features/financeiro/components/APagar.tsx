@@ -14,19 +14,26 @@ import type { Intervalo } from "@/lib/financeiro-periodo";
 import { diaBR } from "@/lib/fuso";
 import { cn } from "@/lib/utils";
 import { chavesDoFinanceiro } from "../api/chaves";
-import type { Despesa } from "../api/fonte";
+import type { Despesa, SituacaoDeDespesa } from "../api/fonte";
 import { useAtualizarFinanceiro, useDespesas } from "../hooks/useFinanceiro";
 import { useFinanceiro } from "./contexto";
 import { comChave, useEnvio } from "./envio";
 import { useFinanceiroNaUrl } from "./na-url";
 import { AvisoSemResposta, Campo, CampoDeValor, Dialogo, FimDaLista, prazo } from "./pecas";
 
+// "Do período" is what the "Contas a pagar" card adds up: the late ones come along in the period of today.
+const FILTROS_DAS_CONTAS: [Exclude<SituacaoDeDespesa, "a_pagar"> | null, string][] = [
+  [null, "Em aberto"],
+  ["no_periodo", "Do período"],
+  ["pagas", "Pagas"],
+];
+
 /** The owner's bills, ordered by due date: the late ones of any month stay at the top. */
 export default function APagar({ periodo }: { periodo: Intervalo }) {
   const { fonte, leitura, hoje, avisar, limpar, confirmar } = useFinanceiro();
   const { contas, setU } = useFinanceiroNaUrl(hoje);
   const pagas = contas === "pagas";
-  const q = useDespesas(fonte, pagas ? "pagas" : "a_pagar", pagas ? periodo : undefined);
+  const q = useDespesas(fonte, contas ?? "a_pagar", contas ? periodo : undefined);
   const atualizar = useAtualizarFinanceiro();
   const [conta, setConta] = useState<Despesa | "nova" | null>(null);
   const [pagando, setPagando] = useState<Despesa | null>(null);
@@ -76,12 +83,11 @@ export default function APagar({ periodo }: { periodo: Intervalo }) {
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-1.5" role="group" aria-label="Filtro">
-          <Button variant="alternavel" size="chip" className="max-md:h-11" aria-pressed={!pagas} onClick={() => void setU({ contas: null })}>
-            A pagar
-          </Button>
-          <Button variant="alternavel" size="chip" className="max-md:h-11" aria-pressed={pagas} onClick={() => void setU({ contas: "pagas" })}>
-            Pagas
-          </Button>
+          {FILTROS_DAS_CONTAS.map(([valor, rotulo]) => (
+            <Button key={rotulo} variant="alternavel" size="chip" className="max-md:h-11" aria-pressed={contas === valor} onClick={() => void setU({ contas: valor })}>
+              {rotulo}
+            </Button>
+          ))}
         </div>
         {!leitura && (
           <Button variant="outline" size="control" className="max-md:h-11" onClick={() => setConta("nova")}>
@@ -91,10 +97,10 @@ export default function APagar({ periodo }: { periodo: Intervalo }) {
       </div>
       {q.isError && !q.itens.length ? (
         <ErroDoBloco frase="Não deu para carregar as contas." aoTentar={() => void q.refetch()} tentando={q.isFetching} />
-      ) : q.isPending ? (
+      ) : q.isPending || (contas && q.isPlaceholderData) ? (
         <Esqueleto forma="bloco" className="h-40" />
       ) : lista.length === 0 ? (
-        <EstadoVazio icone={Receipt} texto={pagas ? "Nenhuma conta paga neste período." : "Nenhuma conta em aberto."} />
+        <EstadoVazio icone={Receipt} texto={pagas ? "Nenhuma conta paga neste período." : contas ? "Nenhuma conta a pagar neste período." : "Nenhuma conta em aberto."} />
       ) : (
         <ul className="flex flex-col gap-2" data-financeiro="lista">
           {lista.map((d) => {

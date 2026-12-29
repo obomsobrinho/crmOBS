@@ -15,7 +15,6 @@ import { useLancamentos, useResumoDoContato } from "../hooks/useFinanceiro";
 import { FaixaDeErro, ProvedorDoFinanceiro, useFinanceiro, type AmbienteDoFinanceiro } from "./contexto";
 import FichaDoCliente from "./FichaDoCliente";
 import NovaCobranca from "./NovaCobranca";
-import RegistrarPagamento from "./RegistrarPagamento";
 
 /** `/design` only: the page passes the source in (this file never imports the memory one). */
 export interface PreviaDoBloco {
@@ -79,7 +78,6 @@ function Bloco({ phone, nome }: { phone: string; nome: string | null }) {
   const q = useLancamentos(fonte, phone);
   const [aberta, setAberta] = useState<number | null>(null);
   const [nova, setNova] = useState(false);
-  const [pagando, setPagando] = useState<number | null>(null);
 
   return (
     <div data-slot="painel-financeiro" className="mx-4 mt-[18px] flex flex-col gap-2 border-t border-line-soft pt-4">
@@ -130,7 +128,6 @@ function Bloco({ phone, nome }: { phone: string; nome: string | null }) {
           onFechar={() => setNova(false)}
         />
       )}
-      {pagando !== null && <RegistrarPagamento cobrancaId={pagando} onFechar={() => setPagando(null)} />}
     </div>
   );
 }

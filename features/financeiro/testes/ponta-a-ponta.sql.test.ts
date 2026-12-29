@@ -711,6 +711,7 @@ async function roteiro(
   await passo("resumo", () => f().resumo(doMes(hoje)));
   for (const p of [periodoDe("dia", hoje), periodoDe("semana", hoje), periodoDe("mes", em(-35)), periodoLivre(em(-60), em(40)), periodoLivre(em(-20), em(2))]) {
     await passo(`resumo ${p.modo}`, () => f().resumo(pedidoDoResumo(p, hoje)));
+    await paginas(`contas ${p.modo}`, (d: Parameters<FonteFinanceiro["despesas"]>[1]) => f().despesas({ situacao: "no_periodo", periodo: p }, d, 1));
     await passo(`pagas ${p.modo}`, () => f().despesas({ situacao: "pagas", periodo: p }, null));
     await paginas(`vencem ${p.modo}`, (d: Parameters<FonteFinanceiro["parcelas"]>[1]) => f().parcelas({ filtro: "no_periodo", busca: "", periodo: p }, d, 1));
     await passo(`recebidos ${p.modo}`, () => f().recebidos({ periodo: p, busca: "" }, null));

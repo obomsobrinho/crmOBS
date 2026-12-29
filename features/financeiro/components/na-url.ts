@@ -15,7 +15,7 @@ export type FiltroDaLista = (typeof FILTROS)[number];
 const PARAMETROS = {
   aba: parseAsStringLiteral(ABAS),
   filtro: parseAsStringLiteral(FILTROS),
-  contas: parseAsStringLiteral(["pagas"] as const),
+  contas: parseAsStringLiteral(["no_periodo", "pagas"] as const),
   por: parseAsStringLiteral(MODOS_DE_PERIODO),
   de: parseAsString,
   ate: parseAsString,
