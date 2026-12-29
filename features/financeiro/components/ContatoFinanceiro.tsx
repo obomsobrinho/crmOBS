@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { CabecalhoBloco } from "@/components/ContactFields";
 import { Button } from "@/components/ui/button";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
-import { dinheiro, ehCortesia, rotuloDoExito } from "@/lib/financeiro";
+import { dinheiro, ehCortesia, exitoAguardado, rotuloDoExito } from "@/lib/financeiro";
 import { ProvedorDeDados } from "@/lib/query/provedor";
 import { useSessaoOpcional } from "@/lib/sessao";
 import { useHojeSP } from "@/lib/use-hoje";
@@ -63,6 +63,8 @@ function ComPrevia({ phone, nome, preview }: { phone: string; nome: string | nul
 function situacao(c: Lancamento): { texto: string; atrasado: boolean } {
   if (c.canceladaEm) return { texto: c.substituidaPor ? "Corrigida" : "Cancelada", atrasado: false };
   if (ehCortesia(c)) return { texto: "Cortesia", atrasado: false };
+  const esperando = exitoAguardado(c);
+  if (esperando) return { texto: esperando, atrasado: false };
   if (c.atrasado > 0) return { texto: `Atrasado ${dinheiro(c.atrasado)}`, atrasado: true };
   if (c.saldo > 0) return { texto: `Falta ${dinheiro(c.saldo)}`, atrasado: false };
   if (c.exitoPercentual !== null && c.exitoSituacao && c.exitoSituacao !== "definido") {

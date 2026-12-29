@@ -668,6 +668,8 @@ begin
   select c.phone into v_phone from public.financeiro_cobrancas c
    where c.client_id = p_client_id and c.id = p_cobranca_id;
   perform public.financeiro_travar_contato(p_client_id, v_phone);
+  -- The contact row before the charge row: a rename holds the first and its trigger takes the second.
+  perform 1 from public.dados_cliente x where x.client_id = p_client_id and x.telefone = v_phone for share;
   v_c := public.financeiro_cobranca_para_escrita(p_client_id, p_cobranca_id);
 
   select c.id into v_nova from public.financeiro_cobrancas c where c.client_id = p_client_id and c.chave = p_chave;

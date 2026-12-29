@@ -18,7 +18,7 @@ import { useAtualizarFinanceiro, useDespesas } from "../hooks/useFinanceiro";
 import { useFinanceiro } from "./contexto";
 import { comChave, useEnvio } from "./envio";
 import { useFinanceiroNaUrl } from "./na-url";
-import { Campo, CampoDeValor, Dialogo, FimDaLista, prazo } from "./pecas";
+import { AvisoSemResposta, Campo, CampoDeValor, Dialogo, FimDaLista, prazo } from "./pecas";
 
 /** The owner's bills, ordered by due date: the late ones of any month stay at the top. */
 export default function APagar() {
@@ -169,6 +169,7 @@ function DialogoDoPagamentoDaConta({
         </Button>
       }
     >
+      <AvisoSemResposta escopo={`pagar:${conta.id}`} confira="Confira se o pagamento já aparece antes de registrar de novo." />
       <Campo rotulo="Data do pagamento" erro={futura ? "A data do pagamento não pode ser no futuro." : null}>
         <CampoData value={data ?? hoje} max={hoje} onValueChange={(v) => setData(v === hoje ? null : v)} />
       </Campo>
@@ -229,6 +230,12 @@ function DialogoDaConta({ conta, onFechar }: { conta: Despesa | null; onFechar: 
         </>
       }
     >
+      {!erro && !enviando && (
+        <>
+          <AvisoSemResposta escopo={`salvar-conta:${conta?.id ?? "nova"}`} confira="Confira se a conta já aparece antes de salvar de novo." />
+          <AvisoSemResposta escopo={`cancelar-conta:${conta?.id ?? "nova"}`} confira="Confira se a conta já saiu antes de cancelar de novo." />
+        </>
+      )}
       <Campo rotulo="Conta">
         <Input value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={200} />
       </Campo>

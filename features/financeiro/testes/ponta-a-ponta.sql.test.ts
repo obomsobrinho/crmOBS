@@ -108,7 +108,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
     expect(await d.lancamentos(e.fone, null)).toEqual([l]);
     expect(await d.resumoDoContato(e.fone)).toEqual({ total: 5500, pago: 0, saldo: 5500, atrasado: 0 });
     const abertas = await todas<LinhaDeParcela>((p) => d.parcelas({ filtro: "a_vencer", busca: "proc" }, p, 1));
-    expect(abertas.map((x) => [x.ordem, x.ordemTotal, x.saldo])).toEqual([[1, 3, 1000], [3, 3, 4000], [2, 3, 500]]);
+    expect(abertas.map((x) => [x.ordem, x.ordemTotal, x.saldo])).toEqual([[1, 3, 1000], [2, 3, 4000], [3, 3, 500]]);
     expect(await d.parcelas({ filtro: "atrasadas", busca: "" }, null)).toEqual([]);
     expect((await d.pagamentos({ phone: e.fone }, null))[0]).toMatchObject({ valor: 1500, motivoEstorno: "erro" });
     expect(await d.pagamentos({ cobrancaId: c.cobrancaId }, null)).toHaveLength(1);
@@ -423,6 +423,52 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
           await b.query("commit");
         });
         expect(await vivas(e)).toEqual([{ phone: null, contato_nome: null }]);
+      });
+    }
+
+    // A third session holds the installments, so the write stops halfway, holding what it already
+    // locked; then the rename arrives. Neither may die of a deadlock.
+    for (const nome of ["Corrigir", "a payment"] as const) {
+      it(`${nome} and a rename of the contact do not deadlock`, async () => {
+        const { e } = await montar(`renomear-${nome[0]}`, false);
+        const { cobrancaId } = await f.criar(e, { p_parcelas: [{ vencimento: hoje, valor: 100 }] });
+        const c = await pool.connect();
+        try {
+          await duas(async (a, b) => {
+            await c.query("begin");
+            await c.query("select 1 from public.financeiro_parcelas where cobranca_id = $1 for update", [cobrancaId]);
+            await a.query("begin");
+            await b.query("begin");
+            const sql =
+              nome === "Corrigir"
+                ? `select public.financeiro_corrigir_cobranca($1,$2,'dono',$3,$4,'[{"nome":"x","valor":0}]')`
+                : `select public.financeiro_receber($1,$2,'dono',$3,$4,100,null,'pix')`;
+            const esperaB = await bloqueada(b);
+            const escrita = b.query(sql, [e.id, e.dono, cobrancaId, chave()]).then(async () => {
+              await b.query("commit");
+              return "ok";
+            }, async (x: Error) => {
+              await b.query("rollback");
+              return x.message;
+            });
+            expect(await esperaB()).toBe(true);
+            const esperaA = await bloqueada(a);
+            const renomeado = a
+              .query("update public.dados_cliente set display_name = 'Nome Novo' where client_id = $1", [e.id])
+              .then(async () => {
+                await a.query("commit");
+                return "ok";
+              }, async (x: Error) => {
+                await a.query("rollback");
+                return x.message;
+              });
+            expect(await esperaA()).toBe(true);
+            await c.query("rollback");
+            expect(await Promise.all([escrita, renomeado])).toEqual(["ok", "ok"]);
+          });
+        } finally {
+          c.release();
+        }
       });
     }
 

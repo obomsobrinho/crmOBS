@@ -10,6 +10,7 @@ import { digitarValor, lerCentavos, valorNoCampo } from "@/lib/financeiro";
 import { prettyPhone } from "@/lib/format";
 import { diaBR, diaMes } from "@/lib/fuso";
 import { useFimDaLista } from "@/lib/use-fim-da-lista";
+import { envioSemResposta } from "./envio";
 
 // Small pieces shared by the Financeiro screens.
 
@@ -154,6 +155,16 @@ export function Dialogo({
 }
 
 /** The end of an infinite list: the next page, or a retry when it failed (never a loop). */
+/** A dialog opened again while the outcome of its last send is still unknown. */
+export function AvisoSemResposta({ escopo, confira }: { escopo: string; confira: string }) {
+  if (!envioSemResposta(escopo)) return null;
+  return (
+    <p role="status" className="rounded-lg border border-line bg-bloco px-3 py-2 text-apoio" data-financeiro="sem-resposta">
+      O último envio não teve resposta. {confira}
+    </p>
+  );
+}
+
 export function FimDaLista({
   q,
 }: {

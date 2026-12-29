@@ -67,7 +67,7 @@ export type TipoDeParcela = (typeof TIPOS_DE_PARCELA)[number];
 export type EstadoDaParcela = "cancelada" | "renegociada" | "abatida" | "paga" | "atrasada" | "a_vencer";
 export const ROTULO_DO_ESTADO: Record<EstadoDaParcela, string> = {
   cancelada: "Cancelada",
-  renegociada: "Renegociada",
+  renegociada: "Dividida de novo",
   abatida: "Abatida",
   paga: "Paga",
   atrasada: "Atrasada",
@@ -240,6 +240,8 @@ export function estadoDaParcela(p: ParcelaDeValores & { vencimento: string }, ho
 }
 
 export interface ParcelaNumerada {
+  id: number;
+  vencimento: string;
   numero: number;
   tipo: TipoDeParcela;
   renegociado: number;
@@ -248,20 +250,29 @@ export interface ParcelaNumerada {
   canceladaEm: string | null;
 }
 
-/** Out of the "n de N" only when entirely replaced by a new split: renegotiated, nothing paid, nothing left. */
-export const contaNaOrdem = (p: ParcelaNumerada) =>
-  p.tipo === "parte" && !p.canceladaEm && !(p.renegociado > 0 && p.pago === 0 && p.saldo === 0);
+/** Nothing paid and nothing left: split again, written off by a discount, or canceled. */
+const estaMorta = (p: ParcelaNumerada) => p.pago === 0 && p.saldo === 0;
 
-/** "2 de 4": position and count (SQL: `financeiro_parcelas_pagina`). */
+/** Display order of the parts of one lançamento: the live ones by due date, then id; the dead ones after. */
+export function parcelasNaOrdem<T extends ParcelaNumerada>(todas: T[]): T[] {
+  return [...todas].sort(
+    (a, b) => Number(estaMorta(a)) - Number(estaMorta(b)) || a.vencimento.localeCompare(b.vencimento) || a.id - b.id
+  );
+}
+
+/** A dead part carries no "n de N" and is out of N. */
+export const contaNaOrdem = (p: ParcelaNumerada) => p.tipo === "parte" && !p.canceladaEm && !estaMorta(p);
+
+/** "2 de 4": position (0 = none) and count, by due date then id (SQL: `financeiro_parcelas_pagina`). */
 export function ordemNaCobranca(todas: ParcelaNumerada[], p: ParcelaNumerada): [number, number] {
-  const contam = todas.filter(contaNaOrdem);
-  return [contam.filter((x) => x.numero <= p.numero).length, contam.length];
+  const contam = parcelasNaOrdem(todas).filter(contaNaOrdem);
+  return [contam.findIndex((x) => x.id === p.id) + 1, contam.length];
 }
 
 /** "2 de 4", "Êxito", or nothing for the only installment. */
 export function rotuloDaParcela(tipo: TipoDeParcela, ordem: number, total: number): string {
   if (tipo === "exito") return "Êxito";
-  return total > 1 ? `${ordem} de ${total}` : "";
+  return ordem > 0 && total > 1 ? `${ordem} de ${total}` : "";
 }
 
 /**
@@ -349,6 +360,17 @@ export function valorDoExito(base: number, percentual: number): number {
 }
 
 /** "Êxito: 30%, a definir" and its other situations. */
+/** The collapsed card of a charge that is only waiting for the success value; null otherwise. */
+export function exitoAguardado(c: {
+  exitoPercentual: number | null;
+  exitoSituacao: SituacaoDoExito | null;
+  pago: number;
+  saldo: number;
+}): string | null {
+  if (c.exitoPercentual === null || c.exitoSituacao !== "a_definir" || c.pago > 0 || c.saldo > 0) return null;
+  return `Êxito de ${String(c.exitoPercentual).replace(".", ",")}%, a definir`;
+}
+
 export function rotuloDoExito(percentual: number, situacao: SituacaoDoExito): string {
   const p = `Êxito: ${String(percentual).replace(".", ",")}%`;
   if (situacao === "a_definir") return `${p}, a definir`;

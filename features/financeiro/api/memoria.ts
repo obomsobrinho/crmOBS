@@ -333,7 +333,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
     });
   }
   const daCobranca = (id: number) =>
-    parcelas.filter((p) => p.cobrancaId === id).sort((a, b) => texto(a.vencimento, b.vencimento) || a.numero - b.numero);
+    parcelas.filter((p) => p.cobrancaId === id).sort((a, b) => texto(a.vencimento, b.vencimento) || a.id - b.id);
   const temPagamento = (id: number) => pagamentos.some((x) => x.cobrancaId === id && !x.estornadoEm);
   const cancelarParcelas = (lista: LinhaParcela[]) => {
     for (const x of lista.filter((y) => !y.canceladaEm)) {

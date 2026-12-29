@@ -50,8 +50,8 @@ begin
        order by p.vencimento, p.id limit v_lim) x;
   end if;
 
-  -- Only the page joins the charge. ordem/ordem_total: "2 de 4" among the installments that were not
-  -- entirely replaced by a new split (renegotiated, nothing paid, nothing left) (lib/financeiro.ts `ordemNaCobranca`). total is the lancamento's.
+    -- Only the page joins the charge. ordem/ordem_total: "2 de 4" among the installments with something
+  -- paid or still owed, by due date then id (lib/financeiro.ts `ordemNaCobranca`). total is the lancamento's.
   return query
     select p.id, p.cobranca_id, p.numero, p.tipo, n.ordem, n.ordem_total, p.vencimento, p.valor, p.pago,
            p.saldo, n.total, c.phone, c.contato_nome, c.descricao, c.referencia
@@ -59,10 +59,10 @@ begin
       join public.financeiro_parcelas p on p.client_id = p_client_id and p.id = u.id
       join public.financeiro_cobrancas c on c.client_id = p_client_id and c.id = p.cobranca_id
       cross join lateral (
-        select (count(*) filter (where x.conta and x.numero <= p.numero))::integer as ordem,
+        select (count(*) filter (where x.conta and (x.vencimento, x.id) <= (p.vencimento, p.id)))::integer as ordem,
                (count(*) filter (where x.conta))::integer as ordem_total,
                coalesce(sum(x.liquido), 0)::bigint as total
-          from (select o.numero, o.tipo = 'parte' and not (o.renegociado > 0 and o.pago = 0 and o.saldo = 0) as conta,
+          from (select o.id, o.vencimento, o.tipo = 'parte' and not (o.pago = 0 and o.saldo = 0) as conta,
                        o.valor - o.desconto - o.renegociado as liquido
                   from public.financeiro_parcelas o
                  where o.client_id = p.client_id and o.cobranca_id = p.cobranca_id
@@ -76,13 +76,13 @@ create function public.financeiro_partes_do_recebimento(p_client_id uuid, p_cobr
 returns table (ordens integer[], ordem_total integer, com_exito boolean)
 language sql stable set search_path = '' as $$
   with x as (
-    select o.id, o.numero, o.tipo,
-           o.cancelada_em is null and o.tipo = 'parte' and not (o.renegociado > 0 and o.pago = 0 and o.saldo = 0) as conta
+    select o.id, o.vencimento, o.tipo,
+           o.cancelada_em is null and o.tipo = 'parte' and not (o.pago = 0 and o.saldo = 0) as conta
       from public.financeiro_parcelas o
      where o.client_id = p_client_id and o.cobranca_id = p_cobranca_id),
   n as (
     select x.id, x.tipo, x.conta,
-           (count(*) filter (where x.conta) over (order by x.numero))::integer as ordem
+           (count(*) filter (where x.conta) over (order by x.vencimento, x.id))::integer as ordem
       from x)
   select coalesce(array_agg(n.ordem order by n.ordem) filter (where n.conta), '{}'),
          (select (count(*) filter (where x.conta))::integer from x),
@@ -135,7 +135,7 @@ begin
                coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'numero', p.numero, 'tipo', p.tipo,
                  'vencimento', p.vencimento, 'valor', p.valor, 'desconto', p.desconto,
                  'renegociado', p.renegociado, 'pago', p.pago, 'saldo', p.saldo,
-                 'canceladaEm', p.cancelada_em) order by p.vencimento, p.numero), '[]'::jsonb) as parcelas
+                 'canceladaEm', p.cancelada_em) order by p.vencimento, p.id), '[]'::jsonb) as parcelas
           from public.financeiro_parcelas p where p.client_id = p_client_id and p.cobranca_id = c.id) t
      where c.client_id = p_client_id and c.id = any (v_ids)
      order by c.id desc;

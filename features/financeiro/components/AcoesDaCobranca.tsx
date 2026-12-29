@@ -16,7 +16,7 @@ import { useAtualizarFinanceiro } from "../hooks/useFinanceiro";
 import { useFinanceiro } from "./contexto";
 import { useEnvio } from "./envio";
 import LinhasDoPlano from "./LinhasDoPlano";
-import { Campo, CampoDeValor, Dialogo } from "./pecas";
+import { AvisoSemResposta, Campo, CampoDeValor, Dialogo } from "./pecas";
 import { usePlanoEditavel } from "./plano";
 
 export type AcaoDaCobranca =
@@ -73,8 +73,9 @@ export default function AcoesDaCobranca({
     (acao.tipo === "exito" && !valor) ||
     (acao.tipo === "renegociar" && (!linhas || diferenca !== 0 || linhas.some((l) => !l.valor)));
 
+  const escopo = `${acao.tipo}:${cobrancaId}:${acao.tipo === "estornar" ? acao.recebimentoId : ""}`;
+
   async function confirmar() {
-    const escopo = `${acao.tipo}:${cobrancaId}:${acao.tipo === "estornar" ? acao.recebimentoId : ""}`;
     const r = await enviar(escopo, async (chave): Promise<string> => {
       if (acao.tipo === "estornar") {
         await fonte.estornar(cobrancaId, { chave, recebimentoId: acao.recebimentoId, motivo: motivo.trim() });
@@ -172,6 +173,7 @@ export default function AcoesDaCobranca({
           <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={200} />
         </Campo>
       )}
+      {!erro && !enviando && <AvisoSemResposta escopo={escopo} confira="Confira se a mudança já aparece antes de repetir." />}
       {erro && (
         <p role="alert" className="text-apoio text-danger-ink">
           {erro}

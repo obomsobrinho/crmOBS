@@ -428,6 +428,19 @@ Technical choices, none of them a business rule.
   with RLS (only session, Supabase clients and Storage are fake), and compares the memory source of the
   preview with it, method by method. A rule changed in SQL changes in `api/memoria.ts` too.
 
+## Build notes (screens, 29/12/2026)
+
+- **Part numbers**: live parts (something paid or still owed) read 1..N by due date, then id; a part
+  replaced by a new split or written off by a discount carries none and sits after them ("Dividida de
+  novo", "Abatida"). One rule in `lib/financeiro.ts`, the list, payments and "Recebidos" reads and the memory
+  source (`testes/ordem.sql.test.ts`).
+- **Retained key**: after a send with no answer the screens are reread at once, the reopened dialog says so,
+  and the key expires after 10 minutes or when the day turns.
+- **Lock order**: contact row before charge row (`financeiro_corrigir_cobranca`), the order a rename takes.
+- **Success only**: with a percentage the fixed value may stay empty (zero); the card says "Êxito de 30%, a
+  definir", never "Cortesia".
+- **Phones (owner)**: Entrou, Atrasado and Em aberto in one row, the other three behind "Ver mais".
+
 ## Build notes (backend, 27/12/2026)
 
 Technical choices made while building, none of them a business rule.

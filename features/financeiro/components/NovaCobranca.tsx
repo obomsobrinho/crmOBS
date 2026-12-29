@@ -28,7 +28,7 @@ import { useFinanceiro } from "./contexto";
 import { jaRegistrado, semResposta, useEnvio } from "./envio";
 import LinhasDoPlano from "./LinhasDoPlano";
 import NomeDoServico from "./NomeDoServico";
-import { Campo, CampoDeValor, Dialogo, nomeNaTela } from "./pecas";
+import { AvisoSemResposta, Campo, CampoDeValor, Dialogo, nomeNaTela } from "./pecas";
 import { usePlanoEditavel } from "./plano";
 
 export interface InicioDaCobranca {
@@ -125,7 +125,8 @@ export default function NovaCobranca({
   const comExito = percentual.trim() !== "";
   const nomeados = itens.every((i) => i.nome.trim());
   // An empty value is not zero: a courtesy is typed (0,00) or comes from a full discount.
-  const semValor = itens.some((i) => i.nome.trim() && i.valor === null);
+  // With a success percentage the fixed value may stay empty: it is zero.
+  const semValor = !comExito && itens.some((i) => i.nome.trim() && i.valor === null);
   const cortesia = total === 0 && !comExito && nomeados && !semValor;
 
   // Anything the person changed since the dialog opened.
@@ -160,9 +161,8 @@ export default function NovaCobranca({
       parcelas,
       exitoPercentual: comExito ? percentualN : null,
     };
-    const escopo = corrigir ? `corrigir:${corrigir.id}` : `criar:${inicio.agendamentoId ?? contato!.phone}`;
     const r = await enviar(
-      escopo,
+      escopoDoEnvio,
       (chave) =>
         corrigir
           ? fonte.corrigir(corrigir.id, { chave, ...corpo })
@@ -197,6 +197,7 @@ export default function NovaCobranca({
 
   const mudarItem = (id: number, p: Partial<Item>) => setItens((lista) => lista.map((i) => (i.id === id ? { ...i, ...p } : i)));
   const podePagar = !corrigir && parcelas.length > 0;
+  const escopoDoEnvio = corrigir ? `corrigir:${corrigir.id}` : `criar:${inicio.agendamentoId ?? contato?.phone}`;
   const mostrado = (anterior ? null : erro) ?? (tentou ? problema() : null);
 
   return (
@@ -359,6 +360,7 @@ export default function NovaCobranca({
           <Campo rotulo="Percentual no êxito (%)">
             <Input inputMode="decimal" value={percentual} onChange={(e) => setPercentual(e.target.value.replace(/[^\d,.]/g, ""))} maxLength={6} />
           </Campo>
+          <p className="text-legenda text-ink-2 sm:col-span-2">Com percentual, o valor fixo pode ficar vazio.</p>
           {comExito && <p className="text-legenda text-ink-3 sm:col-span-2">Não entra nos totais até você definir o valor obtido.</p>}
           {corrigir?.exitoSituacao && corrigir.exitoSituacao !== "a_definir" && (
             <p className="text-legenda text-ink-2 sm:col-span-2" data-financeiro="exito-volta">
@@ -368,6 +370,7 @@ export default function NovaCobranca({
         </section>
       )}
 
+      {!erro && !enviando && <AvisoSemResposta escopo={escopoDoEnvio} confira="Confira se a cobrança já aparece antes de salvar de novo." />}
       {anterior && (
         <p role="alert" className="rounded-lg border border-line bg-bloco px-3 py-2 text-apoio" data-financeiro="ja-registrado">
           {anterior}

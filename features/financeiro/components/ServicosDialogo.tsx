@@ -11,7 +11,7 @@ import type { Servico } from "../api/fonte";
 import { useAtualizarFinanceiro, useServicos } from "../hooks/useFinanceiro";
 import { useFinanceiro } from "./contexto";
 import { useEnvio } from "./envio";
-import { Campo, CampoDeValor, Dialogo, FimDaLista } from "./pecas";
+import { AvisoSemResposta, Campo, CampoDeValor, Dialogo, FimDaLista } from "./pecas";
 
 /** The saved list of services (owner): search, rename, price, remove. 10 at a time. */
 export default function ServicosDialogo({ onFechar }: { onFechar: () => void }) {
@@ -104,6 +104,12 @@ function Edicao({
 
   return (
     <li className="flex flex-col gap-2 bg-bloco px-3 py-2" data-financeiro="servico-edicao">
+      {!erro && !enviando && (
+        <>
+          <AvisoSemResposta escopo={`salvar-servico:${servico.id}`} confira="Confira se a mudança já aparece antes de salvar de novo." />
+          <AvisoSemResposta escopo={`remover-servico:${servico.id}`} confira="Confira se o serviço já saiu antes de remover de novo." />
+        </>
+      )}
       <div className="flex flex-wrap gap-2">
         <div className="min-w-0 flex-1 basis-40">
           <Campo rotulo="Nome">

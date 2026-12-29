@@ -21,7 +21,7 @@ import type { Lancamento, Parcela } from "../api/fonte";
 import { useAtualizarFinanceiro, useLancamento } from "../hooks/useFinanceiro";
 import { useFinanceiro } from "./contexto";
 import { jaRegistrado, semResposta, useEnvio } from "./envio";
-import { Campo, CampoDeValor, Dialogo, nomeNaTela } from "./pecas";
+import { AvisoSemResposta, Campo, CampoDeValor, Dialogo, nomeNaTela } from "./pecas";
 
 const TITULO = "Registrar pagamento";
 
@@ -172,6 +172,9 @@ function Formulario({
         <p role="alert" className="rounded-lg border border-line bg-bloco px-3 py-2 text-apoio" data-financeiro="ja-registrado">
           O pagamento anterior já tinha sido registrado. Em aberto agora: <strong className="tabular-nums">{dinheiro(lancamento.saldo)}</strong>.
         </p>
+      )}
+      {!erro && !enviando && (
+        <AvisoSemResposta escopo={`receber:${lancamento.id}`} confira="Confira se o pagamento já aparece antes de registrar de novo." />
       )}
       {!alvo ? (
         <div className="flex flex-col items-start gap-3" data-financeiro="ja-paga">

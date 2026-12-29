@@ -18,7 +18,9 @@ import {
   dinheiro,
   ehCortesia,
   estadoDaParcela,
+  exitoAguardado,
   ordemNaCobranca,
+  parcelasNaOrdem,
   rotuloDaForma,
   rotuloDasPartes,
   rotuloDaParcela,
@@ -92,7 +94,8 @@ function SemContato({ lancamento, onFechar }: { lancamento: Lancamento; onFechar
     >
       {aba === "servicos" ? (
         <ul className="flex flex-col gap-2">
-          <Cartao lancamento={lancamento} aberto alternar={() => {}} />
+          {/* A deleted contact's charge: nothing to correct. */}
+          <Cartao lancamento={lancamento} aberto alternar={() => {}} onCorrigir={() => {}} />
         </ul>
       ) : (
         <Pagamentos de={{ cobrancaId: lancamento.id }} podeAgir={false} />
@@ -199,6 +202,8 @@ function Servicos({ phone, aberta }: { phone: string; aberta: number }) {
   const q = useLancamentos(fonte, phone);
   const [abertos, setAbertos] = useState<Record<number, boolean>>({});
   const [corrigidas, setCorrigidas] = useState(false);
+  // Above the list: a reread that hides the replaced card never takes the dialog away.
+  const [corrigindo, setCorrigindo] = useState<Lancamento | null>(null);
   const achado = q.itens.find((c) => c.id === aberta);
   // A replaced charge sends to the one that took its place.
   const alvo = achado?.substituidaPor ?? aberta;
@@ -235,7 +240,7 @@ function Servicos({ phone, aberta }: { phone: string; aberta: number }) {
                 lancamento={c}
                 aberto={aberto}
                 alternar={() => setAbertos((a) => ({ ...a, [c.id]: !aberto }))}
-                onCorrigida={(novo) => setAbertos((a) => ({ ...a, [novo]: true }))}
+                onCorrigir={() => setCorrigindo(c)}
               />
             );
           })}
@@ -246,6 +251,13 @@ function Servicos({ phone, aberta }: { phone: string; aberta: number }) {
         </Button>
       )}
       <FimDaLista q={q} />
+      {corrigindo && (
+        <NovaCobranca
+          corrigir={corrigindo}
+          onFechar={() => setCorrigindo(null)}
+          onSalvar={(novo) => setAbertos((a) => ({ ...a, [novo]: true }))}
+        />
+      )}
     </>
   );
 }
@@ -255,19 +267,18 @@ function Cartao({
   lancamento: c,
   aberto,
   alternar,
-  onCorrigida,
+  onCorrigir,
   ref,
 }: {
   lancamento: Lancamento;
   aberto: boolean;
   alternar: () => void;
-  onCorrigida?: (novoId: number) => void;
+  onCorrigir: () => void;
   ref?: React.Ref<HTMLLIElement>;
 }) {
   const { dono, leitura, hoje } = useFinanceiro();
   const [acao, setAcao] = useState<AcaoDaCobranca | null>(null);
   const [pagando, setPagando] = useState<number | null>(null);
-  const [corrigindo, setCorrigindo] = useState(false);
   const cortesia = !c.canceladaEm && ehCortesia(c);
   const corrigida = c.substituidaPor !== null;
   const viva = !c.canceladaEm && !c.anonimizadaEm;
@@ -284,7 +295,7 @@ function Cartao({
           ? "Quitada"
           : cortesia
             ? "Cortesia"
-            : "Sem saldo";
+            : (exitoAguardado(c) ?? "Sem saldo");
 
   return (
     <li ref={ref} className="rounded-lg border border-line-soft" data-financeiro="cartao" data-aberto={aberto ? "sim" : undefined}>
@@ -308,7 +319,7 @@ function Cartao({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {c.pago === 0 && <DropdownMenuItem onSelect={() => setCorrigindo(true)}>Corrigir</DropdownMenuItem>}
+              {c.pago === 0 && <DropdownMenuItem onSelect={onCorrigir}>Corrigir</DropdownMenuItem>}
               {c.saldo > 0 && (
                 <>
                   <DropdownMenuItem onSelect={() => setAcao({ tipo: "descontar", saldo: c.saldo })}>Desconto no total</DropdownMenuItem>
@@ -374,16 +385,17 @@ function Cartao({
 
           {c.parcelas.length > 0 && (
             <ul className="flex flex-col divide-y divide-line-soft rounded-lg border border-line-soft">
-              {c.parcelas.map((p) => {
+              {parcelasNaOrdem(c.parcelas).map((p) => {
                 const estado = estadoDaParcela(p, hoje);
                 const rotulo = rotuloDaParcela(p.tipo, ...ordemNaCobranca(c.parcelas, p));
+                const morta = p.pago === 0 && p.saldo === 0;
                 return (
-                  <li key={p.id} className="px-3 py-2" data-financeiro="parcela" data-estado={estado}>
+                  <li key={p.id} className={cn("px-3 py-2", morta && "text-ink-3")} data-financeiro="parcela" data-estado={estado}>
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="min-w-0 text-apoio">
                         {rotulo ? `${rotulo}, v` : "V"}ence {diaBR(p.vencimento)}
                       </span>
-                      <span className="shrink-0 text-apoio font-semibold tabular-nums">{dinheiro(p.valor)}</span>
+                      <span className={cn("shrink-0 text-apoio tabular-nums", !morta && "font-semibold")}>{dinheiro(p.valor)}</span>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-2">
                       <Badge variant={TOM[estado]}>{ROTULO_DO_ESTADO[estado]}</Badge>
@@ -403,7 +415,6 @@ function Cartao({
           {dono && <Historico cobrancaId={c.id} />}
         </div>
       )}
-      {corrigindo && <NovaCobranca corrigir={c} onFechar={() => setCorrigindo(false)} onSalvar={(novo) => onCorrigida?.(novo)} />}
       {acao && <AcoesDaCobranca cobrancaId={c.id} acao={acao} onFechar={() => setAcao(null)} />}
       {pagando !== null && <RegistrarPagamento cobrancaId={c.id} parcelaId={pagando} onFechar={() => setPagando(null)} />}
     </li>

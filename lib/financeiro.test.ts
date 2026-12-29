@@ -110,6 +110,8 @@ describe("installments", () => {
 
 describe("numbering and names", () => {
   const p = (numero: number, extra: Partial<Parameters<typeof ordemNaCobranca>[1]> = {}) => ({
+    id: numero,
+    vencimento: "2027-01-01",
     numero,
     tipo: "parte" as const,
     renegociado: 0,

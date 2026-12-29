@@ -135,10 +135,13 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
   );
 }
 
+const PRINCIPAIS: readonly string[] = ["Entrou", "Atrasado", "Em aberto"];
+
 /** The owner's numbers of the month. "Atrasado" and "Em aberto" are of today, whatever the month on screen. */
 function Totais({ mes, onEntrou }: { mes: string; onEntrou: () => void }) {
   const { fonte } = useFinanceiro();
   const q = useResumo(fonte, mes, true);
+  const [mais, setMais] = useState(false);
   if (q.isError && !q.data) return <ErroDoBloco frase="Não deu para carregar os totais." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
   const r = q.data;
   const periodo = `em ${mesAnoDoDia(`${mes}-01`)}`;
@@ -150,27 +153,49 @@ function Totais({ mes, onEntrou }: { mes: string; onEntrou: () => void }) {
     ["Contas pagas", r?.contasPagas, r ? `a pagar no mês: ${dinheiro(r.contasAPagar)}` : periodo],
     ["Sobra", r?.sobra, "entrou menos contas pagas"],
   ] as const;
-  // Millions do not fit two cards a row on a phone: one a row, so no number breaks in the middle.
+  // Phones show the three that ask for action, so the list stays on the first screen. Millions do not
+  // fit three in a row: then each takes a line, label and number side by side.
   const grande = linhas.some(([, valor]) => Math.abs(valor ?? 0) >= 100_000_000);
   return (
-    <div className={cn("grid grid-cols-2 gap-2 md:grid-cols-3", grande && "max-md:grid-cols-1")} data-financeiro="totais">
-      {linhas.map(([rotulo, valor, legenda]) => {
-        const cartao = (
-          <Stat key={rotulo} tamanho="compacto" data-financeiro="total" className="min-w-0 max-md:p-3">
-            <StatRotulo>{rotulo}</StatRotulo>
-            <StatValor tamanho="compacto" className={cn("break-words", rotulo === "Atrasado" && !!valor && "text-danger-ink")}>
-              {valor === undefined ? "…" : dinheiro(valor)}
-            </StatValor>
-            <StatLegenda>{legenda}</StatLegenda>
-          </Stat>
-        );
-        if (rotulo !== "Entrou") return cartao;
-        return (
-          <Button key={rotulo} variant="nu" size="none" className="min-w-0 flex-col items-stretch text-left hover:opacity-80" onClick={onEntrou}>
-            {cartao}
-          </Button>
-        );
-      })}
+    <div className="flex flex-col gap-1">
+      <div
+        className={cn("grid grid-cols-3 gap-1.5 md:gap-2", grande && "max-md:grid-cols-1")}
+        data-financeiro="totais"
+      >
+        {linhas.map(([rotulo, valor, legenda]) => {
+          const extra = !PRINCIPAIS.includes(rotulo) && !mais;
+          const cartao = (
+            <Stat
+              key={rotulo}
+              tamanho="compacto"
+              data-financeiro="total"
+              className={cn(
+                "min-w-0 max-md:p-2",
+                grande && "max-md:flex-row max-md:items-baseline max-md:justify-between max-md:gap-2",
+                extra && "max-md:hidden"
+              )}
+            >
+              <StatRotulo>{rotulo}</StatRotulo>
+              <StatValor
+                tamanho="compacto"
+                className={cn("break-words max-md:text-apoio max-md:font-semibold", rotulo === "Atrasado" && !!valor && "text-danger-ink")}
+              >
+                {valor === undefined ? "…" : dinheiro(valor)}
+              </StatValor>
+              <StatLegenda className="max-md:hidden">{legenda}</StatLegenda>
+            </Stat>
+          );
+          if (rotulo !== "Entrou") return cartao;
+          return (
+            <Button key={rotulo} variant="nu" size="none" className="min-w-0 flex-col items-stretch text-left hover:opacity-80" onClick={onEntrou}>
+              {cartao}
+            </Button>
+          );
+        })}
+      </div>
+      <Button variant="link-discreto" size="link" className="self-end py-1.5 md:hidden" aria-expanded={mais} onClick={() => setMais(!mais)}>
+        {mais ? "Ver menos" : "Ver mais"}
+      </Button>
     </div>
   );
 }
