@@ -799,6 +799,26 @@ test.describe("Financeiro: celular do dono", () => {
     await expect(total(page, /^Saldo/)).toBeVisible();
   });
 
+  test("corrigir: as datas voltam como estavam e mudar a primeira arrasta as outras", async ({ page }) => {
+    await ir(page);
+    const d = await novaCobranca(page, "Pedro", "30000");
+    await escolher(d, "Parcelas", "3x");
+    const data = (n: number) => d.getByRole("button", { name: `Vencimento, ${n} de 3` });
+    await data(2).click();
+    await page.locator('[data-dia="2027-01-20"]').click();
+    await d.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(d).toHaveCount(0);
+    await abrirFicha(page, "Pedro Alves");
+    await acaoDoCartao(page, "Corrigir");
+    await expect(data(2)).toContainText("20/01/2027");
+    await expect(data(3)).toContainText("28/02/2027");
+    await data(1).click();
+    await page.getByRole("button", { name: "Próximo mês" }).last().click();
+    await page.locator('[data-dia="2027-01-25"]').click();
+    await expect(data(2)).toContainText("25/02/2027");
+    await expect(data(3)).toContainText("25/03/2027");
+  });
+
   test("o que falta não vence antes do pagamento", async ({ page }) => {
     await ir(page);
     const d = await novaCobranca(page, "Pedro", "30000");

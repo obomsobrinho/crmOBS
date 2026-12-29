@@ -30,7 +30,7 @@ import { useFinanceiro } from "./contexto";
 /** Where each number leads: the list that adds up to it. */
 export type DestinoDoNumero = "a_receber" | "atrasadas" | "recebidos" | "a_pagar" | "pagas";
 
-const CARTAO = cn(cardVariants(), "flex min-w-0 flex-col gap-1 px-[18px] py-3.5 max-md:px-3 max-md:py-2.5");
+const CARTAO = cn(cardVariants(), "flex min-w-0 flex-col gap-1 px-[18px] py-3.5 max-lg:px-3 max-md:py-2.5");
 
 /**
  * The owner's numbers in one short row: what is to receive, what is to pay, and the balance. The two first
@@ -141,7 +141,7 @@ function Numero({ rotulo, quando, valor, aoAbrir }: { rotulo: string; quando: st
 
 function Parte({ rotulo, valor, alerta, aoAbrir }: { rotulo: string; valor: number; alerta?: boolean; aoAbrir: () => void }) {
   return (
-    <Button variant="nu" size="none" className="flex-wrap items-baseline gap-x-1.5 whitespace-normal text-left text-legenda text-ink-2 hover:opacity-75 max-md:py-0.5" data-financeiro="parte" onClick={aoAbrir}>
+    <Button variant="nu" size="none" className="max-w-full flex-wrap justify-start items-baseline gap-x-1.5 whitespace-normal text-left text-legenda text-ink-2 hover:opacity-75 max-md:py-0.5" data-financeiro="parte" onClick={aoAbrir}>
       {rotulo}
       <span className={cn("font-semibold tabular-nums", alerta && valor > 0 ? "text-danger-ink" : "text-ink")}>{dinheiro(valor)}</span>
     </Button>

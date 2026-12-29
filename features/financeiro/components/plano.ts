@@ -8,7 +8,8 @@ export type LinhaDoPlano = { vencimento: string; valor: number | null };
 /**
  * The editable preview of a split. Dates and values are kept apart: changing a value or the total
  * never loses an edited date. Edited values last while what generates them (`base`) is the same;
- * after that `recalculado` says so. The first monthly date drags the months that were not edited.
+ * after that `recalculado` says so. The first monthly date drags the months that were not edited;
+ * the dates of a charge being corrected (`inicial`) stay until then, but were not edited here.
  */
 export function usePlanoEditavel(
   gerado: ParcelaNova[] | null,
@@ -16,9 +17,7 @@ export function usePlanoEditavel(
   primeiraMensal: number,
   inicial?: ParcelaNova[]
 ) {
-  const [datas, setDatas] = useState<Record<number, string>>(() =>
-    Object.fromEntries((inicial ?? []).map((l, i) => [i, l.vencimento]))
-  );
+  const [datas, setDatas] = useState<Record<number, string>>({});
   const [valores, setValores] = useState<{ base: string; v: Record<number, number | null> } | null>(() =>
     inicial ? { base, v: Object.fromEntries(inicial.map((l, i) => [i, l.valor])) } : null
   );
@@ -26,7 +25,7 @@ export function usePlanoEditavel(
   const ancora = datas[primeiraMensal];
   const linhas: LinhaDoPlano[] | null =
     gerado?.map((l, i) => ({
-      vencimento: datas[i] ?? (ancora && i > primeiraMensal ? somarMeses(ancora, i - primeiraMensal) : l.vencimento),
+      vencimento: datas[i] ?? (ancora && i > primeiraMensal ? somarMeses(ancora, i - primeiraMensal) : inicial?.[i]?.vencimento ?? l.vencimento),
       valor: i in atuais ? atuais[i] : l.valor,
     })) ?? null;
   return {
