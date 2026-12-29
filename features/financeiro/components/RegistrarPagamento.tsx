@@ -13,7 +13,7 @@ import {
 import { diaBR } from "@/lib/fuso";
 import type { Lancamento, Parcela } from "../api/fonte";
 import { useAtualizarFinanceiro, useLancamento } from "../hooks/useFinanceiro";
-import ComoFoiPago, { MEIO_VAZIO, meioNoEnvio } from "./ComoFoiPago";
+import ComoFoiPago, { meioNoEnvio, useMeioDoPagamento } from "./ComoFoiPago";
 import { useFinanceiro } from "./contexto";
 import { jaRegistrado, semResposta, useEnvio } from "./envio";
 import { AvisoSemResposta, Campo, CampoDeValor, Dialogo, nomeNaTela } from "./pecas";
@@ -94,7 +94,7 @@ function Formulario({
   const [saldoInicial] = useState(() => alvo?.saldo ?? null);
   const [digitado, setDigitado] = useState<number | null | undefined>(undefined);
   const valor = digitado === undefined ? saldoInicial : digitado;
-  const [meio, setMeio] = useState(MEIO_VAZIO);
+  const { meio, cru, setMeio } = useMeioDoPagamento();
   const { forma, data } = meio;
   const [observacao, setObservacao] = useState("");
 
@@ -140,7 +140,7 @@ function Formulario({
       descricao={[nomeNaTela(lancamento.contatoNome, lancamento.phone), ordem, lancamento.descricao].filter(Boolean).join(" · ")}
       onFechar={onFechar}
       travado={!!enviando}
-      sujo={!!alvo && (digitado !== undefined || !!forma || !!data || !!observacao)}
+      sujo={!!alvo && (digitado !== undefined || !!cru.forma || !!data || !!observacao)}
       data-financeiro="receber"
       rodape={
         alvo && (

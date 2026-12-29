@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { chavesDoFinanceiro } from "../api/chaves";
 import type { Lancamento } from "../api/fonte";
 import { useAtualizarFinanceiro } from "../hooks/useFinanceiro";
-import ComoFoiPago, { CampoDeVezes, MEIO_VAZIO, meioNoEnvio } from "./ComoFoiPago";
+import ComoFoiPago, { CampoDeVezes, meioNoEnvio, useMeioDoPagamento } from "./ComoFoiPago";
 import { useFinanceiro } from "./contexto";
 import { jaRegistrado, semResposta, useEnvio } from "./envio";
 import LinhasDoPlano from "./LinhasDoPlano";
@@ -94,7 +94,7 @@ export default function NovaCobranca({
   const [vencimento] = useState(antigo?.partes[0]?.vencimento ?? hoje);
   const [vezes, setVezes] = useState(Math.max(1, antigo?.partes.length ?? 1));
   // Já recebido: undefined follows the total; less than it leaves the rest to receive.
-  const [meio, setMeio] = useState(MEIO_VAZIO);
+  const { meio, cru: meioTocado, setMeio } = useMeioDoPagamento();
   const [valorDado, setValorDado] = useState<number | null | undefined>(undefined);
   const [vencimentoDoResto] = useState(somarMeses(hoje, 1));
   const [vezesDoResto, setVezesDoResto] = useState(1);
@@ -157,7 +157,7 @@ export default function NovaCobranca({
     inicio.contato ? null : contato,
     itens.map((i) => [i.nome, i.valor]),
     desconto, motivo, situacao, vezes, referencia, percentual, planoDoTotal.editado,
-    meio, valorDado ?? null, vezesDoResto, planoDoResto.editado,
+    meioTocado, valorDado ?? null, vezesDoResto, planoDoResto.editado,
   ]);
   const [inicial] = useState(agora);
 

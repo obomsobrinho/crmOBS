@@ -9,7 +9,7 @@ import { parametroDeBusca } from "@/lib/url";
 
 export const ABAS = ["receber", "pagar"] as const;
 export type Aba = (typeof ABAS)[number];
-export const FILTROS = ["atrasadas", "no_periodo", "recebidos", "sem_valor"] as const;
+export const FILTROS = ["atrasadas", "no_periodo", "recebidos", "a_confirmar", "previstos"] as const;
 export type FiltroDaLista = (typeof FILTROS)[number];
 
 const PARAMETROS = {

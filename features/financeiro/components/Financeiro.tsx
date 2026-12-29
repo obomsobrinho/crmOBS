@@ -9,16 +9,16 @@ import { AreaRolavel, DISSOLVER_LISTA } from "@/components/ui/dissolver-rolagem"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { chavesDoFinanceiro } from "../api/chaves";
-import type { HorarioPendente } from "../api/fonte";
-import { useFaltaLancarTotal } from "../hooks/useFinanceiro";
+import { useFaltaLancarTotal, usePrevistosTotal } from "../hooks/useFinanceiro";
 import APagar from "./APagar";
 import AReceber from "./AReceber";
 import { FaixaDeErro, ProvedorDoFinanceiro, useFinanceiro, type AmbienteDoFinanceiro } from "./contexto";
-import FaltaLancar, { nomeDoHorario, type Resolvidos } from "./FaltaLancar";
+import FaltaLancar, { type Resolvidos } from "./FaltaLancar";
 import FichaDoCliente from "./FichaDoCliente";
 import NovaCobranca, { type InicioDaCobranca } from "./NovaCobranca";
 import { useFinanceiroNaUrl, type Aba } from "./na-url";
 import NumerosDoDono, { type DestinoDoNumero } from "./NumerosDoDono";
+import Previstos from "./Previstos";
 import RegistrarPagamento from "./RegistrarPagamento";
 import SeletorDoPeriodo from "./SeletorDoPeriodo";
 import ServicosDialogo from "./ServicosDialogo";
@@ -36,25 +36,23 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
   const { fonte, dono, leitura, hoje } = useFinanceiro();
   const url = useFinanceiroNaUrl(hoje);
   const qc = useQueryClient();
+  // Never of the typed text: the count of "A confirmar" is of everything.
   const total = useFaltaLancarTotal(fonte);
+  const previstos = usePrevistosTotal(fonte, "");
   const [resolvidos, setResolvidos] = useState<Resolvidos>({});
   const [nova, setNova] = useState<InicioDaCobranca | null>(null);
   const [pagando, setPagando] = useState<{ cobrancaId: number; parcelaId?: number } | null>(null);
   const [servicos, setServicos] = useState(false);
   // Leaving the screen forgets the rows kept with "Desfazer": the next visit reads the list again.
-  useEffect(() => () => qc.removeQueries({ queryKey: chavesDoFinanceiro.faltaLancar() }), [qc]);
+  useEffect(() => () => qc.removeQueries({ queryKey: chavesDoFinanceiro.faltaLancarListas() }), [qc]);
 
-  const mostraSemValor = agendaAtiva || (total.data ?? 0) > 0 || (url.filtro === "sem_valor" && total.isPending);
+  // With the agenda on, or with something in them.
+  const mostraAConfirmar = agendaAtiva || (total.data ?? 0) > 0 || (url.filtro === "a_confirmar" && total.isPending);
+  const mostraPrevistos = agendaAtiva || (previstos.data?.quantidade ?? 0) > 0 || (url.filtro === "previstos" && previstos.isPending);
   const aba: Aba = url.aba === "pagar" && !dono ? "receber" : url.aba;
   // The attendant picks a period only for the lists that are of a period.
   const comPeriodo = dono || url.filtro === "recebidos" || url.filtro === "no_periodo";
 
-  const lancar = (h: HorarioPendente, cortesia = false) =>
-    setNova({
-      contato: { phone: h.phone, nome: nomeDoHorario(h) },
-      agendamentoId: h.id,
-      item: { nome: h.servicoNome, valor: cortesia ? 0 : h.preco },
-    });
   const irPara = (d: DestinoDoNumero) =>
     void url.setU({
       q: null,
@@ -69,11 +67,10 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
         <div className="painel-tela max-md:gap-2">
           <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1 md:min-h-[60px]">
             <h1 className="text-pagina">Financeiro</h1>
-            {comPeriodo && (
-              <div className="max-md:order-last max-md:w-full">
-                <SeletorDoPeriodo periodo={url.periodo} hoje={hoje} aoMudar={(p) => void url.setPeriodo(p)} />
-              </div>
-            )}
+            {/* Hidden, it keeps its line on the phone, so the filters below do not move. */}
+            <div className={cn("max-md:order-last max-md:w-full", !comPeriodo && "invisible md:hidden")} inert={!comPeriodo}>
+              <SeletorDoPeriodo periodo={url.periodo} hoje={hoje} aoMudar={(p) => void url.setPeriodo(p)} />
+            </div>
             {!leitura && (
               <div className="ml-auto flex items-center gap-2">
                 {dono && (
@@ -107,11 +104,14 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
             {aba === "receber" ? (
               <AReceber
                 periodo={url.periodo}
-                semValor={mostraSemValor ? (total.data ?? 0) : null}
+                aConfirmar={mostraAConfirmar ? (total.data ?? 0) : null}
+                comPrevistos={mostraPrevistos}
                 onPagar={(cobrancaId, parcelaId) => setPagando({ cobrancaId, parcelaId })}
-              >
-                <FaltaLancar resolvidos={resolvidos} setResolvidos={setResolvidos} onLancar={lancar} />
-              </AReceber>
+                listaAConfirmar={(busca) => (
+                  <FaltaLancar busca={busca} resolvidos={resolvidos} setResolvidos={setResolvidos} onLancar={setNova} />
+                )}
+                listaDePrevistos={(busca) => <Previstos busca={busca} />}
+              />
             ) : (
               <APagar periodo={url.periodo} />
             )}

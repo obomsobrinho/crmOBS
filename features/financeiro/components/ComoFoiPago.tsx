@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { CampoData } from "@/components/ui/campo-data";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FORMAS_PADRAO, opcoesDeForma, type FormaDoPagamento } from "@/lib/financeiro";
@@ -26,6 +27,18 @@ export const meioNoEnvio = (m: MeioDoPagamento & { forma: FormaDoPagamento }) =>
   ...(m.forma === "cartao_credito" && m.vezes > 1 ? { vezes: m.vezes } : {}),
   ...(m.data ? { pagoEm: m.data } : {}),
 });
+
+/**
+ * The method of a form. With a single active one it comes chosen (`meio`); `cru` is only what the
+ * person touched, for the "something was filled" checks.
+ */
+export function useMeioDoPagamento() {
+  const { fonte } = useFinanceiro();
+  const [cru, setMeio] = useState(MEIO_VAZIO);
+  const { escolhida } = opcoesDeForma(useFormas(fonte).data ?? FORMAS_PADRAO);
+  const meio = cru.forma || !escolhida ? cru : { ...cru, forma: escolhida.forma, formaId: escolhida.formaId ?? undefined };
+  return { meio, cru, setMeio };
+}
 
 /** "À vista", 2x, 3x...: the same list for the card and for the installments of a charge. */
 export function CampoDeVezes({

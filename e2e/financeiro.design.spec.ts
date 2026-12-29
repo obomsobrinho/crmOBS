@@ -85,12 +85,12 @@ async function novaCobranca(page: Page, contato: string, valor: string) {
 }
 
 test.describe("Financeiro: os caminhos contados", () => {
-  test("do atendimento sem valor até pago: 7 cliques, numa janela só", async ({ page }) => {
+  test("do horário a confirmar até pago: 7 cliques, numa janela só", async ({ page }) => {
     await ir(page);
     const c = contador();
-    await c.click(page.getByRole("button", { name: /^Sem valor/ }));
+    await c.click(page.getByRole("button", { name: /^A confirmar/ }));
     const pendente = page.locator('[data-financeiro="horario"]').filter({ hasText: "Beatriz Lima" });
-    await c.click(pendente.getByRole("button", { name: "Informar valor" }));
+    await c.click(pendente.getByRole("button", { name: "Atendido" }));
     // Description and price come from the service.
     const d = dialogoNova(page);
     await expect(servico(d)).toHaveValue("Retorno");
@@ -149,8 +149,8 @@ test.describe("Financeiro: os caminhos contados", () => {
   test("R$ 1.200 com 300 recebidos na hora e o resto em 3x: 9 cliques, de 1 de 4 a 4 de 4", async ({ page }) => {
     await ir(page);
     const c = contador();
-    await c.click(page.getByRole("button", { name: /^Sem valor/ }));
-    await c.click(page.locator('[data-financeiro="horario"]').filter({ hasText: "Beatriz Lima" }).getByRole("button", { name: "Informar valor" }));
+    await c.click(page.getByRole("button", { name: /^A confirmar/ }));
+    await c.click(page.locator('[data-financeiro="horario"]').filter({ hasText: "Beatriz Lima" }).getByRole("button", { name: "Atendido" }));
     const d = dialogoNova(page);
     await valorDo(d).fill("120000");
     await c.click(jaRecebido(d));
@@ -183,12 +183,12 @@ test.describe("Financeiro: os caminhos contados", () => {
   });
 
   test("Faltou é um clique, com Desfazer na linha", async ({ page }) => {
-    await ir(page, "&filtro=sem_valor");
+    await ir(page, "&filtro=a_confirmar");
     const pendente = page.locator('[data-financeiro="horario"]').filter({ hasText: "Rafael Nogueira" });
     await pendente.getByRole("button", { name: "Faltou" }).click();
     await expect(pendente).toContainText("Faltou");
     await pendente.getByRole("button", { name: "Desfazer" }).click();
-    await expect(pendente.getByRole("button", { name: "Informar valor" })).toBeVisible();
+    await expect(pendente.getByRole("button", { name: "Atendido" })).toBeVisible();
   });
 
   test("advocacia: só êxito, depois definir o êxito", async ({ page }) => {
@@ -525,16 +525,18 @@ test.describe("Financeiro: papel, vazio, bloqueio e celular", () => {
   test("estados vazios de cada aba", async ({ page }) => {
     await ir(page, "&vazio=1");
     await expect(page.getByText("Nada a receber por enquanto.")).toBeVisible();
-    await page.getByRole("button", { name: /^Sem valor/ }).click();
-    await expect(page.getByText("Todo atendimento já tem valor.")).toBeVisible();
+    await page.getByRole("button", { name: /^A confirmar/ }).click();
+    await expect(page.getByText("Nada para confirmar.")).toBeVisible();
     await page.getByRole("tab", { name: "A pagar" }).click();
     await expect(page.getByText("Nenhuma conta em aberto.")).toBeVisible();
     await ir(page, "&vazio=1&semagenda=1");
-    await expect(page.getByRole("button", { name: /^Sem valor/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^A confirmar/ })).toHaveCount(0);
   });
 
   for (const tema of ["light", "dark"]) {
     test(`375px sem rolagem horizontal (${tema})`, async ({ page, context, baseURL }) => {
+      // One walk through a dozen screens: it does not fit the default time on a busy machine.
+      test.slow();
       await context.addCookies([{ name: "theme", value: tema, url: baseURL! }]);
       await page.setViewportSize({ width: 375, height: 812 });
       const semSobra = async (onde: string) => {
@@ -558,8 +560,8 @@ test.describe("Financeiro: papel, vazio, bloqueio e celular", () => {
       if (tema === "dark") expect(claridade).toBeLessThan(80);
       else expect(claridade).toBeGreaterThan(200);
       await semSobra("a receber");
-      await ir(page, "&filtro=sem_valor");
-      await semSobra("sem valor");
+      await ir(page, "&filtro=a_confirmar");
+      await semSobra("a confirmar");
       await ir(page, "&por=livre&de=2026-01-01&ate=2026-12-28");
       await page.getByRole("button", { name: "Ver saldo e gráfico" }).click();
       await semSobra("números abertos");
@@ -595,7 +597,7 @@ test.describe("Financeiro: papel, vazio, bloqueio e celular", () => {
   }
 
   test("textos neutros de ramo e sem travessão", async ({ page }) => {
-    for (const q of ["", "&filtro=sem_valor", "&aba=pagar", "&empresa=advocacia", "&papel=atendente"]) {
+    for (const q of ["", "&filtro=a_confirmar", "&aba=pagar", "&empresa=advocacia", "&papel=atendente"]) {
       await ir(page, q);
       const texto = await page.locator('[data-financeiro="tela"]').innerText();
       expect(texto, q).not.toMatch(/paciente|consulta|honor[aá]rio|processo|[\u2013\u2014]/i);
@@ -689,11 +691,11 @@ test.describe("Financeiro: falha, demora e sem internet", () => {
   });
 
   test("Faltou recusado volta ao que era", async ({ page }) => {
-    await ir(page, "&filtro=sem_valor&falha=offline:resolverHorario");
+    await ir(page, "&filtro=a_confirmar&falha=offline:resolverHorario");
     const pendente = page.locator('[data-financeiro="horario"]').filter({ hasText: "Rafael Nogueira" });
     await pendente.getByRole("button", { name: "Faltou" }).click();
     await expect(page.locator('[data-financeiro="erro"]')).toContainText("Não foi possível falar com o servidor");
-    await expect(pendente.getByRole("button", { name: "Informar valor" })).toBeVisible();
+    await expect(pendente.getByRole("button", { name: "Atendido" })).toBeVisible();
     await expect(confirmacao(page)).toHaveCount(0);
   });
 
@@ -792,8 +794,8 @@ test.describe("Financeiro: celular do dono", () => {
     const menu = await page.getByRole("navigation").filter({ visible: true }).last().boundingBox();
     const segunda = await page.locator('[data-financeiro="linha"]').nth(1).boundingBox();
     expect(segunda!.y + segunda!.height).toBeLessThanOrEqual(menu!.y);
-    // The appointments with no value are seen without scrolling the row of filters.
-    await expect(page.getByRole("button", { name: /^Sem valor/ })).toBeInViewport({ ratio: 1 });
+    // The appointments to confirm are seen without scrolling the row of filters.
+    await expect(page.getByRole("button", { name: /^A confirmar/ })).toBeInViewport({ ratio: 1 });
     await page.getByRole("button", { name: "Ver saldo e gráfico" }).click();
     await expect(page.locator('[data-financeiro="grafico"]')).toBeVisible();
     await expect(total(page, /^Saldo/)).toBeVisible();
@@ -1095,7 +1097,7 @@ test.describe("Financeiro: formulários", () => {
 
   test("atendente: período só nas listas de período, sem desconto, sem histórico e sem trocar comprovante", async ({ page }) => {
     await ir(page, "&papel=atendente");
-    await expect(page.locator('[data-financeiro="periodo"]')).toHaveCount(0);
+    await expect(page.locator('[data-financeiro="periodo"]')).toBeHidden();
     await page.getByRole("button", { name: "Recebidos", exact: true }).click();
     await expect(page.locator('[data-financeiro="periodo"]')).toBeVisible();
     await page.getByRole("button", { name: "Nova cobrança" }).click();
@@ -1184,11 +1186,15 @@ test.describe("Financeiro nas outras telas", () => {
     await expect(acoes).toContainText("Faltou");
     await acoes.getByRole("button", { name: "Desfazer" }).click();
     // Not charged: the same form at zero, so the service stays in the history.
-    await acoes.getByRole("button", { name: "Não cobrei" }).click();
+    await acoes.getByRole("button", { name: "Mais" }).click();
+    // This contact has no charge: there is nothing to include the appointment in.
+    await expect(page.locator('[data-financeiro="sem-cobranca"]')).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /Já incluso/ })).toHaveCount(0);
+    await page.getByRole("menuitem", { name: "Não cobrei" }).click();
     await expect(valorDo(dialogoNova(page))).toHaveValue("0,00");
     await expect(dialogoNova(page).getByRole("button", { name: "Salvar cortesia" })).toBeVisible();
     await dialogoNova(page).getByRole("button", { name: "Voltar" }).click();
-    await acoes.getByRole("button", { name: "Informar valor" }).click();
+    await acoes.getByRole("button", { name: "Atendido" }).click();
     await expect(valorDo(dialogoNova(page))).toHaveValue("250,00");
     await jaRecebido(dialogoNova(page)).click();
     await escolher(dialogoNova(page), "Forma de pagamento", "Dinheiro");
@@ -1196,4 +1202,149 @@ test.describe("Financeiro nas outras telas", () => {
     await expect(acoes).toContainText("Cobrança lançada.");
   });
 
+});
+const horario = (page: Page, nome: string) => page.locator('[data-financeiro="horario"]').filter({ hasText: nome });
+const filtro = (page: Page, nome: string) => page.getByRole("group", { name: "Filtro" }).getByRole("button", { name: new RegExp(`^${nome}`) });
+const FILTROS_NA_ORDEM = ["Em aberto", "A confirmar", "Atrasadas", "Do período", "Recebidos", "Previstos"];
+const abrirMais = async (page: Page, nome: string) => horario(page, nome).getByRole("button", { name: "Mais" }).click();
+const incluir = (page: Page) => page.getByRole("menuitem", { name: /^Já incluso/ });
+
+test.describe("Financeiro: busca, previstos, a confirmar e formas", () => {
+  for (const [largura, papel] of [[1440, ""], [375, ""], [375, "&papel=atendente"]] as const) {
+    test(`a busca aparece nos seis filtros e a linha não se move (${largura}px${papel})`, async ({ page }) => {
+      await page.setViewportSize({ width: largura, height: 900 });
+      await ir(page, papel);
+      const grupo = page.getByRole("group", { name: "Filtro" });
+      await expect(grupo.getByRole("button")).toHaveText(FILTROS_NA_ORDEM.map((f) => new RegExp(`^${f}`)));
+      const busca = page.getByRole("textbox", { name: "Buscar", exact: true });
+      // The owner's cards arrive after the list: measure once they are in.
+      if (!papel) await expect(page.locator('[data-financeiro="totais"]')).toContainText("R$");
+      await expect(page.locator('[data-financeiro="linha"]').first()).toBeVisible();
+      const inicial = await busca.boundingBox();
+      const y = (await grupo.boundingBox())!.y;
+      for (const nome of FILTROS_NA_ORDEM) {
+        await filtro(page, nome).click();
+        await expect(filtro(page, nome)).toHaveAttribute("aria-pressed", "true");
+        await expect(busca).toHaveAttribute("placeholder", "Buscar por nome ou referência");
+        expect(await busca.boundingBox(), nome).toEqual(inicial);
+        expect((await grupo.boundingBox())!.y, nome).toBe(y);
+      }
+    });
+  }
+
+  test("a busca procura no filtro ativo, diz quando não acha e não muda a contagem", async ({ page }) => {
+    await ir(page);
+    await expect(filtro(page, "A confirmar")).toHaveText("A confirmar4");
+    const busca = page.getByRole("textbox", { name: "Buscar", exact: true });
+    await filtro(page, "A confirmar").click();
+    await busca.fill("beatriz");
+    await expect(page.locator('[data-financeiro="horario"]')).toHaveCount(1);
+    await expect(filtro(page, "A confirmar")).toHaveText("A confirmar4");
+    for (const nome of FILTROS_NA_ORDEM) {
+      await filtro(page, nome).click();
+      await busca.fill("zzz");
+      await expect(page.getByText('Nada encontrado para "zzz".'), nome).toBeVisible();
+    }
+  });
+
+  test("Previstos: lista do mais próximo, total à parte e os três cartões iguais", async ({ page }) => {
+    await ir(page);
+    const cartoes = page.locator('[data-financeiro="totais"]');
+    await expect(total(page, /^A receber/)).toBeVisible();
+    const antes = await cartoes.innerText();
+    await filtro(page, "Previstos").click();
+    const linhas = page.locator('[data-financeiro="previsto"]');
+    await expect(linhas).toHaveCount(3);
+    await expect(linhas.nth(0)).toContainText("Marina Souza");
+    await expect(linhas.nth(0)).toContainText("R$ 250,00");
+    await expect(linhas.nth(1)).toContainText("Sem valor");
+    await expect(linhas.getByRole("button")).toHaveCount(0);
+    await expect(page.locator('[data-financeiro="total-previsto"]')).toHaveText(/Previsto: R\$\s370,00\s*1 sem valor/);
+    expect(await cartoes.innerText()).toBe(antes);
+    await page.getByRole("textbox", { name: "Buscar", exact: true }).fill("juliana");
+    await expect(linhas).toHaveCount(1);
+    await expect(page.locator('[data-financeiro="total-previsto"]')).toHaveText(/^Previsto: R\$\s120,00$/);
+  });
+
+  test("sem agenda e sem horários, A confirmar e Previstos não existem", async ({ page }) => {
+    await ir(page, "&empresa=advocacia&filtro=previstos");
+    await expect(filtro(page, "Em aberto")).toHaveAttribute("aria-pressed", "true");
+    await expect(filtro(page, "Previstos")).toHaveCount(0);
+    await expect(filtro(page, "A confirmar")).toHaveCount(0);
+  });
+
+  test("conta bloqueada vê os horários a confirmar e não age", async ({ page }) => {
+    await ir(page, "&filtro=a_confirmar&leitura=1");
+    await expect(horario(page, "Beatriz Lima")).toBeVisible();
+    await expect(page.locator('[data-financeiro="lista"]').getByRole("button")).toHaveCount(0);
+  });
+
+  test("Atendido dá uma cobrança só", async ({ page }) => {
+    await ir(page, "&filtro=a_confirmar");
+    await horario(page, "Beatriz Lima").getByRole("button", { name: "Atendido" }).click();
+    await dialogoNova(page).getByRole("button", { name: "Salvar", exact: true }).dblclick();
+    await expect(horario(page, "Beatriz Lima")).toHaveCount(0);
+    await filtro(page, "Em aberto").click();
+    await expect(page.locator('[data-financeiro="linha"]').filter({ hasText: "Beatriz Lima" }).filter({ hasText: "Retorno" })).toHaveCount(1);
+  });
+
+  test("Já incluso com uma cobrança fecha nela, com Desfazer", async ({ page }) => {
+    await ir(page, "&filtro=a_confirmar");
+    await abrirMais(page, "Beatriz Lima");
+    await expect(incluir(page)).toContainText("Avaliação e limpeza");
+    await expect(incluir(page)).toContainText("R$ 250,00");
+    await incluir(page).click();
+    await expect(horario(page, "Beatriz Lima")).toContainText("Já incluso");
+    await expect(confirmacao(page)).toContainText("Marcado: já incluso");
+    await horario(page, "Beatriz Lima").getByRole("button", { name: "Desfazer" }).click();
+    await expect(horario(page, "Beatriz Lima").getByRole("button", { name: "Atendido" })).toBeVisible();
+  });
+
+  test("Já incluso com várias cobranças pergunta em qual", async ({ page }) => {
+    await ir(page);
+    await (await novaCobranca(page, "Beatriz", "9000")).getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(dialogoNova(page)).toHaveCount(0);
+    await filtro(page, "A confirmar").click();
+    await abrirMais(page, "Beatriz Lima");
+    await expect(incluir(page)).toContainText("Escolher a cobrança");
+    await incluir(page).click();
+    const escolha = page.locator('[data-financeiro="escolher-cobranca"]');
+    await expect(escolha.getByRole("listitem")).toHaveCount(2);
+    await expect(escolha.getByRole("listitem").first()).toContainText("Serviço combinado");
+    await expect(escolha.getByRole("listitem").first()).toContainText("R$ 90,00");
+    await expect(escolha.getByRole("listitem").first()).toContainText("28/12/2026");
+    await escolha.getByRole("button", { name: /Avaliação e limpeza/ }).click();
+    await expect(horario(page, "Beatriz Lima")).toContainText("Já incluso");
+  });
+
+  test("sem cobrança ativa não há Já incluso; leitura das cobranças que falha pede nova tentativa", async ({ page }) => {
+    await ir(page, "&filtro=a_confirmar");
+    await abrirMais(page, "Pedro Alves");
+    await expect(page.locator('[data-financeiro="sem-cobranca"]')).toBeVisible();
+    await expect(incluir(page)).toHaveCount(0);
+    await ir(page, "&filtro=a_confirmar&falha=leitura:lancamentos");
+    await abrirMais(page, "Beatriz Lima");
+    const menu = page.getByRole("menu");
+    const tentar = page.getByRole("menuitem", { name: /^Tentar de novo/ });
+    await expect(tentar).toBeVisible({ timeout: 15_000 });
+    const altura = (await menu.boundingBox())!.height;
+    await tentar.click();
+    await expect(incluir(page)).toContainText("Avaliação e limpeza");
+    expect((await menu.boundingBox())!.height).toBeCloseTo(altura, 0);
+  });
+
+  test("uma forma ativa já vem escolhida, e o limite 1 esconde as parcelas no cartão", async ({ page }) => {
+    await ir(page, "&formas=cartao_credito&vezes=1");
+    await registrar(linha(page, "Beatriz Lima")).click();
+    await expect(dialogoReceber(page).getByRole("combobox", { name: "Forma de pagamento" })).toHaveText("Cartão de crédito");
+    await expect(dialogoReceber(page).getByRole("combobox", { name: "Parcelas no cartão" })).toHaveCount(0);
+    // Nothing was touched: it closes without asking.
+    await page.keyboard.press("Escape");
+    await expect(dialogoReceber(page)).toHaveCount(0);
+    const d = await novaCobranca(page, "Pedro", "20000");
+    await jaRecebido(d).click();
+    await expect(d.getByRole("combobox", { name: "Forma de pagamento" })).toHaveText("Cartão de crédito");
+    await d.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(confirmacao(page)).toContainText("pagamento de R$ 200,00 registrado");
+  });
 });

@@ -23,44 +23,46 @@ const VAZIO = {
 
 export default function AReceber({
   periodo,
-  semValor,
+  aConfirmar,
+  comPrevistos,
   onPagar,
-  children,
+  listaAConfirmar,
+  listaDePrevistos,
 }: {
   periodo: PeriodoDoFinanceiro;
-  /** Past appointments with no value yet; null hides the filter (no agenda). */
-  semValor: number | null;
+  /** The count of "A confirmar"; null hides the filter. */
+  aConfirmar: number | null;
+  comPrevistos: boolean;
   onPagar: (cobrancaId: number, parcelaId: number) => void;
-  /** The list of those appointments. */
-  children: React.ReactNode;
+  listaAConfirmar: (busca: string) => React.ReactNode;
+  listaDePrevistos: (busca: string) => React.ReactNode;
 }) {
   const { hoje } = useFinanceiro();
   const { filtro: naUrl, q, setU } = useFinanceiroNaUrl(hoje);
-  const filtro = naUrl === "sem_valor" && semValor === null ? null : naUrl;
+  const filtro = (naUrl === "a_confirmar" && aConfirmar === null) || (naUrl === "previstos" && !comPrevistos) ? null : naUrl;
   const busca = useDebounce(q.trim(), 300);
   // A list of a period starts over with it: the rows of another one never stand under this one.
   const doPeriodo = `${periodo.de}:${periodo.ate}`;
   const filtros: [FiltroDaLista | null, string][] = [
     [null, "Em aberto"],
     // Second, so a phone shows it without scrolling the row.
-    ...(semValor === null ? [] : [["sem_valor", "Sem valor"] as [FiltroDaLista, string]]),
+    ...(aConfirmar === null ? [] : [["a_confirmar", "A confirmar"] as [FiltroDaLista, string]]),
     ["atrasadas", "Atrasadas"],
     ["no_periodo", "Do período"],
     ["recebidos", "Recebidos"],
+    ...(comPrevistos ? [["previstos", "Previstos"] as [FiltroDaLista, string]] : []),
   ];
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        {filtro !== "sem_valor" && (
-          <CampoBusca
-            valor={q}
-            aoMudar={(v) => void setU({ q: v || null })}
-            placeholder="Buscar por nome ou referência"
-            rotulo="Buscar"
-            className="w-full sm:w-64 max-md:h-11"
-          />
-        )}
+        <CampoBusca
+          valor={q}
+          aoMudar={(v) => void setU({ q: v || null })}
+          placeholder="Buscar por nome ou referência"
+          rotulo="Buscar"
+          className="w-full sm:w-64 max-md:h-11"
+        />
         <div
           className="flex gap-1.5 max-md:-mx-3 max-md:w-[calc(100%+1.5rem)] max-md:overflow-x-auto max-md:px-3 max-md:[scrollbar-width:none]"
           role="group"
@@ -76,13 +78,15 @@ export default function AReceber({
               onClick={() => void setU({ filtro: valor })}
             >
               {rotulo}
-              {valor === "sem_valor" && !!semValor && <span className="tabular-nums">{semValor >= 100 ? "99+" : semValor}</span>}
+              {valor === "a_confirmar" && !!aConfirmar && <span className="tabular-nums">{aConfirmar >= 100 ? "99+" : aConfirmar}</span>}
             </Button>
           ))}
         </div>
       </div>
-      {filtro === "sem_valor" ? (
-        children
+      {filtro === "a_confirmar" ? (
+        listaAConfirmar(busca)
+      ) : filtro === "previstos" ? (
+        listaDePrevistos(busca)
       ) : filtro === "recebidos" ? (
         <Recebidos key={doPeriodo} periodo={periodo} busca={busca} />
       ) : (
@@ -131,7 +135,7 @@ function EmAberto({
     return carregando ? (
       <Esqueleto forma="bloco" className="h-40" />
     ) : (
-      <EstadoVazio icone={Wallet} texto={busca ? "Nada encontrado com essa busca." : filtro === "no_periodo" ? `Nada a receber ${noPeriodo(periodo, hoje)}.` : VAZIO[filtro ?? "aberto"]} />
+      <EstadoVazio icone={Wallet} texto={busca ? `Nada encontrado para "${busca}".` : filtro === "no_periodo" ? `Nada a receber ${noPeriodo(periodo, hoje)}.` : VAZIO[filtro ?? "aberto"]} />
     );
   }
   return (
@@ -162,7 +166,7 @@ function Recebidos({ periodo, busca }: { periodo: PeriodoDoFinanceiro; busca: st
   if (q.isPending) return <Esqueleto forma="bloco" className="h-40" />;
   if (!q.itens.length) {
     return (
-      <EstadoVazio icone={Wallet} texto={busca ? "Nada encontrado com essa busca." : `Nenhum recebimento ${noPeriodo(periodo, hoje)}.`} />
+      <EstadoVazio icone={Wallet} texto={busca ? `Nada encontrado para "${busca}".` : `Nenhum recebimento ${noPeriodo(periodo, hoje)}.`} />
     );
   }
   return (

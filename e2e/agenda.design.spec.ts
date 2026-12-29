@@ -362,3 +362,22 @@ test("a semana fica na URL: refresh mantém, e voltar para hoje limpa", async ({
   await expect(page).not.toHaveURL(/semana=/);
   await expect(mes).toBeVisible();
 });
+
+// The Financeiro actions of a past appointment, the same component as the list of "A confirmar".
+test("horário que passou: o detalhe oferece Atendido, Faltou e Mais, também no celular", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/design/agenda?agora=2026-12-30T21:00:00Z");
+  const acoes = page.locator('[data-financeiro="horario-acoes"]');
+  // A click before hydration does nothing: repeat until the detail opens.
+  await expect(async () => {
+    await page.getByText("Ana Paula").first().click();
+    await expect(acoes).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await expect(acoes.getByRole("button")).toHaveText(["Atendido", "Faltou", "Mais"]);
+  for (const botao of await acoes.getByRole("button").all()) expect((await botao.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await acoes.getByRole("button", { name: "Faltou" }).click();
+  await expect(acoes.getByRole("button")).toHaveText(["Desfazer"]);
+  await expect(acoes).toContainText("Faltou");
+  await acoes.getByRole("button", { name: "Desfazer" }).click();
+  await expect(acoes.getByRole("button", { name: "Atendido" })).toBeVisible();
+});

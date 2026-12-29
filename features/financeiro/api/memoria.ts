@@ -17,6 +17,7 @@ import {
   totalDosItens,
   valorDoExito,
   type FormaPersonalizada,
+  type Forma,
   type FormasDaEmpresa,
   type SituacaoDoHorario,
   type TipoDeParcela,
@@ -106,6 +107,8 @@ export interface OpcoesDaMemoria {
   fora?: string[];
   /** The contact card preview: the first contact of the data gets this phone. */
   telefoneDoContato?: string;
+  /** Preview state: only these ready methods on (no custom one) and this card installments limit. */
+  configuracao?: { formas: Forma[]; vezesMaximo: number };
   /** The agenda preview's appointments (past ones can be charged). */
   agendamentos?: AgendamentoDeExemplo[];
 }
@@ -266,7 +269,8 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       em(903, -1, 15, 3, 3, "Ajuste"),
       em(904, -2, 10, 1, 1, "Avaliação"),
       { ...em(905, 1, 9, 0, 1, "Avaliação"), origem: "ia" as const, confirmadoEm: o.agora },
-      em(906, 2, 14, 1, 4, "Limpeza"),
+      // A service with no price anywhere: "Previstos" says "Sem valor".
+      { ...em(906, 2, 14, 1, 4, "Revisão"), servicoId: null },
       em(907, 5, 10, 4, 2, "Retorno"),
       // Already answered: one missed, one part of the treatment.
       em(908, -3, 9, 3, 2, "Retorno"),
@@ -546,6 +550,11 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       conta("Telefone", 9900, dia(-15), dia(-15));
       conta("Contador", 65000, dia(-20), dia(-20));
     }
+  }
+
+  if (o.configuracao) {
+    config = { ...o.configuracao };
+    for (const p of personalizadas) p.ativa = false;
   }
 
   // ----- reads ---------------------------------------------------------------

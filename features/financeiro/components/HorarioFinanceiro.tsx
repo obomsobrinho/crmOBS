@@ -4,11 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
-import { ROTULO_DO_HORARIO, chaveDoServico, type SituacaoDoHorario } from "@/lib/financeiro";
+import { chaveDoServico, type SituacaoDoHorario } from "@/lib/financeiro";
 import { useBuscaDeServicos, useDoHorario, useResolverHorario } from "../hooks/useFinanceiro";
+import AcoesDoAtendimento, { RespostaDoAtendimento, fraseDoHorario } from "./AcoesDoAtendimento";
 import { FaixaDeErro, ProvedorDoFinanceiro, useFinanceiro, type AmbienteDoFinanceiro } from "./contexto";
-import { fraseDoHorario } from "./FaltaLancar";
-import NovaCobranca from "./NovaCobranca";
+import NovaCobranca, { type InicioDaCobranca } from "./NovaCobranca";
 
 export interface HorarioDaAgenda {
   id: number;
@@ -32,7 +32,7 @@ function Acoes({ horario }: { horario: HorarioDaAgenda }) {
   const q = useDoHorario(fonte, horario.id);
   const precos = useBuscaDeServicos(fonte, horario.servicoNome);
   const resolver = useResolverHorario(fonte, avisar);
-  const [lancando, setLancando] = useState<"valor" | "cortesia" | null>(null);
+  const [nova, setNova] = useState<InicioDaCobranca | null>(null);
   if (!q.data) {
     if (!q.isError) return null;
     return (
@@ -41,12 +41,20 @@ function Acoes({ horario }: { horario: HorarioDaAgenda }) {
       </div>
     );
   }
-  const { cobrancaId, situacao } = q.data;
+  const { cobrancaId, situacao, inclusoEm } = q.data;
+  // A blocked company only reads: nothing to show for an appointment nobody answered.
+  if (leitura && !cobrancaId && !situacao) return null;
+  const preco = precos.data?.find((s) => chaveDoServico(s.nome) === chaveDoServico(horario.servicoNome))?.preco ?? null;
 
-  function marcar(s: SituacaoDoHorario | null) {
+  function marcar(s: SituacaoDoHorario | null, inclusaEm?: number) {
     limpar();
-    resolver.mutate({ id: horario.id, situacao: s }, { onSuccess: () => confirmar(fraseDoHorario(s)) });
+    resolver.mutate({ id: horario.id, situacao: s, cobrancaId: inclusaEm }, { onSuccess: () => confirmar(fraseDoHorario(s)) });
   }
+  const verCobranca = (id: number) => (
+    <Button variant="link" size="link" className="max-md:h-11" asChild>
+      <Link href={`/financeiro?cobranca=${id}`}>Ver cobrança</Link>
+    </Button>
+  );
 
   return (
     <div className="flex flex-col gap-2 border-t border-line px-6 py-3" data-financeiro="horario-acoes">
@@ -54,52 +62,21 @@ function Acoes({ horario }: { horario: HorarioDaAgenda }) {
       {cobrancaId ? (
         <div className="flex items-center justify-between gap-2">
           <span className="text-apoio text-ink-2">Cobrança lançada.</span>
-          <Button variant="link" size="link" className="max-md:h-11" asChild>
-            <Link href={`/financeiro?cobranca=${cobrancaId}`}>Ver cobrança</Link>
-          </Button>
+          {verCobranca(cobrancaId)}
         </div>
       ) : situacao ? (
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-apoio text-ink-2">{ROTULO_DO_HORARIO[situacao]}</span>
-          {!leitura && (
-            <Button variant="link" size="link" className="max-md:h-11" onClick={() => marcar(null)}>
-              Desfazer
-            </Button>
-          )}
-        </div>
+        <RespostaDoAtendimento situacao={situacao} onDesfazer={() => marcar(null)}>
+          {inclusoEm !== null && verCobranca(inclusoEm)}
+        </RespostaDoAtendimento>
       ) : (
-        !leitura && (
-          <>
-            <Button size="field" className="justify-center max-md:h-11" onClick={() => setLancando("valor")}>
-              Informar valor
-            </Button>
-            <div className="grid grid-cols-2 gap-2">
-              <Button variant="outline" size="field" className="justify-center max-md:h-11" onClick={() => marcar("faltou")}>
-                Faltou
-              </Button>
-              <Button variant="ghost" size="field" className="justify-center max-md:h-11" onClick={() => setLancando("cortesia")}>
-                Não cobrei
-              </Button>
-            </div>
-          </>
-        )
-      )}
-      {lancando && (
-        <NovaCobranca
-          inicio={{
-            contato: { phone: horario.phone, nome: horario.nome },
-            agendamentoId: horario.id,
-            item: {
-              nome: horario.servicoNome,
-              valor:
-                lancando === "cortesia"
-                  ? 0
-                  : (precos.data?.find((s) => chaveDoServico(s.nome) === chaveDoServico(horario.servicoNome))?.preco ?? null),
-            },
-          }}
-          onFechar={() => setLancando(null)}
+        <AcoesDoAtendimento
+          largo
+          atendimento={{ id: horario.id, phone: horario.phone, nome: horario.nome, servicoNome: horario.servicoNome, preco }}
+          onLancar={setNova}
+          onMarcar={marcar}
         />
       )}
+      {nova && <NovaCobranca inicio={nova} onFechar={() => setNova(null)} />}
     </div>
   );
 }

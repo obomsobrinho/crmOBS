@@ -1,15 +1,16 @@
 "use client";
 
 import { CalendarCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
-import { ROTULO_DO_HORARIO, dinheiro, type SituacaoDoHorario } from "@/lib/financeiro";
+import { chaveDoServico, dinheiro, type SituacaoDoHorario } from "@/lib/financeiro";
 import { diaMesCurtoHoraSP } from "@/lib/fuso";
 import type { HorarioPendente } from "../api/fonte";
 import { useFaltaLancar, useResolverHorario } from "../hooks/useFinanceiro";
+import AcoesDoAtendimento, { RespostaDoAtendimento, fraseDoHorario } from "./AcoesDoAtendimento";
 import { useFinanceiro } from "./contexto";
+import type { InicioDaCobranca } from "./NovaCobranca";
 import { FimDaLista, nomeNaTela } from "./pecas";
 
 export type Resolvidos = Record<number, { item: HorarioPendente; situacao: SituacaoDoHorario }>;
@@ -17,24 +18,23 @@ export type Resolvidos = Record<number, { item: HorarioPendente; situacao: Situa
 export const nomeDoHorario = (h: HorarioPendente) =>
   nomeNaTela(h.displayName || h.nomeDoAgendamento || h.nomeWpp, h.phone);
 
-export const fraseDoHorario = (s: SituacaoDoHorario | null) => (s ? `Marcado: ${ROTULO_DO_HORARIO[s].toLowerCase()}` : "Desfeito");
-
 /**
- * Past confirmed appointments with no charge. "Faltou" is one click; the row
- * stays with "Desfazer" until the person leaves the screen (`resolvidos` lives in the screen).
+ * "A confirmar": past confirmed appointments nobody answered. An answered row stays with "Desfazer"
+ * until the person leaves the screen (`resolvidos` lives in the screen).
  */
 export default function FaltaLancar({
+  busca,
   resolvidos,
   setResolvidos,
   onLancar,
 }: {
+  busca: string;
   resolvidos: Resolvidos;
   setResolvidos: (f: (r: Resolvidos) => Resolvidos) => void;
-  /** `cortesia` = "Não cobrei": the same form, with the value at zero. */
-  onLancar: (h: HorarioPendente, cortesia?: boolean) => void;
+  onLancar: (inicio: InicioDaCobranca) => void;
 }) {
-  const { fonte, leitura, avisar, limpar, confirmar } = useFinanceiro();
-  const q = useFaltaLancar(fonte, true);
+  const { fonte, avisar, limpar, confirmar } = useFinanceiro();
+  const q = useFaltaLancar(fonte, true, busca);
   const semO = (r: Resolvidos, id: number) => Object.fromEntries(Object.entries(r).filter(([k]) => Number(k) !== id));
   const resolver = useResolverHorario(fonte, (e, v) => {
     avisar(e);
@@ -42,27 +42,30 @@ export default function FaltaLancar({
     setResolvidos((r) => (v.antes && item ? { ...r, [v.id]: { item, situacao: v.antes } } : semO(r, v.id)));
   });
   const itens = [...q.itens];
-  for (const { item } of Object.values(resolvidos)) if (!itens.some((x) => x.id === item.id)) itens.push(item);
+  const procurado = chaveDoServico(busca);
+  for (const { item } of Object.values(resolvidos)) {
+    if (chaveDoServico(nomeDoHorario(item)).includes(procurado) && !itens.some((x) => x.id === item.id)) itens.push(item);
+  }
   itens.sort((a, b) => b.inicio.localeCompare(a.inicio) || b.id - a.id);
 
-  function mudar(item: HorarioPendente, situacao: SituacaoDoHorario | null) {
+  function mudar(item: HorarioPendente, situacao: SituacaoDoHorario | null, cobrancaId?: number) {
     limpar();
     const antes = resolvidos[item.id]?.situacao ?? null;
     setResolvidos((r) => (situacao ? { ...semO(r, item.id), [item.id]: { item, situacao } } : semO(r, item.id)));
-    resolver.mutate({ id: item.id, situacao, antes }, { onSuccess: () => confirmar(fraseDoHorario(situacao)) });
+    resolver.mutate({ id: item.id, situacao, cobrancaId, antes }, { onSuccess: () => confirmar(fraseDoHorario(situacao)) });
   }
 
   if (q.isError && !q.itens.length) {
     return <ErroDoBloco frase="Não deu para carregar os atendimentos." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
   }
   if (q.isPending) return <Esqueleto forma="bloco" className="h-40" />;
-  if (itens.length === 0) return <EstadoVazio icone={CalendarCheck} texto="Todo atendimento já tem valor." />;
+  if (itens.length === 0) {
+    return <EstadoVazio icone={CalendarCheck} texto={busca ? `Nada encontrado para "${busca}".` : "Nada para confirmar."} />;
+  }
 
   return (
     <>
-      <p className="text-apoio text-ink-2">
-        Atendimentos da agenda que já passaram e ainda não têm valor. Informe o valor, ou diga que não cobrou ou que a pessoa faltou.
-      </p>
+      <p className="text-apoio text-ink-2">Horários da agenda que já passaram. Diga se a pessoa foi atendida ou faltou.</p>
       <ul className="flex flex-col gap-2" data-financeiro="lista">
         {itens.map((h) => {
           const feito = resolvidos[h.id]?.situacao;
@@ -76,34 +79,17 @@ export default function FaltaLancar({
                 </p>
               </div>
               {feito ? (
-                <div className="flex items-center gap-2">
-                  <span className="text-apoio text-ink-2">{ROTULO_DO_HORARIO[feito]}</span>
-                  {!leitura && (
-                    <Button
-                      variant="link"
-                      size="link"
-                      className="max-md:h-11"
-                      carregando={resolver.isPending && resolver.variables?.id === h.id}
-                      onClick={() => mudar(h, null)}
-                    >
-                      Desfazer
-                    </Button>
-                  )}
-                </div>
+                <RespostaDoAtendimento
+                  situacao={feito}
+                  carregando={resolver.isPending && resolver.variables?.id === h.id}
+                  onDesfazer={() => mudar(h, null)}
+                />
               ) : (
-                !leitura && (
-                  <div className="flex flex-wrap gap-1.5">
-                    <Button size="control" className="max-md:h-11" onClick={() => onLancar(h)}>
-                      Informar valor
-                    </Button>
-                    <Button variant="outline" size="control" className="max-md:h-11" onClick={() => mudar(h, "faltou")}>
-                      Faltou
-                    </Button>
-                    <Button variant="ghost" size="control" className="max-md:h-11" onClick={() => onLancar(h, true)}>
-                      Não cobrei
-                    </Button>
-                  </div>
-                )
+                <AcoesDoAtendimento
+                  atendimento={{ id: h.id, phone: h.phone, nome: nomeDoHorario(h), servicoNome: h.servicoNome, preco: h.preco }}
+                  onLancar={onLancar}
+                  onMarcar={(situacao, cobrancaId) => mudar(h, situacao, cobrancaId)}
+                />
               )}
             </li>
           );

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { diaIsoSP } from "@/lib/fuso";
 import { useHojeSP } from "@/lib/use-hoje";
 import { ProvedorDeDados } from "@/lib/query/provedor";
-import { fonteDaMemoriaFinanceiro, type EmpresaDeExemplo } from "../api/memoria";
+import { fonteDaMemoriaFinanceiro, type EmpresaDeExemplo, type OpcoesDaMemoria } from "../api/memoria";
 import { comFalhas } from "../api/previa";
 import Financeiro from "./Financeiro";
 
@@ -22,6 +22,7 @@ export default function PreviaDoFinanceiro({
   falha,
   demora,
   relogio,
+  configuracao,
 }: {
   agora: number;
   empresa: EmpresaDeExemplo;
@@ -37,9 +38,11 @@ export default function PreviaDoFinanceiro({
   demora: number;
   /** `today` follows the browser clock (a test drives it), starting at `agora`. */
   relogio?: boolean;
+  /** `?formas=` and `?vezes=`: the company's payment methods. */
+  configuracao?: OpcoesDaMemoria["configuracao"];
 }) {
   const vivo = useHojeSP(diaIsoSP(agora));
-  const [fonte] = useState(() => comFalhas(fonteDaMemoriaFinanceiro({ agora, empresa, vazio, muitos, pior, movimento, dono }), falha, demora));
+  const [fonte] = useState(() => comFalhas(fonteDaMemoriaFinanceiro({ agora, empresa, vazio, muitos, pior, movimento, dono, configuracao }), falha, demora));
   return (
     <ProvedorDeDados identidade={`design-financeiro:${empresa}-${vazio}-${dono}`}>
       <Financeiro
