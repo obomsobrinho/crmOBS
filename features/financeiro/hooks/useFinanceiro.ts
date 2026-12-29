@@ -1,6 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { PAGINA_FINANCEIRO, type SituacaoDoHorario } from "@/lib/financeiro";
 import { pedidoDoResumo, type Intervalo, type PeriodoDoFinanceiro } from "@/lib/financeiro-periodo";
+import { chavesDaAgenda } from "@/features/agenda/api/chaves";
 import { chavesDoFinanceiro as chaves } from "../api/chaves";
 import { comChave } from "../components/envio";
 import type {
@@ -8,8 +9,10 @@ import type {
   DonoDosPagamentos,
   FiltroDeParcelas,
   FonteFinanceiro,
+  HorarioPendente,
   Lancamento,
   LinhaDeParcela,
+  LinhaDoTempo,
   Pagamento,
   Servico,
   Evento,
@@ -94,12 +97,46 @@ export function useServicos(fonte: FonteFinanceiro, busca: string) {
   return usePaginas<Servico>(chaves.servicos(busca), (d) => fonte.servicos(busca, d));
 }
 
-export function useFaltaLancar(fonte: FonteFinanceiro, ativa: boolean) {
-  return usePaginas(chaves.faltaLancar(), (d: Parameters<FonteFinanceiro["faltaLancar"]>[0]) => fonte.faltaLancar(d), ativa);
+export function useFaltaLancar(fonte: FonteFinanceiro, ativa: boolean, busca = "") {
+  return usePaginas<HorarioPendente>(chaves.faltaLancar(busca), (d) => fonte.faltaLancar(busca, d), ativa);
 }
 
-export function useFaltaLancarTotal(fonte: FonteFinanceiro) {
-  return useQuery({ queryKey: chaves.faltaLancarTotal(), queryFn: () => fonte.faltaLancarTotal(), refetchOnWindowFocus: true });
+export function useFaltaLancarTotal(fonte: FonteFinanceiro, busca = "") {
+  return useQuery({
+    queryKey: chaves.faltaLancarTotal(busca),
+    queryFn: () => fonte.faltaLancarTotal(busca),
+    placeholderData: keepPreviousData,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function usePrevistos(fonte: FonteFinanceiro, busca: string, ativa = true) {
+  return usePaginas<HorarioPendente>(chaves.previstos(busca), (d) => fonte.previstos(busca, d), ativa);
+}
+
+export function usePrevistosTotal(fonte: FonteFinanceiro, busca: string, ativa = true) {
+  return useQuery({
+    enabled: ativa,
+    queryKey: chaves.previstosTotal(busca),
+    queryFn: () => fonte.previstosTotal(busca),
+    placeholderData: keepPreviousData,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useLinhaDoTempo(fonte: FonteFinanceiro, phone: string) {
+  return usePaginas<LinhaDoTempo>(chaves.linhaDoTempo(phone), (d) => fonte.linhaDoTempo(phone, d));
+}
+
+export function useFormas(fonte: FonteFinanceiro) {
+  return useQuery({ queryKey: chaves.formas(), queryFn: () => fonte.formas(), refetchOnWindowFocus: true });
+}
+
+/** After a service is created, edited or removed: the same table feeds the agenda screens. */
+export function useAtualizarServicos() {
+  const qc = useQueryClient();
+  return () =>
+    Promise.all([qc.invalidateQueries({ queryKey: chaves.tudo }), qc.invalidateQueries({ queryKey: chavesDaAgenda.tudo })]);
 }
 
 export function useDoHorario(fonte: FonteFinanceiro, agendamentoId: number) {
@@ -117,7 +154,7 @@ export function useAtualizarFinanceiro() {
 }
 
 /**
- * "Faltou" and undoing it, optimistic: a refusal (offline included, `always` makes
+ * "Faltou", "Já incluso" and undoing them, optimistic: a refusal (offline included, `always` makes
  * it fail at once) puts back what was there. The list of appointments is NOT reread here: the row
  * stays with "Desfazer" until the person leaves the screen.
  */
@@ -126,12 +163,12 @@ export function useResolverHorario(fonte: FonteFinanceiro, aoRecusar: (erro: Err
   return useMutation({
     mutationKey: chaves.escrita("horario", "resolver"),
     networkMode: "always",
-    mutationFn: ({ id, situacao }: PedidoDeHorario) =>
-      comChave(`horario:${id}:${situacao}`, (chave) => fonte.resolverHorario(id, { chave, situacao })),
-    onMutate: async ({ id, situacao }) => {
+    mutationFn: ({ id, situacao, cobrancaId }: PedidoDeHorario) =>
+      comChave(`horario:${id}:${situacao}:${cobrancaId ?? ""}`, (chave) => fonte.resolverHorario(id, { chave, situacao, cobrancaId })),
+    onMutate: async ({ id, situacao, cobrancaId }) => {
       await qc.cancelQueries({ queryKey: chaves.doHorario(id) });
       const antes = qc.getQueryData(chaves.doHorario(id));
-      qc.setQueryData(chaves.doHorario(id), { situacao, cobrancaId: null });
+      qc.setQueryData(chaves.doHorario(id), { situacao, cobrancaId: null, inclusoEm: cobrancaId ?? null });
       return { antes };
     },
     onError: (e, v, ctx) => {
@@ -139,7 +176,8 @@ export function useResolverHorario(fonte: FonteFinanceiro, aoRecusar: (erro: Err
       aoRecusar(e, v);
     },
     onSettled: (_r, _e, v) => {
-      void qc.invalidateQueries({ queryKey: chaves.faltaLancarTotal() });
+      void qc.invalidateQueries({ queryKey: chaves.faltaLancarTotais() });
+      void qc.invalidateQueries({ queryKey: chaves.linhasDoTempo() });
       void qc.invalidateQueries({ queryKey: chaves.doHorario(v.id) });
     },
   });
@@ -149,6 +187,8 @@ export function useResolverHorario(fonte: FonteFinanceiro, aoRecusar: (erro: Err
 export interface PedidoDeHorario {
   id: number;
   situacao: SituacaoDoHorario | null;
+  /** With `incluso`. */
+  cobrancaId?: number;
   antes?: SituacaoDoHorario | null;
 }
 

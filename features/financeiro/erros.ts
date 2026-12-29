@@ -1,3 +1,4 @@
+import { SEM_SERVICO_NA_AGENDA } from "@/lib/agenda";
 import { dinheiro } from "@/lib/financeiro";
 
 // Refusal codes of the Financeiro (SQL `raise exception` and the routes) to HTTP status and screen
@@ -18,7 +19,14 @@ export const RECUSAS = {
   item_invalido: [422, "Escreva o nome de cada serviço (de 1 a 20 serviços, até 120 caracteres)."],
   servico_repetido: [409, "Já existe um serviço com este nome."],
   motivo_invalido: [422, "O motivo passa de 200 caracteres."],
-  vezes_invalidas: [422, "De 1x a 24x, só no cartão de crédito."],
+  vezes_invalidas: [422, "Escolha um número de vezes dentro do limite, só no cartão de crédito."],
+  forma_desligada: [409, "Essa forma de pagamento foi desligada. Escolha outra."],
+  forma_repetida: [409, "Já existe uma forma de pagamento com este nome."],
+  ultima_forma: [409, "Deixe pelo menos uma forma de pagamento ligada."],
+  nome_de_forma_invalido: [422, "Escreva o nome da forma de pagamento, com até 40 caracteres."],
+  duracao_invalida: [422, "Informe uma duração de 5 a 480 minutos."],
+  nome_longo_da_agenda: [422, "Para atender na agenda, o nome do serviço tem até 80 caracteres."],
+  ultimo_servico_da_agenda: [409, SEM_SERVICO_NA_AGENDA],
   referencia_invalida: [422, "A referência passa de 80 caracteres."],
   observacao_invalida: [422, "A observação passa de 200 caracteres."],
   parcela_zero: [422, "Nenhuma parcela pode ser zero."],

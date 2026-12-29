@@ -8,7 +8,10 @@ import {
   PAGINA_FINANCEIRO,
   TIPOS_DE_PARCELA,
   type Forma,
+  type FormaDoPagamento,
+  type FormasDaEmpresa,
   type ItemNovo,
+  type LinhaParaSituar,
   type ParcelaNova,
   type SituacaoDoExito,
   type SituacaoDoHorario,
@@ -97,7 +100,10 @@ export interface Pagamento {
   recebimentoId: string;
   valor: number;
   pagoEm: string;
-  forma: Forma;
+  forma: FormaDoPagamento;
+  /** The custom method, with its name when recorded (`rotuloDaForma`); null on a ready one. */
+  formaId: number | null;
+  formaNome: string | null;
   /** Card installments: null is at once. */
   vezes: number | null;
   observacao: string | null;
@@ -157,9 +163,47 @@ export interface SugestaoDeServico {
   preco: number | null;
 }
 
-/** A saved service (the "Serviços" dialog). */
+/** A service of the company (the settings), in or out of the agenda. */
 export interface Servico extends SugestaoDeServico {
   id: number;
+  naAgenda: boolean;
+  /** Minutes; required in the agenda, kept after it leaves. */
+  duracaoMin: number | null;
+}
+
+/** Create and edit. `naAgenda` and `duracaoMin` absent keep what is stored (a new one is outside). */
+export interface DadosDoServico {
+  chave: string;
+  nome: string;
+  /** Null is "no price". */
+  preco: number | null;
+  naAgenda?: boolean;
+  duracaoMin?: number;
+}
+
+/** One row of a contact's timeline; its situation is `situacaoDaLinha` (lib/financeiro.ts). */
+export interface LinhaDoTempo extends LinhaParaSituar {
+  /** Of the appointment (`horario`) or of the charge (`cobranca`). */
+  id: number;
+  /** When the appointment starts, or when the charge was created. */
+  em: string;
+  agendamentoId: number | null;
+  /** The charge to open: the live one of the row. */
+  cobrancaId: number | null;
+  servico: string;
+  origem: "ia" | "time" | null;
+  confirmadoEm: string | null;
+  /** The charge an "Incluso" appointment belongs to. */
+  inclusoCobrancaId: number | null;
+  /** Current price of the appointment's service. */
+  preco: number | null;
+}
+
+export interface TotalDePrevistos {
+  quantidade: number;
+  /** Of the current prices. */
+  soma: number;
+  semValor: number;
 }
 
 /** The owner's cards. `atrasado` and `contasAtrasadas` are of today; the rest is of the period. */
@@ -177,7 +221,7 @@ export interface Resumo {
   /** Only the days (or months, in a long window) that had money. */
   grafico: { dia: string; entrou: number; saiu: number }[];
   /** How it was paid, the biggest first, adding up to `entrou`. */
-  formas: { forma: Forma; valor: number }[];
+  formas: { forma: FormaDoPagamento; formaId: number | null; formaNome: string | null; valor: number }[];
 }
 
 export interface HorarioPendente {
@@ -198,6 +242,8 @@ export interface HorarioPendente {
 export interface ResultadoDoHorario {
   situacao: SituacaoDoHorario | null;
   cobrancaId: number | null;
+  /** With `incluso`: the charge the appointment is part of. */
+  inclusoEm: number | null;
 }
 
 export interface Despesa {
@@ -220,7 +266,8 @@ export interface NovaCobranca {
   parcelas: ParcelaNova[];
   exitoPercentual?: number | null;
   /** "Pagou agora": starts at the first installment sent. */
-  pagamento?: { valor: number; forma: Forma; vezes?: number; pagoEm?: string };
+  /** `formaId` only with `personalizada`. */
+  pagamento?: { valor: number; forma: FormaDoPagamento; formaId?: number; vezes?: number; pagoEm?: string };
 }
 
 /** "Corrigir": the contact and the appointment stay the old ones. */
@@ -229,7 +276,8 @@ export type Correcao = Omit<NovaCobranca, "phone" | "agendamentoId" | "pagamento
 export interface Recebimento {
   chave: string;
   valor: number;
-  forma: Forma;
+  forma: FormaDoPagamento;
+  formaId?: number;
   vezes?: number;
   pagoEm?: string;
   observacao?: string | null;
@@ -262,13 +310,21 @@ export interface FonteFinanceiro {
   /** Newest first, one line per receipt of money. */
   pagamentos(de: DonoDosPagamentos, depois: Pagamento | null, n?: number): Promise<Pagamento[]>;
   resumoDoContato(phone: string): Promise<ResumoDoContato>;
-  faltaLancar(depois: HorarioPendente | null, n?: number): Promise<HorarioPendente[]>;
+  /** "A confirmar": past appointments nobody answered, newest first; `busca` is the contact's name. */
+  faltaLancar(busca: string, depois: HorarioPendente | null, n?: number): Promise<HorarioPendente[]>;
   /** Counts up to 100 ("99+"). */
-  faltaLancarTotal(): Promise<number>;
+  faltaLancarTotal(busca?: string): Promise<number>;
+  /** "Previstos": the future appointments, the nearest first. */
+  previstos(busca: string, depois: HorarioPendente | null, n?: number): Promise<HorarioPendente[]>;
+  previstosTotal(busca?: string): Promise<TotalDePrevistos>;
+  /** Appointments and charges of one contact, newest first. */
+  linhaDoTempo(phone: string, depois: LinhaDoTempo | null, n?: number): Promise<LinhaDoTempo[]>;
+  /** The methods and the card installments limit of the company (`opcoesDeForma`). */
+  formas(): Promise<FormasDaEmpresa>;
   doHorario(agendamentoId: number): Promise<ResultadoDoHorario>;
   /** `periodo` limits the paid ones by the date of payment. */
   despesas(p: { situacao: SituacaoDeDespesa; periodo?: Intervalo }, depois: Despesa | null, n?: number): Promise<Despesa[]>;
-  /** Saved services plus the active agenda ones, 10 at most. */
+  /** Active services, in or out of the agenda, 10 at most. */
   buscarServicos(busca: string): Promise<SugestaoDeServico[]>;
   /** The saved list, by name, 10 at a time. */
   servicos(busca: string, depois: Servico | null, n?: number): Promise<Servico[]>;
@@ -284,11 +340,19 @@ export interface FonteFinanceiro {
   cancelar(cobrancaId: number, p: { chave: string; motivo: string }): Promise<unknown>;
   /** `base: null` is "Encerrar sem êxito". */
   definirExito(cobrancaId: number, p: { chave: string; base: number | null; vencimento?: string }): Promise<unknown>;
-  /** `situacao: null` undoes "Faltou". */
-  resolverHorario(agendamentoId: number, p: { chave: string; situacao: SituacaoDoHorario | null }): Promise<unknown>;
+  /** `situacao: null` undoes "Faltou" or "Já incluso"; `cobrancaId` goes with `incluso`. */
+  resolverHorario(
+    agendamentoId: number,
+    p: { chave: string; situacao: SituacaoDoHorario | null; cobrancaId?: number }
+  ): Promise<unknown>;
   /** Owner only. */
-  salvarServico(id: number, p: { chave: string; nome: string; preco: number | null }): Promise<unknown>;
+  criarServico(p: DadosDoServico): Promise<{ servicoId: number }>;
+  salvarServico(id: number, p: DadosDoServico): Promise<unknown>;
   removerServico(id: number, p: { chave: string }): Promise<unknown>;
+  /** Owner only. The ready methods that are on and the installments limit. */
+  salvarFormas(p: { chave: string; formas: Forma[]; vezesMaximo: number }): Promise<unknown>;
+  criarForma(p: { chave: string; nome: string; ativa: boolean }): Promise<{ formaId: number }>;
+  salvarForma(id: number, p: { chave: string; nome: string; ativa: boolean }): Promise<unknown>;
   criarDespesa(p: { chave: string; descricao: string; valor: number; vencimento: string }): Promise<{ despesaId: number }>;
   mudarDespesa(id: number, m: MudancaDeDespesa): Promise<unknown>;
   /** The same key retries the same upload; replacing a file is the owner's. */
@@ -305,7 +369,19 @@ function falhou(erro: { message: string; code?: string } | null): void {
 }
 
 const colunasDoResumo = z.array(z.object({ dia: z.string(), entrou: z.number(), saiu: z.number() }));
-const formasDoResumo = z.array(z.object({ forma: z.enum(FORMAS), valor: z.number() }));
+const formasDoResumo = z.array(
+  z.object({
+    forma: z.enum([...FORMAS, "personalizada"]),
+    formaId: z.number().nullable(),
+    formaNome: z.string().nullable(),
+    valor: z.number(),
+  })
+);
+const formasDaEmpresa = z.object({
+  formas: z.array(z.enum(FORMAS)),
+  vezesMaximo: z.number(),
+  personalizadas: z.array(z.object({ id: z.number(), nome: z.string(), ativa: z.boolean() })),
+});
 const listaDeItens = z.array(z.object({ nome: z.string(), valor: z.number() }));
 const listaDeParcelas = z.array(
   z.object({
@@ -334,9 +410,39 @@ function lerJson<T>(forma: z.ZodType<T>, valor: unknown): T {
  * injectable only so a test can see the requests.
  */
 export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: string[] = [], api = chamarApi): FonteFinanceiro {
-  const post = <T>(url: string, corpo: unknown, metodo: "POST" | "PATCH" | "DELETE" = "POST") =>
+  const post = <T>(url: string, corpo: unknown, metodo: "POST" | "PUT" | "PATCH" | "DELETE" = "POST") =>
     api<T>(`/api/financeiro${url}`, comCorpo(metodo, corpo));
   const naCobranca = <T>(id: number, acao: string, corpo: unknown) => post<T>(`/cobrancas/${id}/${acao}`, corpo);
+
+  /** "A confirmar" and "Previstos": the same columns, the same keyset (inicio, id). */
+  async function horarios(
+    fn: "financeiro_falta_lancar" | "financeiro_previstos",
+    busca: string,
+    depois: HorarioPendente | null,
+    n: number
+  ): Promise<HorarioPendente[]> {
+    const { data, error } = await supabase.rpc(fn, {
+      p_client_id: clientId,
+      p_fora: fora,
+      p_busca: busca.trim() || undefined,
+      p_cursor_em: depois?.inicio,
+      p_cursor_id: depois?.id,
+      p_limite: n,
+    });
+    falhou(error);
+    return (data ?? []).map((h) => ({
+      id: h.id,
+      phone: h.phone,
+      nomeDoAgendamento: h.nome,
+      displayName: h.display_name,
+      nomeWpp: h.nomewpp,
+      servicoId: h.servico_id,
+      servicoNome: h.servico_nome,
+      inicio: h.inicio,
+      fim: h.fim,
+      preco: h.preco,
+    }));
+  }
 
   async function ler(p: { p_phone?: string; p_cursor_id?: number; p_limite?: number; p_id?: number }): Promise<Lancamento[]> {
     const { data, error } = await supabase.rpc("financeiro_cobrancas_do_contato", { p_client_id: clientId, ...p });
@@ -442,7 +548,9 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
         recebimentoId: g.recebimento_id,
         valor: g.valor,
         pagoEm: g.pago_em,
-        forma: g.forma as Forma,
+        forma: g.forma as FormaDoPagamento,
+        formaId: g.forma_id,
+        formaNome: g.forma_nome,
         vezes: g.vezes,
         observacao: g.observacao,
         comprovanteDe: g.comprovante_pagamento_id,
@@ -492,7 +600,9 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
         recebimentoId: g.recebimento_id,
         valor: g.valor,
         pagoEm: g.pago_em,
-        forma: g.forma as Forma,
+        forma: g.forma as FormaDoPagamento,
+        formaId: g.forma_id,
+        formaNome: g.forma_nome,
         vezes: g.vezes,
         observacao: g.observacao,
         comprovanteDe: g.comprovante_pagamento_id,
@@ -510,42 +620,91 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
       const r = data?.[0];
       return { total: r?.total ?? 0, pago: r?.pago ?? 0, saldo: r?.saldo ?? 0, atrasado: r?.atrasado ?? 0 };
     },
-    async faltaLancar(depois, n = PAGINA_FINANCEIRO) {
-      const { data, error } = await supabase.rpc("financeiro_falta_lancar", {
+    faltaLancar: (busca, depois, n = PAGINA_FINANCEIRO) => horarios("financeiro_falta_lancar", busca, depois, n),
+    async faltaLancarTotal(busca = "") {
+      const { data, error } = await supabase.rpc("financeiro_falta_lancar_total", {
         p_client_id: clientId,
         p_fora: fora,
-        p_cursor_em: depois?.inicio,
+        p_busca: busca.trim() || undefined,
+      });
+      falhou(error);
+      return data ?? 0;
+    },
+    previstos: (busca, depois, n = PAGINA_FINANCEIRO) => horarios("financeiro_previstos", busca, depois, n),
+    async previstosTotal(busca = "") {
+      const { data, error } = await supabase.rpc("financeiro_previstos_total", {
+        p_client_id: clientId,
+        p_fora: fora,
+        p_busca: busca.trim() || undefined,
+      });
+      falhou(error);
+      const r = data?.[0];
+      return { quantidade: r?.quantidade ?? 0, soma: r?.soma ?? 0, semValor: r?.sem_valor ?? 0 };
+    },
+    async linhaDoTempo(phone, depois, n = PAGINA_FINANCEIRO) {
+      const { data, error } = await supabase.rpc("financeiro_linha_do_tempo", {
+        p_client_id: clientId,
+        p_phone: phone,
+        p_cursor_em: depois?.em,
+        p_cursor_tipo: depois?.tipo,
         p_cursor_id: depois?.id,
         p_limite: n,
       });
       falhou(error);
-      return (data ?? []).map((h) => ({
-        id: h.id,
-        phone: h.phone,
-        nomeDoAgendamento: h.nome,
-        displayName: h.display_name,
-        nomeWpp: h.nomewpp,
-        servicoId: h.servico_id,
-        servicoNome: h.servico_nome,
-        inicio: h.inicio,
-        fim: h.fim,
-        preco: h.preco,
+      return (data ?? []).map((l) => ({
+        tipo: l.tipo as LinhaDoTempo["tipo"],
+        id: l.id,
+        em: l.em,
+        agendamentoId: l.agendamento_id,
+        cobrancaId: l.cobranca_id,
+        servico: l.servico,
+        fim: l.fim,
+        status: l.status,
+        origem: l.origem as LinhaDoTempo["origem"],
+        confirmadoEm: l.confirmado_em,
+        resposta: l.resposta as SituacaoDoHorario | null,
+        inclusoCobrancaId: l.incluso_cobranca_id,
+        preco: l.preco,
+        total: l.total,
+        pago: l.pago,
+        saldo: l.saldo,
+        atrasado: l.atrasado,
+        ultimoPagamento: l.ultimo_pagamento,
+        valorBruto: l.valor_bruto,
+        desconto: l.desconto,
+        canceladaEm: l.cancelada_em,
+        exitoPercentual: l.exito_percentual,
+        exitoSituacao: l.exito_situacao as SituacaoDoExito | null,
       }));
     },
-    async faltaLancarTotal() {
-      const { data, error } = await supabase.rpc("financeiro_falta_lancar_total", { p_client_id: clientId, p_fora: fora });
+    async formas() {
+      const { data, error } = await supabase.rpc("financeiro_formas_da_empresa", { p_client_id: clientId });
       falhou(error);
-      return data ?? 0;
+      return lerJson(formasDaEmpresa, data);
     },
     async doHorario(agendamentoId) {
       const [h, c] = await Promise.all([
-        supabase.from("financeiro_horarios").select("situacao").eq("client_id", clientId).eq("agendamento_id", agendamentoId).maybeSingle(),
+        supabase
+          .from("financeiro_horarios")
+          .select("situacao, cobranca_id")
+          .eq("client_id", clientId)
+          .eq("agendamento_id", agendamentoId)
+          .maybeSingle(),
         supabase.from("financeiro_cobrancas").select("id").eq("client_id", clientId).eq("agendamento_id", agendamentoId)
           .is("cancelada_em", null).maybeSingle(),
       ]);
       falhou(h.error);
       falhou(c.error);
-      return { situacao: (h.data?.situacao as SituacaoDoHorario | undefined) ?? null, cobrancaId: c.data?.id ?? null };
+      let situacao = (h.data?.situacao as SituacaoDoHorario | undefined) ?? null;
+      let inclusoEm = h.data?.cobranca_id ?? null;
+      // "Já incluso" only counts while the charge it points at is alive (as in the SQL lists).
+      if (inclusoEm !== null) {
+        const viva = await supabase.from("financeiro_cobrancas").select("id").eq("client_id", clientId).eq("id", inclusoEm)
+          .is("cancelada_em", null).maybeSingle();
+        falhou(viva.error);
+        if (!viva.data) [situacao, inclusoEm] = [null, null];
+      }
+      return { situacao, cobrancaId: c.data?.id ?? null, inclusoEm };
     },
     async despesas({ situacao, periodo }, depois, n = PAGINA_FINANCEIRO) {
       const { data, error } = await supabase.rpc("financeiro_despesas_pagina", {
@@ -580,7 +739,7 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
         p_limite: n,
       });
       falhou(error);
-      return (data ?? []).map((s) => ({ id: s.id, nome: s.nome, preco: s.preco }));
+      return (data ?? []).map((s) => ({ id: s.id, nome: s.nome, preco: s.preco, naAgenda: s.na_agenda, duracaoMin: s.duracao_min }));
     },
 
     criar: (c) => post("/cobrancas", c),
@@ -592,8 +751,12 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
     cancelar: (id, p) => naCobranca(id, "cancelar", p),
     definirExito: (id, p) => naCobranca(id, "exito", p),
     resolverHorario: (id, p) => post(`/horarios/${id}`, p),
+    criarServico: (p) => post("/servicos", p),
     salvarServico: (id, p) => post(`/servicos/${id}`, p, "PATCH"),
     removerServico: (id, p) => post(`/servicos/${id}`, p, "DELETE"),
+    salvarFormas: (p) => post("/formas", p, "PUT"),
+    criarForma: (p) => post("/formas", p),
+    salvarForma: (id, p) => post(`/formas/${id}`, p, "PATCH"),
     criarDespesa: (p) => post("/despesas", p),
     mudarDespesa: (id, m) => post(`/despesas/${id}`, m, "PATCH"),
     async anexarComprovante(pagamentoId, arquivo, chave) {

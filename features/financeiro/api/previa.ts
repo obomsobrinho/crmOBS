@@ -13,6 +13,7 @@ import type { FonteFinanceiro } from "./fonte";
 const ESCRITAS = new Set([
   "criar", "corrigir", "receber", "estornar", "descontar", "renegociar", "cancelar", "definirExito",
   "resolverHorario", "salvarServico", "removerServico", "criarDespesa", "mudarDespesa", "anexarComprovante",
+  "criarServico", "salvarFormas", "criarForma", "salvarForma",
 ]);
 
 export function comFalhas<T extends FonteFinanceiro>(fonte: T, falha = "", demora = 0): T {

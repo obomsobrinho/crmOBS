@@ -1,9 +1,11 @@
 import { z } from "zod";
+import { DURACAO_MAX, DURACAO_MIN } from "@/lib/agenda";
 import {
   COMPROVANTE_MAX_BYTES,
   EXTENSAO_DO_COMPROVANTE,
   FORMAS,
   ITENS_MAXIMO,
+  NOME_DA_FORMA_MAXIMO,
   NOME_DO_ITEM_MAXIMO,
   PARCELAS_MAXIMO,
   VALOR_MAXIMO,
@@ -73,16 +75,24 @@ const SOMA_DIFERENTE = "A soma das parcelas é diferente do total.";
 const comoFoiPago = {
   valor: centavos,
   pagoEm: data.optional(),
-  forma: z.enum(FORMAS, "Escolha como foi pago."),
+  forma: z.enum([...FORMAS, "personalizada"], "Escolha como foi pago."),
+  /** The custom method, only with `personalizada`. */
+  formaId: id.optional(),
   vezes: z.int().min(1).max(VEZES_MAXIMO, `No máximo ${VEZES_MAXIMO} vezes.`).optional(),
 };
 const vezesSoNoCredito = (c: { vezes?: number; forma: string }) => (c.vezes ?? 1) === 1 || c.forma === "cartao_credito";
 const VEZES_SO_NO_CREDITO = "Só o cartão de crédito é em vezes.";
+const formaCompleta = (c: { forma: string; formaId?: number }) => (c.forma === "personalizada") === (c.formaId !== undefined);
+const FORMA_INCOMPLETA = "Escolha como foi pago.";
 
 export const corpoDaCobranca = conteudoDaCobranca
   .safeExtend({
     /** "Pagou agora": recorded with the charge, in the same transaction. */
-    pagamento: z.strictObject(comoFoiPago).refine(vezesSoNoCredito, VEZES_SO_NO_CREDITO).optional(),
+    pagamento: z
+      .strictObject(comoFoiPago)
+      .refine(vezesSoNoCredito, VEZES_SO_NO_CREDITO)
+      .refine(formaCompleta, FORMA_INCOMPLETA)
+      .optional(),
     /** The contact's WhatsApp (`dados_cliente.telefone`). Not needed with `agendamentoId`. */
     phone: z.string().trim().min(1).max(60).optional(),
     agendamentoId: id.optional(),
@@ -101,13 +111,23 @@ export const corpoDoRecebimento = z
     observacao: z.string().trim().max(200, "A observação passa de 200 caracteres.").nullish(),
     parcelaId: id.optional(),
   })
-  .refine(vezesSoNoCredito, VEZES_SO_NO_CREDITO);
+  .refine(vezesSoNoCredito, VEZES_SO_NO_CREDITO)
+  .refine(formaCompleta, FORMA_INCOMPLETA);
 
 export const corpoDoEstorno = z.strictObject({ chave, recebimentoId: z.uuid("Pagamento inválido."), motivo });
 
 export const corpoDoDesconto = z.strictObject({ chave, valor: centavos, motivo });
 
-export const corpoDoServico = z.strictObject({ chave, nome: nomeDoServico, preco: centavos.nullable() });
+const duracao = `A duração vai de ${DURACAO_MIN} a ${DURACAO_MAX} minutos.`;
+
+/** Create and edit. `naAgenda` and `duracaoMin` absent keep what is stored; `preco` null is "no price". */
+export const corpoDoServico = z.strictObject({
+  chave,
+  nome: nomeDoServico,
+  preco: centavos.nullable(),
+  naAgenda: z.boolean().optional(),
+  duracaoMin: z.int(duracao).min(DURACAO_MIN, duracao).max(DURACAO_MAX, duracao).optional(),
+});
 
 export const corpoDaRemocaoDoServico = z.strictObject({ chave });
 
@@ -125,9 +145,31 @@ export const corpoDoExito = z
   .strictObject({ chave, base: centavos.nullable(), vencimento: data.optional() })
   .refine((c) => c.base === null || c.vencimento !== undefined, "Informe o vencimento.");
 
-export const corpoDoHorario = z.strictObject({
+/** "Faltou" or "Já incluso" (in a charge of the contact); null undoes. */
+export const corpoDoHorario = z
+  .strictObject({
+    chave,
+    situacao: z.enum(["faltou", "incluso"], "Situação inválida.").nullable(),
+    cobrancaId: id.optional(),
+  })
+  .refine((c) => (c.situacao === "incluso") === (c.cobrancaId !== undefined), "Escolha a cobrança.");
+
+/** The ready methods that are on, and the card installments limit. Owner only. */
+export const corpoDasFormas = z.strictObject({
   chave,
-  situacao: z.literal("faltou").nullable(),
+  formas: z.array(z.enum(FORMAS, "Forma de pagamento inválida."), "Forma de pagamento inválida.").max(FORMAS.length),
+  vezesMaximo: z.int("Limite inválido.").min(1, "Limite inválido.").max(VEZES_MAXIMO, `No máximo ${VEZES_MAXIMO} vezes.`),
+});
+
+/** A custom method: create, rename, turn off and on. Owner only. */
+export const corpoDaForma = z.strictObject({
+  chave,
+  nome: z
+    .string("Escreva o nome da forma de pagamento.")
+    .trim()
+    .min(1, "Escreva o nome da forma de pagamento.")
+    .max(NOME_DA_FORMA_MAXIMO, `O nome passa de ${NOME_DA_FORMA_MAXIMO} caracteres.`),
+  ativa: z.boolean(),
 });
 
 export const corpoDaDespesa = z.strictObject({ chave, descricao, valor: centavos, vencimento: data });

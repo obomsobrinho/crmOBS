@@ -3,7 +3,7 @@ import { lerCorpo } from "@/lib/rota";
 import { corpoDoHorario } from "@/features/financeiro/schemas";
 import { erroDoFinanceiro, idDaRota, quemEscreve, resposta } from "@/features/financeiro/server/rota";
 
-// "Faltou" on a past appointment (any member); `situacao: null` undoes it.
+// "Faltou" or "Já incluso" on a past appointment (any member); `situacao: null` undoes it.
 export async function POST(req: NextRequest, ctx: RouteContext<"/api/financeiro/horarios/[id]">) {
   const r = await quemEscreve();
   if ("erro" in r) return r.erro;
@@ -16,5 +16,6 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/financeiro/
     p_chave: lido.dados.chave,
     p_agendamento_id: agendamentoId,
     p_situacao: lido.dados.situacao,
+    p_cobranca_id: lido.dados.cobrancaId,
   }));
 }

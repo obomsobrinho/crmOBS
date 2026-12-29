@@ -20,6 +20,9 @@ import { POST as resolverHorario } from "@/app/api/financeiro/horarios/[id]/rout
 import { GET as abrir, POST as anexar } from "@/app/api/financeiro/pagamentos/[id]/comprovante/route";
 import { POST as envio } from "@/app/api/financeiro/pagamentos/[id]/comprovante/envio/route";
 import { DELETE as removerServico, PATCH as salvarServico } from "@/app/api/financeiro/servicos/[id]/route";
+import { POST as criarServico } from "@/app/api/financeiro/servicos/route";
+import { POST as criarForma, PUT as salvarFormas } from "@/app/api/financeiro/formas/route";
+import { PATCH as salvarForma } from "@/app/api/financeiro/formas/[id]/route";
 import { armazenamento, supabaseFalso } from "./supabase-falso";
 
 export interface Pessoa {
@@ -71,6 +74,10 @@ const ROTAS: [string, RegExp, Rota][] = [
   ["GET", /^pagamentos\/(\d+)\/comprovante$/, rota(abrir)],
   ["POST", /^pagamentos\/(\d+)\/comprovante$/, rota(anexar)],
   ["POST", /^pagamentos\/(\d+)\/comprovante\/envio$/, rota(envio)],
+  ["POST", /^servicos$/, rota(criarServico)],
+  ["PUT", /^formas$/, rota(salvarFormas)],
+  ["POST", /^formas$/, rota(criarForma)],
+  ["PATCH", /^formas\/(\d+)$/, rota(salvarForma)],
   ["PATCH", /^servicos\/(\d+)$/, rota(salvarServico)],
   ["DELETE", /^servicos\/(\d+)$/, rota(removerServico)],
 ];

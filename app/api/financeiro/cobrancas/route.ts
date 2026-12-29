@@ -75,6 +75,6 @@ export async function POST(req: NextRequest) {
     p_referencia: d.referencia ?? null,
     p_agendamento_id: d.agendamentoId ?? null,
     p_exito_percentual: d.exitoPercentual ?? null,
-    p_pagamento: d.pagamento ? { ...d.pagamento, pagoEm: d.pagamento.pagoEm ?? null, vezes: d.pagamento.vezes ?? null } : null,
+    p_pagamento: d.pagamento ? { ...d.pagamento, pagoEm: d.pagamento.pagoEm ?? null, vezes: d.pagamento.vezes ?? null, formaId: d.pagamento.formaId ?? null } : null,
   }));
 }

@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { NOME_DO_ITEM_MAXIMO, dinheiro } from "@/lib/financeiro";
 import { useDebounce } from "@/lib/use-debounce";
 import type { Servico } from "../api/fonte";
-import { useAtualizarFinanceiro, useServicos } from "../hooks/useFinanceiro";
+import { useAtualizarServicos, useServicos } from "../hooks/useFinanceiro";
 import { useFinanceiro } from "./contexto";
 import { useEnvio } from "./envio";
 import { AvisoSemResposta, Campo, CampoDeValor, Dialogo, FimDaLista } from "./pecas";
@@ -79,7 +79,7 @@ function Edicao({
   onEstado: (e: { sujo: boolean; travado: boolean }) => void;
 }) {
   const { fonte, confirmar } = useFinanceiro();
-  const atualizar = useAtualizarFinanceiro();
+  const atualizar = useAtualizarServicos();
   const [nome, setNome] = useState(servico.nome);
   const [preco, setPreco] = useState(servico.preco);
   const { enviar: mandar, enviando, erro } = useEnvio<"salvar" | "remover">();

@@ -1,8 +1,9 @@
 import type { z } from "zod";
 import { ErroDaApi } from "@/lib/query/erro";
 import {
-  FORMAS,
+  FORMAS_PADRAO,
   PAGINA_FINANCEIRO,
+  nomeDeFormaReservado,
   chaveDoServico,
   contaNaOrdem,
   descricaoDosItens,
@@ -15,6 +16,8 @@ import {
   somarMeses,
   totalDosItens,
   valorDoExito,
+  type FormaPersonalizada,
+  type FormasDaEmpresa,
   type SituacaoDoHorario,
   type TipoDeParcela,
 } from "@/lib/financeiro";
@@ -25,7 +28,9 @@ import {
   corpoDaCobranca,
   corpoDaCorrecao,
   corpoDaDespesa,
+  corpoDaForma,
   corpoDaMudancaDaDespesa,
+  corpoDasFormas,
   corpoDaRenegociacao,
   corpoDoCancelamento,
   corpoDoDesconto,
@@ -40,12 +45,14 @@ import { contem, devidaNoPeriodo, porMes } from "@/lib/financeiro-periodo";
 import type {
   AcaoDoHistorico,
   Correcao,
+  DadosDoServico,
   Despesa,
   Evento,
   FonteFinanceiro,
   HorarioPendente,
   Lancamento,
   LinhaDeParcela,
+  LinhaDoTempo,
   NovaCobranca,
   Pagamento,
   Parcela,
@@ -73,14 +80,20 @@ export interface AgendamentoDeExemplo {
   servicoNome: string;
   inicio: number;
   fim: number;
+  /** Absent: confirmed, booked by the team, presence not confirmed. */
+  status?: "confirmado" | "cancelado";
+  origem?: "ia" | "time";
+  confirmadoEm?: number | null;
 }
 
 export interface OpcoesDaMemoria {
   agora: number;
   empresa?: EmpresaDeExemplo;
   vazio?: boolean;
-  /** Saved services instead of the example's (the agenda preview has its own names). */
+  /** Services instead of the example's, all in the agenda (the agenda preview has its own names). */
   servicos?: [string, number | null][];
+  /** The company's agenda is on (default): its last agenda service cannot leave it. */
+  agendaAtiva?: boolean;
   /** 22 extra installments, to prove the pages of 10. */
   muitos?: boolean;
   /** Paid charges and bills over the last weeks, so the chart has something to show. */
@@ -114,18 +127,20 @@ export const CONTATOS_DE_EXEMPLO: Record<EmpresaDeExemplo, { phone: string; nome
   })),
 };
 
-/** The saved services of the example (cents). */
-const SERVICOS: Record<EmpresaDeExemplo, [string, number | null][]> = {
-  clinica: [["Avaliação", 25000], ["Retorno", 12000], ["Ajuste", null]],
-  advocacia: [["Contrato de locação", 80000], ["Consulta inicial", 30000]],
+/** The services of the example: name, price (cents) and minutes in the agenda (null = outside it). */
+const SERVICOS: Record<EmpresaDeExemplo, [string, number | null, number | null][]> = {
+  clinica: [["Avaliação", 25000, 30], ["Retorno", 12000, 30], ["Ajuste", null, null], ["Limpeza", null, 40]],
+  advocacia: [["Contrato de locação", 80000, null], ["Consulta inicial", 30000, 60], ["Reunião", null, 60]],
 };
-/** Active services of the agenda that are not in the saved list: they also show in the search. */
-const DA_AGENDA: Record<EmpresaDeExemplo, string[]> = { clinica: ["Limpeza"], advocacia: ["Reunião"] };
+/** The company's own methods of the example: one on, one turned off. */
+const PERSONALIZADAS: [string, boolean][] = [["Convênio", true], ["Cheque", false]];
 
 type CamposDoLancamento = Omit<Lancamento, "total" | "pago" | "saldo" | "atrasado" | "parcelas">;
 interface LinhaLancamento extends CamposDoLancamento {
   agendamentoId: number | null;
   chave: string;
+  /** Example data only: where it sits in the timeline, when not at `criadoEm`. */
+  emNaLinha?: string;
 }
 interface LinhaParcela extends Parcela {
   cobrancaId: number;
@@ -138,6 +153,9 @@ interface LinhaPagamento {
   valor: number;
   pagoEm: string;
   forma: Pagamento["forma"];
+  formaId: number | null;
+  /** The custom method's name when it was recorded. */
+  formaNome: string | null;
   vezes: number | null;
   observacao: string | null;
   /** What identifies the attached file (key, type, size), as the storage path does. */
@@ -149,6 +167,7 @@ interface LinhaDespesa extends Despesa {
   canceladaEm: string | null;
 }
 type LinhaServico = Servico & { ativo: boolean };
+type Resposta = { situacao: SituacaoDoHorario; cobrancaId: number | null };
 
 const recusar = (codigo: CodigoDoFinanceiro, detalhe?: number): never => {
   const r = recusa(codigo, detalhe === undefined ? null : String(detalhe));
@@ -186,13 +205,32 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
   const pagamentos: LinhaPagamento[] = [];
   const despesas: LinhaDespesa[] = [];
   const eventos: (Evento & { cobrancaId: number })[] = [];
-  const resolvidos = new Map<number, SituacaoDoHorario>();
+  const resolvidos = new Map<number, Resposta>();
   /** One key per write, like `financeiro_eventos.chave`. */
   const chaves = new Map<string, { pedido: string; resultado: unknown }>();
   let seq = 1;
+  const exemplo = o.servicos?.map(([nome, preco]) => [nome, preco, 30] as const) ?? SERVICOS[empresa];
   const salvos: LinhaServico[] = o.vazio
     ? []
-    : (o.servicos ?? SERVICOS[empresa]).map(([nome, preco]) => ({ id: seq++, nome, preco, ativo: true }));
+    : exemplo.map(([nome, preco, duracaoMin]) => ({
+        id: seq++,
+        nome,
+        preco,
+        naAgenda: duracaoMin !== null,
+        duracaoMin,
+        ativo: true,
+      }));
+  /** Null until the company saves its methods (`financeiro_config` has no row). */
+  let config: { formas: FormasDaEmpresa["formas"]; vezesMaximo: number } | null = null;
+  const personalizadas: FormaPersonalizada[] = [];
+  const formasDaEmpresa = (): FormasDaEmpresa => ({
+    formas: [...(config ?? FORMAS_PADRAO).formas],
+    vezesMaximo: (config ?? FORMAS_PADRAO).vezesMaximo,
+    personalizadas: personalizadas
+      .map((p) => ({ ...p }))
+      .sort((a, b) => texto(chaveDoServico(a.nome), chaveDoServico(b.nome)) || a.id - b.id),
+  });
+  const nomeDaForma = (id: number | null) => personalizadas.find((p) => p.id === id)?.nome ?? null;
   const iso = () => new Date(o.agora).toISOString();
   const nomeDe = (phone: string) => contatos.find((c) => c.phone === phone)?.nome ?? null;
   const anotar = (cobrancaId: number, acao: AcaoDoHistorico) =>
@@ -227,6 +265,12 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       em(902, -1, 11, 2, 2, "Retorno"),
       em(903, -1, 15, 3, 3, "Ajuste"),
       em(904, -2, 10, 1, 1, "Avaliação"),
+      { ...em(905, 1, 9, 0, 1, "Avaliação"), origem: "ia" as const, confirmadoEm: o.agora },
+      em(906, 2, 14, 1, 4, "Limpeza"),
+      em(907, 5, 10, 4, 2, "Retorno"),
+      // Already answered: one missed, one part of the treatment.
+      em(908, -3, 9, 3, 2, "Retorno"),
+      em(909, -12, 10, 0, 2, "Retorno"),
     ];
   })();
 
@@ -254,6 +298,10 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
   };
 
   const salvoComo = (nome: string) => salvos.find((s) => s.ativo && chaveDoServico(s.nome) === chaveDoServico(nome));
+  /** SQL `financeiro_preco_do_horario`: by id, else the active service of the same name. */
+  const precoDoHorario = (a: AgendamentoDeExemplo) =>
+    (a.servicoId === null ? salvoComo(a.servicoNome) : salvos.find((s) => s.id === a.servicoId))?.preco ?? null;
+  const grafiasDe = (phone: string) => grafiasDeDigitos(phone.split("@")[0].replace(/\D/g, ""));
 
   /** SQL `financeiro_criar_cobranca`: the key first, then the appointment, then the rows. */
   const gravarCobranca = (c: NovaCobranca, phone: string | null, nomeAnterior: string | null) => {
@@ -267,7 +315,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
     return umaVez(c.chave, pedido, () => {
       if (c.agendamentoId) {
         const ag = agendamentos.find((a) => a.id === c.agendamentoId) ?? recusar("nao_encontrado");
-        if (ag.fim > o.agora) recusar("horario_nao_cobravel");
+        if (ag.status === "cancelado" || ag.fim > o.agora) recusar("horario_nao_cobravel");
       }
       if (!phone) recusar("contato_obrigatorio");
       if (c.agendamentoId && cobrancas.some((x) => x.agendamentoId === c.agendamentoId && !x.canceladaEm)) {
@@ -297,7 +345,10 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       });
       const ids = c.parcelas.map((l) => parcela(id, "parte", l.vencimento, l.valor).id);
       for (const i of itens) {
-        if (!salvoComo(i.nome)) salvos.push({ id: seq++, nome: i.nome, preco: i.valor || null, ativo: true });
+        // An unknown name is saved outside the agenda; a service with no price takes the first one charged.
+        const ja = salvoComo(i.nome);
+        if (!ja) salvos.push({ id: seq++, nome: i.nome, preco: i.valor || null, naAgenda: false, duracaoMin: null, ativo: true });
+        else if (ja.preco === null && i.valor > 0) ja.preco = i.valor;
       }
       anotar(id, "criar_cobranca");
       if (c.pagamento) {
@@ -360,8 +411,15 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
   const receber = (cobrancaId: number, corpo: Recebimento): ResultadoDoRecebimento => {
     const r = validar(corpoDoRecebimento, corpo) as Recebimento;
     const vezes = r.vezes && r.vezes > 1 ? r.vezes : null;
-    const pedido = ["receber", r.valor, r.pagoEm ?? null, r.forma, r.parcelaId ?? null, vezes];
+    const formaId = r.formaId ?? null;
+    const pedido = ["receber", r.valor, r.pagoEm ?? null, r.forma, r.parcelaId ?? null, vezes, formaId];
     return naCobranca(cobrancaId, r.chave, pedido, () => {
+      const ligadas = config ?? FORMAS_PADRAO;
+      if (r.forma === "personalizada") {
+        const propria = personalizadas.find((p) => p.id === formaId) ?? recusar("forma_invalida");
+        if (!propria.ativa) recusar("forma_desligada");
+      } else if (!ligadas.formas.includes(r.forma)) recusar("forma_desligada");
+      if (vezes !== null && vezes > ligadas.vezesMaximo) recusar("vezes_invalidas");
       const dia = r.pagoEm ?? hoje;
       if (dia > hoje) recusar("data_futura");
       const d = distribuirPagamento(daCobranca(cobrancaId), r.valor, r.parcelaId);
@@ -380,6 +438,8 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
           valor,
           pagoEm: dia,
           forma: r.forma,
+          formaId,
+          formaNome: nomeDaForma(formaId),
           vezes,
           observacao: r.observacao?.trim() || null,
           comprovante: null,
@@ -395,6 +455,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
 
   // ----- example data -------------------------------------------------------
   if (!o.vazio) {
+    for (const [nome, ativa] of PERSONALIZADAS) personalizadas.push({ id: seq++, nome, ativa });
     const dia = (n: number) => somarDias(hoje, n);
     let n = 0;
     const semente = () => `00000000-0000-4000-8000-${String(n++).padStart(12, "0")}`;
@@ -410,8 +471,10 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         contatos[quem].phone,
         null
       ).cobrancaId;
-    const pagar = (cobrancaId: number, valor: number, quando: string, forma: Pagamento["forma"], vezes?: number) =>
-      receber(cobrancaId, { chave: semente(), valor, forma, vezes, pagoEm: quando });
+    const pagar = (cobrancaId: number, valor: number, quando: string, forma: Pagamento["forma"], vezes?: number) => {
+      const formaId = forma === "personalizada" ? personalizadas[0].id : undefined;
+      return receber(cobrancaId, { chave: semente(), valor, forma, formaId, vezes, pagoEm: quando });
+    };
 
     if (empresa === "clinica") {
       // Oldest first: the sheet shows the newest on top.
@@ -424,6 +487,8 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         [dia(48), 30000],
       ]);
       pagar(tratamento, 30000, dia(-42), "pix");
+      if (agendamentos.some((a) => a.id === 908)) resolvidos.set(908, { situacao: "faltou", cobrancaId: null });
+      if (agendamentos.some((a) => a.id === 909)) resolvidos.set(909, { situacao: "incluso", cobrancaId: tratamento });
       criar(1, [["Manutenção", 45000]], [[dia(3), 15000], [somarMeses(dia(3), 1), 15000], [somarMeses(dia(3), 2), 15000]]);
       criar(2, [["Avaliação e limpeza", 25000]], [[dia(5), 25000]]);
       const paga = criar(3, [["Ajuste", 18000]], [[dia(-2), 18000]]);
@@ -435,7 +500,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         referencia: "0001234-56.2027",
         exitoPercentual: 30,
       });
-      pagar(acao, 150000, dia(-20), "transferencia");
+      pagar(acao, 150000, dia(-20), "pix");
       criar(2, [["Acompanhamento", 270000]], [[dia(-8), 90000], [somarMeses(dia(-8), 1), 90000], [somarMeses(dia(-8), 2), 90000]], {
         referencia: "Contrato 18",
       });
@@ -465,6 +530,10 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
     if (o.muitos) {
       for (let i = 1; i <= 12; i++) criar(i % contatos.length, [[`Cobrança antiga ${i}`, 1000 * i]], [[dia(-30 - i), 1000 * i]]);
       for (let i = 1; i <= 22; i++) criar(i % contatos.length, [[`Cobrança extra ${i}`, 1000 * i]], [[dia(20 + i), 1000 * i]]);
+    }
+    for (const c of cobrancas) {
+      const primeira = parcelas.filter((p) => p.cobrancaId === c.id).map((p) => p.vencimento).sort()[0];
+      if (primeira && primeira < hoje) c.emNaLinha = new Date(inicioDoDiaSP(primeira) + 12 * 3_600_000).toISOString();
     }
     const conta = (descricao: string, valor: number, vencimento: string, pagoEm: string | null = null) =>
       despesas.push({ id: seq++, descricao, valor, vencimento, pagoEm, canceladaEm: null });
@@ -504,9 +573,10 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
 
   const soma = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
 
-  const lancamentoDe = ({ agendamentoId, chave, ...c }: LinhaLancamento): Lancamento => {
+  const lancamentoDe = ({ agendamentoId, chave, emNaLinha, ...c }: LinhaLancamento): Lancamento => {
     void agendamentoId;
     void chave;
+    void emNaLinha;
     const ps = daCobranca(c.id);
     const vivas = ps.filter((p) => !p.canceladaEm);
     return {
@@ -553,6 +623,8 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         valor: g.valor,
         pagoEm: g.pagoEm,
         forma: g.forma,
+        formaId: g.formaId,
+        formaNome: g.formaNome,
         vezes: g.vezes,
         observacao: g.observacao,
         comprovanteDe: g.id,
@@ -571,14 +643,23 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
   const maisNovo = (a: { pagoEm: string; id: number }, b: { pagoEm: string; id: number }) =>
     texto(b.pagoEm, a.pagoEm) || b.id - a.id;
 
-  const pendentes = (): HorarioPendente[] =>
-    agendamentos
+  const cobrancaDoHorario = (id: number) => cobrancas.find((c) => c.agendamentoId === id && !c.canceladaEm);
+  /** The answer of an appointment; "Já incluso" only while the charge it points at is alive. */
+  const respostaDe = (id: number): Resposta | null => {
+    const r = resolvidos.get(id);
+    if (!r) return null;
+    return r.cobrancaId !== null && cobrancas.find((c) => c.id === r.cobrancaId)?.canceladaEm ? null : r;
+  };
+
+  const horarios = (quais: (a: AgendamentoDeExemplo) => boolean, busca: string): HorarioPendente[] => {
+    const q = chaveDoServico(busca);
+    return agendamentos
       .filter(
         (a) =>
-          a.fim <= o.agora &&
+          a.status !== "cancelado" &&
           !deFora(a.phone) &&
-          !resolvidos.has(a.id) &&
-          !cobrancas.some((c) => c.agendamentoId === a.id && !c.canceladaEm)
+          quais(a) &&
+          chaveDoServico(nomeDe(a.phone) ?? a.nome ?? "").includes(q)
       )
       .map((a) => ({
         id: a.id,
@@ -590,8 +671,123 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         servicoNome: a.servicoNome,
         inicio: new Date(a.inicio).toISOString(),
         fim: new Date(a.fim).toISOString(),
-        preco: salvoComo(a.servicoNome)?.preco ?? null,
+        preco: precoDoHorario(a),
       }));
+  };
+  const pendentes = (busca: string) =>
+    horarios((a) => a.fim <= o.agora && !respostaDe(a.id) && !cobrancaDoHorario(a.id), busca);
+  const futuros = (busca: string) => horarios((a) => a.fim > o.agora && a.inicio > o.agora - 86_400_000, busca);
+
+  /** What the timeline says about the charge of a row (all null with no charge). */
+  const dinheiroDaLinha = (c: LinhaLancamento | undefined) => {
+    const l = c && lancamentoDe(c);
+    const pagas = c ? pagamentos.filter((p) => p.cobrancaId === c.id && !p.estornadoEm).map((p) => p.pagoEm) : [];
+    return {
+      cobrancaId: l?.id ?? null,
+      total: l?.total ?? null,
+      pago: l?.pago ?? null,
+      saldo: l?.saldo ?? null,
+      atrasado: l?.atrasado ?? null,
+      ultimoPagamento: pagas.sort().at(-1) ?? null,
+      valorBruto: l?.valorBruto ?? null,
+      desconto: l?.desconto ?? null,
+      canceladaEm: l?.canceladaEm ?? null,
+      exitoPercentual: l?.exitoPercentual ?? null,
+      exitoSituacao: l?.exitoSituacao ?? null,
+    };
+  };
+
+  const linhaDoTempo = (phone: string): LinhaDoTempo[] => {
+    const grafias = grafiasDe(phone);
+    const dele = agendamentos.filter((a) => grafias.includes(a.phone.split("@")[0]));
+    const doHorario = dele.map((a): LinhaDoTempo => {
+      const r = respostaDe(a.id);
+      return {
+        ...dinheiroDaLinha(cobrancaDoHorario(a.id)),
+        tipo: "horario",
+        id: a.id,
+        em: new Date(a.inicio).toISOString(),
+        agendamentoId: a.id,
+        servico: a.servicoNome,
+        fim: new Date(a.fim).toISOString(),
+        status: a.status ?? "confirmado",
+        origem: a.origem ?? "time",
+        confirmadoEm: a.confirmadoEm ? new Date(a.confirmadoEm).toISOString() : null,
+        resposta: r?.situacao ?? null,
+        inclusoCobrancaId: r?.cobrancaId ?? null,
+        preco: precoDoHorario(a),
+      };
+    });
+    const soltas = cobrancas
+      .filter((c) => c.phone === phone && c.substituidaPor === null && !dele.some((a) => a.id === c.agendamentoId))
+      .map((c): LinhaDoTempo => ({
+        ...dinheiroDaLinha(c),
+        tipo: "cobranca",
+        id: c.id,
+        em: c.emNaLinha ?? c.criadoEm,
+        agendamentoId: c.agendamentoId,
+        servico: c.descricao,
+        fim: null,
+        status: null,
+        origem: null,
+        confirmadoEm: null,
+        resposta: null,
+        inclusoCobrancaId: null,
+        preco: null,
+      }));
+    return [...doHorario, ...soltas];
+  };
+
+  const outroNaAgenda = (id: number) => salvos.some((s) => s.ativo && s.naAgenda && s.id !== id);
+
+  /** SQL `financeiro_salvar_servico`: create (`id` null) or edit. */
+  const gravarServico = (id: number | null, corpo: DadosDoServico) => {
+    soDono("só o dono muda a lista de serviços");
+    const p = validar(corpoDoServico, corpo);
+    const s = id === null ? null : (salvos.find((x) => x.id === id) ?? recusar("nao_encontrado"));
+    const pedido = ["servico", id, p.nome, p.preco, p.naAgenda ?? null, p.duracaoMin ?? null];
+    return umaVez(p.chave, pedido, () => {
+      if (s && !s.ativo) recusar("nao_encontrado");
+      const naAgenda = p.naAgenda ?? s?.naAgenda ?? false;
+      const duracaoMin = p.duracaoMin ?? s?.duracaoMin ?? null;
+      if (naAgenda && p.nome.length > 80) recusar("nome_longo_da_agenda");
+      if (naAgenda && duracaoMin === null) recusar("duracao_invalida");
+      if (s?.naAgenda && !naAgenda && (o.agendaAtiva ?? true) && !outroNaAgenda(s.id)) recusar("ultimo_servico_da_agenda");
+      const outro = salvoComo(p.nome);
+      if (outro && outro.id !== id) recusar("servico_repetido");
+      const dados = { nome: p.nome, preco: p.preco, naAgenda, duracaoMin };
+      if (s) {
+        Object.assign(s, dados);
+        return { servicoId: s.id };
+      }
+      const novo = { id: seq++, ...dados, ativo: true };
+      salvos.push(novo);
+      return { servicoId: novo.id };
+    });
+  };
+
+  /** SQL `financeiro_salvar_forma`: create (`id` null), rename, turn off or on. */
+  const gravarForma = (id: number | null, corpo: { chave: string; nome: string; ativa: boolean }) => {
+    soDono("só o dono muda as formas de pagamento");
+    const p = validar(corpoDaForma, corpo);
+    const atual = id === null ? null : (personalizadas.find((x) => x.id === id) ?? recusar("nao_encontrado"));
+    return umaVez(p.chave, ["forma", id, p.nome, p.ativa], () => {
+      if (nomeDeFormaReservado(p.nome)) recusar("forma_repetida");
+      const outraLigada = personalizadas.some((x) => x.ativa && x.id !== id);
+      if (atual?.ativa && !p.ativa && (config ?? FORMAS_PADRAO).formas.length === 0 && !outraLigada) recusar("ultima_forma");
+      const repetida = personalizadas.some(
+        (x) => x.ativa && x.id !== id && chaveDoServico(x.nome) === chaveDoServico(p.nome)
+      );
+      if (p.ativa && repetida) recusar("forma_repetida");
+      if (atual) {
+        Object.assign(atual, { nome: p.nome, ativa: p.ativa });
+        return { formaId: atual.id };
+      }
+      const nova = { id: seq++, nome: p.nome, ativa: p.ativa };
+      personalizadas.push(nova);
+      return { formaId: nova.id };
+    });
+  };
 
   return {
     async contatos(busca) {
@@ -629,9 +825,13 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         sobra: entrou - contasPagas,
         contasAtrasadas: soma(contas.filter((d) => !d.pagoEm && d.vencimento < hoje).map((d) => d.valor)),
         grafico: [...colunas.values()].sort((a, b) => texto(a.dia, b.dia)),
-        formas: FORMAS.map((forma) => ({ forma, valor: soma(doPeriodo.filter((p) => p.forma === forma).map((p) => p.valor)) }))
-          .filter((f) => f.valor > 0)
-          .sort((a, b) => b.valor - a.valor || texto(a.forma, b.forma)),
+        formas: [...new Set(doPeriodo.map((p) => `${p.forma}:${p.formaId ?? ""}`))]
+          .map((k) => {
+            const dela = doPeriodo.filter((p) => `${p.forma}:${p.formaId ?? ""}` === k);
+            const { forma, formaId } = dela[0];
+            return { forma, formaId, formaNome: nomeDaForma(formaId), valor: soma(dela.map((p) => p.valor)) };
+          })
+          .sort((a, b) => b.valor - a.valor || texto(a.forma, b.forma) || (a.formaId ?? 0) - (b.formaId ?? 0)),
       };
     },
     async parcelas({ filtro, busca, periodo }, depois, n = PAGINA_FINANCEIRO) {
@@ -687,16 +887,35 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         atrasado: soma(deles.map((c) => c.atrasado)),
       };
     },
-    async faltaLancar(depois, n = PAGINA_FINANCEIRO) {
-      return pagina(pendentes(), depois, n, (a, b) => texto(b.inicio, a.inicio) || b.id - a.id);
+    async faltaLancar(busca, depois, n = PAGINA_FINANCEIRO) {
+      return pagina(pendentes(busca), depois, n, (a, b) => texto(b.inicio, a.inicio) || b.id - a.id);
     },
-    async faltaLancarTotal() {
-      return Math.min(pendentes().length, 100);
+    async faltaLancarTotal(busca = "") {
+      return Math.min(pendentes(busca).length, 100);
+    },
+    async previstos(busca, depois, n = PAGINA_FINANCEIRO) {
+      return pagina(futuros(busca), depois, n, (a, b) => texto(a.inicio, b.inicio) || a.id - b.id);
+    },
+    async previstosTotal(busca = "") {
+      const lista = futuros(busca);
+      return {
+        quantidade: lista.length,
+        soma: soma(lista.map((h) => h.preco ?? 0)),
+        semValor: lista.filter((h) => h.preco === null).length,
+      };
+    },
+    async linhaDoTempo(phone, depois, n = PAGINA_FINANCEIRO) {
+      return pagina(linhaDoTempo(phone), depois, n, (a, b) => texto(b.em, a.em) || texto(b.tipo, a.tipo) || b.id - a.id);
+    },
+    async formas() {
+      return formasDaEmpresa();
     },
     async doHorario(agendamentoId) {
+      const r = respostaDe(agendamentoId);
       return {
-        situacao: resolvidos.get(agendamentoId) ?? null,
-        cobrancaId: cobrancas.find((c) => c.agendamentoId === agendamentoId && !c.canceladaEm)?.id ?? null,
+        situacao: r?.situacao ?? null,
+        cobrancaId: cobrancaDoHorario(agendamentoId)?.id ?? null,
+        inclusoEm: r?.cobrancaId ?? null,
       };
     },
     async despesas({ situacao, periodo }, depois, n = PAGINA_FINANCEIRO) {
@@ -711,9 +930,9 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
     },
     async buscarServicos(busca) {
       const q = chaveDoServico(busca);
-      const daAgenda = DA_AGENDA[empresa].filter((nome) => !o.vazio && !salvoComo(nome)).map((nome) => ({ nome, preco: null }));
-      return [...salvos.filter((s) => s.ativo).map((s) => ({ nome: s.nome, preco: s.preco })), ...daAgenda]
-        .filter((s) => chaveDoServico(s.nome).includes(q))
+      return salvos
+        .filter((s) => s.ativo && chaveDoServico(s.nome).includes(q))
+        .map((s) => ({ nome: s.nome, preco: s.preco }))
         .sort((a, b) => chaveDoServico(a.nome).localeCompare(chaveDoServico(b.nome)))
         .slice(0, PAGINA_FINANCEIRO);
     },
@@ -721,7 +940,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       const q = chaveDoServico(busca);
       const lista = salvos
         .filter((s) => s.ativo && chaveDoServico(s.nome).includes(q))
-        .map((s) => ({ id: s.id, nome: s.nome, preco: s.preco }));
+        .map((s) => ({ id: s.id, nome: s.nome, preco: s.preco, naAgenda: s.naAgenda, duracaoMin: s.duracaoMin }));
       return pagina(lista, depois, n, (a, b) => chaveDoServico(a.nome).localeCompare(chaveDoServico(b.nome)) || a.id - b.id);
     },
 
@@ -755,6 +974,8 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       if (!repetida) {
         cancelarParcelas(daCobranca(cobrancaId));
         antiga.substituidaPor = r.cobrancaId;
+        // What was "Já incluso" in the old charge is in the new one.
+        for (const x of resolvidos.values()) if (x.cobrancaId === cobrancaId) x.cobrancaId = r.cobrancaId;
         anotar(cobrancaId, "corrigir_cobranca");
         anotar(r.cobrancaId, "correcao_de");
       }
@@ -853,33 +1074,48 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
     async resolverHorario(agendamentoId, corpo) {
       const p = validar(corpoDoHorario, corpo);
       const ag = agendamentos.find((a) => a.id === agendamentoId) ?? recusar("nao_encontrado");
-      return umaVez(p.chave, ["horario", agendamentoId, p.situacao], () => {
+      const inclusa = p.cobrancaId === undefined ? undefined : acharCobranca(p.cobrancaId);
+      return umaVez(p.chave, ["horario", agendamentoId, p.situacao, p.cobrancaId ?? null], () => {
         if (p.situacao === null) resolvidos.delete(agendamentoId);
         else {
-          if (ag.fim > o.agora) recusar("horario_nao_cobravel");
-          if (cobrancas.some((c) => c.agendamentoId === agendamentoId && !c.canceladaEm)) recusar("horario_ja_lancado");
-          resolvidos.set(agendamentoId, p.situacao);
+          if (ag.status === "cancelado" || ag.fim > o.agora) recusar("horario_nao_cobravel");
+          if (cobrancaDoHorario(agendamentoId)) recusar("horario_ja_lancado");
+          if (inclusa && (inclusa.canceladaEm || !inclusa.phone || !grafiasDe(inclusa.phone).includes(ag.phone.split("@")[0]))) {
+            recusar("nao_encontrado");
+          }
+          resolvidos.set(agendamentoId, { situacao: p.situacao, cobrancaId: inclusa?.id ?? null });
         }
-        return { agendamentoId, situacao: p.situacao };
+        return { agendamentoId, situacao: p.situacao, ...(inclusa ? { cobrancaId: inclusa.id } : {}) };
       });
     },
-    async salvarServico(id, corpo) {
-      soDono("só o dono muda a lista de serviços");
-      const p = validar(corpoDoServico, corpo);
-      const s = salvos.find((x) => x.id === id) ?? recusar("nao_encontrado");
-      return umaVez(p.chave, ["servico", id, p.nome, p.preco], () => {
-        if (!s.ativo) recusar("nao_encontrado");
-        const outro = salvoComo(p.nome);
-        if (outro && outro.id !== id) recusar("servico_repetido");
-        Object.assign(s, { nome: p.nome, preco: p.preco });
-        return { servicoId: id };
+    async criarServico(p) {
+      return gravarServico(null, p);
+    },
+    async salvarServico(id, p) {
+      return gravarServico(id, p);
+    },
+    async salvarFormas(corpo) {
+      soDono("só o dono muda as formas de pagamento");
+      const p = validar(corpoDasFormas, corpo);
+      const formas = FORMAS_PADRAO.formas.filter((f) => p.formas.includes(f));
+      return umaVez(p.chave, ["formas", formas, p.vezesMaximo], () => {
+        if (!formas.length && !personalizadas.some((x) => x.ativa)) recusar("ultima_forma");
+        config = { formas, vezesMaximo: p.vezesMaximo };
+        return { formas, vezesMaximo: p.vezesMaximo };
       });
+    },
+    async criarForma(p) {
+      return gravarForma(null, p);
+    },
+    async salvarForma(id, p) {
+      return gravarForma(id, p);
     },
     async removerServico(id, p) {
       soDono("só o dono muda a lista de serviços");
       const s = salvos.find((x) => x.id === id) ?? recusar("nao_encontrado");
       return umaVez(p.chave, ["remover_servico", id], () => {
         if (!s.ativo) recusar("nao_encontrado");
+        if (s.naAgenda && (o.agendaAtiva ?? true) && !outroNaAgenda(s.id)) recusar("ultimo_servico_da_agenda");
         s.ativo = false;
         return { servicoId: id };
       });

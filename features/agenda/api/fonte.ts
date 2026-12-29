@@ -73,9 +73,13 @@ export interface FonteAgenda {
   desbloquear(id: number): Promise<Resultado>;
   salvarConfig(
     config: AgendaConfig,
-    servicos: { id: number | null; nome: string; duracaoMin: number }[]
-  ): Promise<{ ok: true; config: AgendaConfig; servicos: ServicoDaAgenda[] } | { ok: false; erro: string }>;
+    /** `preco` (centavos) ausente não mexe no gravado; null é "sem preço". */
+    servicos: { id: number | null; nome: string; duracaoMin: number; preco?: number | null }[]
+  ): Promise<{ ok: true; config: AgendaConfig; servicos: ServicoSalvo[] } | { ok: false; erro: string }>;
 }
+
+/** O serviço como as Configurações o recebem de volta, com o preço gravado. */
+export type ServicoSalvo = ServicoDaAgenda & { preco: number | null };
 
 /** Teto de uma semana de agenda (uma pessoa): cabe com folga. */
 export const TETO_DA_SEMANA = 500;
@@ -197,7 +201,7 @@ export function fonteDoBancoAgenda(supabase: Supa, clientId: string, fora: strin
     async salvarConfig(config, servicos) {
       const r = await chamar("/api/agenda/config", { method: "PUT", body: JSON.stringify({ config, servicos }) });
       if (!r.ok) return { ok: false, erro: String(r.corpo.error ?? "não foi possível salvar") };
-      return { ok: true, config: r.corpo.config as AgendaConfig, servicos: r.corpo.servicos as ServicoDaAgenda[] };
+      return { ok: true, config: r.corpo.config as AgendaConfig, servicos: r.corpo.servicos as ServicoSalvo[] };
     },
   };
 }
@@ -220,6 +224,7 @@ export function fonteDaMemoriaAgenda(dados: {
   let bloqueios = [...dados.bloqueios];
   let servicos = [...dados.servicos];
   let seq = 1000;
+  const precos = new Map<number, number | null>();
   const ocupados = (ignorar?: number) => [
     ...linhas.filter((l) => l.status === "confirmado" && l.id !== ignorar),
     ...bloqueios,
@@ -288,8 +293,12 @@ export function fonteDaMemoriaAgenda(dados: {
       return { ok: true };
     },
     async salvarConfig(config, novos) {
-      servicos = novos.map((s, i) => ({ id: s.id ?? ++seq + i, nome: s.nome, duracaoMin: s.duracaoMin }));
-      return { ok: true, config, servicos };
+      servicos = novos.map((s, i) => {
+        const id = s.id ?? ++seq + i;
+        if (s.preco !== undefined) precos.set(id, s.preco);
+        return { id, nome: s.nome, duracaoMin: s.duracaoMin };
+      });
+      return { ok: true, config, servicos: servicos.map((s) => ({ ...s, preco: precos.get(s.id) ?? null })) };
     },
   };
 }

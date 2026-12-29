@@ -138,6 +138,9 @@ export interface ServicoDaAgenda {
   duracaoMin: number;
 }
 
+/** A agenda ligada precisa de um serviço (SQL: `ultimo_servico_da_agenda`, a mesma frase). */
+export const SEM_SERVICO_NA_AGENDA = "Cadastre pelo menos um serviço para ligar a agenda.";
+
 /**
  * O que impede salvar a lista de serviços, na frase da tela, ou null. Usada
  * pelas Configurações da agenda e pela montagem (a rota confere de novo).
@@ -146,7 +149,7 @@ export function problemaDosServicos(
   ativa: boolean,
   lista: { nome: string; duracaoMin: number }[]
 ): string | null {
-  if (ativa && lista.length === 0) return "Cadastre pelo menos um serviço para ligar a agenda.";
+  if (ativa && lista.length === 0) return SEM_SERVICO_NA_AGENDA;
   if (lista.some((s) => !s.nome || !Number.isInteger(s.duracaoMin) || s.duracaoMin < DURACAO_MIN || s.duracaoMin > DURACAO_MAX)) {
     return `Todo serviço precisa de nome e de uma duração entre ${DURACAO_MIN} e ${DURACAO_MAX} minutos.`;
   }

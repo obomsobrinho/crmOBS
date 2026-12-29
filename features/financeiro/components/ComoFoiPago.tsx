@@ -2,13 +2,16 @@
 
 import { CampoData } from "@/components/ui/campo-data";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { FORMAS, ROTULO_DA_FORMA, VEZES_MAXIMO, type Forma } from "@/lib/financeiro";
+import { FORMAS_PADRAO, opcoesDeForma, type FormaDoPagamento } from "@/lib/financeiro";
 import { cn } from "@/lib/utils";
+import { useFormas } from "../hooks/useFinanceiro";
 import { useFinanceiro } from "./contexto";
 import { Campo } from "./pecas";
 
 export interface MeioDoPagamento {
-  forma: Forma | null;
+  forma: FormaDoPagamento | null;
+  /** Only with `personalizada`. */
+  formaId?: number;
   /** A credit card split in installments: still one payment. */
   vezes: number;
   /** Null = today, said by the server. */
@@ -17,8 +20,9 @@ export interface MeioDoPagamento {
 export const MEIO_VAZIO: MeioDoPagamento = { forma: null, vezes: 1, data: null };
 
 /** What goes to the route. */
-export const meioNoEnvio = (m: MeioDoPagamento & { forma: Forma }) => ({
+export const meioNoEnvio = (m: MeioDoPagamento & { forma: FormaDoPagamento }) => ({
   forma: m.forma,
+  ...(m.formaId !== undefined ? { formaId: m.formaId } : {}),
   ...(m.forma === "cartao_credito" && m.vezes > 1 ? { vezes: m.vezes } : {}),
   ...(m.data ? { pagoEm: m.data } : {}),
 });
@@ -66,8 +70,11 @@ export default function ComoFoiPago({
   /** The value field, first of the grid. */
   children: React.ReactNode;
 }) {
-  const { hoje } = useFinanceiro();
-  const credito = meio.forma === "cartao_credito";
+  const { hoje, fonte } = useFinanceiro();
+  const { opcoes } = opcoesDeForma(useFormas(fonte).data ?? FORMAS_PADRAO);
+  const escolhida = opcoes.find((o) => o.forma === meio.forma && o.formaId === (meio.formaId ?? null));
+  const maximo = escolhida?.vezesMaximo ?? 1;
+  const credito = meio.forma === "cartao_credito" && maximo > 1;
   return (
     <div className="grid grid-cols-2 items-start gap-3">
       {children}
@@ -79,14 +86,20 @@ export default function ComoFoiPago({
       </Campo>
       <div className={cn(!credito && "col-span-2")}>
         <Campo rotulo="Forma de pagamento">
-          <Select value={meio.forma ?? ""} onValueChange={(v) => aoMudar({ ...meio, forma: v as Forma })}>
+          <Select
+            value={escolhida?.chave ?? ""}
+            onValueChange={(v) => {
+              const o = opcoes.find((x) => x.chave === v);
+              if (o) aoMudar({ ...meio, forma: o.forma, formaId: o.formaId ?? undefined, vezes: 1 });
+            }}
+          >
             <SelectTrigger size="field" className="w-full max-md:h-11" aria-label="Forma de pagamento">
               <SelectValue placeholder="Selecione" />
             </SelectTrigger>
             <SelectContent>
-              {FORMAS.map((f) => (
-                <SelectItem key={f} value={f}>
-                  {ROTULO_DA_FORMA[f]}
+              {opcoes.map((o) => (
+                <SelectItem key={o.chave} value={o.chave}>
+                  {o.nome}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -94,7 +107,7 @@ export default function ComoFoiPago({
         </Campo>
       </div>
       {credito && (
-        <CampoDeVezes rotulo="Parcelas no cartão" valor={meio.vezes} aoMudar={(vezes) => aoMudar({ ...meio, vezes })} maximo={VEZES_MAXIMO} />
+        <CampoDeVezes rotulo="Parcelas no cartão" valor={meio.vezes} aoMudar={(vezes) => aoMudar({ ...meio, vezes })} maximo={maximo} />
       )}
       {credito && meio.vezes > 1 && (
         <p className="col-span-2 -mt-1 text-legenda text-ink-3">Entra como um pagamento só, no valor cheio.</p>

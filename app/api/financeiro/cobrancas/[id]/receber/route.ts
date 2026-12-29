@@ -22,5 +22,6 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/financeiro/
     p_observacao: d.observacao ?? null,
     p_parcela_id: d.parcelaId ?? null,
     p_vezes: d.vezes ?? null,
+    p_forma_id: d.formaId,
   }));
 }

@@ -1,4 +1,5 @@
-// O7 and section 9: the AI side never reads the money (service prices live in financeiro_servicos).
+// O7 and section 9: the AI side never reads the money (prices are `agenda_servicos.preco`, never in the
+// reading of the agent: lib/agenda-leitura.test.ts).
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 

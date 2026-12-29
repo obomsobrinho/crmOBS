@@ -29,12 +29,17 @@ create unique index financeiro_cobrancas_horario_vivo on public.financeiro_cobra
 
 -- A charged appointment is not canceled nor moved (it would be charged twice). The team route
 -- answers 409; the AI only touches future slots, which are never charged. Deleting is not refused.
+-- Moving one that was already answered ('faltou', 'incluso') drops the answer: it was about the old
+-- time, and without this the appointment would never return to "A confirmar".
 create function public.financeiro_proteger_horario()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if exists (select 1 from public.financeiro_cobrancas c
               where c.agendamento_id = old.id and c.cancelada_em is null) then
     raise exception 'horario_ja_lancado';
+  end if;
+  if old.inicio is distinct from new.inicio or old.fim is distinct from new.fim then
+    delete from public.financeiro_horarios h where h.client_id = old.client_id and h.agendamento_id = old.id;
   end if;
   return new;
 end $$;

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   caminhoDeComprovanteValido,
@@ -23,6 +24,14 @@ import {
   valorDoExito,
   valorNoCampo,
   type ParcelaAberta,
+  FORMAS,
+  FORMAS_PADRAO,
+  ROTULO_DA_FORMA,
+  nomeDeFormaReservado,
+  opcoesDeForma,
+  rotuloDaSituacao,
+  situacaoDaLinha,
+  type LinhaParaSituar,
 } from "./financeiro";
 
 describe("money", () => {
@@ -211,5 +220,76 @@ describe("receipt path", () => {
     for (const ruim of [`${u}/${u}.pdf`, `${c}/../${u}.pdf`, `${c}/${u}.exe`, `${c}/x/${u}.pdf`, `${c}/nota.pdf`]) {
       expect(caminhoDeComprovanteValido(c, ruim)).toBe(false);
     }
+  });
+});
+
+describe("payment methods", () => {
+  const empresa = { ...FORMAS_PADRAO, vezesMaximo: 6, personalizadas: [{ id: 7, nome: "Convênio", ativa: true }, { id: 8, nome: "Cheque", ativa: false }] };
+  it("offers the ready ones that are on, then the custom ones that are on; installments only on credit", () => {
+    const { opcoes, escolhida } = opcoesDeForma({ ...empresa, formas: ["dinheiro", "cartao_credito", "pix"] });
+    expect(opcoes.map((o) => [o.chave, o.nome, o.formaId, o.vezesMaximo])).toEqual([
+      ["pix", "Pix", null, 1],
+      ["cartao_credito", "Cartão de crédito", null, 6],
+      ["dinheiro", "Dinheiro", null, 1],
+      ["forma:7", "Convênio", 7, 1],
+    ]);
+    expect(escolhida).toBeNull();
+  });
+  it("a single one comes chosen", () => {
+    expect(opcoesDeForma({ ...empresa, formas: [] }).escolhida?.formaId).toBe(7);
+    expect(opcoesDeForma({ ...FORMAS_PADRAO, formas: ["pix"] }).escolhida?.forma).toBe("pix");
+  });
+  it("names a custom method and keeps the ready names reserved, as the SQL does", () => {
+    expect(rotuloDaForma("personalizada", null, "Convênio")).toBe("Convênio");
+    for (const nome of ["PIX", " cartao de credito ", "Cartão de Débito", "dinheiro"]) expect(nomeDeFormaReservado(nome)).toBe(true);
+    expect(nomeDeFormaReservado("Convênio")).toBe(false);
+    const sql = readFileSync("supabase/migrations/20261227120100_financeiro_escrita.sql", "utf8");
+    expect(sql).toContain(`in (${FORMAS.map((f) => `'${chaveDoServico(ROTULO_DA_FORMA[f])}'`).join(", ")})`);
+  });
+});
+
+describe("the one situation of a timeline row", () => {
+  const agora = Date.parse("2027-03-10T15:00:00Z");
+  const semCobranca = {
+    total: null, pago: null, saldo: null, atrasado: null, ultimoPagamento: null, valorBruto: null, desconto: null,
+    canceladaEm: null, exitoPercentual: null, exitoSituacao: null,
+  };
+  const horario: LinhaParaSituar = { tipo: "horario", fim: "2027-03-10T16:00:00Z", status: "confirmado", resposta: null, ...semCobranca };
+  const cobranca: LinhaParaSituar = {
+    ...horario, tipo: "cobranca", fim: null, status: null,
+    total: 30000, pago: 0, saldo: 30000, atrasado: 0, valorBruto: 30000, desconto: 0,
+  };
+  const rotulo = (l: LinhaParaSituar) => rotuloDaSituacao(situacaoDaLinha(l, agora)).replace(/ /g, " ");
+
+  it("appointments with no charge", () => {
+    expect(rotulo(horario)).toBe("Previsto");
+    expect(rotulo({ ...horario, fim: "2027-03-10T14:00:00Z" })).toBe("A confirmar");
+    // Ending exactly now has ended (SQL: fim <= now).
+    expect(rotulo({ ...horario, fim: "2027-03-10T15:00:00Z" })).toBe("A confirmar");
+    expect(rotulo({ ...horario, resposta: "faltou" })).toBe("Faltou");
+    expect(rotulo({ ...horario, resposta: "incluso" })).toBe("Incluso");
+    expect(rotulo({ ...horario, status: "cancelado", resposta: "faltou" })).toBe("Cancelado");
+  });
+  it("charges", () => {
+    expect(rotulo(cobranca)).toBe("Falta R$ 300,00");
+    expect(rotulo({ ...cobranca, pago: 10000, saldo: 20000 })).toBe("Falta R$ 200,00");
+    // Partly paid and overdue: the overdue amount wins.
+    expect(rotulo({ ...cobranca, pago: 5000, saldo: 25000, atrasado: 10000 })).toBe("Atrasado R$ 100,00");
+    expect(rotulo({ ...cobranca, pago: 30000, saldo: 0, ultimoPagamento: "2027-03-05" })).toBe("Pago em 05/03");
+    // Worth zero.
+    expect(rotulo({ ...cobranca, total: 0, saldo: 0, desconto: 30000 })).toBe("Cortesia");
+    expect(rotulo({ ...cobranca, total: 0, saldo: 0, valorBruto: 0 })).toBe("Cortesia");
+    expect(rotulo({ ...cobranca, total: 0, saldo: 0, canceladaEm: "2027-03-01T00:00:00Z" })).toBe("Cancelado");
+  });
+  it("success fee with nothing due yet says so, never 'paid'", () => {
+    const exito = { ...cobranca, total: 0, saldo: 0, valorBruto: 0, exitoPercentual: 30 };
+    expect(rotulo({ ...exito, exitoSituacao: "a_definir" })).toBe("Êxito de 30%, a definir");
+    expect(rotulo({ ...exito, exitoSituacao: "sem_exito" })).toBe("Êxito: 30%, encerrado sem êxito");
+    expect(rotulo({ ...exito, pago: 100, total: 100, exitoSituacao: "a_definir", ultimoPagamento: "2027-03-05" })).toBe("Pago em 05/03");
+  });
+  it("a live charge wins over the appointment, canceled included: money owed never hides", () => {
+    const comCobranca = { ...cobranca, tipo: "horario" as const, fim: "2027-03-10T16:00:00Z", status: "cancelado" };
+    expect(rotulo(comCobranca)).toBe("Falta R$ 300,00");
+    expect(rotulo({ ...comCobranca, status: "confirmado" })).toBe("Falta R$ 300,00");
   });
 });

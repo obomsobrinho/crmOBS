@@ -18,6 +18,8 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/financeiro
     p_id: servicoId,
     p_nome: d.nome,
     p_preco: d.preco,
+    p_na_agenda: d.naAgenda,
+    p_duracao_min: d.duracaoMin,
   }));
 }
 

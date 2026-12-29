@@ -66,7 +66,8 @@ export function mesmoTelefone(a: string, b: string): boolean {
  * recusa `@g.us` no nó `Rotas`, então conversa de grupo nem existe).
  *
  * Vale em TODA lista e contagem (revisão de 29/09/2026): conversas, pipeline,
- * painel, contador do menu e fila de pedidos. O aviso sai do número do agente,
+ * painel, contador do menu, fila de pedidos e as listas do Financeiro (abertas,
+ * recebidos, "A confirmar" e "Previstos", com as grafias de `foraDaLista`). O aviso sai do número do agente,
  * e se alguém do time responder por ali, a troca vira "conversa" no banco.
  */
 export function ehNumeroDeAvisos(

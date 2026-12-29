@@ -3,12 +3,13 @@
 // Paulo (`diaIsoSP`, lib/fuso.ts). SQL repeats only what is marked here as "SQL": installment state
 // (generated `saldo`), the payment order (`financeiro_receber`), the
 // discount order (`financeiro_descontar`), the "n de N" count (`financeiro_parcelas_pagina`), the name
-// match of services (`sem_acento`), the contact name (lib/inbox.ts `nomeDoContato`, `financeiro_nome_do_contato`) and the success value (`financeiro_definir_exito`). Keep the two equal.
+// match of services and method names (`sem_acento`), the payment methods (`financeiro_salvar_formas`,
+// `financeiro_salvar_forma`), the past/future line of an appointment (`fim <= now()`), the contact name (lib/inbox.ts `nomeDoContato`, `financeiro_nome_do_contato`) and the success value (`financeiro_definir_exito`). Keep the two equal.
 //
 // Not the Atenda subscription (lib/billing.ts, lib/asaas.ts).
 
 import { reais } from "./format";
-import { diasDoMes, somarMes } from "./fuso";
+import { diaMes, diasDoMes, somarMes } from "./fuso";
 
 export const VALOR_MAXIMO = 100_000_000_000;
 export const PARCELAS_MAXIMO = 60;
@@ -36,29 +37,85 @@ export function caminhoDeComprovanteValido(clientId: string, caminho: string): b
   );
 }
 
-export const FORMAS = [
-  "pix",
-  "dinheiro",
-  "cartao_credito",
-  "cartao_debito",
-  "transferencia",
-  "boleto",
-  "outro",
-] as const;
+/**
+ * The four ready methods, in the order they are offered. SQL: `financeiro_config.formas`, the
+ * check of `financeiro_pagamentos.forma` and `financeiro_salvar_formas`. Not the Atenda
+ * subscription's methods (lib/billing.ts).
+ */
+export const FORMAS = ["pix", "cartao_credito", "cartao_debito", "dinheiro"] as const;
 export type Forma = (typeof FORMAS)[number];
+/** What a payment carries: a ready method, or one the company created (`formaId`, `formaNome`). */
+export type FormaDoPagamento = Forma | "personalizada";
 export const ROTULO_DA_FORMA: Record<Forma, string> = {
   pix: "Pix",
-  dinheiro: "Dinheiro",
   cartao_credito: "Cartão de crédito",
   cartao_debito: "Cartão de débito",
-  transferencia: "Transferência",
-  boleto: "Boleto",
-  outro: "Outro",
+  dinheiro: "Dinheiro",
 };
 
-/** `Cartão de crédito, 3x`: a card split in installments is ONE payment. */
-export function rotuloDaForma(forma: Forma, vezes?: number | null): string {
-  return vezes && vezes > 1 ? `${ROTULO_DA_FORMA[forma]}, ${vezes}x` : ROTULO_DA_FORMA[forma];
+/**
+ * The one place of the labels. `formaNome` is a custom method's name (the recorded one on a payment,
+ * the current one on a total). `Cartão de crédito, 3x`: a card split in installments is ONE payment.
+ */
+export function rotuloDaForma(forma: FormaDoPagamento, vezes?: number | null, formaNome?: string | null): string {
+  const nome = forma === "personalizada" ? (formaNome ?? "Outra forma") : ROTULO_DA_FORMA[forma];
+  return vezes && vezes > 1 ? `${nome}, ${vezes}x` : nome;
+}
+
+export const NOME_DA_FORMA_MAXIMO = 40;
+
+/** A custom method never takes the name of a ready one (SQL: `financeiro_salvar_forma`, `sem_acento`). */
+export function nomeDeFormaReservado(nome: string): boolean {
+  const chave = chaveDoServico(nome);
+  return FORMAS.some((f) => chaveDoServico(ROTULO_DA_FORMA[f]) === chave);
+}
+
+export interface FormaPersonalizada {
+  id: number;
+  nome: string;
+  ativa: boolean;
+}
+
+/** The settings of one company (SQL: `financeiro_formas_da_empresa`). */
+export interface FormasDaEmpresa {
+  formas: Forma[];
+  /** Highest number of card installments accepted. */
+  vezesMaximo: number;
+  /** Every custom one, turned off included (the settings screen shows them). */
+  personalizadas: FormaPersonalizada[];
+}
+
+/** A company that never saved its settings (SQL: the defaults of `financeiro_formas_da_empresa`). */
+export const FORMAS_PADRAO: FormasDaEmpresa = { formas: [...FORMAS], vezesMaximo: VEZES_MAXIMO, personalizadas: [] };
+
+export interface OpcaoDeForma {
+  /** Unique in the list: the value of a select. */
+  chave: string;
+  forma: FormaDoPagamento;
+  formaId: number | null;
+  nome: string;
+  /** Card installments on offer; 1 = no installments field. */
+  vezesMaximo: number;
+}
+
+/**
+ * What a charge or a receipt offers: the ready methods that are on, then the custom ones that are on.
+ * A single one comes chosen.
+ */
+export function opcoesDeForma(c: FormasDaEmpresa): { opcoes: OpcaoDeForma[]; escolhida: OpcaoDeForma | null } {
+  const opcoes: OpcaoDeForma[] = [
+    ...FORMAS.filter((f) => c.formas.includes(f)).map((f) => ({
+      chave: f,
+      forma: f,
+      formaId: null,
+      nome: ROTULO_DA_FORMA[f],
+      vezesMaximo: f === "cartao_credito" ? c.vezesMaximo : 1,
+    })),
+    ...c.personalizadas
+      .filter((p) => p.ativa)
+      .map((p) => ({ chave: `forma:${p.id}`, forma: "personalizada" as const, formaId: p.id, nome: p.nome, vezesMaximo: 1 })),
+  ];
+  return { opcoes, escolhida: opcoes.length === 1 ? opcoes[0] : null };
 }
 
 export const TIPOS_DE_PARCELA = ["parte", "exito"] as const;
@@ -76,9 +133,10 @@ export const ROTULO_DO_ESTADO: Record<EstadoDaParcela, string> = {
 
 export type SituacaoDoExito = "a_definir" | "definido" | "sem_exito";
 /** Came and was not charged is a charge worth zero, not a situation. */
-export type SituacaoDoHorario = "faltou";
+export type SituacaoDoHorario = "faltou" | "incluso";
 export const ROTULO_DO_HORARIO: Record<SituacaoDoHorario, string> = {
   faltou: "Faltou",
+  incluso: "Já incluso",
 };
 
 // ---------------------------------------------------------------------------
@@ -150,6 +208,83 @@ export const totalDosItens = (itens: { valor: number }[]) => itens.reduce((s, i)
 /** Worth zero, with no success to define later: it is in the history and in no total. */
 export function ehCortesia(c: { valorBruto: number; desconto: number; exitoPercentual: number | null }): boolean {
   return c.valorBruto === c.desconto && c.exitoPercentual === null;
+}
+
+// ---------------------------------------------------------------------------
+// The contact's timeline
+// ---------------------------------------------------------------------------
+
+/** What `financeiro_linha_do_tempo` answers about one row, as far as its situation goes. */
+export interface LinhaParaSituar {
+  tipo: "horario" | "cobranca";
+  /** Appointment rows only. */
+  fim: string | null;
+  status: string | null;
+  resposta: SituacaoDoHorario | null;
+  /** The charge of the row (null with no charge). */
+  total: number | null;
+  pago: number | null;
+  saldo: number | null;
+  atrasado: number | null;
+  ultimoPagamento: string | null;
+  valorBruto: number | null;
+  desconto: number | null;
+  canceladaEm: string | null;
+  exitoPercentual: number | null;
+  exitoSituacao: SituacaoDoExito | null;
+}
+
+export type SituacaoDaLinha =
+  | { tipo: "previsto" | "a_confirmar" | "cortesia" | "incluso" | "faltou" | "cancelado" }
+  | { tipo: "pago"; dia: string | null }
+  | { tipo: "falta" | "atrasado"; valor: number }
+  /** Nothing due and nothing received, only the success fee: its own sentence. */
+  | { tipo: "exito"; texto: string };
+
+/**
+ * The ONE situation of a timeline row (section 5). A charge wins over the appointment (money owed
+ * never hides behind "Cancelado"); overdue wins over what is still to fall due; an appointment whose
+ * `fim` is now has already passed. `agora` in milliseconds.
+ */
+export function situacaoDaLinha(l: LinhaParaSituar, agora: number): SituacaoDaLinha {
+  if (l.canceladaEm) return { tipo: "cancelado" };
+  if (l.total !== null) {
+    if (l.atrasado) return { tipo: "atrasado", valor: l.atrasado };
+    if (l.saldo) return { tipo: "falta", valor: l.saldo };
+    const cobranca = { valorBruto: l.valorBruto ?? l.total, desconto: l.desconto ?? 0, exitoPercentual: l.exitoPercentual };
+    if (ehCortesia(cobranca)) return { tipo: "cortesia" };
+    if (l.pago || l.exitoPercentual === null || l.exitoSituacao === null) return { tipo: "pago", dia: l.ultimoPagamento };
+    const exito = { exitoPercentual: l.exitoPercentual, exitoSituacao: l.exitoSituacao, pago: 0, saldo: 0 };
+    return { tipo: "exito", texto: exitoAguardado(exito) ?? rotuloDoExito(l.exitoPercentual, l.exitoSituacao) };
+  }
+  if (l.status === "cancelado") return { tipo: "cancelado" };
+  if (l.resposta) return { tipo: l.resposta };
+  return { tipo: l.fim !== null && Date.parse(l.fim) > agora ? "previsto" : "a_confirmar" };
+}
+
+export function rotuloDaSituacao(s: SituacaoDaLinha): string {
+  switch (s.tipo) {
+    case "previsto":
+      return "Previsto";
+    case "a_confirmar":
+      return "A confirmar";
+    case "pago":
+      return s.dia ? `Pago em ${diaMes(s.dia)}` : "Pago";
+    case "falta":
+      return `Falta ${dinheiro(s.valor)}`;
+    case "atrasado":
+      return `Atrasado ${dinheiro(s.valor)}`;
+    case "cortesia":
+      return "Cortesia";
+    case "incluso":
+      return "Incluso";
+    case "faltou":
+      return "Faltou";
+    case "cancelado":
+      return "Cancelado";
+    case "exito":
+      return s.texto;
+  }
 }
 
 // ---------------------------------------------------------------------------

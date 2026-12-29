@@ -8,7 +8,7 @@ import { cardVariants } from "@/components/ui/card";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { calcularDelta } from "@/lib/delta";
-import { ROTULO_DA_FORMA, dinheiro } from "@/lib/financeiro";
+import { dinheiro, rotuloDaForma } from "@/lib/financeiro";
 import {
   colunasDoGrafico,
   contem,
@@ -103,8 +103,8 @@ export default function NumerosDoDono({
           {r.formas.length > 0 && (
             <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-0.5 border-t border-line-soft pt-2.5 text-legenda text-ink-2" data-financeiro="formas">
               {r.formas.map((f) => (
-                <li key={f.forma}>
-                  {ROTULO_DA_FORMA[f.forma]} <b className="font-semibold tabular-nums text-ink">{dinheiro(f.valor)}</b>
+                <li key={`${f.forma}:${f.formaId ?? ""}`}>
+                  {rotuloDaForma(f.forma, null, f.formaNome)} <b className="font-semibold tabular-nums text-ink">{dinheiro(f.valor)}</b>
                 </li>
               ))}
             </ul>

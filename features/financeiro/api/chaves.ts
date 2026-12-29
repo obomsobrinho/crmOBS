@@ -23,8 +23,16 @@ export const chavesDoFinanceiro = {
   pagamentos: (de: DonoDosPagamentos) => ["financeiro", "pagamentos", "lista", de] as const,
   resumoDoContato: (phone: string) => ["financeiro", "contato", "resumo", phone] as const,
   horarios: () => ["financeiro", "horarios"] as const,
-  faltaLancar: () => [...chavesDoFinanceiro.horarios(), "lista"] as const,
-  faltaLancarTotal: () => [...chavesDoFinanceiro.horarios(), "total"] as const,
+  faltaLancar: (busca = "") => [...chavesDoFinanceiro.horarios(), "lista", busca] as const,
+  faltaLancarTotais: () => [...chavesDoFinanceiro.horarios(), "total"] as const,
+  faltaLancarTotal: (busca = "") => [...chavesDoFinanceiro.faltaLancarTotais(), busca] as const,
+  previstos: (busca: string) => [...chavesDoFinanceiro.horarios(), "previstos", busca] as const,
+  previstosTotal: (busca: string) => [...chavesDoFinanceiro.horarios(), "previstos-total", busca] as const,
+  linhasDoTempo: () => ["financeiro", "contato", "linha"] as const,
+  linhaDoTempo: (phone: string) => [...chavesDoFinanceiro.linhasDoTempo(), phone] as const,
+  formas: () => ["financeiro", "formas", "detalhe"] as const,
+  /** The names, the search and the saved list. */
+  todosOsServicos: () => ["financeiro", "servicos"] as const,
   doHorario: (agendamentoId: number) => [...chavesDoFinanceiro.horarios(), "um", agendamentoId] as const,
   despesas: () => ["financeiro", "despesas"] as const,
   listaDeDespesas: (situacao: SituacaoDeDespesa, periodo?: Intervalo) =>

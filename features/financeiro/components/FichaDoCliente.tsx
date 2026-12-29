@@ -504,7 +504,7 @@ function LinhaDoPagamento({ p, podeAgir, onDesfazer }: { p: Pagamento; podeAgir:
     <li className="px-3 py-2" data-financeiro="pagamento" data-desfeito={p.estornadoEm ? "sim" : undefined}>
       <div className="flex items-baseline justify-between gap-2">
         <span className={p.estornadoEm ? "text-apoio text-ink-3 line-through" : "text-apoio"}>
-          {diaBR(p.pagoEm)}, {rotuloDaForma(p.forma, p.vezes)}
+          {diaBR(p.pagoEm)}, {rotuloDaForma(p.forma, p.vezes, p.formaNome)}
         </span>
         <span className={p.estornadoEm ? "text-apoio tabular-nums text-ink-3 line-through" : "text-apoio font-semibold tabular-nums"}>
           {dinheiro(p.valor)}

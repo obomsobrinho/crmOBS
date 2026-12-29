@@ -175,7 +175,7 @@ function Recebidos({ periodo, busca }: { periodo: PeriodoDoFinanceiro; busca: st
                 <span className="w-full truncate text-corpo font-semibold">{nomeNaTela(r.contatoNome, r.phone)}</span>
                 <span className="w-full truncate text-legenda font-normal text-ink-3">{r.descricao}</span>
                 <span className="text-legenda font-normal text-ink-2">
-                  {[diaBR(r.pagoEm), rotuloDaForma(r.forma, r.vezes), rotuloDasPartes(r.ordens, r.ordemTotal, r.comExito)].filter(Boolean).join(" · ")}
+                  {[diaBR(r.pagoEm), rotuloDaForma(r.forma, r.vezes, r.formaNome), rotuloDasPartes(r.ordens, r.ordemTotal, r.comExito)].filter(Boolean).join(" · ")}
                 </span>
               </span>
               <span className="shrink-0 text-corpo font-semibold tabular-nums">{dinheiro(r.valor)}</span>

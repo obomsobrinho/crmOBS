@@ -149,7 +149,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
     expect((await recusa(d.corrigir(c.cobrancaId, { ...novo, referencia: "x" }))).codigo).toBe("chave_reusada");
     expect((await d.lancamento(c.cobrancaId))!).toMatchObject({ substituidaPor: r.cobrancaId, saldo: 0 });
     expect((await d.lancamento(r.cobrancaId))!).toMatchObject({ total: 700, phone: e.fone, contatoNome: "Ana Souza" });
-    expect(await d.doHorario(h)).toEqual({ situacao: null, cobrancaId: r.cobrancaId });
+    expect(await d.doHorario(h)).toEqual({ situacao: null, cobrancaId: r.cobrancaId, inclusoEm: null });
     expect((await d.historico(r.cobrancaId, null)).map((x) => x.acao)).toEqual(["correcao_de", "criar_cobranca"]);
     expect((await d.historico(c.cobrancaId, null))[0].acao).toBe("corrigir_cobranca");
     await d.receber(r.cobrancaId, { chave: chave(), valor: 1, forma: "pix" });
@@ -232,10 +232,10 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
 
     const h1 = await f.horario(e, 2);
     const h2 = await f.horario(e, 4);
-    expect((await todas<HorarioPendente>((p) => a.faltaLancar(p, 1))).map((x) => x.id)).toEqual([h1, h2]);
+    expect((await todas<HorarioPendente>((p) => a.faltaLancar("", p, 1))).map((x) => x.id)).toEqual([h1, h2]);
     expect(await a.faltaLancarTotal()).toBe(2);
     await a.resolverHorario(h1, { chave: chave(), situacao: "faltou" });
-    expect(await a.doHorario(h1)).toEqual({ situacao: "faltou", cobrancaId: null });
+    expect(await a.doHorario(h1)).toEqual({ situacao: "faltou", cobrancaId: null, inclusoEm: null });
     await a.resolverHorario(h1, { chave: chave(), situacao: null });
     expect((await recusa(a.resolverHorario(await f.horario(e, -48), { chave: chave(), situacao: "faltou" }))).codigo).toBe(
       "horario_nao_cobravel",
@@ -512,21 +512,25 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
       [-70, 2, "Corte"],
       [-90, 5, "Corte"],
       [+48, 3, "Corte"],
-    ].map(([h, quem, servicoNome]) => ({
+      [-100, 0, "Corte", "cancelado"],
+      [+72, 0, "Avaliação"],
+    ].map(([h, quem, servicoNome, status]) => ({
       ...contatos[quem as number],
       nome: contatos[quem as number].nome,
       servicoId: null,
       servicoNome: servicoNome as string,
       inicio: agora + (h as number) * hora,
       fim: agora + (h as number) * hora + hora / 2,
+      status: (status ?? "confirmado") as "confirmado" | "cancelado",
     }));
+    await pool.query("update public.clients set agenda_config = '{\"ativa\": true}' where id = $1", [e.id]);
     const noBanco: number[] = [];
     for (const h of horarios) {
       const r = await um<{ id: string }>(
         pool,
-        `insert into public.agendamentos (client_id, phone, nome, servico_nome, inicio, fim, origem)
-         values ($1,$2,$3,$4,$5,$6,'time') returning id`,
-        [e.id, h.phone, h.nome, h.servicoNome, new Date(h.inicio), new Date(h.fim)],
+        `insert into public.agendamentos (client_id, phone, nome, servico_nome, inicio, fim, origem, status, cancelado_em)
+         values ($1,$2,$3,$4,$5,$6,'time',$7, case when $7 = 'cancelado' then now() end) returning id`,
+        [e.id, h.phone, h.nome, h.servicoNome, new Date(h.inicio), new Date(h.fim), h.status],
       );
       noBanco.push(Number(r.id));
     }
@@ -545,7 +549,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
     };
 
     const hojeSP = diaIsoSP(agora);
-    const emMemoria = await roteiro(() => memoria, (p) => (papel = p), [900, 901, 902, 903, 904], hojeSP);
+    const emMemoria = await roteiro(() => memoria, (p) => (papel = p), horarios.map((_, i) => 900 + i), hojeSP);
     let quem: "dono" | "atendente" = "dono";
     const emBanco = await roteiro(() => banco[quem], (p) => (quem = p), noBanco, hojeSP);
 
@@ -554,15 +558,21 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
       .map((passo, i) => ({ passo: passo[0], banco: passo[1], memoria: emMemoria[i][1] }))
       .filter((x) => JSON.stringify(x.banco) !== JSON.stringify(x.memoria));
     expect(diferentes).toEqual([]);
-    expect(emBanco.length).toBeGreaterThan(80);
+    expect(emBanco.length).toBeGreaterThan(140);
+    // The new steps must have done something, not only been refused alike.
+    const feito = new Map(emBanco);
+    expect(feito.get("incluir")).toMatchObject({ situacao: "incluso" });
+    expect(feito.get("receber convenio")).toHaveProperty("partes");
+    expect((feito.get("linha marina") as unknown[]).length).toBeGreaterThan(3);
+    expect((feito.get("previstos ") as unknown[]).length).toBe(2);
   });
 });
 
 const IDS = new Set([
   "id", "cobrancaId", "parcelaId", "parcelaIds", "pagamentoId", "despesaId", "comprovanteDe", "agendamentoId",
-  "servicoId", "substituidaPor", "recebimentoId",
+  "servicoId", "substituidaPor", "recebimentoId", "formaId", "inclusoEm", "inclusoCobrancaId",
 ]);
-const INSTANTES = new Set(["criadoEm", "canceladaEm", "anonimizadaEm", "estornadoEm"]);
+const INSTANTES = new Set(["criadoEm", "canceladaEm", "anonimizadaEm", "estornadoEm", "em", "confirmadoEm"]);
 
 /** Ids, instants and key order differ between the two sources by nature; everything else may not. */
 function normalizar(v: unknown, campo = ""): unknown {
@@ -677,7 +687,7 @@ async function roteiro(
   await passo("cancelada de novo", () => f().cancelar(c4.cobrancaId, { chave: k(), motivo: "m" }));
 
   // agenda
-  await paginas("falta lancar", (d: Parameters<FonteFinanceiro["faltaLancar"]>[0]) => f().faltaLancar(d, 1));
+  await paginas("falta lancar", (d: Parameters<FonteFinanceiro["faltaLancar"]>[1]) => f().faltaLancar("", d, 1));
   await passo("falta total", () => f().faltaLancarTotal());
   await passo("faltou", () => f().resolverHorario(ag[1], { chave: k(), situacao: "faltou" }));
   await passo("do horario", () => f().doHorario(ag[1]));
@@ -688,7 +698,7 @@ async function roteiro(
   await passo("horario ja lancado", () => f().criar({ ...doHorario, chave: k() }));
   await passo("faltou em lancado", () => f().resolverHorario(ag[0], { chave: k(), situacao: "faltou" }));
   await passo("do horario lancado", () => f().doHorario(ag[0]));
-  await paginas("falta depois", (d: Parameters<FonteFinanceiro["faltaLancar"]>[0]) => f().faltaLancar(d, 2));
+  await paginas("falta depois", (d: Parameters<FonteFinanceiro["faltaLancar"]>[1]) => f().faltaLancar("", d, 2));
 
   // services
   await passo("buscar servicos", () => f().buscarServicos("a"));
@@ -698,6 +708,85 @@ async function roteiro(
   await passo("remover servico", () => f().removerServico(servicos[1].id, { chave: k() }));
   await passo("remover removido", () => f().removerServico(servicos[1].id, { chave: k() }));
   await passo("servicos depois", () => f().servicos("", null));
+
+  // payment methods
+  await passo("formas", () => f().formas());
+  const chaveDaForma = k();
+  const convenio = await passo("criar forma", () => f().criarForma({ chave: chaveDaForma, nome: "Convênio", ativa: true }));
+  await passo("criar forma de novo", () => f().criarForma({ chave: chaveDaForma, nome: "Convênio", ativa: true }));
+  await passo("criar forma mesma chave", () => f().criarForma({ chave: chaveDaForma, nome: "Outra", ativa: true }));
+  await passo("forma reservada", () => f().criarForma({ chave: k(), nome: "cartao de CREDITO", ativa: true }));
+  await passo("forma repetida", () => f().criarForma({ chave: k(), nome: "convenio", ativa: true }));
+  await passo("forma sem nome", () => f().criarForma({ chave: k(), nome: " ", ativa: true }));
+  const cheque = await passo("criar forma desligada", () => f().criarForma({ chave: k(), nome: "Cheque", ativa: false }));
+  await passo("forma inexistente", () => f().salvarForma(999999, { chave: k(), nome: "X", ativa: true }));
+  await passo("formas salvas", () => f().salvarFormas({ chave: k(), formas: ["dinheiro", "pix", "pix", "cartao_credito"], vezesMaximo: 3 }));
+  await passo("formas lidas", () => f().formas());
+  await passo("limite invalido", () => f().salvarFormas({ chave: k(), formas: ["pix"], vezesMaximo: 0 }));
+  const c5 = await passo("criar para as formas", () => f().criar(nova(marina, [["Tratamento", 90000]], [[2, 90000]])));
+  const emC5 = (nome: string, forma: "pix" | "cartao_credito" | "cartao_debito" | "personalizada", extra: { formaId?: number; vezes?: number } = {}) =>
+    passo(nome, () => f().receber(c5.cobrancaId, { chave: k(), valor: 100, forma, ...extra }));
+  await emC5("receber convenio", "personalizada", { formaId: convenio.formaId });
+  await emC5("receber forma desligada", "personalizada", { formaId: cheque.formaId });
+  await emC5("receber pronta desligada", "cartao_debito");
+  await emC5("receber personalizada sem id", "personalizada");
+  await emC5("receber forma de outro", "personalizada", { formaId: 999999 });
+  await emC5("receber acima do limite de vezes", "cartao_credito", { vezes: 4 });
+  await emC5("receber no limite de vezes", "cartao_credito", { vezes: 3 });
+  await passo("criar paga no convenio", () =>
+    f().criar(nova(marina, [["Exame", 500]], [[0, 500]], { pagamento: { valor: 500, forma: "personalizada", formaId: convenio.formaId } })));
+  await passo("renomear forma", () => f().salvarForma(convenio.formaId, { chave: k(), nome: "Convênio Vida", ativa: true }));
+  await passo("pagamentos com o nome novo", () => f().pagamentos({ phone: marina }, null));
+  await passo("recebidos com o nome novo", () => f().recebidos({ periodo: mesDe(hoje), busca: "" }, null));
+  await passo("resumo por forma", () => f().resumo(doMes(hoje)));
+  await passo("so a propria", () => f().salvarFormas({ chave: k(), formas: [], vezesMaximo: 1 }));
+  await passo("desligar a ultima", () => f().salvarForma(convenio.formaId, { chave: k(), nome: "Convênio Vida", ativa: false }));
+  await passo("religar prontas", () => f().salvarFormas({ chave: k(), formas: ["pix", "cartao_credito", "cartao_debito", "dinheiro"], vezesMaximo: 24 }));
+  await passo("desligar convenio", () => f().salvarForma(convenio.formaId, { chave: k(), nome: "Convênio Vida", ativa: false }));
+  await passo("sem nenhuma", () => f().salvarFormas({ chave: k(), formas: [], vezesMaximo: 1 }));
+  await passo("formas no fim", () => f().formas());
+
+  // services in and out of the agenda
+  const servicoNovo = { chave: k(), nome: "Pilates", preco: 7000, naAgenda: true, duracaoMin: 50 };
+  const pilates = await passo("criar servico", () => f().criarServico(servicoNovo));
+  await passo("criar servico de novo", () => f().criarServico(servicoNovo));
+  await passo("criar servico repetido", () => f().criarServico({ chave: k(), nome: "PILATES", preco: null }));
+  await passo("nome longo na agenda", () => f().criarServico({ chave: k(), nome: "n".repeat(81), preco: null, naAgenda: true, duracaoMin: 30 }));
+  await passo("nome longo fora", () => f().criarServico({ chave: k(), nome: "m".repeat(81), preco: null }));
+  await passo("agenda sem duracao", () => f().criarServico({ chave: k(), nome: "Yoga", preco: null, naAgenda: true }));
+  await passo("duracao invalida", () => f().criarServico({ chave: k(), nome: "Yoga", preco: null, naAgenda: true, duracaoMin: 4 }));
+  await passo("ultimo da agenda sai", () => f().salvarServico(pilates.servicoId, { chave: k(), nome: "Pilates", preco: 7000, naAgenda: false }));
+  await passo("ultimo da agenda removido", () => f().removerServico(pilates.servicoId, { chave: k() }));
+  const yoga = await passo("segundo da agenda", () => f().criarServico({ chave: k(), nome: "Yoga", preco: null, naAgenda: true, duracaoMin: 30 }));
+  await passo("sai da agenda", () => f().salvarServico(yoga.servicoId, { chave: k(), nome: "Yoga", preco: null, naAgenda: false }));
+  await paginas("servicos com agenda", (d: Parameters<FonteFinanceiro["servicos"]>[1]) => f().servicos("", d, 3));
+  await passo("buscar na agenda e fora", () => f().buscarServicos("a"));
+
+  // "A confirmar", "Previstos", "Já incluso" and the timeline
+  for (const busca of ["", "marina", "zzz"]) {
+    await paginas(`previstos ${busca}`, (d: Parameters<FonteFinanceiro["previstos"]>[1]) => f().previstos(busca, d, 1));
+    await passo(`previstos total ${busca}`, () => f().previstosTotal(busca));
+  }
+  await paginas("a confirmar com busca", (d: Parameters<FonteFinanceiro["faltaLancar"]>[1]) => f().faltaLancar("beatriz", d, 1));
+  await passo("a confirmar total com busca", () => f().faltaLancarTotal("beatriz"));
+  const c6 = await passo("criar tratamento", () => f().criar(nova(beatriz, [["Pacote", 60000]], [[-5, 30000], [25, 30000]])));
+  await passo("incluir sem cobranca", () => f().resolverHorario(ag[2], { chave: k(), situacao: "incluso" }));
+  await passo("incluir em outro contato", () => f().resolverHorario(ag[2], { chave: k(), situacao: "incluso", cobrancaId: c5.cobrancaId }));
+  const chaveDoIncluso = k();
+  await passo("incluir", () => f().resolverHorario(ag[2], { chave: chaveDoIncluso, situacao: "incluso", cobrancaId: c6.cobrancaId }));
+  await passo("incluir de novo", () => f().resolverHorario(ag[2], { chave: chaveDoIncluso, situacao: "incluso", cobrancaId: c6.cobrancaId }));
+  await passo("do horario incluso", () => f().doHorario(ag[2]));
+  await passo("a confirmar sem o incluso", () => f().faltaLancarTotal("beatriz"));
+  await passo("faltou para a linha", () => f().resolverHorario(ag[1], { chave: k(), situacao: "faltou" }));
+  for (const [nome, phone] of [["marina", marina], ["carlos", carlos], ["beatriz", beatriz]] as const) {
+    await paginas(`linha ${nome}`, (d: Parameters<FonteFinanceiro["linhaDoTempo"]>[1]) => f().linhaDoTempo(phone, d, 2));
+  }
+  const c7 = await passo("corrigir o tratamento", () =>
+    f().corrigir(c6.cobrancaId, { chave: k(), itens: [{ nome: "Pacote novo", valor: 100 }], parcelas: [{ vencimento: em(1), valor: 100 }] }));
+  await passo("incluso segue a corrigida", () => f().doHorario(ag[2]));
+  await passo("cancelar a incluidora", () => f().cancelar(c7.cobrancaId, { chave: k(), motivo: "m" }));
+  await passo("incluso some", () => f().doHorario(ag[2]));
+  await paginas("linha depois do cancelamento", (d: Parameters<FonteFinanceiro["linhaDoTempo"]>[1]) => f().linhaDoTempo(beatriz, d, 2));
 
   // payables
   const d1 = await passo("despesa", () => f().criarDespesa({ chave: k(), descricao: "Aluguel", valor: 1000, vencimento: em(-35) }));
@@ -765,6 +854,13 @@ async function roteiro(
   await passo("att despesa", () => f().criarDespesa({ chave: k(), descricao: "x", valor: 1, vencimento: hoje }));
   await passo("att mudar despesa", () => f().mudarDespesa(d1.despesaId, { acao: "cancelar", chave: k() }));
   await passo("att trocar arquivo", () => f().anexarComprovante(pagamento, pdf("c.pdf", 10), k()));
+  await passo("att formas", () => f().formas());
+  await passo("att salvar formas", () => f().salvarFormas({ chave: k(), formas: ["pix"], vezesMaximo: 1 }));
+  await passo("att criar forma", () => f().criarForma({ chave: k(), nome: "x", ativa: true }));
+  await passo("att salvar forma", () => f().salvarForma(convenio.formaId, { chave: k(), nome: "x", ativa: true }));
+  await passo("att criar servico", () => f().criarServico({ chave: k(), nome: "x", preco: null }));
+  await passo("att linha", () => f().linhaDoTempo(marina, null));
+  await passo("att previstos total", () => f().previstosTotal());
   virar("dono");
   await passo("trocar arquivo", () => f().anexarComprovante(pagamento, pdf("c.pdf", 10), k()));
   return passos;

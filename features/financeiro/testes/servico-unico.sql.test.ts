@@ -196,6 +196,23 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: one service, from the agenda to the 
     expect(await aConfirmar(a)).toEqual([outro]);
   });
 
+  it("moving an answered appointment drops the answer, so it is asked again at the new time", async () => {
+    const h = await marcar(a, -5);
+    const outro = await marcar(a, -8);
+    await resolver(a, h, "faltou");
+    await resolver(a, outro, "faltou");
+    const respostas = () => linhas<{ agendamento_id: string }>("select agendamento_id from public.financeiro_horarios where client_id = $1 order by 1", [a.id]);
+    // A change that does not move it keeps the answer.
+    await pool.query("update public.agendamentos set inicio = inicio, resumo = 'x' where id = $1", [h]);
+    expect(await respostas()).toHaveLength(2);
+    await pool.query("update public.agendamentos set inicio = inicio + interval '2 days', fim = fim + interval '2 days' where id = $1", [h]);
+    expect((await respostas()).map((x) => Number(x.agendamento_id))).toEqual([outro]);
+    // Only the end changing (another duration) counts as moved too.
+    await pool.query("update public.agendamentos set fim = fim + interval '10 minutes' where id = $1", [outro]);
+    expect(await respostas()).toEqual([]);
+    expect(await aConfirmar(a)).toEqual([outro]);
+  });
+
   it("'Ja incluso': only a live charge of the same contact; canceled brings it back; corrected moves it", async () => {
     await pool.query("insert into public.dados_cliente (client_id, telefone, nomewpp) values ($1,$2,'Beatriz')", [a.id, OUTRO]);
     const pacote = await f.criar(a, unica(1000));
