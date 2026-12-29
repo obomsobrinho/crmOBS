@@ -47,6 +47,10 @@ export function vizinho(p: PeriodoDoFinanceiro, n: -1 | 1): PeriodoDoFinanceiro 
 
 export const contem = (p: Intervalo, dia: string) => p.de <= dia && dia <= p.ate;
 
+/** An open bill owed in the period; the one running today also owes the late ones. SQL: financeiro_resumo and financeiro_despesas_pagina. */
+export const devidaNoPeriodo = (p: Intervalo, vencimento: string, hoje: string) =>
+  vencimento <= p.ate && (vencimento >= p.de || contem(p, hoje));
+
 /**
  * What "Entrou" is compared with: the period before (for one day, the same weekday of the week
  * before). A period still running compares only the days already lived, so the 5th of the month is never

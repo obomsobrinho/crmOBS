@@ -953,6 +953,31 @@ test.describe("Financeiro: formulários", () => {
     await expect.poll(contas).toBe(centavos(await total(page, /^Contas a pagar/).innerText()));
   });
 
+  test("conta paga agora não aparece no período de outro mês", async ({ page }) => {
+    await ir(page, "&aba=pagar");
+    await pagueiAConta(page, page.locator('[data-financeiro="conta"]').filter({ hasText: "Internet" }));
+    await expect(page.locator('[data-financeiro="conta"]').filter({ hasText: "Internet" })).toContainText("Paga em");
+    await page.getByRole("button", { name: "Do período", exact: true }).click();
+    await page.getByRole("button", { name: "Mês anterior" }).click();
+    await page.getByRole("button", { name: "Mês anterior" }).click();
+    await expect(page.getByText("Nenhuma conta a pagar neste período.")).toBeVisible();
+  });
+
+  test("Pagou agora: resposta perdida e forma trocada, o aviso não manda pagar de novo", async ({ page }) => {
+    await ir(page, "&falha=perdida:criar");
+    const d = await novaCobranca(page, "Pedro", "30000");
+    await pagamento(d, "Pagou agora").click();
+    await d.getByLabel("Valor pago (R$)").fill("10000");
+    await d.getByRole("button", { name: "Pix" }).click();
+    const salvar = d.getByRole("button", { name: "Salvar com pagamento" });
+    await salvar.click();
+    await expect(d.getByRole("alert")).toContainText("Não foi possível falar com o servidor");
+    await d.getByRole("button", { name: "Dinheiro" }).click();
+    await salvar.click();
+    await expect(d).toContainText("confira na ficha se ele já está lá");
+    await expect(d).toContainText("Em aberto agora: R$ 200,00");
+  });
+
   test("período novo demorando: o número antigo fica com o nome antigo, a lista antiga sai", async ({ page }) => {
     await ir(page, "&filtro=recebidos&falha=lenta:resumo;lenta:recebidos");
     await expect(total(page, "Entrou em dezembro de 2026")).toContainText("R$ 280,00");

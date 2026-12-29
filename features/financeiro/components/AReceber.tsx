@@ -38,6 +38,8 @@ export default function AReceber({
   const { filtro: naUrl, q, setU } = useFinanceiroNaUrl(hoje);
   const filtro = naUrl === "sem_valor" && semValor === null ? null : naUrl;
   const busca = useDebounce(q.trim(), 300);
+  // A list of a period starts over with it: the rows of another one never stand under this one.
+  const doPeriodo = `${periodo.de}:${periodo.ate}`;
   const filtros: [FiltroDaLista | null, string][] = [
     [null, "Em aberto"],
     // Second, so a phone shows it without scrolling the row.
@@ -82,9 +84,9 @@ export default function AReceber({
       {filtro === "sem_valor" ? (
         children
       ) : filtro === "recebidos" ? (
-        <Recebidos periodo={periodo} busca={busca} />
+        <Recebidos key={doPeriodo} periodo={periodo} busca={busca} />
       ) : (
-        <EmAberto key={filtro ?? "aberto"} filtro={filtro} periodo={periodo} busca={busca} onPagar={onPagar} />
+        <EmAberto key={filtro === "no_periodo" ? doPeriodo : (filtro ?? "aberto")} filtro={filtro} periodo={periodo} busca={busca} onPagar={onPagar} />
       )}
     </div>
   );
@@ -110,9 +112,7 @@ function EmAberto({
   // A cached second list is not shown before the first one ends.
   const itens = acabou ? [...primeira.itens, ...depois.itens] : primeira.itens;
   const atual = acabou ? depois : primeira;
-  // The rows of another period never stand under this one.
-  const trocando = filtro === "no_periodo" && primeira.isPlaceholderData;
-  const carregando = trocando || primeira.isPending || (acabou && depois.isPending);
+  const carregando = primeira.isPending || (acabou && depois.isPending);
   const falhou = (primeira.isError && !primeira.itens.length) || (acabou && depois.isError && !depois.itens.length);
 
   if (falhou) {
@@ -127,7 +127,7 @@ function EmAberto({
       />
     );
   }
-  if (trocando || itens.length === 0) {
+  if (itens.length === 0) {
     return carregando ? (
       <Esqueleto forma="bloco" className="h-40" />
     ) : (
@@ -159,8 +159,7 @@ function Recebidos({ periodo, busca }: { periodo: PeriodoDoFinanceiro; busca: st
   if (q.isError && !q.itens.length) {
     return <ErroDoBloco frase="Não deu para carregar os recebimentos." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
   }
-  // The rows of another period never stand under this one.
-  if (q.isPending || q.isPlaceholderData) return <Esqueleto forma="bloco" className="h-40" />;
+  if (q.isPending) return <Esqueleto forma="bloco" className="h-40" />;
   if (!q.itens.length) {
     return (
       <EstadoVazio icone={Wallet} texto={busca ? "Nada encontrado com essa busca." : `Nenhum recebimento ${noPeriodo(periodo, hoje)}.`} />

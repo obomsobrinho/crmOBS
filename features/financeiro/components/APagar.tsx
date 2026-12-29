@@ -10,7 +10,7 @@ import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { Input } from "@/components/ui/input";
 import { dinheiro } from "@/lib/financeiro";
-import type { Intervalo } from "@/lib/financeiro-periodo";
+import { devidaNoPeriodo, type Intervalo } from "@/lib/financeiro-periodo";
 import { diaBR } from "@/lib/fuso";
 import { cn } from "@/lib/utils";
 import { chavesDoFinanceiro } from "../api/chaves";
@@ -73,7 +73,10 @@ export default function APagar({ periodo }: { periodo: Intervalo }) {
 
   const lista = q.itens.map((d) => (pagas ? d : (pagasAgora[d.id] ?? d)));
   if (!pagas) {
-    for (const d of Object.values(pagasAgora)) if (!lista.some((x) => x.id === d.id)) lista.push(d);
+    for (const d of Object.values(pagasAgora)) {
+      if (contas && !devidaNoPeriodo(periodo, d.vencimento, hoje)) continue;
+      if (!lista.some((x) => x.id === d.id)) lista.push(d);
+    }
     lista.sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.id - b.id);
   }
   const ocupada = (id: number) =>
