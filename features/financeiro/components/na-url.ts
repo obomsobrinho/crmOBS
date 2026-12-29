@@ -11,7 +11,7 @@ export type Aba = (typeof ABAS)[number];
 
 const PARAMETROS = {
   aba: parseAsStringLiteral(ABAS),
-  filtro: parseAsStringLiteral(["atrasadas", "a_vencer", "pagas"] as const),
+  filtro: parseAsStringLiteral(["atrasadas", "a_vencer"] as const),
   contas: parseAsStringLiteral(["pagas"] as const),
   mes: parseAsString,
   q: parametroDeBusca,

@@ -1,9 +1,9 @@
 // FINANCEIRO (docs/plano-financeiro.md, sections 0 and 4): the ONE module of the charging rules. Pure,
 // used by the routes and by the screens. Money is integer cents; dates are civil `AAAA-MM-DD` in Sao
 // Paulo (`diaIsoSP`, lib/fuso.ts). SQL repeats only what is marked here as "SQL": installment state
-// (generated `saldo` and `financeiro_marcar_quitacao`), the payment order (`financeiro_receber`), the
+// (generated `saldo`), the payment order (`financeiro_receber`), the
 // discount order (`financeiro_descontar`), the "n de N" count (`financeiro_parcelas_pagina`), the name
-// match of services (`sem_acento`) and the success value (`financeiro_definir_exito`). Keep the two equal.
+// match of services (`sem_acento`), the contact name (lib/inbox.ts `nomeDoContato`, `financeiro_nome_do_contato`) and the success value (`financeiro_definir_exito`). Keep the two equal.
 //
 // Not the Atenda subscription (lib/billing.ts, lib/asaas.ts).
 
@@ -235,11 +235,13 @@ export interface ParcelaNumerada {
   tipo: TipoDeParcela;
   renegociado: number;
   pago: number;
+  saldo: number;
   canceladaEm: string | null;
 }
 
-/** An installment entirely replaced by a new split is out of the "n de N". */
-const contaNaOrdem = (p: ParcelaNumerada) => p.tipo === "parte" && !p.canceladaEm && (p.renegociado === 0 || p.pago > 0);
+/** Out of the "n de N" only when entirely replaced by a new split: renegotiated, nothing paid, nothing left. */
+const contaNaOrdem = (p: ParcelaNumerada) =>
+  p.tipo === "parte" && !p.canceladaEm && !(p.renegociado > 0 && p.pago === 0 && p.saldo === 0);
 
 /** "2 de 4": position and count (SQL: `financeiro_parcelas_pagina`). */
 export function ordemNaCobranca(todas: ParcelaNumerada[], p: ParcelaNumerada): [number, number] {

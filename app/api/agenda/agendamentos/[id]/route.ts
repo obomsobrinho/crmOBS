@@ -28,24 +28,29 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   const svc = createServiceClient();
 
   // A charged appointment is neither canceled nor moved by the team: moving it would charge twice
-  // (docs/plano-financeiro.md, section 4). The AI only touches future slots.
-  const { data: cobranca, error: erroCobranca } = await svc
-    .from("financeiro_cobrancas")
-    .select("id")
-    .eq("client_id", mine.id)
-    .eq("agendamento_id", id)
-    .is("cancelada_em", null)
-    .limit(1);
-  if (erroCobranca) return NextResponse.json({ error: "agenda indisponível" }, { status: 503 });
-  if ((cobranca ?? []).length > 0) {
-    return NextResponse.json({ error: "este horário já tem cobrança" }, { status: 409 });
-  }
+  // (docs/plano-financeiro.md, section 4). The database refuses it too (trigger
+  // financeiro_horario_cobrado); a charge born between this check and the write is read again below.
+  const comCobranca = async () => {
+    const { data, error } = await svc
+      .from("financeiro_cobrancas")
+      .select("id")
+      .eq("client_id", mine.id)
+      .eq("agendamento_id", id)
+      .is("cancelada_em", null)
+      .limit(1);
+    return error ? null : (data ?? []).length > 0;
+  };
+  const cobrado = () =>
+    NextResponse.json({ error: "este horário já tem cobrança", codigo: "horario_ja_lancado" }, { status: 409 });
+  const antes = await comCobranca();
+  if (antes === null) return NextResponse.json({ error: "agenda indisponível" }, { status: 503 });
+  if (antes) return cobrado();
 
   if (body.acao === "cancelar") {
     const ok = await cancelarAgendamento(svc, mine.id, id, "time");
-    return ok
-      ? NextResponse.json({ ok: true })
-      : NextResponse.json({ error: "agendamento não encontrado ou já cancelado" }, { status: 404 });
+    if (ok) return NextResponse.json({ ok: true });
+    if (await comCobranca()) return cobrado();
+    return NextResponse.json({ error: "agendamento não encontrado ou já cancelado" }, { status: 404 });
   }
 
   if (body.acao === "remarcar") {
@@ -85,6 +90,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       por: "time",
     });
     if (!res.ok) {
+      if (res.motivo !== "conflito" && (await comCobranca())) return cobrado();
       return res.motivo === "conflito"
         ? NextResponse.json({ error: "esse horário já está ocupado" }, { status: 409 })
         : NextResponse.json({ error: "não foi possível remarcar" }, { status: 500 });

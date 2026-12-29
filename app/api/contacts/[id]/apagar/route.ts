@@ -80,11 +80,18 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/contacts/[i
   let midiasPendentes = 0;
   if (caminhos.length > 0) {
     const { error: erroRemocao } = await svc.storage.from("whatsapp-media").remove(caminhos);
-    if (erroRemocao) midiasPendentes = caminhos.length;
+    if (erroRemocao) {
+      midiasPendentes = caminhos.length;
+      // Counts only: a media path can carry the phone.
+      console.error("apagar contato: mídias não removidas, empresa", mine.id, caminhos.length);
+    }
   }
   if (comprovantes.length > 0) {
     const { error: erroRemocao } = await svc.storage.from(BUCKET_DE_COMPROVANTES).remove(comprovantes);
-    if (erroRemocao) midiasPendentes += comprovantes.length;
+    if (erroRemocao) {
+      midiasPendentes += comprovantes.length;
+      console.error("apagar contato: comprovantes não removidos, empresa", mine.id, comprovantes.length);
+    }
   }
   return NextResponse.json({ ok: true, midiasPendentes });
 }

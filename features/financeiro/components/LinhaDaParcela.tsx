@@ -2,7 +2,6 @@
 
 import { Button } from "@/components/ui/button";
 import { dinheiro, rotuloDaParcela } from "@/lib/financeiro";
-import { diaBR, diaIsoSP } from "@/lib/fuso";
 import { cn } from "@/lib/utils";
 import type { LinhaDeParcela } from "../api/fonte";
 import { useFinanceiro } from "./contexto";
@@ -19,13 +18,12 @@ export default function LinhaDaParcela({
   onPagar: () => void;
 }) {
   const { hoje, leitura } = useFinanceiro();
-  const paga = l.saldo === 0;
-  const quando = paga ? { atrasada: false, texto: l.quitadaEm ? `Paga em ${diaBR(diaIsoSP(Date.parse(l.quitadaEm)))}` : "Paga" } : prazo(l.vencimento, hoje);
+  const quando = prazo(l.vencimento, hoje);
   const complemento = [l.descricao, rotuloDaParcela(l.tipo, l.ordem, l.ordemTotal), l.referencia]
     .filter(Boolean)
     .join(" · ");
   // With more than one part or a partial payment, the value missing is not the whole: say of how much.
-  const deQuanto = !paga && l.total > l.saldo;
+  const deQuanto = l.total > l.saldo;
 
   return (
     <li className="flex flex-wrap items-center gap-x-2 rounded-lg border border-line-soft pr-2" data-financeiro="linha">
@@ -37,11 +35,11 @@ export default function LinhaDaParcela({
         </span>
         <span className="shrink-0 text-right text-corpo font-semibold tabular-nums">
           {deQuanto && <span className="block text-legenda font-normal text-ink-3">Falta</span>}
-          {dinheiro(paga ? l.pago : l.saldo)}
+          {dinheiro(l.saldo)}
           {deQuanto && <span className="block text-legenda font-normal text-ink-3">de {dinheiro(l.total)}</span>}
         </span>
       </Button>
-      {!paga && !leitura && (
+      {!leitura && (
         <Button variant="outline" size="control" className="ml-auto shrink-0 max-sm:mb-2 max-md:h-11" onClick={onPagar}>
           Registrar pagamento
         </Button>

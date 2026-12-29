@@ -1114,6 +1114,7 @@ export type Database = {
           motivo_cancelamento: string | null
           phone: string | null
           referencia: string | null
+          substituida_por: number | null
           valor_bruto: number
         }
         ComputedFields: never
@@ -1137,6 +1138,7 @@ export type Database = {
           motivo_cancelamento?: string | null
           phone?: string | null
           referencia?: string | null
+          substituida_por?: number | null
           valor_bruto?: number
         }
         Update: {
@@ -1159,6 +1161,7 @@ export type Database = {
           motivo_cancelamento?: string | null
           phone?: string | null
           referencia?: string | null
+          substituida_por?: number | null
           valor_bruto?: number
         }
         Relationships: [
@@ -1447,7 +1450,6 @@ export type Database = {
           id: number
           numero: number
           pago: number
-          quitada_em: string | null
           renegociado: number
           saldo: number
           tipo: string
@@ -1465,7 +1467,6 @@ export type Database = {
           id?: never
           numero: number
           pago?: number
-          quitada_em?: string | null
           renegociado?: number
           saldo?: never
           tipo: string
@@ -1482,7 +1483,6 @@ export type Database = {
           id?: never
           numero?: number
           pago?: number
-          quitada_em?: string | null
           renegociado?: number
           saldo?: never
           tipo?: string
@@ -3287,7 +3287,6 @@ export type Database = {
         Args: {
           p_busca?: string
           p_client: string
-          p_cursor_em?: string
           p_cursor_id?: number
           p_filtro?: string
           p_fora?: string[]
@@ -3337,6 +3336,7 @@ export type Database = {
           p_client_id: string
           p_pagamento_id: number
           p_path: string
+          p_pode_trocar?: boolean
           p_por: string
           p_por_nome: string
         }
@@ -3389,6 +3389,7 @@ export type Database = {
           motivo_cancelamento: string | null
           phone: string | null
           referencia: string | null
+          substituida_por: number | null
           valor_bruto: number
         }
         SetofOptions: {
@@ -3425,6 +3426,7 @@ export type Database = {
           phone: string
           referencia: string
           saldo: number
+          substituida_por: number
           total: number
           valor_bruto: number
         }[]
@@ -3437,6 +3439,22 @@ export type Database = {
           saldo: number
           total: number
         }[]
+      }
+      financeiro_corrigir_cobranca: {
+        Args: {
+          p_chave: string
+          p_client_id: string
+          p_cobranca_id: number
+          p_desconto?: number
+          p_desconto_motivo?: string
+          p_exito_percentual?: number
+          p_itens: Json
+          p_parcelas?: Json
+          p_por: string
+          p_por_nome: string
+          p_referencia?: string
+        }
+        Returns: Json
       }
       financeiro_criar_cobranca: {
         Args: {
@@ -3595,6 +3613,10 @@ export type Database = {
           vezes: number
         }[]
       }
+      financeiro_nome_do_contato: {
+        Args: { p_display_name: string; p_nomewpp: string }
+        Returns: string
+      }
       financeiro_pagar_despesa: {
         Args: {
           p_chave: string
@@ -3628,7 +3650,6 @@ export type Database = {
           ordem_total: number
           pago: number
           phone: string
-          quitada_em: string
           referencia: string
           saldo: number
           tipo: string
@@ -3652,6 +3673,33 @@ export type Database = {
           p_vezes?: number
         }
         Returns: Json
+      }
+      financeiro_recebidos_pagina: {
+        Args: {
+          p_busca?: string
+          p_client_id: string
+          p_cursor_data?: string
+          p_cursor_id?: number
+          p_fora?: string[]
+          p_limite?: number
+          p_mes: string
+        }
+        Returns: {
+          cobranca_id: number
+          comprovante_pagamento_id: number
+          contato_nome: string
+          descricao: string
+          forma: string
+          id: number
+          observacao: string
+          pago_em: string
+          phone: string
+          recebimento_id: string
+          referencia: string
+          tem_comprovante: boolean
+          valor: number
+          vezes: number
+        }[]
       }
       financeiro_remover_servico: {
         Args: {
@@ -3702,6 +3750,7 @@ export type Database = {
           atrasado: number
           contas_a_pagar: number
           contas_pagas: number
+          em_aberto: number
           entrou: number
           sobra: number
         }[]
@@ -3751,6 +3800,10 @@ export type Database = {
           nome: string
           preco: number
         }[]
+      }
+      financeiro_travar_contato: {
+        Args: { p_client_id: string; p_phone: string }
+        Returns: undefined
       }
       inbox_contagens: {
         Args: {

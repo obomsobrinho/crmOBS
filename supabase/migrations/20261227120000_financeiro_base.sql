@@ -8,7 +8,9 @@
 --   drop table public.financeiro_eventos, public.financeiro_pagamentos, public.financeiro_parcelas,
 --     public.financeiro_itens, public.financeiro_cobrancas, public.financeiro_servicos;
 --   drop function public.financeiro_dia_sp(timestamptz), public.financeiro_hoje(),
---     public.financeiro_busca(text, text), public.financeiro_marcar_quitacao();
+--     public.financeiro_busca(text, text), public.financeiro_travar_contato(uuid, text);
+--   drop trigger financeiro_nome_do_contato on public.dados_cliente;
+--   drop function public.financeiro_atualizar_nome(), public.financeiro_nome_do_contato(text, text);
 
 create extension if not exists pg_trgm with schema extensions;
 
@@ -24,6 +26,23 @@ returns date language sql stable set search_path = '' as
 create function public.financeiro_busca(p_nome text, p_referencia text)
 returns text language sql immutable set search_path = '' as
   $$ select nullif(btrim(concat_ws(' ', p_nome, p_referencia)), '') $$;
+
+-- One queue per company and contact: creating a charge and deleting the contact never cross
+-- (apagar_contato_e_financeiro). Always the FIRST lock of a transaction, before any row. Its own key
+-- space (two keys), apart from the agent core's per contact locks.
+create function public.financeiro_travar_contato(p_client_id uuid, p_phone text)
+returns void language sql set search_path = '' as
+  $$ select pg_advisory_xact_lock(hashtext('financeiro_contato'), hashtext(p_client_id::text || p_phone)) $$;
+
+-- lib/inbox.ts `nomeDoContato`: display_name before the WhatsApp name; blank and "Voce" are no name.
+create function public.financeiro_nome_do_contato(p_display_name text, p_nomewpp text)
+returns text language sql immutable set search_path = '' as $$
+  select coalesce(
+    (select n from (select regexp_replace(p_display_name, '^\s+|\s+$', '', 'g') as n) x
+      where n <> '' and lower(n) not in (U&'voc\00EA', 'voce')),
+    (select n from (select regexp_replace(p_nomewpp, '^\s+|\s+$', '', 'g') as n) x
+      where n <> '' and lower(n) not in (U&'voc\00EA', 'voce')))
+$$;
 
 -- One lancamento: the services done for one contact. The sum of its items is valor_bruto; desconto
 -- is on the whole of it. descricao is built from the item names.
@@ -48,10 +67,14 @@ create table public.financeiro_cobrancas (
   cancelada_em timestamptz,
   cancelada_por uuid,
   motivo_cancelamento text check (motivo_cancelamento is null or char_length(motivo_cancelamento) <= 200),
+  -- Set on a canceled charge replaced by "Corrigir".
+  substituida_por bigint,
   anonimizada_em timestamptz,
   constraint financeiro_cobrancas_dono unique (client_id, id),
   constraint financeiro_cobrancas_chave unique (client_id, chave),
-  constraint financeiro_cobrancas_contato check (phone is not null or anonimizada_em is not null)
+  constraint financeiro_cobrancas_contato check (phone is not null or anonimizada_em is not null),
+  constraint financeiro_cobrancas_substituta foreign key (client_id, substituida_por)
+    references public.financeiro_cobrancas (client_id, id) on delete set null (substituida_por)
 );
 create index financeiro_cobrancas_do_contato on public.financeiro_cobrancas (client_id, phone, id desc);
 
@@ -98,7 +121,6 @@ create table public.financeiro_parcelas (
   pago bigint not null default 0 check (pago >= 0),
   saldo bigint generated always as
     (case when cancelada_em is not null then 0::bigint else valor - desconto - renegociado - pago end) stored not null,
-  quitada_em timestamptz,
   busca text,
   cancelada_em timestamptz,
   created_at timestamptz not null default now(),
@@ -111,26 +133,8 @@ create table public.financeiro_parcelas (
 );
 create index financeiro_parcelas_abertas on public.financeiro_parcelas (client_id, vencimento, id)
   where saldo > 0 and cancelada_em is null;
-create index financeiro_parcelas_quitadas on public.financeiro_parcelas (client_id, quitada_em desc, id desc)
-  where quitada_em is not null;
 create index financeiro_parcelas_busca on public.financeiro_parcelas
   using gin (public.sem_acento(busca) extensions.gin_trgm_ops);
-
--- quitada_em in one place: set when the balance reaches 0 with money received (discount or write off
--- included), cleared when it goes back above 0. Renegotiated and canceled installments never enter.
-create function public.financeiro_marcar_quitacao()
-returns trigger language plpgsql set search_path = '' as $$
-begin
-  if new.cancelada_em is null and new.renegociado = 0 and new.pago > 0
-     and new.valor - new.desconto - new.pago = 0 then
-    new.quitada_em := coalesce(new.quitada_em, now());
-  else
-    new.quitada_em := null;
-  end if;
-  return new;
-end $$;
-create trigger financeiro_parcelas_quitacao before insert or update on public.financeiro_parcelas
-  for each row execute function public.financeiro_marcar_quitacao();
 
 create table public.financeiro_pagamentos (
   id bigint generated always as identity primary key,
@@ -158,7 +162,7 @@ create table public.financeiro_pagamentos (
     references public.financeiro_parcelas (client_id, cobranca_id, id) on delete cascade
 );
 create index financeiro_pagamentos_da_cobranca on public.financeiro_pagamentos (client_id, cobranca_id, id);
-create index financeiro_pagamentos_do_mes on public.financeiro_pagamentos (client_id, pago_em)
+create index financeiro_pagamentos_do_mes on public.financeiro_pagamentos (client_id, pago_em desc, id desc)
   where estornado_em is null;
 
 -- One row per write, same transaction. detalhe: ids, cents, dates, kinds and method only, so the
@@ -178,6 +182,32 @@ create table public.financeiro_eventos (
 );
 create unique index financeiro_eventos_chave on public.financeiro_eventos (client_id, chave) where chave is not null;
 create index financeiro_eventos_da_entidade on public.financeiro_eventos (client_id, entidade, entidade_id, id desc);
+
+-- The contact name of a charge (and the search text of its installments) follows the contact; the
+-- last known one stays when the contact has no name. Security definer: the browser renames the contact
+-- and has no write grant here. Two statements, so the second sees installments committed meanwhile.
+create function public.financeiro_atualizar_nome()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  v_nome text := public.financeiro_nome_do_contato(new.display_name, new.nomewpp);
+  v_ids bigint[];
+begin
+  if v_nome is null then return null; end if;
+  with mudou as (
+    update public.financeiro_cobrancas c set contato_nome = v_nome
+     where c.client_id = new.client_id and c.phone = new.telefone and c.contato_nome is distinct from v_nome
+     returning c.id)
+  select array_agg(id) into v_ids from mudou;
+  if v_ids is not null then
+    update public.financeiro_parcelas p set busca = public.financeiro_busca(v_nome, c.referencia)
+      from public.financeiro_cobrancas c
+     where p.client_id = new.client_id and p.cobranca_id = any (v_ids)
+       and c.client_id = p.client_id and c.id = p.cobranca_id;
+  end if;
+  return null;
+end $$;
+create trigger financeiro_nome_do_contato after insert or update of display_name, nomewpp on public.dados_cliente
+  for each row execute function public.financeiro_atualizar_nome();
 
 alter table public.financeiro_cobrancas enable row level security;
 alter table public.financeiro_itens enable row level security;
@@ -211,4 +241,8 @@ revoke execute on function public.financeiro_dia_sp(timestamptz), public.finance
   public.financeiro_busca(text, text) from public, anon;
 grant execute on function public.financeiro_dia_sp(timestamptz), public.financeiro_hoje(),
   public.financeiro_busca(text, text) to authenticated, service_role;
-revoke execute on function public.financeiro_marcar_quitacao() from public, anon, authenticated;
+revoke execute on function public.financeiro_atualizar_nome() from public, anon, authenticated;
+revoke execute on function public.financeiro_travar_contato(uuid, text),
+  public.financeiro_nome_do_contato(text, text) from public, anon, authenticated;
+grant execute on function public.financeiro_travar_contato(uuid, text),
+  public.financeiro_nome_do_contato(text, text) to service_role;

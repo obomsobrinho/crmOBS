@@ -17,6 +17,10 @@ declare
   v_caminhos text[] := '{}';
   v_resultado jsonb;
 begin
+  -- Same order as the creation of a charge: the contact queue, the contact row (a rename waits, and
+  -- the name trigger never meets us halfway), then the charges.
+  perform public.financeiro_travar_contato(p_client_id, p_phone);
+  perform 1 from public.dados_cliente x where x.client_id = p_client_id and x.telefone = p_phone for update;
   for v_c in
     select c.id from public.financeiro_cobrancas c
      where c.client_id = p_client_id and c.phone = p_phone order by c.id for update

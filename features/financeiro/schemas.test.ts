@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { recusa, RECUSAS } from "./erros";
 import {
   corpoDaCobranca,
+  corpoDaCorrecao,
   corpoDaMudancaDaDespesa,
   corpoDoEnvioDoComprovante,
   corpoDoExito,
@@ -32,7 +33,13 @@ describe("charge body", () => {
     expect(motivo(corpoDaCobranca.safeParse({ ...base, chave, phone: undefined, parcelas }))).toBe("Escolha o contato.");
     expect(motivo(corpoDaCobranca.safeParse({ ...base, itens: [], parcelas }))).toBe("Informe o serviço.");
     expect(motivo(corpoDaCobranca.safeParse({ ...base, desconto: 1001, parcelas }))).toBe("O desconto passa do valor dos serviços.");
-    expect(motivo(corpoDaCobranca.safeParse({ ...base, itens: [{ nome: "x", valor: 0 }], parcelas: [] }))).toBe("Informe o valor da cobrança.");
+    // Worth zero (all courtesy) is a record with no parts.
+    expect(corpoDaCobranca.safeParse({ ...base, itens: [{ nome: "x", valor: 0 }], parcelas: [] }).success).toBe(true);
+    expect(corpoDaCobranca.safeParse({ ...base, desconto: 1000, parcelas: [] }).success).toBe(true);
+    // "Corrigir" never takes a contact nor an appointment.
+    const correcao = { chave, itens: base.itens, parcelas };
+    expect(corpoDaCorrecao.safeParse(correcao).success).toBe(true);
+    expect(corpoDaCorrecao.safeParse({ ...correcao, phone: base.phone }).success).toBe(false);
     expect(corpoDaCobranca.safeParse({ ...base, parcelas, client_id: "x" }).success).toBe(false);
   });
   it("refuses a down payment equal to or above the total", () => {
@@ -61,9 +68,9 @@ describe("other bodies", () => {
   it("payable actions and receipt files", () => {
     expect(corpoDaMudancaDaDespesa.safeParse({ acao: "pagar", chave }).success).toBe(true);
     expect(motivo(corpoDaMudancaDaDespesa.safeParse({ acao: "apagar", chave }))).toBe("Ação inválida.");
-    expect(corpoDoEnvioDoComprovante.safeParse({ tipo: "application/pdf", tamanho: 10 }).success).toBe(true);
-    expect(motivo(corpoDoEnvioDoComprovante.safeParse({ tipo: "text/html", tamanho: 10 }))).toBe("Envie JPG, PNG, WebP ou PDF.");
-    expect(motivo(corpoDoEnvioDoComprovante.safeParse({ tipo: "image/png", tamanho: 11 * 1024 * 1024 }))).toBe("O arquivo passa de 10 MB.");
+    expect(corpoDoEnvioDoComprovante.safeParse({ chave, tipo: "application/pdf", tamanho: 10 }).success).toBe(true);
+    expect(motivo(corpoDoEnvioDoComprovante.safeParse({ chave, tipo: "text/html", tamanho: 10 }))).toBe("Envie JPG, PNG, WebP ou PDF.");
+    expect(motivo(corpoDoEnvioDoComprovante.safeParse({ chave, tipo: "image/png", tamanho: 11 * 1024 * 1024 }))).toBe("O arquivo passa de 10 MB.");
   });
 });
 

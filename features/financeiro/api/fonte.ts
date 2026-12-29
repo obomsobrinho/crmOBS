@@ -21,7 +21,7 @@ import {
 // Money is cents, dates `AAAA-MM-DD`, instants ISO. The preview's memory implementation is written
 // against this interface.
 
-export type FiltroDeParcelas = "atrasadas" | "a_vencer" | "pagas";
+export type FiltroDeParcelas = "atrasadas" | "a_vencer";
 export type SituacaoDeDespesa = "a_pagar" | "pagas";
 
 export interface LinhaDeParcela {
@@ -36,7 +36,6 @@ export interface LinhaDeParcela {
   valor: number;
   pago: number;
   saldo: number;
-  quitadaEm: string | null;
   /** The whole lançamento, after the discount. */
   total: number;
   /** Null when the contact was deleted. */
@@ -75,6 +74,8 @@ export interface Lancamento {
   canceladaEm: string | null;
   motivoCancelamento: string | null;
   anonimizadaEm: string | null;
+  /** Canceled by "Corrigir": the charge that replaced it. */
+  substituidaPor: number | null;
   total: number;
   pago: number;
   saldo: number;
@@ -104,6 +105,35 @@ export interface Pagamento {
   motivoEstorno: string | null;
 }
 
+/** A line of "Recebidos": one receipt of the month with whom it came from. */
+export interface Recebido extends Omit<Pagamento, "estornadoEm" | "motivoEstorno"> {
+  /** Null when the contact was deleted. */
+  phone: string | null;
+  contatoNome: string | null;
+  referencia: string | null;
+}
+
+/** "Quem fez o quê" of one lançamento (owner only). */
+export interface Evento {
+  id: number;
+  acao: AcaoDoHistorico;
+  porNome: string | null;
+  criadoEm: string;
+}
+
+export type AcaoDoHistorico =
+  | "criar_cobranca"
+  | "receber"
+  | "estornar"
+  | "descontar"
+  | "renegociar"
+  | "cancelar_cobranca"
+  | "corrigir_cobranca"
+  | "correcao_de"
+  | "definir_exito"
+  | "anexar_comprovante"
+  | "contato_apagado";
+
 /** Whose payments: a contact, or one lançamento of a deleted contact. */
 export type DonoDosPagamentos = { phone: string } | { cobrancaId: number };
 
@@ -132,6 +162,8 @@ export interface Resumo {
   contasPagas: number;
   contasAPagar: number;
   sobra: number;
+  /** Every open balance, any date ("Em aberto"). */
+  emAberto: number;
 }
 
 export interface HorarioPendente {
@@ -175,6 +207,9 @@ export interface NovaCobranca {
   exitoPercentual?: number | null;
 }
 
+/** "Corrigir": the contact and the appointment stay the old ones. */
+export type Correcao = Omit<NovaCobranca, "phone" | "agendamentoId">;
+
 export interface Recebimento {
   chave: string;
   valor: number;
@@ -200,6 +235,10 @@ export interface FonteFinanceiro {
   /** Owner only (the database refuses anyone else). `mes` is `AAAA-MM`. */
   resumo(mes: string): Promise<Resumo>;
   parcelas(p: { filtro: FiltroDeParcelas; busca: string }, depois: LinhaDeParcela | null, n?: number): Promise<LinhaDeParcela[]>;
+  /** "Recebidos": every valid receipt of the month `AAAA-MM`, newest first (they add up to `entrou`). */
+  recebidos(p: { mes: string; busca: string }, depois: Recebido | null, n?: number): Promise<Recebido[]>;
+  /** Newest first. Owner only: anyone else gets an empty list. */
+  historico(cobrancaId: number, depois: Evento | null, n?: number): Promise<Evento[]>;
   lancamento(id: number): Promise<Lancamento | null>;
   /** Newest first. */
   lancamentos(phone: string, depois: Lancamento | null, n?: number): Promise<Lancamento[]>;
@@ -217,6 +256,8 @@ export interface FonteFinanceiro {
   servicos(busca: string, depois: Servico | null, n?: number): Promise<Servico[]>;
 
   criar(c: NovaCobranca): Promise<{ cobrancaId: number; parcelaIds: number[] }>;
+  /** Owner only, with no valid payment: cancels the old one and creates the new one at once. */
+  corrigir(cobrancaId: number, c: Correcao): Promise<{ cobrancaId: number; parcelaIds: number[] }>;
   receber(cobrancaId: number, r: Recebimento): Promise<ResultadoDoRecebimento>;
   estornar(cobrancaId: number, p: { chave: string; recebimentoId: string; motivo: string }): Promise<unknown>;
   /** On the whole lançamento. */
@@ -232,6 +273,7 @@ export interface FonteFinanceiro {
   removerServico(id: number, p: { chave: string }): Promise<unknown>;
   criarDespesa(p: { chave: string; descricao: string; valor: number; vencimento: string }): Promise<{ despesaId: number }>;
   mudarDespesa(id: number, m: MudancaDeDespesa): Promise<unknown>;
+  /** The same key retries the same upload; replacing a file is the owner's. */
   anexarComprovante(pagamentoId: number, arquivo: File, chave: string): Promise<void>;
   /** A link valid for 60 seconds. */
   abrirComprovante(pagamentoId: number): Promise<string>;
@@ -294,6 +336,7 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
       canceladaEm: c.cancelada_em,
       motivoCancelamento: c.motivo_cancelamento,
       anonimizadaEm: c.anonimizada_em,
+      substituidaPor: c.substituida_por,
       total: c.total,
       pago: c.pago,
       saldo: c.saldo,
@@ -315,17 +358,16 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
         contasPagas: r?.contas_pagas ?? 0,
         contasAPagar: r?.contas_a_pagar ?? 0,
         sobra: r?.sobra ?? 0,
+        emAberto: r?.em_aberto ?? 0,
       };
     },
     async parcelas({ filtro, busca }, depois, n = PAGINA_FINANCEIRO) {
-      const pagas = filtro === "pagas";
       const { data, error } = await supabase.rpc("financeiro_parcelas_pagina", {
         p_client_id: clientId,
         p_filtro: filtro,
         p_busca: busca.trim() || undefined,
         p_fora: fora,
-        p_cursor_data: depois && !pagas ? depois.vencimento : undefined,
-        p_cursor_em: depois && pagas ? (depois.quitadaEm ?? undefined) : undefined,
+        p_cursor_data: depois?.vencimento,
         p_cursor_id: depois?.id,
         p_limite: n,
       });
@@ -341,12 +383,56 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
         valor: l.valor,
         pago: l.pago,
         saldo: l.saldo,
-        quitadaEm: l.quitada_em,
         total: l.total,
         phone: l.phone,
         contatoNome: l.contato_nome,
         descricao: l.descricao,
         referencia: l.referencia,
+      }));
+    },
+    async recebidos({ mes, busca }, depois, n = PAGINA_FINANCEIRO) {
+      const { data, error } = await supabase.rpc("financeiro_recebidos_pagina", {
+        p_client_id: clientId,
+        p_mes: `${mes}-01`,
+        p_busca: busca.trim() || undefined,
+        p_fora: fora,
+        p_cursor_data: depois?.pagoEm,
+        p_cursor_id: depois?.id,
+        p_limite: n,
+      });
+      falhou(error);
+      return (data ?? []).map((g) => ({
+        id: g.id,
+        cobrancaId: g.cobranca_id,
+        descricao: g.descricao,
+        recebimentoId: g.recebimento_id,
+        valor: g.valor,
+        pagoEm: g.pago_em,
+        forma: g.forma as Forma,
+        vezes: g.vezes,
+        observacao: g.observacao,
+        comprovanteDe: g.comprovante_pagamento_id,
+        temComprovante: g.tem_comprovante,
+        phone: g.phone,
+        contatoNome: g.contato_nome,
+        referencia: g.referencia,
+      }));
+    },
+    async historico(cobrancaId, depois, n = PAGINA_FINANCEIRO) {
+      let q = supabase
+        .from("financeiro_eventos")
+        .select("id, acao, por_nome, created_at")
+        .eq("client_id", clientId)
+        .eq("entidade", "cobranca")
+        .eq("entidade_id", cobrancaId);
+      if (depois) q = q.lt("id", depois.id);
+      const { data, error } = await q.order("id", { ascending: false }).limit(n);
+      falhou(error);
+      return (data ?? []).map((e) => ({
+        id: e.id,
+        acao: e.acao as AcaoDoHistorico,
+        porNome: e.por_nome,
+        criadoEm: e.created_at,
       }));
     },
     async lancamento(id) {
@@ -456,6 +542,7 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
     },
 
     criar: (c) => post("/cobrancas", c),
+    corrigir: (id, c) => naCobranca(id, "corrigir", c),
     receber: (id, r) => naCobranca(id, "receber", r),
     estornar: (id, p) => naCobranca(id, "estornar", p),
     descontar: (id, p) => naCobranca(id, "descontar", p),
@@ -469,15 +556,18 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
     mudarDespesa: (id, m) => post(`/despesas/${id}`, m, "PATCH"),
     async anexarComprovante(pagamentoId, arquivo, chave) {
       const base = `/pagamentos/${pagamentoId}/comprovante`;
-      const envio = await post<{ bucket: string; caminho: string; token: string }>(`${base}/envio`, {
+      const envio = await post<{ bucket: string; caminho: string; token: string | null }>(`${base}/envio`, {
+        chave,
         tipo: arquivo.type as TipoDeComprovante,
         tamanho: arquivo.size,
       });
-      // Straight to Storage, never through the route body.
-      const subiu = await supabase.storage.from(envio.bucket).uploadToSignedUrl(envio.caminho, envio.token, arquivo, {
-        contentType: arquivo.type,
-      });
-      if (subiu.error) throw new ErroDaApi(502, "Não foi possível enviar o arquivo. Tente de novo.", "envio_falhou");
+      // Straight to Storage, never through the route body. No token: this file already arrived.
+      if (envio.token !== null) {
+        const subiu = await supabase.storage.from(envio.bucket).uploadToSignedUrl(envio.caminho, envio.token, arquivo, {
+          contentType: arquivo.type,
+        });
+        if (subiu.error) throw new ErroDaApi(502, "Não foi possível enviar o arquivo. Tente de novo.", "envio_falhou");
+      }
       await post(base, { chave, caminho: envio.caminho });
     },
     async abrirComprovante(pagamentoId) {

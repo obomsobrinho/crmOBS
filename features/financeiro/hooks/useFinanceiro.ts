@@ -128,8 +128,6 @@ export function useReceber(fonte: FonteFinanceiro, aoRecusar: (erro: Error) => v
       for (const { parcela, valor } of p.partes) {
         const resta = parcela.saldo - valor;
         for (const [chave] of qc.getQueriesData({ queryKey: chaves.parcelas() })) {
-          const { filtro } = chave[chave.length - 1] as { filtro: FiltroDeParcelas };
-          if (filtro === "pagas") continue;
           qc.setQueryData(
             chave,
             resta === 0

@@ -173,7 +173,7 @@ end $$;
 -- One aggregate row of the month of p_mes. Only the owner of THAT company.
 create function public.financeiro_resumo(p_client_id uuid, p_mes date)
 returns table (entrou bigint, a_receber bigint, atrasado bigint, contas_pagas bigint,
-  contas_a_pagar bigint, sobra bigint)
+  contas_a_pagar bigint, sobra bigint, em_aberto bigint)
 language plpgsql stable set search_path = '' as $$
 #variable_conflict use_column
 declare
@@ -186,6 +186,7 @@ declare
   v_atrasado bigint;
   v_pagas bigint;
   v_pagar bigint;
+  v_aberto bigint;
 begin
   if not exists (select 1 from public.user_clients uc
                   where uc.client_id = p_client_id and uc.user_id = (select auth.uid()) and uc.role = 'dono') then
@@ -198,6 +199,9 @@ begin
   select coalesce(sum(p.saldo), 0) into v_receber from public.financeiro_parcelas p
    where p.client_id = p_client_id and p.saldo > 0 and p.cancelada_em is null
      and p.vencimento >= v_de and p.vencimento < v_fim;
+  -- "Em aberto": every open balance, whatever the due date or the month.
+  select coalesce(sum(p.saldo), 0) into v_aberto from public.financeiro_parcelas p
+   where p.client_id = p_client_id and p.saldo > 0 and p.cancelada_em is null;
   select coalesce(sum(p.saldo), 0) into v_atrasado from public.financeiro_parcelas p
    where p.client_id = p_client_id and p.saldo > 0 and p.cancelada_em is null and p.vencimento < v_hoje;
   select coalesce(sum(d.valor), 0) into v_pagas from public.financeiro_despesas d
@@ -206,7 +210,7 @@ begin
    where d.client_id = p_client_id and d.cancelada_em is null and d.pago_em is null
      -- The current month also owes what is late from earlier ones.
      and d.vencimento < v_fim and (v_de = v_hoje or d.vencimento >= v_ini);
-  return query select v_entrou, v_receber, v_atrasado, v_pagas, v_pagar, v_entrou - v_pagas;
+  return query select v_entrou, v_receber, v_atrasado, v_pagas, v_pagar, v_entrou - v_pagas, v_aberto;
 end $$;
 
 do $$

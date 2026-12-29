@@ -13,7 +13,8 @@
 --     public.financeiro_cancelar_cobranca(uuid, uuid, text, bigint, uuid, text),
 --     public.financeiro_definir_exito(uuid, uuid, text, bigint, uuid, bigint, date),
 --     public.financeiro_resolver_horario(uuid, uuid, text, bigint, uuid, text),
---     public.financeiro_anexar_comprovante(uuid, uuid, text, uuid, bigint, text),
+--     public.financeiro_anexar_comprovante(uuid, uuid, text, uuid, bigint, text, boolean),
+--     public.financeiro_corrigir_cobranca(uuid, uuid, text, bigint, uuid, jsonb, jsonb, bigint, text, text, numeric),
 --     public.financeiro_salvar_servico(uuid, uuid, text, uuid, bigint, text, bigint),
 --     public.financeiro_remover_servico(uuid, uuid, text, uuid, bigint),
 --     public.financeiro_inserir_parcela(uuid, bigint, integer, text, date, bigint, text),
@@ -116,8 +117,16 @@ declare
   v_ids bigint[] := '{}';
   v_item record;
   v_restricao text;
+  v_contato record;
+  v_fone_do_horario text;
 begin
   if p_chave is null then raise exception 'chave_obrigatoria'; end if;
+  -- The contact queue first, before any row (financeiro_travar_contato).
+  if v_phone is null and p_agendamento_id is not null then
+    select a.phone into v_phone from public.agendamentos a
+     where a.client_id = p_client_id and a.id = p_agendamento_id;
+  end if;
+  perform public.financeiro_travar_contato(p_client_id, v_phone);
   select coalesce(jsonb_agg(jsonb_build_object('nome', btrim(coalesce(e.v ->> 'nome', '')),
            'valor', (e.v ->> 'valor')::bigint) order by e.n), '[]'::jsonb),
          coalesce(array_agg(btrim(coalesce(e.v ->> 'nome', '')) order by e.n), '{}'),
@@ -154,10 +163,16 @@ begin
       if v_desconto > v_bruto then raise exception 'desconto_acima' using detail = v_bruto::text; end if;
       if char_length(coalesce(v_desconto_motivo, '')) > 200 then raise exception 'motivo_invalido'; end if;
       if char_length(coalesce(v_referencia, '')) > 80 then raise exception 'referencia_invalida'; end if;
-      if v_bruto - v_desconto = 0 and p_exito_percentual is null then raise exception 'cobranca_vazia'; end if;
       if jsonb_array_length(v_parcelas) > 60 then raise exception 'parcelas_demais'; end if;
       if v_soma <> v_bruto - v_desconto then
         raise exception 'soma_diferente' using detail = (v_bruto - v_desconto - v_soma)::text;
+      end if;
+
+      -- FOR SHARE: a rename in flight waits, so the name copied here is never left behind.
+      select d.display_name, d.nomewpp into v_contato from public.dados_cliente d
+       where d.client_id = p_client_id and d.telefone = v_phone for share;
+      if found then
+        v_nome := coalesce(public.financeiro_nome_do_contato(v_contato.display_name, v_contato.nomewpp), v_nome);
       end if;
 
       if p_agendamento_id is not null then
@@ -165,9 +180,16 @@ begin
          where a.client_id = p_client_id and a.id = p_agendamento_id for update;
         if not found then raise exception 'nao_encontrado'; end if;
         if v_ag.status <> 'confirmado' or v_ag.fim > now() then raise exception 'horario_nao_cobravel'; end if;
-        v_phone := v_ag.phone;
+        -- p_phone is the contact the route found under another spelling of the appointment's number.
+        v_fone_do_horario := v_ag.phone;
+        v_phone := coalesce(v_phone, v_fone_do_horario);
       end if;
+      -- A deleted contact is never charged again. The appointment's own number needs no contact.
       if v_phone is null then raise exception 'contato_obrigatorio'; end if;
+      if (p_agendamento_id is null or v_phone is distinct from v_fone_do_horario)
+         and not exists (select 1 from public.dados_cliente d where d.client_id = p_client_id and d.telefone = v_phone) then
+        raise exception 'contato_nao_encontrado';
+      end if;
       v_busca := public.financeiro_busca(v_nome, v_referencia);
 
       insert into public.financeiro_cobrancas (client_id, phone, contato_nome, descricao, referencia,
@@ -585,7 +607,8 @@ end $$;
 -- Records the receipt file of ONE payment row. The route already checked the object exists.
 -- `anterior` is the file replaced, which the route removes (null on a repeated call).
 create function public.financeiro_anexar_comprovante(
-  p_client_id uuid, p_por uuid, p_por_nome text, p_chave uuid, p_pagamento_id bigint, p_path text)
+  p_client_id uuid, p_por uuid, p_por_nome text, p_chave uuid, p_pagamento_id bigint, p_path text,
+  p_pode_trocar boolean default false)
 returns jsonb language plpgsql set search_path = '' as $$
 declare
   v_g public.financeiro_pagamentos%rowtype;
@@ -613,6 +636,10 @@ begin
               and g.comprovante_path = p_path and g.id <> p_pagamento_id) then
     raise exception 'comprovante_invalido';
   end if;
+  -- Replacing a file (it is gone afterwards) is the owner's; checked under the charge lock.
+  if v_g.comprovante_path is not null and v_g.comprovante_path <> p_path and not coalesce(p_pode_trocar, false) then
+    raise exception 'comprovante_so_dono';
+  end if;
   update public.financeiro_pagamentos set comprovante_path = p_path where id = p_pagamento_id;
   v_resultado := jsonb_build_object('pagamentoId', p_pagamento_id, 'anterior', null);
   -- On the charge, so the charge history shows it.
@@ -620,6 +647,57 @@ begin
     jsonb_build_object('pedido', v_pedido, 'resultado', v_resultado, 'trocou', v_g.comprovante_path is not null),
     p_por, p_por_nome);
   return v_resultado || jsonb_build_object('anterior', nullif(v_g.comprovante_path, p_path));
+end $$;
+
+-- "Corrigir": the old charge is canceled and the new one created in ONE transaction, keeping the
+-- contact and the appointment. The key lives on the new charge, so a retry goes through the same
+-- checks as a creation. Refused with a valid payment. The route allows only the owner.
+create function public.financeiro_corrigir_cobranca(
+  p_client_id uuid, p_por uuid, p_por_nome text, p_cobranca_id bigint, p_chave uuid,
+  p_itens jsonb, p_parcelas jsonb default '[]'::jsonb, p_desconto bigint default 0,
+  p_desconto_motivo text default null, p_referencia text default null,
+  p_exito_percentual numeric default null)
+returns jsonb language plpgsql set search_path = '' as $$
+declare
+  v_c public.financeiro_cobrancas%rowtype;
+  v_phone text;
+  v_nova bigint;
+  v_resultado jsonb;
+begin
+  if p_chave is null then raise exception 'chave_obrigatoria'; end if;
+  select c.phone into v_phone from public.financeiro_cobrancas c
+   where c.client_id = p_client_id and c.id = p_cobranca_id;
+  perform public.financeiro_travar_contato(p_client_id, v_phone);
+  v_c := public.financeiro_cobranca_para_escrita(p_client_id, p_cobranca_id);
+
+  select c.id into v_nova from public.financeiro_cobrancas c where c.client_id = p_client_id and c.chave = p_chave;
+  if found then
+    if v_c.substituida_por is distinct from v_nova then raise exception 'chave_reusada'; end if;
+  else
+    perform public.financeiro_exigir_viva(v_c.anonimizada_em, v_c.cancelada_em);
+    if exists (select 1 from public.financeiro_pagamentos g where g.client_id = p_client_id
+                and g.cobranca_id = p_cobranca_id and g.estornado_em is null) then
+      raise exception 'tem_pagamento';
+    end if;
+    update public.financeiro_parcelas set cancelada_em = now()
+     where client_id = p_client_id and cobranca_id = p_cobranca_id and cancelada_em is null;
+    update public.financeiro_cobrancas set cancelada_em = now(), cancelada_por = p_por
+     where id = p_cobranca_id;
+  end if;
+
+  v_resultado := public.financeiro_criar_cobranca(p_client_id, p_por, p_por_nome, p_chave, v_c.phone,
+    v_c.contato_nome, p_itens, p_parcelas, p_desconto, p_desconto_motivo, p_referencia,
+    v_c.agendamento_id, p_exito_percentual);
+
+  if v_nova is null then
+    v_nova := (v_resultado ->> 'cobrancaId')::bigint;
+    update public.financeiro_cobrancas set substituida_por = v_nova where id = p_cobranca_id;
+    perform public.financeiro_evento(p_client_id, 'cobranca', p_cobranca_id, 'corrigir_cobranca', null,
+      jsonb_build_object('substituidaPor', v_nova), p_por, p_por_nome);
+    perform public.financeiro_evento(p_client_id, 'cobranca', v_nova, 'correcao_de', null,
+      jsonb_build_object('substitui', p_cobranca_id), p_por, p_por_nome);
+  end if;
+  return v_resultado;
 end $$;
 
 -- The owner renames, prices and removes saved services. Removing only hides it: old items keep
@@ -691,7 +769,8 @@ begin
     'financeiro_cancelar_cobranca(uuid, uuid, text, bigint, uuid, text)',
     'financeiro_definir_exito(uuid, uuid, text, bigint, uuid, bigint, date)',
     'financeiro_resolver_horario(uuid, uuid, text, bigint, uuid, text)',
-    'financeiro_anexar_comprovante(uuid, uuid, text, uuid, bigint, text)',
+    'financeiro_anexar_comprovante(uuid, uuid, text, uuid, bigint, text, boolean)',
+    'financeiro_corrigir_cobranca(uuid, uuid, text, bigint, uuid, jsonb, jsonb, bigint, text, text, numeric)',
     'financeiro_salvar_servico(uuid, uuid, text, uuid, bigint, text, bigint)',
     'financeiro_remover_servico(uuid, uuid, text, uuid, bigint)']
   loop

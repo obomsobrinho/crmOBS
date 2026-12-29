@@ -97,12 +97,17 @@ describe("numbering and names", () => {
     tipo: "parte" as const,
     renegociado: 0,
     pago: 0,
+    saldo: 100,
     canceladaEm: null,
     ...extra,
   });
   it("counts n de N without the entirely replaced ones", () => {
-    const todas = [p(1, { pago: 10 }), p(2, { renegociado: 5 }), p(3), p(4)];
+    const todas = [p(1, { pago: 10 }), p(2, { renegociado: 5, saldo: 0 }), p(3), p(4)];
     expect(ordemNaCobranca(todas, todas[2])).toEqual([2, 3]);
+    // A replaced part that got its balance back (the earlier payment undone) counts again.
+    const voltou = [p(1, { renegociado: 60, saldo: 40 }), p(2, { renegociado: 100, saldo: 0 }), p(3)];
+    expect(ordemNaCobranca(voltou, voltou[0])).toEqual([1, 2]);
+    expect(ordemNaCobranca(voltou, voltou[2])).toEqual([2, 2]);
     expect(rotuloDaParcela("parte", 2, 3)).toBe("2 de 3");
     expect(rotuloDaParcela("parte", 1, 1)).toBe("");
     expect(rotuloDaParcela("exito", 0, 3)).toBe("Êxito");

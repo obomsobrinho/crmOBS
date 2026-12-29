@@ -14,7 +14,6 @@ export const RECUSAS = {
   contato_obrigatorio: [422, "Escolha o contato."],
   cobranca_anonimizada: [409, "O contato foi apagado: esta cobrança não muda mais."],
   cobranca_cancelada: [409, "Esta cobrança foi cancelada."],
-  cobranca_vazia: [422, "Informe o valor da cobrança."],
   descricao_invalida: [422, "Escreva a descrição, com até 200 caracteres."],
   item_invalido: [422, "Escreva o nome de cada serviço (de 1 a 20 serviços, até 120 caracteres)."],
   servico_repetido: [409, "Já existe um serviço com este nome."],
@@ -45,6 +44,8 @@ export const RECUSAS = {
   despesa_aberta: [409, "Esta conta ainda não foi paga."],
   despesa_cancelada: [409, "Esta conta foi cancelada."],
   comprovante_invalido: [422, "Não foi possível anexar o arquivo. Envie de novo."],
+  comprovante_so_dono: [403, "Só o dono pode trocar um comprovante."],
+  desconto_so_dono: [403, "Só o dono pode dar desconto."],
   sem_permissao: [403, "Só o dono vê os totais da empresa."],
 } satisfies Record<string, Recusa>;
 

@@ -4,6 +4,8 @@
 -- Rollback:
 --   drop function public.financeiro_falta_lancar(uuid, text[], timestamptz, bigint, integer),
 --     public.financeiro_falta_lancar_total(uuid, text[]);
+--   drop trigger financeiro_horario_cobrado on public.agendamentos;
+--   drop function public.financeiro_proteger_horario();
 --   drop table public.financeiro_horarios;
 --   drop index public.financeiro_cobrancas_horario_vivo;
 --   alter table public.financeiro_cobrancas drop constraint financeiro_cobrancas_horario;
@@ -17,6 +19,23 @@ alter table public.financeiro_cobrancas add constraint financeiro_cobrancas_hora
   on delete set null (agendamento_id);
 create unique index financeiro_cobrancas_horario_vivo on public.financeiro_cobrancas (agendamento_id)
   where cancelada_em is null and agendamento_id is not null;
+
+-- A charged appointment is not canceled nor moved (it would be charged twice). The team route
+-- answers 409; the AI only touches future slots, which are never charged. Deleting is not refused.
+create function public.financeiro_proteger_horario()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.financeiro_cobrancas c
+              where c.agendamento_id = old.id and c.cancelada_em is null) then
+    raise exception 'horario_ja_lancado';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.financeiro_proteger_horario() from public, anon, authenticated;
+create trigger financeiro_horario_cobrado before update of status, inicio, fim on public.agendamentos
+  for each row when (old.status is distinct from new.status or old.inicio is distinct from new.inicio
+    or old.fim is distinct from new.fim)
+  execute function public.financeiro_proteger_horario();
 
 create table public.financeiro_horarios (
   id bigint generated always as identity primary key,

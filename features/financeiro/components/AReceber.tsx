@@ -17,14 +17,12 @@ const FILTROS = [
   [null, "Em aberto"],
   ["atrasadas", "Atrasadas"],
   ["a_vencer", "A vencer"],
-  ["pagas", "Pagas"],
 ] as const;
 
 const VAZIO = {
   aberto: "Nada a receber por enquanto. Lance uma cobrança em Nova cobrança.",
   atrasadas: "Nenhuma parcela atrasada.",
   a_vencer: "Nenhuma parcela a vencer.",
-  pagas: "Nenhuma parcela paga ainda.",
 };
 
 export default function AReceber({ onPagar }: { onPagar: (cobrancaId: number, parcelaId: number) => void }) {

@@ -36,7 +36,11 @@ export interface Escritor {
  */
 export async function quemEscreve(dono?: string): Promise<Escritor | { erro: NextResponse }> {
   const r = await sessaoDaRota(dono ? { dono, ativa: true, revalidar: true } : { ativa: true });
-  if ("erro" in r) return r;
+  if ("erro" in r) {
+    // The role refusal carries a code for the screens.
+    const corpo = dono && r.erro.status === 403 ? ((await r.erro.clone().json()) as { error?: string }) : null;
+    return dono !== undefined && corpo?.error === dono ? { erro: erroDaRota(403, dono, "sem_permissao") } : r;
+  }
   const mine = r.mine;
   // Name snapshot of the history; a failure here never blocks the write.
   let nome: string | null = null;

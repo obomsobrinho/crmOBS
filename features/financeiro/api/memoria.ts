@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { ErroDaApi } from "@/lib/query/erro";
 import {
   PAGINA_FINANCEIRO,
@@ -15,10 +16,29 @@ import {
   type SituacaoDoHorario,
   type TipoDeParcela,
 } from "@/lib/financeiro";
+import { grafiasDeDigitos } from "@/lib/avisos";
 import { diaIsoSP, inicioDoDiaSP, somarDias } from "@/lib/fuso";
 import { recusa, type CodigoDoFinanceiro } from "../erros";
+import {
+  corpoDaCobranca,
+  corpoDaCorrecao,
+  corpoDaDespesa,
+  corpoDaMudancaDaDespesa,
+  corpoDaRenegociacao,
+  corpoDoCancelamento,
+  corpoDoDesconto,
+  corpoDoEnvioDoComprovante,
+  corpoDoEstorno,
+  corpoDoExito,
+  corpoDoHorario,
+  corpoDoRecebimento,
+  corpoDoServico,
+} from "../schemas";
 import type {
+  AcaoDoHistorico,
+  Correcao,
   Despesa,
+  Evento,
   FonteFinanceiro,
   HorarioPendente,
   Lancamento,
@@ -26,14 +46,18 @@ import type {
   NovaCobranca,
   Pagamento,
   Parcela,
+  Recebido,
   Recebimento,
+  ResultadoDoRecebimento,
   Servico,
 } from "./fonte";
 
 /**
  * The same interface as the database source, in memory, for `/design` (no database, no routes).
- * The charging rules come from `lib/financeiro.ts`; refusals use the same codes and sentences as
- * the routes. Fake phones only (area code 00).
+ * The charging rules come from `lib/financeiro.ts`; bodies cross the routes' schemas; refusals keep
+ * the codes, sentences and ORDER of the routes and the SQL functions. Fake phones only (area code 00).
+ * `features/financeiro/testes/paridade.sql.test.ts` runs one script here and on the database and
+ * compares method by method: a rule changed in SQL changes here too.
  */
 
 export type EmpresaDeExemplo = "clinica" | "advocacia";
@@ -56,7 +80,10 @@ export interface OpcoesDaMemoria {
   servicos?: [string, number | null][];
   /** 22 extra installments, to prove the pages of 10. */
   muitos?: boolean;
-  dono?: boolean;
+  /** A function lets one instance be seen by both roles (the parity test). */
+  dono?: boolean | (() => boolean);
+  /** Digit spellings of the notices number, as the database source receives them. */
+  fora?: string[];
   /** The contact card preview: the first contact of the data gets this phone. */
   telefoneDoContato?: string;
   /** The agenda preview's appointments (past ones can be charged). */
@@ -91,10 +118,10 @@ const DA_AGENDA: Record<EmpresaDeExemplo, string[]> = { clinica: ["Limpeza"], ad
 type CamposDoLancamento = Omit<Lancamento, "total" | "pago" | "saldo" | "atrasado" | "parcelas">;
 interface LinhaLancamento extends CamposDoLancamento {
   agendamentoId: number | null;
+  chave: string;
 }
 interface LinhaParcela extends Parcela {
   cobrancaId: number;
-  quitadaEm: string | null;
 }
 interface LinhaPagamento {
   id: number;
@@ -106,6 +133,7 @@ interface LinhaPagamento {
   forma: Pagamento["forma"];
   vezes: number | null;
   observacao: string | null;
+  /** What identifies the attached file (key, type, size), as the storage path does. */
   comprovante: string | null;
   estornadoEm: string | null;
   motivoEstorno: string | null;
@@ -113,37 +141,72 @@ interface LinhaPagamento {
 interface LinhaDespesa extends Despesa {
   canceladaEm: string | null;
 }
+type LinhaServico = Servico & { ativo: boolean };
 
 const recusar = (codigo: CodigoDoFinanceiro, detalhe?: number): never => {
   const r = recusa(codigo, detalhe === undefined ? null : String(detalhe));
   throw new ErroDaApi(r.status, r.frase, codigo);
 };
 
-/** One keyset page of an already filtered and ordered list. */
-function pagina<T extends { id: number }>(linhas: T[], depois: T | null, n: number): T[] {
-  const i = depois ? linhas.findIndex((l) => l.id === depois.id) + 1 : 0;
-  return linhas.slice(i, i + n);
+/** The body through the route's schema, refused like the route. */
+function validar<T>(esquema: z.ZodType<T>, corpo: unknown): T {
+  const r = esquema.safeParse(JSON.parse(JSON.stringify(corpo)));
+  if (!r.success) throw new ErroDaApi(400, r.error.issues[0].message, "entrada_invalida");
+  return r.data;
 }
+
+/** One keyset page: what comes after the last row's sort key, even when that row is gone. */
+function pagina<T>(linhas: T[], depois: T | null, n: number, comparar: (a: T, b: T) => number): T[] {
+  const ordenadas = [...linhas].sort(comparar);
+  const resto = depois ? ordenadas.filter((l) => comparar(l, depois) > 0) : ordenadas;
+  return resto.slice(0, Math.max(1, Math.min(n, 50)));
+}
+const texto = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & {
   contatos(busca: string): Promise<{ phone: string; nome: string | null }[]>;
 } {
   const empresa = o.empresa ?? "clinica";
-  const dono = o.dono ?? true;
+  const ehDono = () => (typeof o.dono === "function" ? o.dono() : (o.dono ?? true));
   const hoje = diaIsoSP(o.agora);
   const contatos = CONTATOS_DE_EXEMPLO[empresa].map((c, i) =>
     i === 0 && o.telefoneDoContato ? { ...c, phone: o.telefoneDoContato } : c
   );
+  const fora = new Set(o.fora ?? []);
+  const deFora = (phone: string | null) => phone !== null && fora.has(phone.split("@")[0]);
   const cobrancas: LinhaLancamento[] = [];
   const parcelas: LinhaParcela[] = [];
   const pagamentos: LinhaPagamento[] = [];
   const despesas: LinhaDespesa[] = [];
+  const eventos: (Evento & { cobrancaId: number })[] = [];
   const resolvidos = new Map<number, SituacaoDoHorario>();
-  const chaves = new Map<string, unknown>();
+  /** One key per write, like `financeiro_eventos.chave`. */
+  const chaves = new Map<string, { pedido: string; resultado: unknown }>();
   let seq = 1;
-  const salvos: Servico[] = o.vazio ? [] : (o.servicos ?? SERVICOS[empresa]).map(([nome, preco]) => ({ id: seq++, nome, preco }));
+  const salvos: LinhaServico[] = o.vazio
+    ? []
+    : (o.servicos ?? SERVICOS[empresa]).map(([nome, preco]) => ({ id: seq++, nome, preco, ativo: true }));
   const iso = () => new Date(o.agora).toISOString();
   const nomeDe = (phone: string) => contatos.find((c) => c.phone === phone)?.nome ?? null;
+  const anotar = (cobrancaId: number, acao: AcaoDoHistorico) =>
+    eventos.push({ id: seq++, cobrancaId, acao, porNome: ehDono() ? "Dono" : "Atendente", criadoEm: iso() });
+
+  /** The same key with the same request answers the first result; with anything else it is refused. */
+  function umaVez<T>(chave: string, pedido: unknown[], fazer: () => T): T {
+    const p = JSON.stringify(pedido);
+    const antes = chaves.get(chave);
+    if (antes) return antes.pedido === p ? (antes.resultado as T) : recusar("chave_reusada");
+    const resultado = fazer();
+    chaves.set(chave, { pedido: p, resultado });
+    return resultado;
+  }
+  const doDono = () => {
+    if (!ehDono()) recusar("sem_permissao");
+  };
+  /** The refusal of an owner-only route, with its sentence. */
+  const soDono = (frase: string) => {
+    if (!ehDono()) throw new ErroDaApi(403, frase, "sem_permissao");
+  };
 
   const agendamentos: AgendamentoDeExemplo[] = (() => {
     if (o.agendamentos) return o.agendamentos;
@@ -165,7 +228,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
     const p: LinhaParcela = {
       id: seq++,
       cobrancaId,
-      numero: parcelas.filter((x) => x.cobrancaId === cobrancaId).length + 1,
+      numero: Math.max(0, ...parcelas.filter((x) => x.cobrancaId === cobrancaId).map((x) => x.numero)) + 1,
       tipo,
       vencimento,
       valor,
@@ -173,127 +236,164 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       renegociado: 0,
       pago: 0,
       saldo: valor,
-      quitadaEm: null,
       canceladaEm: null,
     };
     parcelas.push(p);
     return p;
   };
 
-  const acertar = (p: LinhaParcela, dia: string = hoje) => {
+  const acertar = (p: LinhaParcela) => {
     p.saldo = saldoDaParcela(p);
-    p.quitadaEm = p.saldo === 0 && p.pago > 0 && !p.canceladaEm ? (p.quitadaEm ?? `${dia}T15:00:00.000Z`) : null;
   };
 
-  const salvoComo = (nome: string) => salvos.find((s) => chaveDoServico(s.nome) === chaveDoServico(nome));
+  const salvoComo = (nome: string) => salvos.find((s) => s.ativo && chaveDoServico(s.nome) === chaveDoServico(nome));
 
-  const criarCobranca = (c: NovaCobranca) => {
-    const ag = c.agendamentoId ? agendamentos.find((a) => a.id === c.agendamentoId) : undefined;
-    if (c.agendamentoId) {
-      if (!ag || ag.fim > o.agora) recusar("horario_nao_cobravel");
-      if (cobrancas.some((x) => x.agendamentoId === c.agendamentoId && !x.canceladaEm)) recusar("horario_ja_lancado");
-    }
-    const phone = ag?.phone ?? c.phone;
-    if (!phone) recusar("contato_obrigatorio");
+  /** SQL `financeiro_criar_cobranca`: the key first, then the appointment, then the rows. */
+  const gravarCobranca = (c: NovaCobranca, phone: string | null, nomeAnterior: string | null) => {
     const itens = c.itens.map((i) => ({ nome: i.nome.trim(), valor: i.valor }));
-    if (!itens.length || itens.some((i) => !i.nome)) recusar("item_invalido");
-    const bruto = totalDosItens(itens);
+    const referencia = c.referencia?.trim() || null;
     const desconto = c.desconto ?? 0;
-    if (desconto > bruto) recusar("desconto_acima", bruto);
-    if (bruto - desconto === 0 && !c.exitoPercentual) recusar("cobranca_vazia");
-    const diferenca = diferencaDaSoma(bruto - desconto, c.parcelas);
-    if (diferenca !== 0) recusar("soma_diferente", diferenca);
-    const id = seq++;
-    cobrancas.push({
-      id,
-      phone: phone!,
-      contatoNome: ag?.nome ?? nomeDe(phone!),
-      descricao: descricaoDosItens(itens),
-      referencia: c.referencia?.trim() || null,
-      agendamentoId: c.agendamentoId ?? null,
-      criadoEm: iso(),
-      valorBruto: bruto,
-      desconto,
-      descontoMotivo: desconto ? c.descontoMotivo?.trim() || null : null,
-      exitoPercentual: c.exitoPercentual ?? null,
-      exitoSituacao: c.exitoPercentual ? "a_definir" : null,
-      canceladaEm: null,
-      motivoCancelamento: null,
-      anonimizadaEm: null,
-      itens,
+    const pedido = [
+      "criar", itens, desconto, c.parcelas, c.exitoPercentual ?? null, c.agendamentoId ?? null, referencia,
+      c.agendamentoId ? null : phone,
+    ];
+    return umaVez(c.chave, pedido, () => {
+      if (c.agendamentoId) {
+        const ag = agendamentos.find((a) => a.id === c.agendamentoId) ?? recusar("nao_encontrado");
+        if (ag.fim > o.agora) recusar("horario_nao_cobravel");
+      }
+      if (!phone) recusar("contato_obrigatorio");
+      if (c.agendamentoId && cobrancas.some((x) => x.agendamentoId === c.agendamentoId && !x.canceladaEm)) {
+        recusar("horario_ja_lancado");
+      }
+      const id = seq++;
+      cobrancas.push({
+        id,
+        chave: c.chave,
+        phone,
+        contatoNome: nomeDe(phone!) ?? nomeAnterior,
+        descricao: descricaoDosItens(itens),
+        referencia,
+        agendamentoId: c.agendamentoId ?? null,
+        criadoEm: iso(),
+        valorBruto: totalDosItens(itens),
+        desconto,
+        descontoMotivo: desconto ? c.descontoMotivo?.trim() || null : null,
+        exitoPercentual: c.exitoPercentual ?? null,
+        exitoSituacao: c.exitoPercentual ? "a_definir" : null,
+        canceladaEm: null,
+        motivoCancelamento: null,
+        anonimizadaEm: null,
+        substituidaPor: null,
+        itens,
+      });
+      const ids = c.parcelas.map((l) => parcela(id, "parte", l.vencimento, l.valor).id);
+      for (const i of itens) {
+        if (!salvoComo(i.nome)) salvos.push({ id: seq++, nome: i.nome, preco: i.valor || null, ativo: true });
+      }
+      if (c.agendamentoId) resolvidos.delete(c.agendamentoId);
+      anotar(id, "criar_cobranca");
+      return { cobrancaId: id, parcelaIds: ids };
     });
-    const ids = c.parcelas.map((l) => parcela(id, "parte", l.vencimento, l.valor).id);
-    for (const i of itens) {
-      if (!salvoComo(i.nome)) salvos.push({ id: seq++, nome: i.nome, preco: i.valor || null });
+  };
+
+  /** The route of the creation: discount is the owner's, the contact must exist. */
+  const criarCobranca = (corpo: NovaCobranca) => {
+    const c = validar(corpoDaCobranca, corpo) as NovaCobranca;
+    if ((c.desconto ?? 0) > 0 && !ehDono()) recusar("desconto_so_dono");
+    let phone = c.phone?.trim() ?? null;
+    let nomeDoHorario: string | null = null;
+    if (c.agendamentoId !== undefined) {
+      const ag = agendamentos.find((a) => a.id === c.agendamentoId) ?? recusar("nao_encontrado");
+      const grafias = grafiasDeDigitos(ag.phone.split("@")[0].replace(/\D/g, ""));
+      const achados = contatos.filter((x) => grafias.includes(x.phone.split("@")[0]));
+      phone = achados.length === 1 ? achados[0].phone : ag.phone;
+      nomeDoHorario = ag.nome;
     }
-    if (c.agendamentoId) resolvidos.delete(c.agendamentoId);
-    return { cobrancaId: id, parcelaIds: ids };
+    if (!phone) recusar("contato_obrigatorio");
+    if (deFora(phone)) recusar("numero_de_avisos");
+    if (c.agendamentoId === undefined && !contatos.some((x) => x.phone === phone)) recusar("contato_nao_encontrado");
+    return gravarCobranca(c, phone, nomeDoHorario);
   };
 
   const acharCobranca = (id: number) => cobrancas.find((x) => x.id === id) ?? recusar("nao_encontrado");
-  const viva = (id: number) => {
-    const c = acharCobranca(id);
+  const exigirViva = (c: LinhaLancamento) => {
     if (c.anonimizadaEm) recusar("cobranca_anonimizada");
     if (c.canceladaEm) recusar("cobranca_cancelada");
-    return c;
   };
-  const doDono = () => {
-    if (!dono) recusar("sem_permissao");
-  };
-  const daCobranca = (id: number) =>
-    parcelas.filter((p) => p.cobrancaId === id).sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.numero - b.numero);
-
-  const receber = (cobrancaId: number, r: Recebimento) => {
-    const antes = chaves.get(r.chave);
-    if (antes) return antes as { recebimentoId: string; partes: { pagamentoId: number; parcelaId: number; numero: number; valor: number }[] };
-    viva(cobrancaId);
-    const dia = r.pagoEm ?? hoje;
-    if (dia > hoje) recusar("data_futura");
-    const vezes = r.vezes && r.vezes > 1 ? r.vezes : null;
-    if (vezes && r.forma !== "cartao_credito") recusar("vezes_invalidas");
-    const d = distribuirPagamento(daCobranca(cobrancaId), r.valor, r.parcelaId);
-    if (!d) recusar(r.parcelaId ? "parcela_sem_saldo" : "sem_saldo");
-    if (d!.excesso > 0) recusar("valor_acima", d!.cabe);
-    const partes = d!.partes.map(({ parcela: alvo, valor }) => {
-      const p = parcelas.find((x) => x.id === alvo.id)!;
-      p.pago += valor;
-      acertar(p, dia);
-      const pagamentoId = seq++;
-      pagamentos.push({
-        id: pagamentoId,
-        cobrancaId,
-        parcelaId: p.id,
-        recebimentoId: r.chave,
-        valor,
-        pagoEm: dia,
-        forma: r.forma,
-        vezes,
-        observacao: r.observacao?.trim() || null,
-        comprovante: null,
-        estornadoEm: null,
-        motivoEstorno: null,
-      });
-      return { pagamentoId, parcelaId: p.id, numero: p.numero, valor };
+  /** A write on a charge: it exists, then the key, then it is alive. */
+  function naCobranca<T>(id: number, chave: string, pedido: unknown[], fazer: (c: LinhaLancamento) => T): T {
+    const c = acharCobranca(id);
+    return umaVez(chave, [id, ...pedido], () => {
+      exigirViva(c);
+      return fazer(c);
     });
-    const resultado = { recebimentoId: r.chave, partes };
-    chaves.set(r.chave, resultado);
-    return resultado;
+  }
+  const daCobranca = (id: number) =>
+    parcelas.filter((p) => p.cobrancaId === id).sort((a, b) => texto(a.vencimento, b.vencimento) || a.numero - b.numero);
+  const temPagamento = (id: number) => pagamentos.some((x) => x.cobrancaId === id && !x.estornadoEm);
+  const cancelarParcelas = (lista: LinhaParcela[]) => {
+    for (const x of lista.filter((y) => !y.canceladaEm)) {
+      x.canceladaEm = iso();
+      acertar(x);
+    }
+  };
+
+  const receber = (cobrancaId: number, corpo: Recebimento): ResultadoDoRecebimento => {
+    const r = validar(corpoDoRecebimento, corpo) as Recebimento;
+    const vezes = r.vezes && r.vezes > 1 ? r.vezes : null;
+    const pedido = ["receber", r.valor, r.pagoEm ?? null, r.forma, r.parcelaId ?? null, vezes];
+    return naCobranca(cobrancaId, r.chave, pedido, () => {
+      const dia = r.pagoEm ?? hoje;
+      if (dia > hoje) recusar("data_futura");
+      const d = distribuirPagamento(daCobranca(cobrancaId), r.valor, r.parcelaId);
+      if (!d) recusar(r.parcelaId ? "parcela_sem_saldo" : "sem_saldo");
+      if (d!.excesso > 0) recusar("valor_acima", d!.cabe);
+      const partes = d!.partes.map(({ parcela: alvo, valor }) => {
+        const p = parcelas.find((x) => x.id === alvo.id)!;
+        p.pago += valor;
+        acertar(p);
+        const pagamentoId = seq++;
+        pagamentos.push({
+          id: pagamentoId,
+          cobrancaId,
+          parcelaId: p.id,
+          recebimentoId: r.chave,
+          valor,
+          pagoEm: dia,
+          forma: r.forma,
+          vezes,
+          observacao: r.observacao?.trim() || null,
+          comprovante: null,
+          estornadoEm: null,
+          motivoEstorno: null,
+        });
+        return { pagamentoId, parcelaId: p.id, numero: p.numero, valor };
+      });
+      anotar(cobrancaId, "receber");
+      return { recebimentoId: r.chave, partes };
+    });
   };
 
   // ----- example data -------------------------------------------------------
   if (!o.vazio) {
     const dia = (n: number) => somarDias(hoje, n);
     let n = 0;
+    const semente = () => `00000000-0000-4000-8000-${String(n++).padStart(12, "0")}`;
+    // The example data skips the routes: the notices number may own history (it leaves the lists).
     const criar = (quem: number, itens: [string, number][], partes: [string, number][], extra: Partial<NovaCobranca> = {}) =>
-      criarCobranca({
-        chave: `semente-${n++}`,
-        phone: contatos[quem].phone,
-        itens: itens.map(([nome, valor]) => ({ nome, valor })),
-        parcelas: partes.map(([vencimento, valor]) => ({ vencimento, valor })),
-        ...extra,
-      }).cobrancaId;
+      gravarCobranca(
+        {
+          chave: semente(),
+          itens: itens.map(([nome, valor]) => ({ nome, valor })),
+          parcelas: partes.map(([vencimento, valor]) => ({ vencimento, valor })),
+          ...extra,
+        },
+        contatos[quem].phone,
+        null
+      ).cobrancaId;
     const pagar = (cobrancaId: number, valor: number, quando: string, forma: Pagamento["forma"], vezes?: number) =>
-      receber(cobrancaId, { chave: `pago-${n++}`, valor, forma, vezes, pagoEm: quando });
+      receber(cobrancaId, { chave: semente(), valor, forma, vezes, pagoEm: quando });
 
     if (empresa === "clinica") {
       // Oldest first: the sheet shows the newest on top.
@@ -338,8 +438,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
   // ----- reads ---------------------------------------------------------------
   const linhaDe = (p: LinhaParcela): LinhaDeParcela => {
     const c = acharCobranca(p.cobrancaId);
-    const todas = daCobranca(p.cobrancaId);
-    const [ordem, ordemTotal] = ordemNaCobranca(todas, p);
+    const [ordem, ordemTotal] = ordemNaCobranca(daCobranca(p.cobrancaId), p);
     return {
       id: p.id,
       cobrancaId: p.cobrancaId,
@@ -351,7 +450,6 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       valor: p.valor,
       pago: p.pago,
       saldo: p.saldo,
-      quitadaEm: p.quitadaEm,
       total: lancamentoDe(c).total,
       phone: c.phone,
       contatoNome: c.contatoNome,
@@ -362,7 +460,9 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
 
   const soma = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
 
-  const lancamentoDe = (c: LinhaLancamento): Lancamento => {
+  const lancamentoDe = ({ agendamentoId, chave, ...c }: LinhaLancamento): Lancamento => {
+    void agendamentoId;
+    void chave;
     const ps = daCobranca(c.id);
     const vivas = ps.filter((p) => !p.canceladaEm);
     return {
@@ -372,11 +472,14 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       pago: soma(ps.map((p) => p.pago)),
       saldo: soma(ps.map((p) => p.saldo)),
       atrasado: soma(ps.filter((p) => p.vencimento < hoje).map((p) => p.saldo)),
-      parcelas: ps.map((p) => ({ ...p })),
+      parcelas: ps.map(({ cobrancaId, ...p }) => {
+        void cobrancaId;
+        return p;
+      }),
     };
   };
 
-  /** One line per receipt of money, newest first. */
+  /** One line per receipt of money. */
   const recibos = (de: (c: LinhaLancamento) => boolean): Pagamento[] => {
     const lista = new Map<string, Pagamento>();
     for (const g of pagamentos) {
@@ -386,7 +489,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       const ja = lista.get(k);
       if (ja) {
         ja.valor += g.valor;
-        if (g.comprovante) Object.assign(ja, { comprovanteDe: g.id, temComprovante: true });
+        if (g.comprovante && !ja.temComprovante) Object.assign(ja, { comprovanteDe: g.id, temComprovante: true });
         continue;
       }
       lista.set(k, {
@@ -405,19 +508,26 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         motivoEstorno: g.motivoEstorno,
       });
     }
-    return [...lista.values()].sort((a, b) => b.pagoEm.localeCompare(a.pagoEm) || b.id - a.id);
+    return [...lista.values()];
   };
+  const maisNovo = (a: { pagoEm: string; id: number }, b: { pagoEm: string; id: number }) =>
+    texto(b.pagoEm, a.pagoEm) || b.id - a.id;
 
   const pendentes = (): HorarioPendente[] =>
     agendamentos
-      .filter((a) => a.fim <= o.agora && !resolvidos.has(a.id) && !cobrancas.some((c) => c.agendamentoId === a.id && !c.canceladaEm))
-      .sort((a, b) => b.inicio - a.inicio || b.id - a.id)
+      .filter(
+        (a) =>
+          a.fim <= o.agora &&
+          !deFora(a.phone) &&
+          !resolvidos.has(a.id) &&
+          !cobrancas.some((c) => c.agendamentoId === a.id && !c.canceladaEm)
+      )
       .map((a) => ({
         id: a.id,
         phone: a.phone,
         nomeDoAgendamento: a.nome,
         displayName: null,
-        nomeWpp: null,
+        nomeWpp: nomeDe(a.phone),
         servicoId: a.servicoId,
         servicoNome: a.servicoNome,
         inicio: new Date(a.inicio).toISOString(),
@@ -438,57 +548,69 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       const entrou = soma(vivos.map((p) => p.valor));
       const doMes = despesas.filter((d) => !d.canceladaEm);
       const contasPagas = soma(doMes.filter((d) => d.pagoEm?.startsWith(mes)).map((d) => d.valor));
+      const atual = mes === hoje.slice(0, 7);
       return {
         entrou,
-        aReceber: soma(
-          abertas.filter((p) => p.vencimento.startsWith(mes) && (mes !== hoje.slice(0, 7) || p.vencimento >= hoje)).map((p) => p.saldo)
-        ),
+        aReceber: soma(abertas.filter((p) => p.vencimento.startsWith(mes) && (!atual || p.vencimento >= hoje)).map((p) => p.saldo)),
         atrasado: soma(abertas.filter((p) => p.vencimento < hoje).map((p) => p.saldo)),
         contasPagas,
         // The current month also owes what is late from earlier ones.
         contasAPagar: soma(
-          doMes
-            .filter((d) => !d.pagoEm && (d.vencimento.startsWith(mes) || (mes === hoje.slice(0, 7) && d.vencimento < hoje)))
-            .map((d) => d.valor)
+          doMes.filter((d) => !d.pagoEm && (d.vencimento.startsWith(mes) || (atual && d.vencimento < hoje))).map((d) => d.valor)
         ),
         sobra: entrou - contasPagas,
+        emAberto: soma(abertas.map((p) => p.saldo)),
       };
     },
     async parcelas({ filtro, busca }, depois, n = PAGINA_FINANCEIRO) {
-      const q = busca.trim().toLowerCase();
+      const q = chaveDoServico(busca);
       const linhas = parcelas
-        .filter((p) => {
-          if (p.canceladaEm) return false;
-          if (filtro === "pagas") return p.quitadaEm !== null;
-          return p.saldo > 0 && estadoDaParcela(p, hoje) === (filtro === "atrasadas" ? "atrasada" : "a_vencer");
-        })
-        .sort((a, b) =>
-          filtro === "pagas"
-            ? (b.quitadaEm ?? "").localeCompare(a.quitadaEm ?? "") || b.id - a.id
-            : a.vencimento.localeCompare(b.vencimento) || a.id - b.id
-        )
+        .filter((p) => p.saldo > 0 && estadoDaParcela(p, hoje) === (filtro === "atrasadas" ? "atrasada" : "a_vencer"))
         .map(linhaDe)
-        .filter((l) => !q || `${l.contatoNome ?? ""} ${l.referencia ?? ""}`.toLowerCase().includes(q));
-      return pagina(linhas, depois, n);
+        .filter((l) => !deFora(l.phone) && chaveDoServico(`${l.contatoNome ?? ""} ${l.referencia ?? ""}`).includes(q));
+      return pagina(linhas, depois, n, (a, b) => texto(a.vencimento, b.vencimento) || a.id - b.id);
+    },
+    async recebidos({ mes, busca }, depois, n = PAGINA_FINANCEIRO) {
+      const q = chaveDoServico(busca);
+      const linhas = recibos((c) => !deFora(c.phone))
+        .filter((g) => !g.estornadoEm && g.pagoEm.startsWith(mes))
+        .map(({ estornadoEm, motivoEstorno, ...g }): Recebido => {
+          void estornadoEm;
+          void motivoEstorno;
+          const c = acharCobranca(g.cobrancaId);
+          return { ...g, phone: c.phone, contatoNome: c.contatoNome, referencia: c.referencia };
+        })
+        .filter((g) => chaveDoServico([g.contatoNome, g.referencia, g.descricao].filter(Boolean).join(" ")).includes(q));
+      return pagina(linhas, depois, n, maisNovo);
+    },
+    async historico(cobrancaId, depois, n = PAGINA_FINANCEIRO) {
+      if (!ehDono()) return [];
+      const linhas = eventos
+        .filter((e) => e.cobrancaId === cobrancaId)
+        .map((e): Evento => ({ id: e.id, acao: e.acao, porNome: e.porNome, criadoEm: e.criadoEm }));
+      return pagina(linhas, depois, n, (a, b) => b.id - a.id);
     },
     async lancamento(id) {
       const c = cobrancas.find((x) => x.id === id);
       return c ? lancamentoDe(c) : null;
     },
     async lancamentos(phone, depois, n = PAGINA_FINANCEIRO) {
-      return pagina(cobrancas.filter((c) => c.phone === phone).sort((a, b) => b.id - a.id).map(lancamentoDe), depois, n);
+      return pagina(cobrancas.filter((c) => c.phone === phone).map(lancamentoDe), depois, n, (a, b) => b.id - a.id);
     },
     async pagamentos(de, depois, n = PAGINA_FINANCEIRO) {
-      return pagina(recibos((c) => ("phone" in de ? c.phone === de.phone : c.id === de.cobrancaId)), depois, n);
+      return pagina(recibos((c) => ("phone" in de ? c.phone === de.phone : c.id === de.cobrancaId)), depois, n, maisNovo);
     },
     async resumoDoContato(phone) {
       const deles = cobrancas.filter((c) => c.phone === phone).map(lancamentoDe);
-      const pago = soma(deles.map((c) => c.pago));
-      const saldo = soma(deles.map((c) => c.saldo));
-      return { total: soma(deles.map((c) => c.total)), pago, saldo, atrasado: soma(deles.map((c) => c.atrasado)) };
+      return {
+        total: soma(deles.map((c) => c.total)),
+        pago: soma(deles.map((c) => c.pago)),
+        saldo: soma(deles.map((c) => c.saldo)),
+        atrasado: soma(deles.map((c) => c.atrasado)),
+      };
     },
     async faltaLancar(depois, n = PAGINA_FINANCEIRO) {
-      return pagina(pendentes(), depois, n);
+      return pagina(pendentes(), depois, n, (a, b) => texto(b.inicio, a.inicio) || b.id - a.id);
     },
     async faltaLancarTotal() {
       return Math.min(pendentes().length, 100);
@@ -500,19 +622,19 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       };
     },
     async despesas(situacao, depois, n = PAGINA_FINANCEIRO) {
-      if (!dono) return [];
+      if (!ehDono()) return [];
+      const pagas = situacao === "pagas";
       const lista = despesas
-        .filter((d) => !d.canceladaEm && (situacao === "pagas" ? d.pagoEm : !d.pagoEm))
-        .sort((a, b) =>
-          situacao === "pagas" ? (b.pagoEm ?? "").localeCompare(a.pagoEm ?? "") || b.id - a.id : a.vencimento.localeCompare(b.vencimento) || a.id - b.id
-        )
+        .filter((d) => !d.canceladaEm && (pagas ? d.pagoEm : !d.pagoEm))
         .map((d) => ({ id: d.id, descricao: d.descricao, valor: d.valor, vencimento: d.vencimento, pagoEm: d.pagoEm }));
-      return pagina(lista, depois, n);
+      return pagina(lista, depois, n, (a, b) =>
+        pagas ? texto(b.pagoEm ?? "", a.pagoEm ?? "") || b.id - a.id : texto(a.vencimento, b.vencimento) || a.id - b.id
+      );
     },
     async buscarServicos(busca) {
       const q = chaveDoServico(busca);
       const daAgenda = DA_AGENDA[empresa].filter((nome) => !o.vazio && !salvoComo(nome)).map((nome) => ({ nome, preco: null }));
-      return [...salvos.map((s) => ({ nome: s.nome, preco: s.preco })), ...daAgenda]
+      return [...salvos.filter((s) => s.ativo).map((s) => ({ nome: s.nome, preco: s.preco })), ...daAgenda]
         .filter((s) => chaveDoServico(s.nome).includes(q))
         .sort((a, b) => chaveDoServico(a.nome).localeCompare(chaveDoServico(b.nome)))
         .slice(0, PAGINA_FINANCEIRO);
@@ -520,130 +642,215 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
     async servicos(busca, depois, n = PAGINA_FINANCEIRO) {
       const q = chaveDoServico(busca);
       const lista = salvos
-        .filter((s) => chaveDoServico(s.nome).includes(q))
-        .sort((a, b) => chaveDoServico(a.nome).localeCompare(chaveDoServico(b.nome)) || a.id - b.id);
-      return pagina(lista.map((s) => ({ ...s })), depois, n);
+        .filter((s) => s.ativo && chaveDoServico(s.nome).includes(q))
+        .map((s) => ({ id: s.id, nome: s.nome, preco: s.preco }));
+      return pagina(lista, depois, n, (a, b) => chaveDoServico(a.nome).localeCompare(chaveDoServico(b.nome)) || a.id - b.id);
     },
 
     // ----- writes ------------------------------------------------------------
     async criar(c) {
-      const antes = chaves.get(c.chave);
-      if (antes) return antes as { cobrancaId: number; parcelaIds: number[] };
-      const r = criarCobranca(c);
-      chaves.set(c.chave, r);
+      return criarCobranca(c);
+    },
+    async corrigir(cobrancaId, corpo) {
+      soDono("só o dono pode corrigir uma cobrança");
+      const c = validar(corpoDaCorrecao, corpo) as Correcao;
+      const antiga = acharCobranca(cobrancaId);
+      const repetida = cobrancas.find((x) => x.chave === c.chave);
+      if (repetida) {
+        if (antiga.substituidaPor !== repetida.id) recusar("chave_reusada");
+      } else {
+        if (chaves.has(c.chave)) recusar("chave_reusada");
+        exigirViva(antiga);
+        if (temPagamento(cobrancaId)) recusar("tem_pagamento");
+      }
+      const novo: NovaCobranca = { ...c, agendamentoId: antiga.agendamentoId ?? undefined };
+      // The old one stops being live so the appointment is free for the new one.
+      const antes = antiga.canceladaEm;
+      antiga.canceladaEm = antes ?? iso();
+      let r: { cobrancaId: number; parcelaIds: number[] };
+      try {
+        r = gravarCobranca(novo, antiga.phone, antiga.contatoNome);
+      } catch (e) {
+        antiga.canceladaEm = antes;
+        throw e;
+      }
+      if (!repetida) {
+        cancelarParcelas(daCobranca(cobrancaId));
+        antiga.substituidaPor = r.cobrancaId;
+        anotar(cobrancaId, "corrigir_cobranca");
+        anotar(r.cobrancaId, "correcao_de");
+      }
       return r;
     },
     async receber(cobrancaId, r) {
       return receber(cobrancaId, r);
     },
-    async estornar(cobrancaId, p) {
-      doDono();
-      viva(cobrancaId);
-      const linhas = pagamentos.filter((x) => x.cobrancaId === cobrancaId && x.recebimentoId === p.recebimentoId);
-      if (!linhas.length) recusar("nao_encontrado");
-      const vivas = linhas.filter((x) => !x.estornadoEm);
-      if (!vivas.length) recusar("ja_estornado");
-      for (const x of vivas) {
-        x.estornadoEm = iso();
-        x.motivoEstorno = p.motivo;
-        const q = parcelas.find((y) => y.id === x.parcelaId)!;
-        q.pago -= x.valor;
-        acertar(q);
-      }
+    async estornar(cobrancaId, corpo) {
+      soDono("só o dono pode desfazer um pagamento");
+      const p = validar(corpoDoEstorno, corpo);
+      return naCobranca(cobrancaId, p.chave, ["estornar", p.recebimentoId], () => {
+        const linhas = pagamentos.filter((x) => x.cobrancaId === cobrancaId && x.recebimentoId === p.recebimentoId);
+        if (!linhas.length) recusar("nao_encontrado");
+        const vivas = linhas.filter((x) => !x.estornadoEm);
+        if (!vivas.length) recusar("ja_estornado");
+        for (const x of vivas) {
+          x.estornadoEm = iso();
+          x.motivoEstorno = p.motivo;
+          const q = parcelas.find((y) => y.id === x.parcelaId)!;
+          q.pago -= x.valor;
+          acertar(q);
+        }
+        anotar(cobrancaId, "estornar");
+        return {
+          recebimentoId: p.recebimentoId,
+          valor: soma(vivas.map((x) => x.valor)),
+          partes: vivas.map((x) => ({ pagamentoId: x.id, parcelaId: x.parcelaId, valor: x.valor })),
+        };
+      });
     },
-    async descontar(cobrancaId, p) {
-      doDono();
-      const c = viva(cobrancaId);
-      const d = distribuirDesconto(daCobranca(cobrancaId), p.valor);
-      if (!d.cabe) recusar("sem_saldo");
-      if (d.excesso > 0) recusar("desconto_acima", d.cabe);
-      for (const { parcela: alvo, valor } of d.partes) {
-        const q = parcelas.find((x) => x.id === alvo.id)!;
-        q.desconto += valor;
-        acertar(q);
-      }
-      c.desconto += p.valor;
-      c.descontoMotivo = p.motivo;
+    async descontar(cobrancaId, corpo) {
+      soDono("só o dono pode dar desconto");
+      const p = validar(corpoDoDesconto, corpo);
+      return naCobranca(cobrancaId, p.chave, ["descontar", p.valor], (c) => {
+        const d = distribuirDesconto(daCobranca(cobrancaId), p.valor);
+        if (!d.cabe) recusar("sem_saldo");
+        if (d.excesso > 0) recusar("desconto_acima", d.cabe);
+        for (const { parcela: alvo, valor } of d.partes) {
+          const q = parcelas.find((x) => x.id === alvo.id)!;
+          q.desconto += valor;
+          acertar(q);
+        }
+        c.desconto += p.valor;
+        c.descontoMotivo = p.motivo;
+        anotar(cobrancaId, "descontar");
+        return { saldo: d.cabe - p.valor, partes: d.partes.map((x) => ({ parcelaId: x.parcela.id, valor: x.valor })) };
+      });
     },
-    async renegociar(cobrancaId, p) {
-      doDono();
-      viva(cobrancaId);
-      const abertas = daCobranca(cobrancaId).filter((x) => x.saldo > 0);
-      const aberto = soma(abertas.map((x) => x.saldo));
-      if (!aberto) recusar("sem_saldo");
-      const diferenca = diferencaDaSoma(aberto, p.parcelas);
-      if (diferenca !== 0) recusar("soma_diferente", diferenca);
-      for (const x of abertas) {
-        x.renegociado += x.saldo;
-        acertar(x);
-      }
-      for (const n of p.parcelas) parcela(cobrancaId, "parte", n.vencimento, n.valor);
+    async renegociar(cobrancaId, corpo) {
+      soDono("só o dono pode renegociar");
+      const p = validar(corpoDaRenegociacao, corpo);
+      return naCobranca(cobrancaId, p.chave, ["renegociar", p.parcelas], () => {
+        const abertas = daCobranca(cobrancaId).filter((x) => x.saldo > 0);
+        const aberto = soma(abertas.map((x) => x.saldo));
+        if (!aberto) recusar("sem_saldo");
+        const diferenca = diferencaDaSoma(aberto, p.parcelas);
+        if (diferenca !== 0) recusar("soma_diferente", diferenca);
+        for (const x of abertas) {
+          x.renegociado += x.saldo;
+          acertar(x);
+        }
+        const parcelaIds = p.parcelas.map((n) => parcela(cobrancaId, "parte", n.vencimento, n.valor).id);
+        anotar(cobrancaId, "renegociar");
+        return { renegociado: aberto, parcelaIds };
+      });
     },
-    async cancelar(cobrancaId, p) {
-      doDono();
-      const c = viva(cobrancaId);
-      if (pagamentos.some((x) => x.cobrancaId === cobrancaId && !x.estornadoEm)) recusar("tem_pagamento");
-      c.canceladaEm = iso();
-      c.motivoCancelamento = p.motivo;
-      for (const x of parcelas.filter((y) => y.cobrancaId === cobrancaId)) {
-        x.canceladaEm = iso();
-        acertar(x);
-      }
+    async cancelar(cobrancaId, corpo) {
+      soDono("só o dono pode cancelar uma cobrança");
+      const p = validar(corpoDoCancelamento, corpo);
+      return naCobranca(cobrancaId, p.chave, ["cancelar"], (c) => {
+        if (temPagamento(cobrancaId)) recusar("tem_pagamento");
+        c.canceladaEm = iso();
+        c.motivoCancelamento = p.motivo;
+        cancelarParcelas(daCobranca(cobrancaId));
+        anotar(cobrancaId, "cancelar_cobranca");
+        return { cobrancaId };
+      });
     },
-    async definirExito(cobrancaId, p) {
-      const c = viva(cobrancaId);
-      if (c.exitoPercentual === null) recusar("sem_exito_na_cobranca");
-      const antigas = parcelas.filter((x) => x.cobrancaId === cobrancaId && x.tipo === "exito" && !x.canceladaEm);
-      if (antigas.some((x) => x.pago > 0 || x.renegociado > 0)) recusar("exito_com_pagamento");
-      for (const x of antigas) {
-        c.desconto -= x.desconto;
-        x.canceladaEm = iso();
-        acertar(x);
-      }
-      c.exitoSituacao = p.base === null ? "sem_exito" : "definido";
-      if (p.base !== null) parcela(cobrancaId, "exito", p.vencimento!, valorDoExito(p.base, c.exitoPercentual!));
+    async definirExito(cobrancaId, corpo) {
+      const p = validar(corpoDoExito, corpo);
+      return naCobranca(cobrancaId, p.chave, ["exito", p.base, p.vencimento ?? null], (c) => {
+        if (c.exitoPercentual === null) recusar("sem_exito_na_cobranca");
+        const antigas = parcelas.filter((x) => x.cobrancaId === cobrancaId && x.tipo === "exito" && !x.canceladaEm);
+        if (antigas.some((x) => x.pago > 0 || x.renegociado > 0)) recusar("exito_com_pagamento");
+        const valor = p.base === null ? null : valorDoExito(p.base, c.exitoPercentual!);
+        if (valor !== null && valor <= 0) recusar("parcela_zero");
+        c.desconto -= soma(antigas.map((x) => x.desconto));
+        cancelarParcelas(antigas);
+        c.exitoSituacao = valor === null ? "sem_exito" : "definido";
+        const parcelaId = valor === null ? null : parcela(cobrancaId, "exito", p.vencimento!, valor).id;
+        anotar(cobrancaId, "definir_exito");
+        return { parcelaId, valor };
+      });
     },
-    async resolverHorario(agendamentoId, p) {
-      if (cobrancas.some((c) => c.agendamentoId === agendamentoId && !c.canceladaEm)) recusar("horario_ja_lancado");
-      if (p.situacao === null) resolvidos.delete(agendamentoId);
-      else resolvidos.set(agendamentoId, p.situacao);
+    async resolverHorario(agendamentoId, corpo) {
+      const p = validar(corpoDoHorario, corpo);
+      const ag = agendamentos.find((a) => a.id === agendamentoId) ?? recusar("nao_encontrado");
+      return umaVez(p.chave, ["horario", agendamentoId, p.situacao], () => {
+        if (p.situacao === null) resolvidos.delete(agendamentoId);
+        else {
+          if (ag.fim > o.agora) recusar("horario_nao_cobravel");
+          if (cobrancas.some((c) => c.agendamentoId === agendamentoId && !c.canceladaEm)) recusar("horario_ja_lancado");
+          resolvidos.set(agendamentoId, p.situacao);
+        }
+        return { agendamentoId, situacao: p.situacao };
+      });
     },
-    async salvarServico(id, p) {
-      doDono();
+    async salvarServico(id, corpo) {
+      soDono("só o dono muda a lista de serviços");
+      const p = validar(corpoDoServico, corpo);
       const s = salvos.find((x) => x.id === id) ?? recusar("nao_encontrado");
-      const outro = salvoComo(p.nome);
-      if (outro && outro.id !== id) recusar("servico_repetido");
-      Object.assign(s, { nome: p.nome.trim(), preco: p.preco });
+      return umaVez(p.chave, ["servico", id, p.nome, p.preco], () => {
+        if (!s.ativo) recusar("nao_encontrado");
+        const outro = salvoComo(p.nome);
+        if (outro && outro.id !== id) recusar("servico_repetido");
+        Object.assign(s, { nome: p.nome, preco: p.preco });
+        return { servicoId: id };
+      });
     },
-    async removerServico(id) {
-      doDono();
-      const i = salvos.findIndex((x) => x.id === id);
-      if (i < 0) recusar("nao_encontrado");
-      salvos.splice(i, 1);
+    async removerServico(id, p) {
+      soDono("só o dono muda a lista de serviços");
+      const s = salvos.find((x) => x.id === id) ?? recusar("nao_encontrado");
+      return umaVez(p.chave, ["remover_servico", id], () => {
+        if (!s.ativo) recusar("nao_encontrado");
+        s.ativo = false;
+        return { servicoId: id };
+      });
     },
-    async criarDespesa(p) {
-      doDono();
-      const despesaId = seq++;
-      despesas.push({ id: despesaId, descricao: p.descricao, valor: p.valor, vencimento: p.vencimento, pagoEm: null, canceladaEm: null });
-      return { despesaId };
+    async criarDespesa(corpo) {
+      soDono("só o dono vê as contas a pagar");
+      const p = validar(corpoDaDespesa, corpo);
+      return umaVez(p.chave, ["despesa", p.descricao, p.valor, p.vencimento], () => {
+        const despesaId = seq++;
+        despesas.push({ id: despesaId, descricao: p.descricao, valor: p.valor, vencimento: p.vencimento, pagoEm: null, canceladaEm: null });
+        return { despesaId };
+      });
     },
-    async mudarDespesa(id, m) {
-      doDono();
+    async mudarDespesa(id, corpo) {
+      soDono("só o dono vê as contas a pagar");
+      const m = validar(corpoDaMudancaDaDespesa, corpo);
       const d = despesas.find((x) => x.id === id) ?? recusar("nao_encontrado");
-      if (d.canceladaEm) recusar("despesa_cancelada");
-      if (m.acao === "desfazer") {
-        if (!d.pagoEm) recusar("despesa_aberta");
-        d.pagoEm = null;
+      const { chave, ...pedido } = m;
+      return umaVez(chave, ["mudar_despesa", id, pedido], () => {
+        if (d.canceladaEm) recusar("despesa_cancelada");
+        if (m.acao === "desfazer") {
+          if (!d.pagoEm) recusar("despesa_aberta");
+          d.pagoEm = null;
+        } else if (m.acao === "cancelar") d.canceladaEm = iso();
+        else {
+          if (d.pagoEm) recusar("despesa_paga");
+          if (m.acao === "editar") Object.assign(d, { descricao: m.descricao, valor: m.valor, vencimento: m.vencimento });
+          else {
+            if ((m.pagoEm ?? hoje) > hoje) recusar("data_futura");
+            d.pagoEm = m.pagoEm ?? hoje;
+          }
+        }
+        return m.acao === "pagar" || m.acao === "desfazer" ? { despesaId: id, pagoEm: d.pagoEm } : { despesaId: id };
+      });
+    },
+    async anexarComprovante(pagamentoId, arquivo, chave) {
+      const e = validar(corpoDoEnvioDoComprovante, { chave, tipo: arquivo.type, tamanho: arquivo.size });
+      const p = pagamentos.find((x) => x.id === pagamentoId) ?? recusar("nao_encontrado");
+      const marca = [chave, e.tipo, e.tamanho].join("|");
+      if (p.comprovante && p.comprovante !== marca && !ehDono()) recusar("comprovante_so_dono");
+      const antes = chaves.get(chave);
+      if (antes) {
+        if (antes.pedido !== JSON.stringify(["comprovante", pagamentoId]) || p.comprovante !== marca) recusar("chave_reusada");
         return;
       }
-      if (d.pagoEm) recusar("despesa_paga");
-      if (m.acao === "editar") Object.assign(d, { descricao: m.descricao, valor: m.valor, vencimento: m.vencimento });
-      else if (m.acao === "pagar") d.pagoEm = m.pagoEm ?? hoje;
-      else d.canceladaEm = iso();
-    },
-    async anexarComprovante(pagamentoId, arquivo) {
-      const p = pagamentos.find((x) => x.id === pagamentoId) ?? recusar("nao_encontrado");
-      p.comprovante = arquivo.name;
+      if (acharCobranca(p.cobrancaId).anonimizadaEm) recusar("cobranca_anonimizada");
+      p.comprovante = marca;
+      chaves.set(chave, { pedido: JSON.stringify(["comprovante", pagamentoId]), resultado: null });
+      anotar(p.cobrancaId, "anexar_comprovante");
     },
     async abrirComprovante(pagamentoId) {
       const p = pagamentos.find((x) => x.id === pagamentoId);
