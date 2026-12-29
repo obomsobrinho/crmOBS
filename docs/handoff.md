@@ -41,6 +41,7 @@ global de acesso livre.
 
 ### 27/12/2026: Financeiro construído numa branch, nada no ar
 
+- **Próximo passo (29/12/2026): executar `docs/plano-financeiro-servico-unico.md`** (serviço único da agenda à cobrança, Previsto e A confirmar, formas de pagamento configuráveis, linha do tempo na ficha). Spec fechada com o dono, nada construído.
 - Branch `claude/financeiro`: banco (migrations `20261227120000` a `20261227120600`, **não aplicadas**), rotas e telas (`/financeiro`, preview `/design/financeiro`, ficha do cliente, bloco na ficha do contato, ações no horário que passou). Sem merge e sem deploy. Spec e pontos provisórios: `docs/plano-financeiro.md`. As telas só foram provadas com dados em memória.
 - 28/12/2026, segunda rodada (seção 0 da spec, decidida pelo dono): serviços com itens, desconto no total, cobranças simples "1 de 4", "Registrar pagamento", cartão em vezes num pagamento só, ficha do cliente, máscara de dinheiro; mensalidade e preço nos serviços da agenda saíram.
 

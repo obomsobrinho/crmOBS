@@ -6,6 +6,8 @@ review (done the same day: 5 blockers and 13 fixes, then 3 more in a second read
 section 12.** Section 2 separates what he decided from what was chosen for him.
 **Second round built on 28/12/2026 (section 0). Below it, a line marked REPLACED is history: do not follow it.**
 
+**Next round, closed with the owner on 2026-12-29 and not built yet: `docs/plano-financeiro-servico-unico.md` (it wins over this file).**
+
 ## 0. Second round (28/12/2026): the simpler model. WINS over anything below that differs
 
 The owner used the preview and simplified it. Decided by him:
