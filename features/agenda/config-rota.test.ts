@@ -1,22 +1,11 @@
-// `PUT /api/agenda/config` over the service table shared with the Financeiro
-// (docs/plano-financeiro-servico-unico.md, section 2), with the table in memory.
+// What `PUT /api/agenda/config` does itself: validation, what it asks the database to save and how
+// it answers a refusal. The saving rules are SQL (`agenda_salvar_servicos`), tested in
+// features/financeiro/testes/agenda-config.sql.test.ts.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PUT } from "@/app/api/agenda/config/route";
-import { chaveDoServico } from "@/lib/financeiro";
+import { SERVICOS_NA_AGENDA_MAX } from "@/lib/agenda";
 
-interface Linha {
-  id: number;
-  client_id: string;
-  nome: string;
-  duracao_min: number | null;
-  preco: number | null;
-  na_agenda: boolean;
-  ativo: boolean;
-  ordem: number;
-}
-
-const banco = vi.hoisted(() => ({ linhas: [] as unknown[], seq: 100 }));
-const tabela = () => banco.linhas as Linha[];
+const banco = vi.hoisted(() => ({ chamadas: [] as { fn: string; args: unknown }[], escritas: 0, recusa: null as string | null }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/rota", async (original) => ({
@@ -25,60 +14,24 @@ vi.mock("@/lib/rota", async (original) => ({
 }));
 vi.mock("@/lib/supabase/service", () => ({
   createServiceClient: () => ({
-    from(nome: string) {
-      const filtros: ((l: Record<string, unknown>) => boolean)[] = [];
-      let mudanca: Record<string, unknown> | null = null;
-      const escrever = () => {
-        if (nome !== "agenda_servicos") return { data: null, error: null };
-        const alvos = tabela().filter((l) => filtros.every((f) => f({ ...l })));
-        if (!mudanca) return { data: alvos, error: null };
-        for (const l of alvos) {
-          const novo = { ...l, ...mudanca };
-          if (repetido(novo)) return { data: null, error: { code: "23505", message: "duplicate" } };
-          Object.assign(l, novo);
-        }
-        return { data: null, error: null };
-      };
+    from() {
       const q = {
         select: () => q,
         order: () => q,
-        eq: (c: string, v: unknown) => (filtros.push((l) => l[c] === v), q),
-        in: (c: string, v: unknown[]) => (filtros.push((l) => v.includes(l[c])), q),
-        update: (m: Record<string, unknown>) => ((mudanca = m), q),
-        insert: async (m: Partial<Linha>) => {
-          const nova = { id: ++banco.seq, preco: null, na_agenda: true, ativo: true, ...m } as Linha;
-          if (repetido(nova)) return { error: { code: "23505", message: "duplicate" } };
-          tabela().push(nova);
-          return { error: null };
-        },
+        eq: () => q,
+        update: () => (banco.escritas++, q),
         maybeSingle: async () => ({ data: null, error: null }),
-        then: (ok: (r: unknown) => unknown) => Promise.resolve(escrever()).then(ok),
+        then: (ok: (r: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok),
       };
       return q;
     },
-    async rpc(fn: string, args: { p_busca?: string }) {
-      if (fn !== "financeiro_servicos_pagina") return { data: null, error: null };
-      const q = chaveDoServico(args.p_busca ?? "");
-      return { data: tabela().filter((l) => l.ativo && chaveDoServico(l.nome).includes(q)), error: null };
+    async rpc(fn: string, args: unknown) {
+      banco.chamadas.push({ fn, args });
+      const recusa = fn === "agenda_salvar_servicos" ? banco.recusa : null;
+      return { data: null, error: recusa ? { message: recusa } : null };
     },
   }),
 }));
-
-/** The unique index `agenda_servicos_nome`. */
-const repetido = (l: Linha) =>
-  l.ativo && tabela().some((x) => x.id !== l.id && x.ativo && chaveDoServico(x.nome) === chaveDoServico(l.nome));
-
-const linha = (id: number, nome: string, extra: Partial<Linha> = {}): Linha => ({
-  id,
-  client_id: "empresa",
-  nome,
-  duracao_min: 30,
-  preco: null,
-  na_agenda: true,
-  ativo: true,
-  ordem: id,
-  ...extra,
-});
 
 async function salvar(servicos: unknown[], ativa = true) {
   const r = await PUT(
@@ -87,68 +40,45 @@ async function salvar(servicos: unknown[], ativa = true) {
       body: JSON.stringify({ config: { ativa }, servicos }),
     }),
   );
-  return { status: r.status, corpo: (await r.json()) as { error?: string; servicos?: unknown[] } };
+  return { status: r.status, corpo: (await r.json()) as { error?: string } };
 }
 const s = (id: number | null, nome: string, extra: Record<string, unknown> = {}) => ({ id, nome, duracaoMin: 30, ...extra });
+const enviado = () => (banco.chamadas.find((c) => c.fn === "agenda_salvar_servicos")?.args as { p_servicos: unknown[] })?.p_servicos;
 
 beforeEach(() => {
-  banco.linhas = [
-    linha(1, "Corte", { preco: 5000 }),
-    linha(2, "Barba", { preco: 3000 }),
-    linha(3, "Hidratação", { na_agenda: false, duracao_min: null, preco: 9000 }),
-  ];
-  banco.seq = 100;
+  banco.chamadas = [];
+  banco.escritas = 0;
+  banco.recusa = null;
 });
-const de = (id: number) => tabela().find((l) => l.id === id)!;
 
 describe("saving the agenda's services", () => {
-  it("without `preco` keeps the stored prices, and only lists the agenda's", async () => {
-    const r = await salvar([s(1, "Corte"), s(2, "Barba")]);
-    expect(r.status).toBe(200);
-    expect(r.corpo.servicos).toEqual([
-      { id: 1, nome: "Corte", duracaoMin: 30, preco: 5000 },
-      { id: 2, nome: "Barba", duracaoMin: 30, preco: 3000 },
-    ]);
-    expect(de(3).na_agenda).toBe(false);
+  it("sends the whole list; an absent `preco` stays absent and null is sent", async () => {
+    expect((await salvar([s(1, " Corte "), s(null, "Barba", { preco: null })])).status).toBe(200);
+    // What travels is the JSON: an undefined key is not sent.
+    expect(JSON.parse(JSON.stringify(enviado()))).toStrictEqual([s(1, "Corte"), s(null, "Barba", { preco: null })]);
+    expect(banco.chamadas.map((c) => c.fn)).toEqual(["agenda_salvar_servicos", "agenda_etapa_do_funil"]);
   });
 
-  it("writes `preco` when sent; null is no price; anything else is refused before writing", async () => {
-    await salvar([s(1, "Corte", { preco: 6000 }), s(2, "Barba", { preco: null })]);
-    expect([de(1).preco, de(2).preco]).toEqual([6000, null]);
-    for (const preco of [-1, 0, 1.5, "10"]) {
-      expect((await salvar([s(1, "Corte", { preco }), s(2, "Barba")])).status).toBe(400);
-    }
-    expect(de(1).preco).toBe(6000);
-  });
-
-  it("a removed service leaves the agenda and stays active", async () => {
-    await salvar([s(1, "Corte")]);
-    expect(de(2)).toMatchObject({ ativo: true, na_agenda: false, preco: 3000 });
-  });
-
-  it("a new name equal to a service outside the agenda turns it on", async () => {
-    const r = await salvar([s(1, "Corte"), s(2, "Barba"), s(null, "hidratacao", { duracaoMin: 45 })]);
-    expect(r.status).toBe(200);
-    expect(tabela()).toHaveLength(3);
-    expect(de(3)).toMatchObject({ na_agenda: true, duracao_min: 45, preco: 9000 });
-  });
-
-  it("removed and typed again in the same save is the same service", async () => {
-    await salvar([s(1, "Corte"), s(null, "barba")]);
-    expect(tabela()).toHaveLength(3);
-    expect(de(2)).toMatchObject({ na_agenda: true, preco: 3000 });
-  });
-
-  it("a rename onto a service outside the agenda is refused with a message and writes nothing", async () => {
-    const r = await salvar([s(1, "Hidratação"), s(2, "Barba nova")]);
-    expect(r.status).toBe(409);
-    expect(r.corpo.error).toContain("fora da agenda");
-    expect([de(1).nome, de(2).nome]).toEqual(["Corte", "Barba"]);
-  });
-
-  it("the same name twice is refused", async () => {
+  it("refuses bad values, repeated names and a list over the limit before any write", async () => {
+    for (const preco of [-1, 0, 1.5, "10"]) expect((await salvar([s(1, "Corte", { preco })])).status).toBe(400);
     expect((await salvar([s(1, "Corte"), s(null, "CORTE")])).status).toBe(409);
-    expect((await salvar([s(1, "Novo"), s(2, "novo")])).status).toBe(409);
-    expect(tabela()).toHaveLength(3);
+    const demais = Array.from({ length: SERVICOS_NA_AGENDA_MAX + 1 }, (_, i) => s(i + 1, `S${i}`));
+    expect(await salvar(demais)).toEqual({ status: 409, corpo: { error: `A agenda aceita até ${SERVICOS_NA_AGENDA_MAX} serviços.` } });
+    expect(banco.chamadas).toEqual([]);
+    expect(banco.escritas).toBe(0);
+  });
+
+  it("a refused list changes nothing else and answers in Portuguese", async () => {
+    for (const [codigo, status, frase] of [
+      ["agenda_lista_mudou", 409, "A lista de serviços mudou em outra tela. Recarregue a página e tente de novo."],
+      ["servico_repetido", 409, "já existe um serviço com este nome"],
+      ["nome_fora_da_agenda", 409, "já existe um serviço com este nome fora da agenda: use outro nome, ou remova este e adicione um novo com esse nome"],
+      ["qualquer outra falha", 503, "agenda indisponível"],
+    ] as const) {
+      banco.recusa = codigo;
+      expect(await salvar([s(1, "Corte")])).toEqual({ status, corpo: { error: frase } });
+    }
+    expect(banco.escritas).toBe(0);
+    expect(banco.chamadas.filter((c) => c.fn === "agenda_etapa_do_funil")).toEqual([]);
   });
 });

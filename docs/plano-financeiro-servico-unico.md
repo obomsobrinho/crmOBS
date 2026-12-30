@@ -14,7 +14,12 @@ Reuse the screens and pieces that exist. Small adjustments come after he uses it
 - A charge that only has a success fee (nothing due, nothing received) has its own sentence, not "Pago".
 - A typed price is positive or empty; zero is refused by the routes.
 - Moving an answered appointment ("Faltou", "Já incluso") clears its answer.
-- A canceled charge of an appointment has no row of its own: the appointment returns to "A confirmar".
+- A canceled charge of an appointment has its own muted "Cancelado" row at the day it was created (not one
+  replaced by "Corrigir"); the appointment returns to "A confirmar".
+- The agenda settings save the whole list of services in one transaction (`agenda_salvar_servicos`): a list
+  made stale in another screen is refused and revives nothing; names may be swapped.
+- The agenda offers 20 services at most (`SERVICOS_NA_AGENDA_MAX`), also when turned on in the Financeiro.
+- While an appointment is "Já incluso" in a live charge it cannot be charged: "Desfaça antes de cobrar."
 - Removing a service asks for confirmation.
 - The agenda settings send a value only when it was changed there, so a value edited in the Financeiro is not overwritten.
 - The timeline reads again when it opens and on focus; no realtime.

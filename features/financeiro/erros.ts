@@ -1,4 +1,4 @@
-import { SEM_SERVICO_NA_AGENDA } from "@/lib/agenda";
+import { LIMITE_DE_SERVICOS_NA_AGENDA, SEM_SERVICO_NA_AGENDA } from "@/lib/agenda";
 import { dinheiro } from "@/lib/financeiro";
 
 // Refusal codes of the Financeiro (SQL `raise exception` and the routes) to HTTP status and screen
@@ -27,6 +27,9 @@ export const RECUSAS = {
   duracao_invalida: [422, "Informe uma duração de 5 a 480 minutos."],
   nome_longo_da_agenda: [422, "Para atender na agenda, o nome do serviço tem até 80 caracteres."],
   ultimo_servico_da_agenda: [409, SEM_SERVICO_NA_AGENDA],
+  limite_da_agenda: [409, LIMITE_DE_SERVICOS_NA_AGENDA],
+  agenda_lista_mudou: [409, "A lista de serviços mudou em outra tela. Recarregue a página e tente de novo."],
+  nome_fora_da_agenda: [409, "já existe um serviço com este nome fora da agenda: use outro nome, ou remova este e adicione um novo com esse nome"],
   referencia_invalida: [422, "A referência passa de 80 caracteres."],
   observacao_invalida: [422, "A observação passa de 200 caracteres."],
   parcela_zero: [422, "Nenhuma parcela pode ser zero."],
@@ -48,6 +51,7 @@ export const RECUSAS = {
   exito_com_pagamento: [409, "O êxito já tem pagamento ou renegociação."],
   horario_nao_cobravel: [409, "Só um horário confirmado que já terminou pode ser lançado."],
   horario_ja_lancado: [409, "Este horário já tem cobrança."],
+  horario_incluso: [409, "Este horário já está incluso em outra cobrança. Desfaça antes de cobrar."],
   despesa_paga: [409, "Esta conta já está paga."],
   despesa_aberta: [409, "Esta conta ainda não foi paga."],
   despesa_cancelada: [409, "Esta conta foi cancelada."],

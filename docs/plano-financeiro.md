@@ -470,6 +470,10 @@ What breaks in each half state:
 - **Between migration and deploy**: contact deletion and "Apagar de vez" abort (the code in production does
   not know the new tables).
 - **Reverting only the deploy** leaves contact deletion broken for the same reason.
+- **Nobody edits the agenda settings between migration and deploy**: on a repeated name the route in
+  production fails after saving part of the list.
+- **After real use, reverting only the code is unsafe**: the old `lerAgendaDoTenant` does not filter
+  `na_agenda`, so services typed in charges (with no duration) would reach the agent.
 
 So the way back from a problem is a **hotfix forward**. The drop statements in the migration headers
 destroy recorded money: they serve only while nothing has been recorded.

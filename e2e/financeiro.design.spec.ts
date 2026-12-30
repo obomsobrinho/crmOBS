@@ -1144,7 +1144,13 @@ test.describe("Financeiro nas outras telas", () => {
     await page.goto("/design/contatos?sel=1");
     const bloco = page.locator('[data-slot="linha-do-tempo"]');
     await expect(bloco).toContainText("Em aberto R$ 1.500,00, atrasado R$ 300,00");
-    await bloco.getByRole("button", { name: /Tratamento completo/ }).click();
+    // The next pages of the timeline come when its end is in view.
+    const tratamento = bloco.getByRole("button", { name: /Tratamento completo/ });
+    await expect(async () => {
+      await bloco.locator('[data-slot="linha-do-tempo-item"]').last().scrollIntoViewIfNeeded();
+      await expect(tratamento).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await tratamento.click();
     await expect(ficha(page).locator('[data-financeiro="numeros"]')).toContainText("R$ 2.320,00");
     await ficha(page).getByRole("button", { name: "Fechar", exact: true }).first().click();
     await bloco.getByRole("button", { name: "Nova cobrança" }).click();

@@ -22,6 +22,7 @@ import {
   type SituacaoDoHorario,
   type TipoDeParcela,
 } from "@/lib/financeiro";
+import { SERVICOS_NA_AGENDA_MAX } from "@/lib/agenda";
 import { grafiasDeDigitos } from "@/lib/avisos";
 import { diaIsoSP, inicioDoDiaSP, somarDias } from "@/lib/fuso";
 import { recusa, type CodigoDoFinanceiro } from "../erros";
@@ -338,6 +339,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       if (c.agendamentoId) {
         const ag = agendamentos.find((a) => a.id === c.agendamentoId) ?? recusar("nao_encontrado");
         if (ag.status === "cancelado" || ag.fim > o.agora) recusar("horario_nao_cobravel");
+        if (respostaDe(ag.id)?.situacao === "incluso") recusar("horario_incluso");
       }
       if (!phone) recusar("contato_obrigatorio");
       if (c.agendamentoId && cobrancas.some((x) => x.agendamentoId === c.agendamentoId && !x.canceladaEm)) {
@@ -405,6 +407,13 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
     if (deFora(phone)) recusar("numero_de_avisos");
     if (c.agendamentoId === undefined && !contatos.some((x) => x.phone === phone)) recusar("contato_nao_encontrado");
     return gravarCobranca(c, phone, nomeDoHorario);
+  };
+
+  /** The answer of an appointment; "Já incluso" only while the charge it points at is alive. */
+  const respostaDe = (id: number): Resposta | null => {
+    const r = resolvidos.get(id);
+    if (!r) return null;
+    return r.cobrancaId !== null && cobrancas.find((c) => c.id === r.cobrancaId)?.canceladaEm ? null : r;
   };
 
   const acharCobranca = (id: number) => cobrancas.find((x) => x.id === id) ?? recusar("nao_encontrado");
@@ -523,6 +532,10 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         pagar(doHorario, 12000, dia(-3), "pix");
         criar(0, [["Aparelho", 60000]], [[dia(20), 60000]]);
         criar(0, [["Revisão sem custo", 0]], []);
+        // Canceled charge of an appointment still "A confirmar": it keeps its own muted row.
+        const errada = acharCobranca(criar(0, [["Raio-X", 9000]], [[dia(-1), 9000]], { agendamentoId: 910 }));
+        errada.canceladaEm = iso();
+        cancelarParcelas(daCobranca(errada.id));
         const desistiu = acharCobranca(criar(0, [["Clareamento", 35000]], [[dia(8), 35000]]));
         desistiu.canceladaEm = iso();
         cancelarParcelas(daCobranca(desistiu.id));
@@ -681,13 +694,6 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
     texto(b.pagoEm, a.pagoEm) || b.id - a.id;
 
   const cobrancaDoHorario = (id: number) => cobrancas.find((c) => c.agendamentoId === id && !c.canceladaEm);
-  /** The answer of an appointment; "Já incluso" only while the charge it points at is alive. */
-  const respostaDe = (id: number): Resposta | null => {
-    const r = resolvidos.get(id);
-    if (!r) return null;
-    return r.cobrancaId !== null && cobrancas.find((c) => c.id === r.cobrancaId)?.canceladaEm ? null : r;
-  };
-
   const horarios = (quais: (a: AgendamentoDeExemplo) => boolean, busca: string): HorarioPendente[] => {
     const q = chaveDoServico(busca);
     return agendamentos
@@ -756,7 +762,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       };
     });
     const soltas = cobrancas
-      .filter((c) => c.phone === phone && c.substituidaPor === null && !dele.some((a) => a.id === c.agendamentoId))
+      .filter((c) => c.phone === phone && c.substituidaPor === null && (c.canceladaEm !== null || !dele.some((a) => a.id === c.agendamentoId)))
       .map((c): LinhaDoTempo => ({
         ...dinheiroDaLinha(c),
         tipo: "cobranca",
@@ -789,6 +795,9 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       const duracaoMin = p.duracaoMin ?? s?.duracaoMin ?? null;
       if (naAgenda && p.nome.length > 80) recusar("nome_longo_da_agenda");
       if (naAgenda && duracaoMin === null) recusar("duracao_invalida");
+      if (naAgenda && !s?.naAgenda && salvos.filter((x) => x.ativo && x.naAgenda).length >= SERVICOS_NA_AGENDA_MAX) {
+        recusar("limite_da_agenda");
+      }
       if (s?.naAgenda && !naAgenda && (o.agendaAtiva ?? true) && !outroNaAgenda(s.id)) recusar("ultimo_servico_da_agenda");
       const outro = salvoComo(p.nome);
       if (outro && outro.id !== id) recusar("servico_repetido");

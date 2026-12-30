@@ -68,6 +68,9 @@ export const AGENDA_PADRAO: AgendaConfig = {
 export const OFERTAS_DE_UMA_VEZ = 3;
 /** Antecedência aceita (minutos): até 7 dias. */
 export const ANTECEDENCIA_MAX = 7 * 24 * 60;
+/** Quantos serviços a agenda aceita. Igual ao 20 do SQL (`agenda_salvar_servicos` e a gravação de um serviço na migração 20261227120100). */
+export const SERVICOS_NA_AGENDA_MAX = 20;
+export const LIMITE_DE_SERVICOS_NA_AGENDA = `A agenda aceita até ${SERVICOS_NA_AGENDA_MAX} serviços.`;
 /** Duração aceita para um serviço, em minutos. Igual ao check da migration. */
 export const DURACAO_MIN = 5;
 export const DURACAO_MAX = 480;
@@ -137,6 +140,14 @@ export interface ServicoDaAgenda {
   nome: string;
   duracaoMin: number;
 }
+
+/**
+ * O serviço deste agendamento saiu da agenda (`na_agenda` false ou removido). O SQL do núcleo só
+ * confere `ativo`, então quem remarca confere aqui e recusa como o banco recusa o inativo
+ * (motivo "servico"). Agendamento antigo sem `servico_id` segue como antes.
+ */
+export const servicoSaiuDaAgenda = (g: { servicoId: number | null }, servicos: ServicoDaAgenda[]) =>
+  g.servicoId !== null && !servicos.some((s) => s.id === g.servicoId);
 
 /** A agenda ligada precisa de um serviço (SQL: `ultimo_servico_da_agenda`, a mesma frase). */
 export const SEM_SERVICO_NA_AGENDA = "Cadastre pelo menos um serviço para ligar a agenda.";

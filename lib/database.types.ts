@@ -3292,6 +3292,10 @@ export type Database = {
           user_id: string
         }[]
       }
+      agenda_salvar_servicos: {
+        Args: { p_client_id: string; p_servicos: Json }
+        Returns: undefined
+      }
       agenda_etapa_do_funil: {
         Args: { p_ativa: boolean; p_client: string }
         Returns: undefined

@@ -9,6 +9,7 @@ import { um } from "../../nucleo/testes/fila";
 import { listaDeTabelasDoContato, TABELAS_MANTIDAS_DO_CONTATO } from "../../../lib/apagar-contato";
 import { pedidoDoResumo, periodoDe, periodoLivre } from "../../../lib/financeiro-periodo";
 import { diaIsoSP, somarDias } from "../../../lib/fuso";
+import { SERVICOS_NA_AGENDA_MAX } from "../../../lib/agenda";
 import { CONTATOS_DE_EXEMPLO, fonteDaMemoriaFinanceiro, type AgendamentoDeExemplo } from "../api/memoria";
 import type { Evento, FonteFinanceiro, HorarioPendente, LinhaDeParcela, NovaCobranca, Recebido, Servico } from "../api/fonte";
 import { PATCH as mudarAgendamento } from "@/app/api/agenda/agendamentos/[id]/route";
@@ -562,6 +563,12 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
     // The new steps must have done something, not only been refused alike.
     const feito = new Map(emBanco);
     expect(feito.get("incluir")).toMatchObject({ situacao: "incluso" });
+    expect(feito.get("atendido depois de incluso")).toMatchObject({ erro: [409, "horario_incluso", expect.any(String)] });
+    expect(feito.get(`agenda cheia ${SERVICOS_NA_AGENDA_MAX}`)).toMatchObject({ erro: [409, "limite_da_agenda", expect.any(String)] });
+    expect(feito.get("ligar na agenda cheia")).toMatchObject({ erro: [409, "limite_da_agenda", expect.any(String)] });
+    // The canceled charge of an appointment has its own row, and the appointment keeps one.
+    const marinaNaLinha = feito.get("linha marina") as { tipo: string; agendamentoId: unknown; canceladaEm: unknown }[];
+    expect(marinaNaLinha.filter((l) => l.tipo === "cobranca" && l.agendamentoId !== null && l.canceladaEm !== null)).toHaveLength(1);
     expect(feito.get("receber convenio")).toHaveProperty("partes");
     expect((feito.get("linha marina") as unknown[]).length).toBeGreaterThan(3);
     expect((feito.get("previstos ") as unknown[]).length).toBe(2);
@@ -694,7 +701,7 @@ async function roteiro(
   await passo("faltou futuro", () => f().resolverHorario(ag[4], { chave: k(), situacao: "faltou" }));
   await passo("desfazer faltou", () => f().resolverHorario(ag[1], { chave: k(), situacao: null }));
   const doHorario = nova(undefined, [["Corte", 2500]], [[0, 2500]], { agendamentoId: ag[0] });
-  await passo("criar do horario", () => f().criar(doHorario));
+  const cancelavel = await passo("criar do horario", () => f().criar(doHorario));
   await passo("horario ja lancado", () => f().criar({ ...doHorario, chave: k() }));
   await passo("faltou em lancado", () => f().resolverHorario(ag[0], { chave: k(), situacao: "faltou" }));
   await passo("do horario lancado", () => f().doHorario(ag[0]));
@@ -759,6 +766,10 @@ async function roteiro(
   await passo("ultimo da agenda removido", () => f().removerServico(pilates.servicoId, { chave: k() }));
   const yoga = await passo("segundo da agenda", () => f().criarServico({ chave: k(), nome: "Yoga", preco: null, naAgenda: true, duracaoMin: 30 }));
   await passo("sai da agenda", () => f().salvarServico(yoga.servicoId, { chave: k(), nome: "Yoga", preco: null, naAgenda: false }));
+  for (let i = 1; i <= SERVICOS_NA_AGENDA_MAX; i++) {
+    await passo(`agenda cheia ${i}`, () => f().criarServico({ chave: k(), nome: `Aula ${i}`, preco: null, naAgenda: true, duracaoMin: 30 }));
+  }
+  await passo("ligar na agenda cheia", () => f().salvarServico(yoga.servicoId, { chave: k(), nome: "Yoga", preco: null, naAgenda: true, duracaoMin: 30 }));
   await paginas("servicos com agenda", (d: Parameters<FonteFinanceiro["servicos"]>[1]) => f().servicos("", d, 3));
   await passo("buscar na agenda e fora", () => f().buscarServicos("a"));
 
@@ -776,6 +787,8 @@ async function roteiro(
   await passo("incluir", () => f().resolverHorario(ag[2], { chave: chaveDoIncluso, situacao: "incluso", cobrancaId: c6.cobrancaId }));
   await passo("incluir de novo", () => f().resolverHorario(ag[2], { chave: chaveDoIncluso, situacao: "incluso", cobrancaId: c6.cobrancaId }));
   await passo("do horario incluso", () => f().doHorario(ag[2]));
+  await passo("atendido depois de incluso", () => f().criar(nova(undefined, [["Corte", 100]], [[1, 100]], { agendamentoId: ag[2] })));
+  await passo("cancelar a do horario", () => f().cancelar(cancelavel.cobrancaId, { chave: k(), motivo: "m" }));
   await passo("a confirmar sem o incluso", () => f().faltaLancarTotal("beatriz"));
   await passo("faltou para a linha", () => f().resolverHorario(ag[1], { chave: k(), situacao: "faltou" }));
   for (const [nome, phone] of [["marina", marina], ["carlos", carlos], ["beatriz", beatriz]] as const) {

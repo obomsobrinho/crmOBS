@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { listaDeTabelasDoContato, TABELAS_MANTIDAS_DO_CONTATO } from "../../../lib/apagar-contato";
 import { novoPool, URL_DE_TESTE } from "../../nucleo/testes/banco";
 import { um } from "../../nucleo/testes/fila";
+import { SERVICOS_NA_AGENDA_MAX } from "../../../lib/agenda";
 import { ferramentas, FONE, type Empresa } from "./apoio";
 
 const OUTRO = "5500922220000@s.whatsapp.net";
@@ -211,6 +212,54 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: one service, from the agenda to the 
     await pool.query("update public.agendamentos set fim = fim + interval '10 minutes' where id = $1", [outro]);
     expect(await respostas()).toEqual([]);
     expect(await aConfirmar(a)).toEqual([outro]);
+  });
+
+  it("a stale 'Atendido' after 'Ja incluso' creates no second charge, in both orders", async () => {
+    const pacote = await f.criar(a, unica(1000));
+    const h = await marcar(a, -2);
+    await resolver(a, h, "incluso", pacote.cobrancaId);
+    const atendido = () => f.criar(a, { p_agendamento_id: h, ...unica(300) });
+    await expect(atendido()).rejects.toThrow("horario_incluso");
+    const vivas = async () => (await linhas("select 1 from public.financeiro_cobrancas where client_id = $1 and cancelada_em is null", [a.id])).length;
+    expect(await vivas()).toBe(1);
+    // The including charge canceled: the appointment may be charged.
+    await f.escrever("financeiro_cancelar_cobranca", a, { p_cobranca_id: pacote.cobrancaId, p_motivo: "x" });
+    await atendido();
+    // The other order: already charged, "Ja incluso" is refused.
+    const outro = await f.criar(a, unica(50));
+    await expect(resolver(a, h, "incluso", outro.cobrancaId)).rejects.toThrow("horario_ja_lancado");
+    // "Faltou" followed by "Atendido" stays as before.
+    const h2 = await marcar(a, -3);
+    await resolver(a, h2, "faltou");
+    await f.criar(a, { p_agendamento_id: h2, ...unica(10) });
+  });
+
+  it("timeline: a canceled charge of an appointment keeps its own row; a corrected one does not", async () => {
+    const h = await marcar(a, -10);
+    const errada = await f.criar(a, { p_agendamento_id: h, ...unica(100) });
+    const ler = async () =>
+      (await tempo(a.atendente, a.id, FONE, null, 50)).map((x) => [x.tipo, Number(x.id), x.cobranca_id === null ? null : Number(x.cobranca_id), x.cancelada_em !== null]);
+    await f.escrever("financeiro_cancelar_cobranca", a, { p_cobranca_id: errada.cobrancaId, p_motivo: "x" });
+    expect(await ler()).toEqual([["cobranca", errada.cobrancaId, errada.cobrancaId, true], ["horario", h, null, false]]);
+    expect(await aConfirmar(a)).toEqual([h]);
+    const certa = await f.criar(a, { p_agendamento_id: h, ...unica(200) });
+    expect(await ler()).toEqual([["cobranca", errada.cobrancaId, errada.cobrancaId, true], ["horario", h, certa.cobrancaId, false]]);
+    const nova = await f.escrever<{ cobrancaId: number }>("financeiro_corrigir_cobranca", a, {
+      p_cobranca_id: certa.cobrancaId, p_itens: [{ nome: "Certo", valor: 300 }], ...unica(300),
+    });
+    expect(await ler()).toEqual([["cobranca", errada.cobrancaId, errada.cobrancaId, true], ["horario", h, nova.cobrancaId, false]]);
+  });
+
+  it("the agenda holds 20 services at most, also when turned on from the Financeiro", async () => {
+    for (let i = 1; i < SERVICOS_NA_AGENDA_MAX; i++) await servico(a, `S${i}`);
+    const fora = await servico(a, "Fora", null, false);
+    const vigesimo = await salvarServico(a, null, "Vigésimo", { p_na_agenda: true, p_duracao_min: 30 });
+    await expect(salvarServico(a, fora, "Fora", { p_na_agenda: true, p_duracao_min: 30 })).rejects.toThrow("limite_da_agenda");
+    await expect(salvarServico(a, null, "Novo", { p_na_agenda: true, p_duracao_min: 30 })).rejects.toThrow("limite_da_agenda");
+    // Editing one that is already there, or saving outside the agenda, is not blocked.
+    await salvarServico(a, vigesimo.servicoId, "Vigésimo novo");
+    await salvarServico(a, null, "Novo fora");
+    expect(await daAgenda(a)).toHaveLength(SERVICOS_NA_AGENDA_MAX);
   });
 
   it("'Ja incluso': only a live charge of the same contact; canceled brings it back; corrected moves it", async () => {

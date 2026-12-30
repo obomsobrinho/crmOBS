@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { escolherDia } from "./campo-data";
 import { diaIsoSP } from "../lib/fuso";
+import { SERVICOS_NA_AGENDA_MAX } from "../lib/agenda";
 
 // AGENDA PRÓPRIA (docs/plano-agenda.md, revisão do dono de 28/10/2026): a tela
 // de verdade em /design/agenda (grade semanal) e /design/agenda/configuracoes,
@@ -123,6 +124,22 @@ test.describe("Agenda: configurações", () => {
     await expect(page.getByRole("option", { name: /Logo após o anterior/ })).toContainText("8h, 8h40, 9h20");
     await page.keyboard.press("Escape");
     await expect(page.locator('[data-agenda="texto-antecedencia"]')).toContainText("pelo menos 2h de antecedência");
+  });
+
+  test("no limite de serviços, Adicionar serviço desliga e diz por quê", async ({ page }) => {
+    await page.goto("/design/agenda/configuracoes");
+    const servicos = page.locator('[data-agenda="servico"]');
+    const adicionar = page.getByRole("button", { name: "Adicionar serviço" });
+    const aviso = page.locator('[data-agenda="limite-de-servicos"]');
+    await page.waitForLoadState("networkidle");
+    // Um clique antes da hidratação não faz nada: repete até encher.
+    while ((await servicos.count()) < SERVICOS_NA_AGENDA_MAX) await adicionar.click();
+    await expect(servicos).toHaveCount(SERVICOS_NA_AGENDA_MAX);
+    await expect(adicionar).toBeDisabled();
+    await expect(aviso).toHaveText(`A agenda aceita até ${SERVICOS_NA_AGENDA_MAX} serviços.`);
+    await page.getByRole("button", { name: `Remover serviço ${SERVICOS_NA_AGENDA_MAX}` }).click();
+    await expect(adicionar).toBeEnabled();
+    await expect(aviso).toHaveCount(0);
   });
 
   test("serviço sem nome não salva; com um serviço a mais salva", async ({ page }) => {

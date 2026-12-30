@@ -196,8 +196,9 @@ $$;
 
 -- The timeline of one contact, newest first, keyset (em, tipo, id). 'horario' rows: every appointment
 -- but held ones, at inicio, carrying its live charge when it has one (one row, never two). 'cobranca'
--- rows: every charge that is not on such a row, at its creation; a charge replaced by "Corrigir" does
--- not appear, a canceled one does. em is cut to milliseconds so the cursor survives a JS date.
+-- rows: every charge that is not on such a row, and every canceled one of an appointment, at its
+-- creation; a charge replaced by "Corrigir" does not appear, a canceled one does. em is cut to
+-- milliseconds so the cursor survives a JS date.
 -- preco is the current price of the appointment's service; resposta is 'faltou' or 'incluso' (only
 -- while the including charge is live); total to ultimo_pagamento are null with no charge. The
 -- situation word is decided by lib/financeiro.ts.
@@ -229,7 +230,7 @@ begin
     select 'cobranca'::text as tipo, x.id, date_trunc('milliseconds', x.created_at) as em
       from public.financeiro_cobrancas x
      where x.client_id = p_client_id and x.phone = p_phone and x.substituida_por is null
-       and (x.agendamento_id is null or not exists (select 1 from public.agendamentos a
+       and (x.agendamento_id is null or x.cancelada_em is not null or not exists (select 1 from public.agendamentos a
              where a.client_id = p_client_id and a.id = x.agendamento_id and a.status <> 'segurado'
                and a.phone = any (v_fones)))
        and (p_cursor_id is null

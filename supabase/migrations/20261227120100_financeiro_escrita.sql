@@ -20,6 +20,7 @@
 --     public.financeiro_salvar_formas(uuid, uuid, text, uuid, text[], integer),
 --     public.financeiro_salvar_forma(uuid, uuid, text, uuid, bigint, text, boolean),
 --     public.financeiro_travar_empresa(uuid), public.financeiro_exigir_outro_servico(uuid, jsonb, bigint),
+--     public.agenda_salvar_servicos(uuid, jsonb),
 --     public.financeiro_inserir_parcela(uuid, bigint, integer, text, date, bigint, text),
 --     public.financeiro_cobranca_para_escrita(uuid, bigint),
 --     public.financeiro_exigir_viva(timestamptz, timestamptz),
@@ -190,6 +191,13 @@ begin
          where a.client_id = p_client_id and a.id = p_agendamento_id for update;
         if not found then raise exception 'nao_encontrado'; end if;
         if v_ag.status <> 'confirmado' or v_ag.fim > now() then raise exception 'horario_nao_cobravel'; end if;
+        -- A stale "Atendido" after "Ja incluso" would charge twice. A canceled including charge does not block.
+        if exists (select 1 from public.financeiro_horarios h
+                    join public.financeiro_cobrancas c on c.client_id = h.client_id and c.id = h.cobranca_id
+                   where h.client_id = p_client_id and h.agendamento_id = p_agendamento_id
+                     and h.situacao = 'incluso' and c.cancelada_em is null) then
+          raise exception 'horario_incluso';
+        end if;
         -- p_phone is the contact the route found under another spelling of the appointment's number.
         v_fone_do_horario := v_ag.phone;
         v_phone := coalesce(v_phone, v_fone_do_horario);
@@ -786,6 +794,80 @@ begin
   end if;
 end $$;
 
+-- The agenda settings save the whole list at once (app/api/agenda/config). p_servicos:
+-- [{id, nome, duracaoMin, preco?}] in the order of the screen; id null is a new name; without the
+-- "preco" key the value stays, null is "no price". At most 20 (lib/agenda.ts SERVICOS_NA_AGENDA_MAX:
+-- keep them equal). An id that is no active agenda service of the company is refused, never revived (the
+-- screen is stale). Those left out leave the agenda. A new name equal to an active service that is
+-- outside the agenda, or leaving it in this save, reuses that one. Rows whose name changes are turned
+-- off and on again inside the transaction, so names can be swapped (the unique index is on the active).
+create function public.agenda_salvar_servicos(p_client_id uuid, p_servicos jsonb)
+returns void language plpgsql set search_path = '' as $$
+declare
+  v_lista jsonb := coalesce(p_servicos, '[]'::jsonb);
+  v_ids bigint[];
+  v_na boolean;
+  v_id bigint;
+  v_item record;
+begin
+  perform public.financeiro_travar_empresa(p_client_id);
+  if jsonb_array_length(v_lista) > 20 then raise exception 'limite_da_agenda'; end if;
+  if exists (select 1 from jsonb_array_elements(v_lista) i
+              group by public.sem_acento(i ->> 'nome') having count(*) > 1) then
+    raise exception 'servico_repetido';
+  end if;
+  select coalesce(array_agg((i ->> 'id')::bigint) filter (where i ->> 'id' is not null), '{}') into v_ids
+    from jsonb_array_elements(v_lista) i;
+  perform 1 from public.agenda_servicos s
+    where s.client_id = p_client_id and s.ativo and (s.na_agenda or s.id = any (v_ids)) order by s.id for update;
+  if (select count(*) from public.agenda_servicos s
+       where s.client_id = p_client_id and s.ativo and s.na_agenda and s.id = any (v_ids)) <> cardinality(v_ids) then
+    raise exception 'agenda_lista_mudou';
+  end if;
+  -- A renamed one cannot take the name of a service that is not in the list.
+  select s.na_agenda into v_na
+    from jsonb_array_elements(v_lista) i
+    join public.agenda_servicos s on s.client_id = p_client_id and s.ativo and not (s.id = any (v_ids))
+     and public.sem_acento(s.nome) = public.sem_acento(i ->> 'nome')
+   where i ->> 'id' is not null
+   limit 1;
+  if found then
+    if v_na then raise exception 'servico_repetido'; end if;
+    raise exception 'nome_fora_da_agenda';
+  end if;
+
+  update public.agenda_servicos s set na_agenda = false
+   where s.client_id = p_client_id and s.ativo and s.na_agenda and not (s.id = any (v_ids));
+  update public.agenda_servicos s set ativo = false
+    from jsonb_array_elements(v_lista) i
+   where s.client_id = p_client_id and s.id = (i ->> 'id')::bigint
+     and public.sem_acento(s.nome) <> public.sem_acento(i ->> 'nome');
+
+  for v_item in select e.v, (e.n - 1)::integer as ordem
+      from jsonb_array_elements(v_lista) with ordinality as e(v, n) order by e.n loop
+    v_id := (v_item.v ->> 'id')::bigint;
+    if v_id is null then
+      select s.id into v_id from public.agenda_servicos s
+       where s.client_id = p_client_id and s.ativo and not (s.id = any (v_ids))
+         and public.sem_acento(s.nome) = public.sem_acento(v_item.v ->> 'nome');
+    end if;
+    begin
+      if v_id is null then
+        insert into public.agenda_servicos (client_id, nome, duracao_min, ordem, preco)
+        values (p_client_id, v_item.v ->> 'nome', (v_item.v ->> 'duracaoMin')::integer, v_item.ordem,
+          (v_item.v ->> 'preco')::bigint);
+      else
+        update public.agenda_servicos s set nome = v_item.v ->> 'nome',
+          duracao_min = (v_item.v ->> 'duracaoMin')::integer, ordem = v_item.ordem, na_agenda = true, ativo = true,
+          preco = case when v_item.v ? 'preco' then (v_item.v ->> 'preco')::bigint else s.preco end
+         where s.client_id = p_client_id and s.id = v_id;
+      end if;
+    exception when unique_violation then
+      raise exception 'servico_repetido';
+    end;
+  end loop;
+end $$;
+
 -- The owner creates (p_id null), renames and prices services, in or out of the agenda. p_na_agenda
 -- and p_duracao_min null keep what is stored (a new one is outside the agenda). The duration stays
 -- when a service leaves the agenda. p_preco null is "no price".
@@ -824,6 +906,11 @@ begin
   if p_preco < 0 or p_preco > 100000000000 then raise exception 'valor_invalido'; end if;
   if p_duracao_min not between 5 and 480 or (v_na and v_duracao is null) then
     raise exception 'duracao_invalida';
+  end if;
+  -- 20 is lib/agenda.ts SERVICOS_NA_AGENDA_MAX (also in agenda_salvar_servicos): keep them equal.
+  if v_na and v_ex.na_agenda is not true and (select count(*) from public.agenda_servicos s
+        where s.client_id = p_client_id and s.ativo and s.na_agenda) >= 20 then
+    raise exception 'limite_da_agenda';
   end if;
   if v_ex.na_agenda and not v_na then
     perform public.financeiro_exigir_outro_servico(p_client_id, v_agenda, p_id);
@@ -988,6 +1075,7 @@ begin
     'financeiro_remover_servico(uuid, uuid, text, uuid, bigint)',
     'financeiro_travar_empresa(uuid)',
     'financeiro_exigir_outro_servico(uuid, jsonb, bigint)',
+    'agenda_salvar_servicos(uuid, jsonb)',
     'financeiro_salvar_formas(uuid, uuid, text, uuid, text[], integer)',
     'financeiro_salvar_forma(uuid, uuid, text, uuid, bigint, text, boolean)']
   loop

@@ -83,6 +83,7 @@ function tabela(pool: pg.Pool, quem: Quem, nome: string) {
   const valores: unknown[] = [];
   const ordem: string[] = [];
   let limite: number | null = null;
+  let mudar: string | null = null;
   const com = (sql: (n: string) => string, valor: unknown) => {
     valores.push(valor);
     onde.push(sql(`$${valores.length}`));
@@ -90,7 +91,9 @@ function tabela(pool: pg.Pool, quem: Quem, nome: string) {
   const ler = () =>
     resposta(
       comoPapel(pool, quem, async (c) => {
-        const text = `select ${colunas} from public.${nome}${onde.length ? ` where ${onde.join(" and ")}` : ""}${
+        const filtro = onde.length ? ` where ${onde.join(" and ")}` : "";
+        if (mudar) return (await c.query({ text: `update public.${nome} set ${mudar}${filtro}`, values: valores })).rows;
+        const text = `select ${colunas} from public.${nome}${filtro}${
           ordem.length ? ` order by ${ordem.join(", ")}` : ""
         }${limite === null ? "" : ` limit ${limite}`}`;
         return (await c.query({ text, values: valores, types })).rows;
@@ -99,6 +102,13 @@ function tabela(pool: pg.Pool, quem: Quem, nome: string) {
   const q = {
     select(lista: string) {
       colunas = lista;
+      return q;
+    },
+    update(novos: Record<string, unknown>) {
+      const nomes = Object.keys(novos);
+      // Called first: its values take the first placeholders, before the filters.
+      valores.push(...nomes.map((n) => novos[n]));
+      mudar = nomes.map((n, i) => `${n} = $${i + 1}`).join(", ");
       return q;
     },
     eq(coluna: string, valor: unknown) {

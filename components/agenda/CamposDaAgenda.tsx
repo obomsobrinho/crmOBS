@@ -7,7 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { paraEditar, paraSalvar, type ServicoEditavel } from "@/features/agenda/api/editaveis";
 import { CampoDeValor } from "@/features/financeiro/components/pecas";
-import { problemaDosServicos } from "@/lib/agenda";
+import { LIMITE_DE_SERVICOS_NA_AGENDA, SERVICOS_NA_AGENDA_MAX, problemaDosServicos } from "@/lib/agenda";
 import { cn } from "@/lib/utils";
 
 // Os campos da agenda que aparecem em DOIS lugares (decisão do dono,
@@ -64,6 +64,7 @@ export function ListaDeServicos({
   comValor?: boolean;
 }) {
   const trocar = (i: number, p: Partial<ServicoEditavel>) => onChange(servicos.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const cheia = servicos.length >= SERVICOS_NA_AGENDA_MAX;
   const [nomeRuim, duracaoRuim] = [
     (s: ServicoEditavel) => comErro && !s.nome.trim(),
     (s: ServicoEditavel) => comErro && !!problemaDosServicos(false, [{ nome: "x", duracaoMin: Number(s.duracao) }]),
@@ -126,11 +127,17 @@ export function ListaDeServicos({
         variant="link"
         size="link"
         className="mt-2"
+        disabled={cheia}
         onClick={() => onChange([...servicos, { id: null, chave: `n${servicos.length}-${Math.random()}`, nome: "", duracao: "30" }])}
       >
         <Plus size={14} />
         Adicionar serviço
       </Button>
+      {cheia && (
+        <p className="mt-1 text-legenda text-ink-3" data-agenda="limite-de-servicos">
+          {LIMITE_DE_SERVICOS_NA_AGENDA}
+        </p>
+      )}
     </>
   );
 }

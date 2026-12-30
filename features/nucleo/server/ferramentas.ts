@@ -10,6 +10,7 @@ import {
   periodosDoDia,
   preferenciaDoHorario,
   quandoFalado,
+  servicoSaiuDaAgenda,
   validarHorario,
   type AgendamentoDaPessoa,
   type Intervalo,
@@ -305,6 +306,8 @@ export function criarExecutar(a: AmbienteDasFerramentas): Executar {
     if (!g) return recusada(RECUSA_DO_HORARIO.alvo);
     const dela = args.opcao === null ? jaEDela(Date.parse(args.inicio ?? "")) : null;
     if (dela) return dela;
+    // Never fall back to another service: same answer the database gives for an inactive one.
+    if (servicoSaiuDaAgenda(g, agenda.servicos)) return recusada(RECUSA_DO_HORARIO.servico);
     const c = args.opcao !== null ? await escolher(args.opcao) : await trocaDireta(g, args.inicio ?? "");
     if (!c.ok) return "esperaSim" in c && c.esperaSim ? espera(c.texto) : recusada(c.texto);
     const problema = await problemaDoHorario(c.inicio, c.servico);

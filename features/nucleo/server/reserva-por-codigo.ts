@@ -20,6 +20,7 @@ import {
   type AgendamentoDaPessoa,
   type Intervalo,
   type PeriodoDaAgenda,
+  servicoSaiuDaAgenda,
   type ServicoDaAgenda,
 } from "@/lib/agenda";
 import { diaIsoSP, inicioDoDiaSP, somarDias } from "@/lib/fuso";
@@ -266,7 +267,8 @@ async function trocar(a: Ambiente, textos: string[], historia: { role: string; c
   const pedido = pedida?.pedido ?? (await respostaDaTroca(a, textos, alvo, aberta!.dia, vivas));
   if (!pedido || pedido.tipo === "nenhum") return pedida ? null : undefined;
   const s = agenda.servicos.find((x) => x.nome === alvo.servicoNome) ?? (agenda.servicos.length === 1 ? agenda.servicos[0] : null);
-  if (!s) return null;
+  // A service that left the agenda is not moved, and never becomes the one that remains.
+  if (!s || servicoSaiuDaAgenda(alvo, agenda.servicos)) return null;
   const continua = `O agendamento de hoje dela (${quandoFalado(alvo.inicio, agora)}) continua marcado até ela escolher: não cancele.`;
   if (pedido.tipo !== "dia_e_hora") return semHora(a, pedido, s, continua);
 

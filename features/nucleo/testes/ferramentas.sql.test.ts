@@ -66,7 +66,7 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: ferramentas contra o banco", () => {
 
   function ambiente(
     extra: Partial<AmbienteDasFerramentas> = {},
-    daPessoa: { id: number; inicio: number }[] = [],
+    daPessoa: { id: number; inicio: number; servicoId?: number | null }[] = [],
     o: { midias?: MidiaDoCatalogo[]; pedidos?: PedidoEmAberto[] } = {},
   ) {
     return criarExecutar({
@@ -158,6 +158,39 @@ describe.skipIf(!URL_DE_TESTE)("núcleo: ferramentas contra o banco", () => {
     expect(cedo).toContain("Remarcou Corte de ");
     expect(cedo).not.toContain("menos de 24 horas");
     expect(await mover("manha", 23, 3)).toContain("menos de 24 horas");
+  });
+
+  it("a service that left the agenda is not moved, and the one that remains never takes its place", async () => {
+    await ambiente()("marcar", { opcao: null, servico: "Corte", inicio: iso });
+    const { id } = await um<{ id: string }>(pool, "select id from public.agendamentos where client_id = $1", [c]);
+    const outro = Number(
+      (await um<{ id: string }>(pool, "insert into public.agenda_servicos (client_id, nome, duracao_min) values ($1,'Barba',30) returning id", [c])).id,
+    );
+    await pool.query("update public.agenda_servicos set na_agenda = false where id = $1", [servicoId]);
+    const agenda = { config: { ...AGENDA_PADRAO, ativa: true }, servicos: [{ id: outro, nome: "Barba", duracaoMin: 30 }], hours: HORAS, atendimento: HORAS };
+    const semServico = (servicoDoHorario: number | null, modo: "real" | "observa" = "real") =>
+      ambiente({
+        modo,
+        versao: 2,
+        confirmado: { trocar: Number(id) },
+        contexto: {
+          agenda: { ...agenda, daPessoa: [{ codigo: "A1", id: Number(id), servicoId: servicoDoHorario, servicoNome: "Corte", inicio, fim: inicio + 1_800_000 }] },
+          pedidos: [],
+          midias: [],
+          agoraMs: Date.now(),
+          agenteId: null,
+        },
+      });
+    const novo = new Date(inicio + 86_400_000).toISOString();
+    const recusa = { estado: "recusada", texto: "Serviço não encontrado." };
+    expect(await semServico(servicoId)("remarcar", { agendamento: "A1", opcao: null, inicio: novo })).toEqual(recusa);
+    const oferta = await semServico(servicoId)("ver_horarios", { servico: "Barba", dia: diaIsoSP(inicio + 86_400_000), periodo: "tarde" });
+    const opcao = Number(/opção (\d+)/.exec(oferta.texto)![1]);
+    expect(await semServico(servicoId)("remarcar", { agendamento: "A1", opcao, inicio: null })).toEqual(recusa);
+    expect(await agendamentos()).toMatchObject([{ status: "confirmado", inicio: new Date(inicio) }]);
+    // A legacy appointment with no service is not caught by this rule: it keeps today's path.
+    const antigo = await semServico(null, "observa")("remarcar", { agendamento: "A1", opcao: null, inicio: novo });
+    expect(antigo.estado).toBe("faria");
   });
 
   it("D11 D14 a request holds the slot; the team's answer confirms it", async () => {

@@ -96,6 +96,17 @@ describe("prepararReserva", () => {
     expect(await pedir("vou precisar cancelar a reuniao de sexta", [], c)).toBeNull();
   });
 
+  test("a move of an appointment whose service left the agenda is not prepared on the remaining one", async () => {
+    const marcado = (servicoId: number | null) =>
+      contexto({
+        daPessoa: [{ codigo: "A1", id: 9, servicoId, servicoNome: "Antigo", inicio: em("2026-12-21T14:00:00"), fim: em("2026-12-21T14:30:00") }],
+      });
+    const trocar = (c: ContextoDoModelo) => pedir("preciso remarcar para terça 15h", [], c, { todas: async () => [] });
+    // Present, or a legacy row with no service: today's path moves on the only service.
+    for (const id of [1, null]) expect((await trocar(marcado(id)))?.chamada?.nome, String(id)).toBe("remarcar");
+    expect(await trocar(marcado(7))).toBeNull();
+  });
+
   test("cancelling or moving with no booking on file: says there is none (attendance sheet, 73, 74)", async () => {
     expect(await pedir("preciso remarcar para sexta 14h")).toBeNull();
     for (const t of ["quero cancelar sexta", "preciso trocar meu horário", "que horas é minha reunião?"]) {
