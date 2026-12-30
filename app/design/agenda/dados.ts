@@ -53,6 +53,9 @@ export const SERVICOS: ServicoDaAgenda[] = [
   { id: 3, nome: "Retirada de óculos", duracaoMin: 15 },
 ];
 
+/** Valores (centavos) dos serviços, como o Financeiro os teria gravado. */
+export const PRECOS: Record<number, number | null> = { 1: 25000, 2: 12000, 3: null };
+
 export const CONFIG: AgendaConfig = { ...AGENDA_PADRAO, ativa: true };
 
 function minutosDe(hhmm: string): number {

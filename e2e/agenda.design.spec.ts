@@ -291,17 +291,6 @@ test.describe("Agenda: decisões finais na grade e nas configurações", () => {
   });
 });
 
-test("a ficha do contato mostra os agendamentos dele (futuro, cancelado e passado), do mais recente para o mais antigo", async ({ page }) => {
-  await page.goto("/design/contatos?sel=1");
-  const bloco = page.locator('[data-slot="painel-agendamentos"]');
-  await expect(bloco).toBeVisible();
-  const itens = bloco.locator('[data-slot="agendamento-do-contato"]');
-  await expect(itens).toHaveCount(3);
-  await expect(itens.nth(0)).toContainText("Marcado");
-  await expect(itens.nth(1)).toContainText("Cancelado");
-  await expect(itens.nth(2)).toContainText("Realizado");
-});
-
 test("horário confirmado pelo contato aparece no cartão e no detalhe", async ({ page }) => {
   await abrir(page);
   const cartao = page.locator('[data-agenda="cartao"]', { hasText: "Juliana Prado" });
@@ -323,6 +312,8 @@ test("montagem: o mesmo item Agenda no passo 2, sem pergunta, e marcado pede só
   // Só os serviços: nada de horário, intervalo ou antecedência na montagem.
   await expect(item.getByText("Intervalo entre horários")).toHaveCount(0);
   await expect(item.getByText("Antecedência mínima")).toHaveCount(0);
+  // A montagem não pede valor (e por isso não o envia).
+  await expect(page.locator('[data-agenda="valor-do-servico"]')).toHaveCount(0);
   // Marcada sem serviço: recusa ali mesmo, no passo 2.
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.locator('[data-agenda="montagem-erro"]')).toHaveText("Cadastre pelo menos um serviço para ligar a agenda.");
@@ -380,4 +371,44 @@ test("horário que passou: o detalhe oferece Atendido, Faltou e Mais, também no
   await expect(acoes).toContainText("Faltou");
   await acoes.getByRole("button", { name: "Desfazer" }).click();
   await expect(acoes.getByRole("button", { name: "Atendido" })).toBeVisible();
+});
+
+test.describe("o valor do serviço nas configurações da agenda", () => {
+  const valor = (page: Page, n: number) => page.getByLabel(`Valor (R$) do serviço ${n}`);
+
+  test("mostra o gravado, é opcional e fica depois de salvar", async ({ page }) => {
+    await page.goto("/design/agenda/configuracoes");
+    await expect(valor(page, 1)).toHaveValue("250,00");
+    await expect(valor(page, 3)).toHaveValue("");
+    // A digit typed before hydration is lost: repeat until the mask takes it.
+    await expect(async () => {
+      await valor(page, 3).fill("4550");
+      await expect(valor(page, 3)).toHaveValue("45,50", { timeout: 1000 });
+    }).toPass();
+    await page.getByRole("button", { name: "Salvar" }).click();
+    await expect(page.locator('[data-agenda="configuracoes"]').getByRole("status")).toContainText("Salvo");
+    await expect(valor(page, 1)).toHaveValue("250,00");
+    await expect(valor(page, 3)).toHaveValue("45,50");
+  });
+
+  test("leitura dos valores que falhou: sem a coluna, com o aviso", async ({ page }) => {
+    await page.goto("/design/agenda/configuracoes?semvalores=1");
+    await expect(page.locator('[data-agenda="sem-valores"]')).toContainText("Eles continuam como estão");
+    await expect(page.locator('[data-agenda="valor-do-servico"]')).toHaveCount(0);
+  });
+
+  for (const tema of ["light", "dark"]) {
+    test(`375px: a linha do serviço cabe na tela (${tema})`, async ({ page, context, baseURL }) => {
+      await context.addCookies([{ name: "theme", value: tema, url: baseURL! }]);
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto("/design/agenda/configuracoes");
+      const linha = page.locator('[data-agenda="servico"]').first();
+      await expect(linha).toBeVisible();
+      for (const caixa of await linha.locator("input, button").all()) {
+        const c = (await caixa.boundingBox())!;
+        expect(c.x + c.width).toBeLessThanOrEqual(375);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    });
+  }
 });

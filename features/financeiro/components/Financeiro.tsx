@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Plus, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cardVariants } from "@/components/ui/card";
 import { AreaRolavel, DISSOLVER_LISTA } from "@/components/ui/dissolver-rolagem";
@@ -12,6 +12,7 @@ import { chavesDoFinanceiro } from "../api/chaves";
 import { useFaltaLancarTotal, usePrevistosTotal } from "../hooks/useFinanceiro";
 import APagar from "./APagar";
 import AReceber from "./AReceber";
+import ConfiguracoesDialogo from "./ConfiguracoesDialogo";
 import { FaixaDeErro, ProvedorDoFinanceiro, useFinanceiro, type AmbienteDoFinanceiro } from "./contexto";
 import FaltaLancar, { type Resolvidos } from "./FaltaLancar";
 import FichaDoCliente from "./FichaDoCliente";
@@ -21,7 +22,6 @@ import NumerosDoDono, { type DestinoDoNumero } from "./NumerosDoDono";
 import Previstos from "./Previstos";
 import RegistrarPagamento from "./RegistrarPagamento";
 import SeletorDoPeriodo from "./SeletorDoPeriodo";
-import ServicosDialogo from "./ServicosDialogo";
 
 /** The Financeiro screen (docs/plano-financeiro.md, section 8). */
 export default function Financeiro({ ambiente, agendaAtiva }: { ambiente: AmbienteDoFinanceiro; agendaAtiva: boolean }) {
@@ -42,7 +42,7 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
   const [resolvidos, setResolvidos] = useState<Resolvidos>({});
   const [nova, setNova] = useState<InicioDaCobranca | null>(null);
   const [pagando, setPagando] = useState<{ cobrancaId: number; parcelaId?: number } | null>(null);
-  const [servicos, setServicos] = useState(false);
+  const [configurando, setConfigurando] = useState(false);
   // Leaving the screen forgets the rows kept with "Desfazer": the next visit reads the list again.
   useEffect(() => () => qc.removeQueries({ queryKey: chavesDoFinanceiro.faltaLancarListas() }), [qc]);
 
@@ -74,8 +74,15 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
             {!leitura && (
               <div className="ml-auto flex items-center gap-2">
                 {dono && (
-                  <Button variant="ghost" size="field" className="px-3 max-md:h-11" onClick={() => setServicos(true)}>
-                    Serviços
+                  <Button
+                    variant="ghost"
+                    size="field"
+                    className="px-3 max-md:h-11 max-md:min-w-11"
+                    aria-label="Configurações"
+                    onClick={() => setConfigurando(true)}
+                  >
+                    <Settings size={15} />
+                    <span className="max-md:hidden">Configurações</span>
                   </Button>
                 )}
                 <Button size="field" className="px-4 max-md:h-11" onClick={() => setNova({})}>
@@ -121,7 +128,7 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
       <FichaDoCliente cobrancaId={url.cobranca} onFechar={() => void url.setU({ cobranca: null })} />
       {nova && <NovaCobranca inicio={nova} onFechar={() => setNova(null)} />}
       {pagando && <RegistrarPagamento {...pagando} onFechar={() => setPagando(null)} />}
-      {servicos && <ServicosDialogo onFechar={() => setServicos(false)} />}
+      {configurando && dono && <ConfiguracoesDialogo onFechar={() => setConfigurando(false)} />}
     </div>
   );
 }

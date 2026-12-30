@@ -9,7 +9,7 @@ import HorarioFinanceiro from "@/features/financeiro/components/HorarioFinanceir
 import { ProvedorDeDados } from "@/lib/query/provedor";
 import { segundaDaSemana } from "@/lib/agenda";
 import { diaIsoSP } from "@/lib/fuso";
-import { CONFIG, CONTATOS, EMPRESA, EXPEDIENTE, HORARIOS_DE_TESTE, SERVICOS, bloqueios, linhas } from "./dados";
+import { CONFIG, CONTATOS, EMPRESA, EXPEDIENTE, HORARIOS_DE_TESTE, PRECOS, SERVICOS, bloqueios, linhas } from "./dados";
 
 // A tela de verdade (agenda e configurações) com a fonte em MEMÓRIA: as ações
 // só mudam esta aba, com a mesma regra de horário livre do produto.
@@ -21,6 +21,7 @@ function useFonte(agora: number, vazio: boolean, semHorario: boolean, horario?: 
       linhas: vazio ? [] : linhas(agora),
       bloqueios: vazio ? [] : bloqueios(agora),
       servicos: SERVICOS,
+      precos: PRECOS,
       hours: expediente,
       config: CONFIG,
       contatos: CONTATOS,
@@ -88,13 +89,14 @@ export function AgendaDeMemoria(props: {
   );
 }
 
-export function ConfiguracaoDeMemoria(props: { agora: number; desligada: boolean; semHorario: boolean }) {
+export function ConfiguracaoDeMemoria(props: { agora: number; desligada: boolean; semHorario: boolean; semValores: boolean }) {
   const { fonte, hours } = useFonte(props.agora, false, props.semHorario);
   return (
     <ConfiguracaoDaAgenda
       fonte={fonte}
       configInicial={{ ...CONFIG, ativa: !props.desligada }}
       servicosIniciais={SERVICOS}
+      precosIniciais={props.semValores ? null : PRECOS}
       horarioAtendimento={hours}
       hrefHorario="/design/agente"
       hrefAgenda="/design/agenda"

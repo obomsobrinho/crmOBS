@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CalendarClock, Clock, Copy } from "lucide-react";
 import AgentHoursEditor from "@/components/AgentHoursEditor";
-import { ItemAgenda, ListaDeServicos, paraEditar, paraSalvar, type ServicoEditavel } from "@/components/agenda/CamposDaAgenda";
+import { ItemAgenda, ListaDeServicos } from "@/components/agenda/CamposDaAgenda";
 import { Field, Hint, MOLDURA_LISTA, SubBloco } from "@/components/agente/ui";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -23,6 +23,7 @@ import {
   type InicioDosHorarios,
   type ServicoDaAgenda,
 } from "@/lib/agenda";
+import { comPrecos, paraSalvar, type ServicoEditavel } from "@/features/agenda/api/editaveis";
 import type { FonteAgenda } from "@/features/agenda/api/fonte";
 import { feriadosDoAno } from "@/lib/feriados";
 import { diaIsoSP, diaMes, somarDias } from "@/lib/fuso";
@@ -52,6 +53,8 @@ export default function ConfiguracaoDaAgenda({
   hrefHorario,
   hrefAgenda,
   agora,
+  precosIniciais,
+  lidos,
 }: {
   fonte: FonteAgenda;
   configInicial: AgendaConfig;
@@ -63,6 +66,10 @@ export default function ConfiguracaoDaAgenda({
   hrefAgenda: string;
   /** O agora, para listar os próximos feriados. */
   agora: number;
+  /** Valores por id (leitura à parte). null = a leitura falhou: sem a coluna, e nada é enviado. */
+  precosIniciais: Record<number, number | null> | null;
+  /** Releitura feita no navegador: vale se a lista ainda não foi mexida aqui. */
+  lidos?: { servicos: ServicoDaAgenda[]; precos: Record<number, number | null> };
 }) {
   const [c, setC] = useState(configInicial);
   // Os feriados dos próximos 12 meses (nacionais e pontos facultativos).
@@ -76,7 +83,17 @@ export default function ConfiguracaoDaAgenda({
   const [horario, setHorario] = useState<BusinessHours>(
     () => configInicial.horario ?? horarioAtendimento ?? HORARIO_FECHADO
   );
-  const [servicos, setServicos] = useState<ServicoEditavel[]>(() => servicosIniciais.map(paraEditar));
+  const [servicos, setServicos] = useState<ServicoEditavel[]>(() => comPrecos(servicosIniciais, precosIniciais));
+  const [comValor, setComValor] = useState(precosIniciais !== null);
+  const [mexeu, setMexeu] = useState(false);
+  const [vistos, setVistos] = useState(lidos);
+  if (lidos && lidos !== vistos) {
+    setVistos(lidos);
+    if (!mexeu) {
+      setServicos(comPrecos(lidos.servicos, lidos.precos));
+      setComValor(true);
+    }
+  }
   const inicial = antecedenciaParaCampo(configInicial.antecedenciaMin);
   const [antValor, setAntValor] = useState(inicial.valor);
   const [antUnidade, setAntUnidade] = useState<Unidade>(inicial.unidade);
@@ -112,7 +129,8 @@ export default function ConfiguracaoDaAgenda({
     setEnviando(false);
     if (!r.ok) return setErro(r.erro);
     setC(r.config);
-    setServicos(r.servicos.map(paraEditar));
+    setServicos(comPrecos(r.servicos, comValor ? Object.fromEntries(r.servicos.map((s) => [s.id, s.preco])) : null));
+    setMexeu(false);
     setSalvo(true);
   };
 
@@ -161,13 +179,24 @@ export default function ConfiguracaoDaAgenda({
                   <SubBloco
                     titulo="Serviços"
                     icone={Clock}
-                    descricao="Cada um com quanto tempo ocupa. Com um serviço só, a IA não pergunta qual."
+                    descricao={
+                      comValor
+                        ? "Cada um com quanto tempo ocupa e, se quiser, o valor. Com um serviço só, a IA não pergunta qual."
+                        : "Cada um com quanto tempo ocupa. Com um serviço só, a IA não pergunta qual."
+                    }
                     error={erroServicos ?? undefined}
                   >
+                    {!comValor && (
+                      <p className="mb-2 text-legenda text-ink-3" data-agenda="sem-valores">
+                        Não deu para carregar os valores agora. Eles continuam como estão; recarregue a página para editar.
+                      </p>
+                    )}
                     <ListaDeServicos
                       servicos={servicos}
+                      comValor={comValor}
                       comErro={!!erroServicos}
                       onChange={(l) => {
+                        setMexeu(true);
                         setServicos(l);
                         setSalvo(false);
                         setErroServicos(null);

@@ -5,6 +5,7 @@ import { inicioDoDiaSP } from "@/lib/fuso";
 import { lerAgendaDoTenant, type AgendaDoTenant } from "@/lib/agenda-leitura";
 import type { BusinessHours } from "@/lib/agent-prompt";
 import { fonteDoBancoAgenda, type FonteAgenda } from "./fonte";
+import { lerPrecosDosServicos } from "./precos";
 
 /** A fonte da Agenda no navegador (RLS), deixando de fora o número de avisos na busca de contatos. */
 export function fonteDaAgendaDoNavegador(clientId: string, numeroAvisos: string | null): FonteAgenda {
@@ -45,4 +46,12 @@ export async function aberturaDaAgenda(clientId: string, numeroAvisos: string | 
   }
   const [itens, bloqueios] = semanaLida;
   return { agenda, horarioAtendimento, disponivel: true, itens, bloqueios };
+}
+
+/** Os serviços e os valores como estão agora, para as Configurações; lança quando uma das leituras falha. */
+export async function servicosDaConfiguracao(clientId: string) {
+  const supabase = createClient();
+  const [agenda, precos] = await Promise.all([lerAgendaDoTenant(supabase, clientId), lerPrecosDosServicos(supabase, clientId)]);
+  if (!agenda || !precos) throw new Error("serviços indisponíveis");
+  return { servicos: agenda.servicos, precos };
 }

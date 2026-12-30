@@ -214,6 +214,8 @@ export function fonteDaMemoriaAgenda(dados: {
   linhas: LinhaAgenda[];
   bloqueios: BloqueioAgenda[];
   servicos: ServicoDaAgenda[];
+  /** Valores (centavos) por id, como o banco teria gravado. */
+  precos?: Record<number, number | null>;
   hours: BusinessHours;
   config: AgendaConfig;
   agora: number;
@@ -224,7 +226,7 @@ export function fonteDaMemoriaAgenda(dados: {
   let bloqueios = [...dados.bloqueios];
   let servicos = [...dados.servicos];
   let seq = 1000;
-  const precos = new Map<number, number | null>();
+  const precos = new Map<number, number | null>(Object.entries(dados.precos ?? {}).map(([id, v]) => [Number(id), v]));
   const ocupados = (ignorar?: number) => [
     ...linhas.filter((l) => l.status === "confirmado" && l.id !== ignorar),
     ...bloqueios,

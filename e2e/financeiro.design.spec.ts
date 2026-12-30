@@ -431,25 +431,6 @@ test.describe("Financeiro: regras na tela", () => {
     await expect(page.locator('[data-financeiro="linha"]').filter({ hasText: "Beatriz Lima" })).toHaveCount(0);
   });
 
-  test("o dono renomeia, dá preço e remove um serviço salvo", async ({ page }) => {
-    await ir(page);
-    await page.getByRole("button", { name: "Serviços", exact: true }).click();
-    const d = page.locator('[data-financeiro="servicos-dialogo"]');
-    await expect(d.locator('[data-financeiro="servico"]').first()).toBeVisible();
-    await d.getByRole("button", { name: "Editar Ajuste", exact: true }).click();
-    const edicao = d.locator('[data-financeiro="servico-edicao"]');
-    await edicao.getByLabel("Nome").fill("retorno");
-    await edicao.getByRole("button", { name: "Salvar" }).click();
-    await expect(edicao.getByRole("alert")).toContainText("Já existe um serviço com este nome.");
-    await edicao.getByLabel("Nome").fill("Ajuste fino");
-    await edicao.getByLabel("Preço (R$)").fill("9000");
-    await edicao.getByRole("button", { name: "Salvar" }).click();
-    await expect(d.locator('[data-financeiro="servico"]').filter({ hasText: "Ajuste fino" })).toContainText("R$ 90,00");
-    await d.getByRole("button", { name: "Editar Ajuste fino" }).click();
-    await edicao.getByRole("button", { name: "Remover" }).click();
-    await expect(d.getByText("Ajuste fino")).toHaveCount(0);
-  });
-
   test("conta a pagar: criar, editar, pagar, desfazer e cancelar", async ({ page }) => {
     await ir(page, "&aba=pagar");
     const conta = page.locator('[data-financeiro="conta"]').filter({ hasText: "Internet nova" });
@@ -497,11 +478,11 @@ test.describe("Financeiro: regras na tela", () => {
 });
 
 test.describe("Financeiro: papel, vazio, bloqueio e celular", () => {
-  test("atendente não vê totais, A pagar, Serviços nem ações do dono", async ({ page }) => {
+  test("atendente não vê totais, A pagar, Configurações nem ações do dono", async ({ page }) => {
     await ir(page, "&papel=atendente&aba=pagar");
     await expect(page.locator('[data-financeiro="totais"]')).toHaveCount(0);
     await expect(page.getByRole("tab", { name: "A pagar" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Serviços", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Configurações", exact: true })).toHaveCount(0);
     await abrirFicha(page, "Marina Souza");
     await expect(cartaoAberto(page).locator('[data-financeiro="parcela"]')).toHaveCount(4);
     await expect(ficha(page).getByRole("button", { name: "Ações da cobrança" })).toHaveCount(0);
@@ -574,10 +555,6 @@ test.describe("Financeiro: papel, vazio, bloqueio e celular", () => {
       await ficha(page).getByRole("tab", { name: "Pagamentos" }).click();
       await expect(ficha(page).locator('[data-financeiro="pagamento"]').first()).toBeVisible();
       await semSobra("ficha, pagamentos");
-      await page.keyboard.press("Escape");
-      await page.getByRole("button", { name: "Serviços", exact: true }).click();
-      await page.getByRole("button", { name: "Editar Ajuste" }).click();
-      await semSobra("serviços");
       await page.keyboard.press("Escape");
       const d = await novaCobranca(page, "Carlos", "120000");
       await escolher(d, "Parcelas", "3x");
@@ -1163,12 +1140,12 @@ test.describe("Financeiro: formulários", () => {
 });
 
 test.describe("Financeiro nas outras telas", () => {
-  test("ficha do contato: bloco com o saldo e Nova cobrança", async ({ page }) => {
+  test("ficha do contato: linha do tempo com o saldo e Nova cobrança", async ({ page }) => {
     await page.goto("/design/contatos?sel=1");
-    const bloco = page.locator('[data-slot="painel-financeiro"]');
-    await expect(bloco).toContainText("Em aberto: R$ 900,00");
+    const bloco = page.locator('[data-slot="linha-do-tempo"]');
+    await expect(bloco).toContainText("Em aberto R$ 1.500,00, atrasado R$ 300,00");
     await bloco.getByRole("button", { name: /Tratamento completo/ }).click();
-    await expect(ficha(page).locator('[data-financeiro="numeros"]')).toContainText("R$ 1.600,00");
+    await expect(ficha(page).locator('[data-financeiro="numeros"]')).toContainText("R$ 2.320,00");
     await ficha(page).getByRole("button", { name: "Fechar", exact: true }).first().click();
     await bloco.getByRole("button", { name: "Nova cobrança" }).click();
     await expect(dialogoNova(page).locator('[data-financeiro="contato"]')).toBeVisible();
