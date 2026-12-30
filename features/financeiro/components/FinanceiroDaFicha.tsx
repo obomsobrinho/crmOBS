@@ -125,7 +125,7 @@ export default function FinanceiroDaFicha({
           aberta={aberta}
           encerrados
           onPagar={(cobrancaId, parcelaId) => setPagando({ cobrancaId, parcelaId })}
-          pagamento={pagando?.parcelaId ? { parcelaId: pagando.parcelaId, formulario } : null}
+          pagamento={pagando?.parcelaId ? { cobrancaId: pagando.cobrancaId, parcelaId: pagando.parcelaId, formulario } : null}
         />
       ) : (
         <Pagamentos de={{ phone }} podeAgir={!leitura} />
@@ -157,7 +157,7 @@ function AReceberDaPessoa({
   // Held from the first complete read with the form open, until it closes.
   const [segura, setSegura] = useState(false);
   if (segura !== (!!pagando && (segura || leu))) setSegura(!segura);
-  const abertas = useCongelado(lidas, segura);
+  const abertas = useCongelado(lidas, segura ? 1 : null);
   const completa = leu || segura;
   if (q.isError && !q.itens.length) {
     return <ErroDoBloco frase="Não deu para carregar o que falta receber." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;

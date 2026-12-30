@@ -120,6 +120,7 @@ function Ficha(p: Props) {
     });
   const verParte = (parte: ParteDoFinanceiro) =>
     seguir(() => {
+      setNova(null);
       setAberta(null);
       setPagando(null);
       ir("financeiro", parte);

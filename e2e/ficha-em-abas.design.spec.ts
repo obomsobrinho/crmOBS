@@ -161,6 +161,21 @@ test.describe("Ficha em abas", () => {
     await expect(obs).toHaveValue("pagou a metade");
   });
 
+  test("em Por serviço, o segundo Receber abre no serviço dele", async ({ page }) => {
+    await abrir(page, "&aba=financeiro&ver=servicos");
+    const cartoes = financeiro(page).locator('[data-financeiro="cartao"]');
+    const comForm = cartoes.filter({ has: page.locator('[data-financeiro="receber"]') });
+    await cartoes.nth(0).getByRole("button", { name: "Receber", exact: true }).first().click();
+    await expect(comForm).toHaveCount(1);
+    if ((await cartoes.nth(1).getAttribute("data-aberto")) !== "sim") await cartoes.nth(1).getByRole("button").first().click();
+    const outro = await cartoes.nth(1).locator(".text-cartao").first().innerText();
+    await cartoes.nth(1).getByRole("button", { name: "Receber", exact: true }).first().click();
+    await expect(comForm).toHaveCount(1);
+    await expect(comForm.locator(".text-cartao").first()).toHaveText(outro);
+    // Under the installment itself, not at the end of the card.
+    await expect(comForm.locator('[data-financeiro="parcela"]').filter({ has: page.locator('[data-financeiro="receber"]') })).toHaveCount(1);
+  });
+
   test("a parcela paga em outro lugar não leva junto o formulário aberto", async ({ page }) => {
     await abrir(page, "&aba=financeiro&falha=perdida:receber");
     const aqui = financeiro(page);

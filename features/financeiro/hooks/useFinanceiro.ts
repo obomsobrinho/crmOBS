@@ -184,12 +184,12 @@ export function useParcelasAbertas(fonte: FonteFinanceiro, phone: string, saldo:
   return { q, abertas, completa: !q.isPending && saldo !== undefined && !(falta && hasNextPage) };
 }
 
-/** `valor` as it was when `preso` began: a list never moves, nor drops a row, under the form open in it. */
-export function useCongelado<T>(valor: T, preso: boolean): T {
-  const [guardado, setGuardado] = useState<{ valor: T } | null>(null);
-  if (preso && !guardado) setGuardado({ valor });
-  if (!preso && guardado) setGuardado(null);
-  return preso && guardado ? guardado.valor : valor;
+/** `valor` as it was when `chave` began (null: never held): a list never moves, nor drops a row, under the form open in it. */
+export function useCongelado<T>(valor: T, chave: number | null): T {
+  const [guardado, setGuardado] = useState<{ chave: number; valor: T } | null>(null);
+  if ((guardado?.chave ?? null) === chave) return guardado ? guardado.valor : valor;
+  setGuardado(chave === null ? null : { chave, valor });
+  return valor;
 }
 
 /** The appointments of the contact, read back at least to today (the ones to come are first). */

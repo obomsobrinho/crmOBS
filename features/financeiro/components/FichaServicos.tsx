@@ -34,6 +34,7 @@ type Pagar = (cobrancaId: number, parcelaId: number) => void;
 
 /** The payment form, opened under the installment it receives. */
 export interface PagamentoNoLugar {
+  cobrancaId: number;
   parcelaId: number;
   formulario: React.ReactNode;
 }
@@ -59,9 +60,10 @@ export default function Servicos({
   const { fonte } = useFinanceiro();
   const q = useLancamentos(fonte, phone);
   // The charge being paid stays, as it was, when a reread drops it: its form is in it.
-  const recebendo = (c: Lancamento) => !!pagamento && c.parcelas.some((p) => p.id === pagamento.parcelaId);
-  const presa = useCongelado(q.itens.find(recebendo), !!pagamento);
-  const itens = pagamento && presa && !q.itens.some((c) => c.id === presa.id) ? [...q.itens, presa] : q.itens;
+  const pagando = pagamento?.cobrancaId ?? null;
+  const viva = q.itens.find((c) => c.id === pagando);
+  const presa = useCongelado(viva, pagando);
+  const itens = presa && !viva ? [...q.itens, presa] : q.itens;
   const [abertos, setAbertos] = useState<Record<number, boolean>>({});
   const [corrigidas, setCorrigidas] = useState(false);
   const [verEncerrados, setVerEncerrados] = useState(false);
@@ -90,8 +92,8 @@ export default function Servicos({
   }
   if (q.isPending) return <p className="text-apoio text-ink-3">Carregando…</p>;
   const substituidas = itens.filter((c) => c.substituidaPor !== null).length;
-  const visiveis = itens.filter((c) => corrigidas || c.substituidaPor === null || c.id === presa?.id);
-  const vivo = (c: Lancamento) => !agrupa || c.id === presa?.id || c.saldo > 0 || (!c.canceladaEm && exitoAguardado(c) !== null);
+  const visiveis = itens.filter((c) => corrigidas || c.substituidaPor === null || c.id === pagando);
+  const vivo = (c: Lancamento) => !agrupa || c.id === pagando || c.saldo > 0 || (!c.canceladaEm && exitoAguardado(c) !== null);
   const vivos = visiveis.filter(vivo);
   // What falls due first, first: the late one is on top.
   const vence = (c: Lancamento) => parcelasNaOrdem(c.parcelas).find((p) => p.saldo > 0)?.vencimento ?? "9999";
@@ -100,7 +102,7 @@ export default function Servicos({
   const mostraFechados = verEncerrados || fechados.some((c) => c.id === alvo);
   const cartao = (c: Lancamento, primeiro: boolean) => {
     // With the payment open in it, the card stays open.
-    const aberto = c.id === presa?.id || (abertos[c.id] ?? (alvo === null ? primeiro : c.id === alvo));
+    const aberto = c.id === pagando || (abertos[c.id] ?? (alvo === null ? primeiro : c.id === alvo));
     return (
       <CartaoDoServico
         key={c.id}
@@ -110,7 +112,7 @@ export default function Servicos({
         alternar={() => setAbertos((a) => ({ ...a, [c.id]: !aberto }))}
         onCorrigir={() => setCorrigindo(c)}
         onPagar={onPagar}
-        pagamento={c.id === presa?.id ? pagamento : null}
+        pagamento={c.id === pagando ? pagamento : null}
       />
     );
   };
