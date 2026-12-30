@@ -160,8 +160,16 @@ A business doubt this file does not cover: the simplest path, marked provisional
 - Read the plan usage with `mcp__ccd_session_mgmt__get_usage` before each step and each batch of agents, and look at BOTH windows (5 hours and weekly). On 30/12 at 01:38 both were at 86%; the 5 hour one resets at 01:50 and the weekly one at 04:00 (Sao Paulo).
 - **At 95% of either window**: start nothing new, let what is running finish or stop it, commit what is safe (a `WIP` commit if it is halfway), and write in section 13 where it stopped and the next step.
 - Then, if that window resets within 3 hours, **wait for the reset and go on** (`ScheduleWakeup`, one long wait at a time, doing nothing meanwhile). If it does not, or at 98%, turn the machine off as below.
-- **When section 11 is met, or stopped for good**: everything committed, preview and background jobs stopped, final message written here in section 13 as well (he reads it in the morning). Then look at the other sessions (`mcp__ccd_session_mgmt__list_sessions`): if one is `working`, wait for it to finish; it is not ours to kill. Then `shutdown /s /t 120`.
+- **When section 11 is met AND section 14 is done (or there is no usage left for it), or stopped for good**: everything committed, preview and background jobs stopped, final message written here in section 13 as well (he reads it in the morning). Then look at the other sessions (`mcp__ccd_session_mgmt__list_sessions`): if one is `working`, wait for it to finish; it is not ours to kill. Then `shutdown /s /t 120`.
 - The mark files of `docs/plano-financeiro-servico-unico.md`, section 9, are of the night before and no longer count.
+
+## 14. With what is left: a design review of the other lists (the owner's request, 30/12/2026)
+Only after section 11 is met and committed, and only while there is usage left (section 12).
+1. **Survey** every screen of the app that shows a list (start: Equipe, Pedidos, Execuções and the other tabs of the central, Campanhas, the knowledge base, invoices in Perfil, quick replies, tags) with the `impeccable` critique, on `/design`, 360 and 1280px, light and dark. For each: is it a management list that should be a table with numbered pages, does it keep the hierarchy of the Financeiro, what weighs too much.
+2. **Improve the DESIGN only**, worst first, one screen per commit so each can be undone alone, reusing the shared table and `<Paginacao>`. Allowed: layout, hierarchy, spacing, table form. Not allowed: business rules, texts that change meaning, removing data or actions, SQL or routes. A list that needs new SQL to have pages gets the table look and is written down as a proposal.
+3. **Never change** Conversas, Pipeline and the open conversation. Pedidos is a work queue: only write the opinion, do not turn it into a table.
+4. Each changed screen: its `sem-login` spec green, screenshots looked at, and the same independent review for the set.
+5. In section 13 write a short table for him: screen, what was wrong, what changed or what is proposed, commit.
 
 ## 13. Progress
 (empty: the session that implements writes here, one line per step with the commit)
