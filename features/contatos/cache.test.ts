@@ -4,7 +4,7 @@ import type { ClienteItem } from "@/lib/clientes";
 import { aplicarContato } from "./api/cache";
 import { chavesDeContatos, type FiltroDaLista } from "./api/chaves";
 import { fonteClientesDaMemoria } from "./api/fonte";
-import { sincronizarContato } from "./api/sincronizar";
+import { sincronizarLote } from "./api/sincronizar";
 
 // Realtime of the Contatos table (docs/plano-financeiro-tabelas.md, 9.2): one event, one row.
 
@@ -60,7 +60,7 @@ describe("aplicarContato", () => {
   });
 });
 
-describe("sincronizarContato", () => {
+describe("sincronizarLote", () => {
   async function montar(chaves: FiltroDaLista[], contatos = base()) {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
     const fonte = fonteClientesDaMemoria(contatos, Date.parse(dia(30)));
@@ -87,7 +87,7 @@ describe("sincronizarContato", () => {
     const { qc, fonte, leituras, ler } = await montar([f(1)], todos);
     todos[2] = contato(3, dia(28));
     const linha = vi.spyOn(fonte, "linha");
-    await sincronizarContato(qc, fonte, [], { qual: { phone: todos[2].phone } });
+    await sincronizarLote(qc, fonte, [], [{ qual: { phone: todos[2].phone } }]);
     expect(linha).toHaveBeenCalledTimes(1);
     expect(ids(ler(f(1))).slice(0, 2)).toEqual([3, 25]);
     expect(leituras).not.toHaveBeenCalled();
@@ -97,7 +97,7 @@ describe("sincronizarContato", () => {
     const { qc, fonte, leituras, ler } = await montar([f(2)]);
     const linha = vi.spyOn(fonte, "linha");
     const antes = ler(f(2));
-    await sincronizarContato(qc, fonte, [], { qual: { phone: contato(1, null).phone } });
+    await sincronizarLote(qc, fonte, [], [{ qual: { phone: contato(1, null).phone } }]);
     expect(linha).not.toHaveBeenCalled();
     expect(leituras).not.toHaveBeenCalled();
     expect(ler(f(2))).toBe(antes);
@@ -109,7 +109,7 @@ describe("sincronizarContato", () => {
     const antes = ids(ler(f(2)));
     const novo = contato(26, null);
     const comNovo = fonteClientesDaMemoria([...todos, novo], Date.parse(dia(30)));
-    for (let i = 0; i < 2; i++) await sincronizarContato(qc, comNovo, [], { qual: { id: 26 }, novo: true });
+    for (let i = 0; i < 2; i++) await sincronizarLote(qc, comNovo, [], [{ qual: { id: 26 }, novo: true }]);
     expect(ler(f(2)).total).toBe(26);
     expect(ids(ler(f(2)))).toEqual(antes);
     expect(leituras).not.toHaveBeenCalled();
@@ -121,7 +121,7 @@ describe("sincronizarContato", () => {
     const { qc, leituras, ler } = await montar([chave], todos);
     const antes = ler(chave).total;
     const sem = fonteClientesDaMemoria(todos.filter((c) => c.id !== 25), Date.parse(dia(30)));
-    await sincronizarContato(qc, sem, [], { qual: { id: 25 }, apagado: true });
+    await sincronizarLote(qc, sem, [], [{ qual: { id: 25 }, apagado: true }]);
     expect(ids(ler(chave))).not.toContain(25);
     expect(ler(chave).total).toBe(antes - 1);
     expect(leituras).not.toHaveBeenCalled();

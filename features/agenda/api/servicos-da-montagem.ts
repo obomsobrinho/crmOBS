@@ -56,6 +56,22 @@ export async function gravarServicosDaMontagem({
   // Which stored service each line is: by id, else by name among the ones no line has.
   const alvos = lista.map((l) => gravados.find((g) => g.id === l.id));
   const tomados = new Set(alvos.flatMap((g) => (g ? [g.id] : [])));
+  // A line renamed to the name of a service no line holds uses that one (its price stays) and lets its
+  // former one go. Repeated, because what was let go may be another line's new name. A swap is refused.
+  for (let mudou = true; mudou; ) {
+    mudou = false;
+    lista.forEach((l, i) => {
+      const atual = alvos[i];
+      const nome = chaveDoServico(l.nome);
+      if (!atual || chaveDoServico(atual.nome) === nome) return;
+      const dono = gravados.find((g) => !tomados.has(g.id) && chaveDoServico(g.nome) === nome);
+      if (!dono) return;
+      tomados.delete(atual.id);
+      tomados.add(dono.id);
+      alvos[i] = dono;
+      mudou = true;
+    });
+  }
   lista.forEach((l, i) => {
     if (alvos[i]) return;
     const igual = gravados.find((g) => !tomados.has(g.id) && chaveDoServico(g.nome) === chaveDoServico(l.nome));
@@ -107,8 +123,14 @@ export async function gravarServicosDaMontagem({
     } catch (e) {
       return `Serviço “${nome}”: ${frase(e)}`;
     }
+    // The agenda has another one now: the one held back leaves and frees its place under the limit.
+    for (const s of depois.splice(0)) {
+      const erro = await tirar(s);
+      if (erro) return erro;
+    }
   }
 
+  // Nothing was written (an empty list): the one held back is asked to leave, and the route decides.
   for (const s of depois) {
     const erro = await tirar(s);
     if (erro) return erro;

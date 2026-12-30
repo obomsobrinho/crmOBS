@@ -199,7 +199,6 @@ describe.skipIf(!URL_DE_TESTE)("Contatos and Clientes: numbered pages", () => {
 
     for (const f of FILTROS) for (const b of BUSCAS) antigas.set(`${f}|${b}`, await logado(dono, () => porCursor(f, b)));
     for (const s of SITUACOES) antigasCentral.set(`${s}`, await servico(() => centralPorCursor(s, null)));
-    await medir("old");
 
     await db.query(ler("supabase/migrations/20261230120000_listas_em_paginas.sql"));
     await db.query("analyze");
@@ -209,40 +208,6 @@ describe.skipIf(!URL_DE_TESTE)("Contatos and Clientes: numbered pages", () => {
     await db?.end();
     await admin?.query(`drop database if exists ${BANCO} with (force)`);
     await admin?.end();
-  });
-
-  /** Median of 5 runs, in ms, printed for the report. */
-  async function medir(versao: "old" | "new") {
-    const tempo = async (nome: string, fn: () => Promise<unknown>) => {
-      const t: number[] = [];
-      for (let i = 0; i < 5; i++) {
-        const de = performance.now();
-        await fn();
-        t.push(performance.now() - de);
-      }
-      console.log(`timing ${versao} ${nome}: ${t.sort((a, b) => a - b)[2].toFixed(1)} ms`);
-    };
-    const pula = versao === "new";
-    await logado(dono, async () => {
-      for (const [nome, f, b] of [["todos", "todos", null], ["incompleto", "incompleto", null], ["busca maria", "todos", "maria"]] as const) {
-        await tempo(`contatos page 1 ${nome}`, () => rpc("clientes_pagina", { ...args(f, b), p_limite: 10 }));
-        if (pula) {
-          await tempo(`contatos page 100 ${nome}`, () => rpc("clientes_pagina", { ...args(f, b), p_limite: 10, p_pular: 990 }));
-          await tempo(`contatos total ${nome}`, () => rpc("clientes_total", args(f, b)));
-        }
-      }
-    });
-    await servico(async () => {
-      await tempo("central page 1", () => rpc("admin_empresas_pagina", { p_mes: MES }));
-      if (pula) {
-        await tempo("central page 100", () => rpc("admin_empresas_pagina", { p_mes: MES, p_pular: 990 }));
-        await tempo("central total", () => rpc("admin_empresas_total", {}));
-      }
-    });
-  }
-
-  it("times the new functions", async () => {
-    await medir("new");
   });
 
   it.each(FILTROS)("contacts, filter %s: pages equal the old cursor order and the total", async (filtro) => {
