@@ -454,7 +454,8 @@ select client_id, public.sem_acento(nome) as nome, count(*), array_agg(id order 
   unique index `agenda_servicos_nome` (active names, per company, without accents) and trigram index
   `agenda_servicos_busca`.
 - `agendamentos`: unique constraint `agendamentos_do_dono` `(client_id, id)`, index
-  `agendamentos_do_contato_todos` and the trigger `financeiro_horario_cobrado`.
+  `agendamentos_do_contato_todos` and the triggers `financeiro_horario_cobrado` and `financeiro_horario_remarcado`
+  (a rescheduled appointment takes its "Já incluso" along).
 
 Altering these tables and building the indexes and the constraint (not `concurrently`) locks them for a moment,
 so the agent's bookings and reads wait. That is one more reason to apply outside attendance hours.

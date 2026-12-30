@@ -42,7 +42,7 @@ global de acesso livre.
 ### 30/12/2026: tables, Serviços page and numbered pages (branch `claude/financeiro`)
 
 - Spec `docs/plano-financeiro-tabelas.md` (wins over the earlier Financeiro specs): Financeiro as a table, `/servicos`, a charge holds its appointments, "Financeiro" block on the contact card, Contatos and Clientes with numbered pages. ADRs `2026-12-30-*`.
-- **Nothing pushed, deployed or applied.** The contact card redesign (step 4) is being finished now. After it: independent review.
+- **Nothing pushed, deployed or applied.** All steps done and independently reviewed (READY), plus the visual of six other lists. Next: the owner looks at the previews; the final message is in section 13 of the spec.
 - Publishing takes the migrations BEFORE the code, `20261230120000_listas_em_paginas.sql` included (`docs/plano-financeiro.md`, section 12), and carries the new visual of the whole app, which is the owner's decision.
 
 ### 27/12/2026 a 29/12/2026: Financeiro numa branch, nada no ar

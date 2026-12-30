@@ -179,7 +179,43 @@ Only after section 11 is met and committed, and only while there is usage left (
 - Step 6 (docs): `387bb8f`.
 - Step 4 (contact card): `11fdf4d`.
 - Step 7 (independent review, two rounds): one blocker found and fixed, a rescheduled "Já incluso" appointment could be charged twice (`23957c0`); bursts and stale rows in Contatos and two cases of the montagem (`0b83ada`); page numbers and touch targets on the phone (`36562eb`). Verdict: READY.
-- Section 14: survey done, the improvements go one screen per commit, listed below.
+- Section 14: done, one screen per commit (table below), reviewed: READY.
+- Last full run: sem-login 1355 passed, SQL 268, unit 1204; tsc, eslint, checar and build clean. After it, two small accessibility fixes with 482 screen tests green.
+
+### Mensagem final para o Franck (30/12/2026)
+**Pronto, em commits locais na branch `claude/financeiro`.** Nada foi publicado, nenhuma migration aplicada em produção, n8n intocado. As telas foram provadas com dados de exemplo e o banco no Postgres de teste; nenhuma foi usada ainda com dados reais.
+
+**Teste primeiro, nesta ordem:**
+1. `/design/contatos` com um contato aberto: a ficha nova e o bloco Financeiro.
+2. `/design/financeiro`: o filtro único, as páginas e a ficha do cliente.
+3. `/design/servicos`, depois `/design/clientes`, no computador e no celular.
+
+**A revisão achou um erro de dinheiro, já corrigido:** um atendimento "Já incluso" que fosse remarcado voltava como se não tivesse sido cobrado e podia ser cobrado duas vezes.
+
+**Seção 14, o visual das outras listas** (cada commit se desfaz sozinho):
+
+| Tela | O que estava errado | O que mudou | Commit |
+|---|---|---|---|
+| Equipe | caixas dentro do cartão, convite pesando mais que a lista, e-mail cortado no celular | tabela de membros, convite sem caixa, e-mail inteiro | `ced8e67` |
+| Histórico de pagamentos (Perfil) | cerca de 140px por fatura no celular | tabela, cerca de 90px por fatura | `6e8d09d` |
+| Abas do cliente (central) | "Financeiro" cortada e "Ações" fora da tela no celular | a faixa rola de lado e mostra a aba aberta | `0fbfd12` |
+| Clientes no celular | 7 linhas por empresa | informações agrupadas em menos linhas | `0f9124f` |
+| Execuções | um cartão por execução | um cartão só, com linhas finas | `ba6817d` |
+| Pedidos abertos (central) | caixa dentro de caixa | linhas finas | `7b9c4fd` |
+
+Ficaram como estão, por já estarem boas: Campanhas, base de conhecimento e Pedidos (é fila de trabalho, não vale virar tabela).
+Propostas, não feitas: páginas numeradas na Equipe pedem SQL novo; no histórico de pagamentos pedem um total que a rota de cobrança não devolve hoje.
+
+**Decisões provisórias:** a lista em "Provisional decisions", logo abaixo.
+
+**Para publicar** (a ordem completa está em `docs/plano-financeiro.md`, seção 12):
+1. Decidir se o visual novo do app inteiro vai junto: ele está nesta branch e não está na `main`.
+2. Procurar serviços ativos com nome repetido na mesma empresa e resolver à mão; se houver, a migration falha.
+3. Fora do horário de atendimento, aplicar todas as migrations ANTES do código, inclusive `20261230120000_listas_em_paginas.sql`, e publicar logo em seguida. Se o código subir antes, o agente no ar perde a agenda.
+4. Fechar as abas abertas nas configurações da agenda antes de publicar: a aba antiga dá erro ao salvar.
+5. Rodar os testes logados, que usam o banco real e não rodaram nesta noite.
+
+**Visto e não mexido:** na prévia de Conversas a 768px a coluna da conversa fica espremida e corta a caixa de escrever. Não conferi se já era assim na `main`.
 
 ### Provisional decisions
 - The montagem writes services line by line through the Serviços routes and, with Agenda unchecked, does not save typed lines.
@@ -191,3 +227,6 @@ Only after section 11 is met and committed, and only while there is usage left (
 - Contatos below 1024px shows the list or the contact.
 - Totals of a filtered Contatos view refresh on a new or deleted contact and on focus, not on every message.
 - After deleting a contact the page has 9 rows until the next read.
+- In the montagem, swapping the names of two services is refused ("já existe"): one of them is renamed first.
+- Contatos now moves a row live, on the tenant channel that already existed; before it only read again on focus.
+- "Nenhum arquivo recebido ainda." is a new sentence; with no files the three tabs of Arquivos are hidden.
