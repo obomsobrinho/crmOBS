@@ -173,3 +173,14 @@ Only after section 11 is met and committed, and only while there is usage left (
 
 ## 13. Progress
 (empty: the session that implements writes here, one line per step with the commit)
+
+### Provisional decisions
+- The montagem writes services line by line through the Serviços routes and, with Agenda unchecked, does not save typed lines.
+- A canceled charge shows only the appointment that created it.
+- "Ver financeiro" opens the sheet at the first open service, else the newest charge.
+- A single installment row says only "Venceu em 18/11"; with several late ones the row names the oldest.
+- Read mode with no charge says "Nenhuma cobrança".
+- "Ver mais N" shows all at once.
+- Contatos below 1024px shows the list or the contact.
+- Totals of a filtered Contatos view refresh on a new or deleted contact and on focus, not on every message.
+- After deleting a contact the page has 9 rows until the next read.

@@ -461,10 +461,13 @@ so the agent's bookings and reads wait. That is one more reason to apply outside
 
 Order:
 1. He reviews `/design/financeiro` and table 2b.
-2. Apply the migrations, rename the files to the recorded versions if they differ, regenerate `lib/database.types.ts`.
+2. Apply ALL the migrations, in order, BEFORE the code: the financeiro ones (`20261227120000` to `20261227120600`),
+   then `20261230120000_listas_em_paginas.sql` (numbered pages of Contatos and Clientes). Rename the files to the recorded versions if they differ, regenerate `lib/database.types.ts`.
 3. Merge and deploy right after. Until then nobody can delete a contact: keep the interval to minutes.
 4. Real proofs of section 10 on OBS with the DDD 00 contact.
 What breaks in each half state:
+- **Deploy before `20261230120000`**: the Contatos list and the owner's Clientes list fail (no `p_pular`, no
+  total functions). Applied before the code it is safe: the deployed calls still match the new functions.
 - **Deploy before migrating**: the live agent loses its agenda (above), and the team's cancel and reschedule of an appointment answer 503 (the route asks
   a table that does not exist yet).
 - **Between migration and deploy**: contact deletion and "Apagar de vez" abort (the code in production does

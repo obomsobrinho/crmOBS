@@ -39,6 +39,12 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 30/12/2026: tables, Serviços page and numbered pages (branch `claude/financeiro`)
+
+- Spec `docs/plano-financeiro-tabelas.md` (wins over the earlier Financeiro specs): Financeiro as a table, `/servicos`, a charge holds its appointments, "Financeiro" block on the contact card, Contatos and Clientes with numbered pages. ADRs `2026-12-30-*`.
+- **Nothing pushed, deployed or applied.** The contact card redesign (step 4) is being finished now. After it: independent review.
+- Publishing takes the migrations BEFORE the code, `20261230120000_listas_em_paginas.sql` included (`docs/plano-financeiro.md`, section 12), and carries the new visual of the whole app, which is the owner's decision.
+
 ### 27/12/2026 a 29/12/2026: Financeiro numa branch, nada no ar
 
 - **Sexta rodada construída em 29/12/2026** (`docs/plano-financeiro-servico-unico.md`, decisões da construção no topo): serviço único da agenda à cobrança (`agenda_servicos` com `preco` e `na_agenda`), Previsto e A confirmar, Já incluso, formas de pagamento configuráveis, Configurações do Financeiro, valor nas configurações da agenda e "Linha do tempo" na ficha do contato. Só commits locais na branch.

@@ -10,7 +10,7 @@ paths:
   - "components/agenda/**"
   - "features/agenda/**"
 ---
-# Financeiro (the tenant's own receivables and payables, `docs/plano-financeiro.md`; `docs/plano-financeiro-servico-unico.md` wins)
+# Financeiro (the tenant's own receivables and payables, `docs/plano-financeiro.md`; `docs/plano-financeiro-tabelas.md` wins over `docs/plano-financeiro-servico-unico.md`, which wins over the first)
 
 Not the Atenda subscription (`billing.md`). Every name is prefixed `financeiro_`.
 
@@ -32,3 +32,6 @@ Not the Atenda subscription (`billing.md`). Every name is prefixed `financeiro_`
 - Payment methods (ready and custom, labels, card installments) come only from `lib/financeiro.ts` (`FORMAS`, `opcoesDeForma`, `rotuloDaForma`) plus the company's settings; a custom one is turned off, never deleted.  (why: docs/plano-financeiro-servico-unico.md)
 - A money field is `CampoDeValor` (`features/financeiro/components/pecas.tsx`), which fills from the cents. Never a second money input.  (why: docs/plano-financeiro.md)
 - Items of table 2b of the spec are PROVISIONAL: never describe them as the owner's decision.  (why: docs/plano-financeiro.md)
+- A charge is the service being done: it holds many appointments, installments and payments. "incluso" takes a past or future appointment and survives a move; "faltou" is past only. `financeiro_previstos` and its total leave included ones out: change both.  (why: docs/adr/2026-12-30-the-service-holds-appointments-installments-and-payments.md)
+- Services are managed only on `/servicos` and by the montagem, both through the Serviços routes; the agenda settings never write them. A charge only saves a typed name or fills a missing price.  (why: docs/adr/2026-12-30-the-service-holds-appointments-installments-and-payments.md)
+- The tables take `p_pular` and an exact total; a page function and its total share one WHERE: change both. The sheet, timeline, history and pickers stay incremental feeds.  (why: docs/adr/2026-12-30-management-tables-use-numbered-pages.md)

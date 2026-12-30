@@ -1,7 +1,7 @@
 # Plan: one service, from the agenda to the charge (Financeiro, sixth round)
 
 **Status: 2026-12-29, BUILT on branch `claude/financeiro` (local commits). Nothing applied or deployed.** It wins over
-`docs/plano-financeiro.md` wherever the two differ; everything not mentioned here stays as it is there
+`docs/plano-financeiro.md` wherever the two differ (`docs/plano-financeiro-tabelas.md` wins over this file); everything not mentioned here stays as it is there
 (section 0d is the latest state of the screens). Points marked (P) were chosen for him: build them as
 written and list them in the final message.
 
@@ -13,17 +13,17 @@ Reuse the screens and pieces that exist. Small adjustments come after he uses it
 - In the timeline a live charge wins over "Cancelado": money owed never hides behind a canceled appointment.
 - A charge that only has a success fee (nothing due, nothing received) has its own sentence, not "Pago".
 - A typed price is positive or empty; zero is refused by the routes.
-- Moving an answered appointment ("Faltou", "Já incluso") clears its answer.
+- **[SUPERSEDED 30/12: only "Faltou" is cleared, "incluso" survives]** Moving an answered appointment ("Faltou", "Já incluso") clears its answer.
 - A canceled charge of an appointment has its own muted "Cancelado" row at the day it was created (not one
   replaced by "Corrigir"); the appointment returns to "A confirmar".
-- The agenda settings save the whole list of services in one transaction (`agenda_salvar_servicos`): a list
+- **[SUPERSEDED 30/12: the agenda no longer saves services, and "last save wins" is gone]** The agenda settings save the whole list of services in one transaction (`agenda_salvar_servicos`): a list
   that still carries a service already out of the agenda is refused and revives nothing; names may be swapped.
   Known limit: the last save wins, so an old settings tab saved after a service was turned on in the
   Financeiro takes that service out of the agenda again.
 - The agenda offers 20 services at most (`SERVICOS_NA_AGENDA_MAX`), also when turned on in the Financeiro.
 - While an appointment is "Já incluso" in a live charge it cannot be charged: "Desfaça antes de cobrar."
 - Removing a service asks for confirmation.
-- The agenda settings send a value only when it was changed there, so a value edited in the Financeiro is not overwritten.
+- **[SUPERSEDED 30/12: the agenda sends no value]** The agenda settings send a value only when it was changed there, so a value edited in the Financeiro is not overwritten.
 - The timeline reads again when it opens and on focus; no realtime.
 
 ## 0. Where the work happens
@@ -82,7 +82,7 @@ service), `financeiro_salvar_servico`, `financeiro_remover_servico`, `financeiro
 ### The agent and the agenda must not change
 - `lerAgendaDoTenant` (`lib/agenda-leitura.ts`) gains `.eq("na_agenda", true)` and nothing else. It serves the
   agent's turn: **never add `preco` to that select**. The price reaches the agenda screens through a separate read.
-- `app/api/agenda/config/route.ts`: the lists it reads ("atuais", "salvos") filter `na_agenda`. A service taken out of
+- **[SUPERSEDED 30/12: the route takes no services and no `preco`]** `app/api/agenda/config/route.ts`: the lists it reads ("atuais", "salvos") filter `na_agenda`. A service taken out of
   the agenda becomes `na_agenda = false` and stays in the services list, instead of `ativo = false`. A new name
   equal to an active service outside the agenda turns that one on, instead of inserting a duplicate.
 - `preco` is optional in that body: absent means "do not touch" (the montagem wizard does not send it), null means
@@ -90,10 +90,10 @@ service), `financeiro_salvar_servico`, `financeiro_remover_servico`, `financeiro
 - The core functions (`nucleo_*`) are not edited.
 
 ### Screens
-- **Agenda, Configurações, Serviços** (`ListaDeServicos` in `components/agenda/CamposDaAgenda.tsx`): a "Valor (R$)" column,
+- **[SUPERSEDED 30/12: a read-only list with a link to Serviços]** **Agenda, Configurações, Serviços** (`ListaDeServicos` in `components/agenda/CamposDaAgenda.tsx`): a "Valor (R$)" column,
   optional, with the money mask of the Financeiro (`CampoDeValor`). Shown in the agenda settings; hidden in the
   montagem wizard, by a prop.
-- **Financeiro, Configurações, Serviços** (today `ServicosDialogo.tsx`): name, value, a switch "Atende na agenda" and,
+- **[SUPERSEDED 30/12: the page `/servicos`]** **Financeiro, Configurações, Serviços** (today `ServicosDialogo.tsx`): name, value, a switch "Atende na agenda" and,
   when on, the duration. Also "Novo serviço", which does not exist today. Search and pages of 10 stay.
 - Turning off or removing a service with future appointments is allowed: they keep their name
   (`servico_nome`) and stay booked.
@@ -115,7 +115,7 @@ service), `financeiro_salvar_servico`, `financeiro_remover_servico`, `financeiro
 - **Atendido** opens the existing `NovaCobranca` with contact, service and value filled. Same form, same one
   transaction. "A receber" is what he calls pay later, "Já recebido" is received now. No second form.
 - **Faltou** is one click with Desfazer, as today.
-- **Já incluso** appears only when the contact has a live charge. One: closes on it. More than one: pick which.
+- **[SUPERSEDED 30/12: a future appointment can be included too, from the service in the customer sheet]** **Já incluso** appears only when the contact has a live charge. One: closes on it. More than one: pick which.
 - **Não cobrei** stays as today (value 0,00, a courtesy in the history), as a secondary action.
 - Buttons: Atendido (primary), Faltou (outline), the other two in a "Mais" menu. Same order in the list
   (`FaltaLancar.tsx`), in the agenda detail (`HorarioFinanceiro.tsx`) and in the timeline: ONE shared component.
@@ -128,13 +128,13 @@ Data: `financeiro_horarios.situacao` accepts `'faltou'` and `'incluso'`; new `co
 - `financeiro_corrigir_cobranca` moves the link to the new charge.
 - Contact deletion (`apagar_contato_e_financeiro`) must still pass with an `incluso` row.
 
-Reads: rename the screen words, not necessarily the functions. New `financeiro_previstos` (keyset `inicio, id` ascending, 10
+**[SUPERSEDED 30/12: the lists take `p_pular`, not a keyset]** Reads: rename the screen words, not necessarily the functions. New `financeiro_previstos` (keyset `inicio, id` ascending, 10
 per page, name search) and its total: the sum of the values and how many have none. `financeiro_falta_lancar` and its total gain `p_busca`.
 
 ### The list in A receber
-- Filters, in this order: Em aberto, A confirmar (count), Atrasadas, Do período, Recebidos, Previstos.
+- **[SUPERSEDED 30/12: one "Mostrar" select]** Filters, in this order: Em aberto, A confirmar (count), Atrasadas, Do período, Recebidos, Previstos.
   "A confirmar" and "Previstos" exist only with the agenda on, or with something in them, as "Sem valor" does today.
-- (P) "Previstos" shows every future appointment, not only those of the period, with "Previsto: R$ x" above the list and,
+- **[SUPERSEDED 30/12: except the ones included in a live charge]** (P) "Previstos" shows every future appointment, not only those of the period, with "Previsto: R$ x" above the list and,
   when it applies, "n sem valor". The three cards on top do NOT change.
 - The search field is always there and searches in the active filter by contact name; the placeholder does not change
   between filters. The row of filters must not move when switching. An empty search says so ("Nada encontrado para ...").
@@ -162,7 +162,7 @@ Rules:
 - One place decides the options and the labels: `lib/financeiro.ts` (`FORMAS`, `ROTULO_DA_FORMA`, `rotuloDaForma`) plus the
   list read from the company. `lib/billing.ts` and `components/perfil/*` also say "cartão": that is the Atenda subscription, do not touch.
 
-Screen: the "Serviços" button in the header of the Financeiro becomes **"Configurações"** (owner only, server enforced),
+**[SUPERSEDED 30/12: the dialog is only "Formas de pagamento", no tabs]** Screen: the "Serviços" button in the header of the Financeiro becomes **"Configurações"** (owner only, server enforced),
 one dialog with two tabs:
 1. **Formas de pagamento**: the four ready ones with a switch; "Máximo de parcelas no cartão" under the credit card; below,
    the custom ones with "Adicionar forma", rename and switch.
@@ -184,7 +184,7 @@ Each row: date (with the time for an appointment), service, value and one situat
 the last payment), Falta R$ x, Atrasado R$ x, Cortesia, Incluso, Faltou, Cancelado. One pure function in `lib/financeiro.ts` decides it, tested, used by
 the memory source too.
 - Row with a charge: click opens `FichaDoCliente` on it. "A confirmar" shows the actions of section 3 in the row. "Incluso" opens the charge it belongs to.
-- On top, only when something is owed: "Em aberto R$ 900,00, atrasado R$ 300,00" (`financeiro_contato_resumo`, unchanged). Previsto is not in it.
+- **[SUPERSEDED 30/12: the balance is the "Financeiro" block of the contact card]** On top, only when something is owed: "Em aberto R$ 900,00, atrasado R$ 300,00" (`financeiro_contato_resumo`, unchanged). Previsto is not in it.
 - "Nova cobrança" stays at the end. Nothing yet: "Nada registrado ainda."
 - What `ContactAgendamentos` shows today must not be lost: who booked (AI or team) and "confirmou presença".
 - Appointment without the Financeiro reading (error): "Tentar de novo", never an empty timeline.
@@ -201,7 +201,7 @@ the memory source too.
 6. Previews (`/design/financeiro`, `/design/agenda`, `/design/contatos`), e2e, docs.
 7. Independent review, fixes, final checks.
 
-One local commit per step. Lists go through `useInfiniteQuery` like the existing ones, writes only through SQL functions with an idempotency key.
+**[SUPERSEDED 30/12: tables use numbered pages]** One local commit per step. Lists go through `useInfiniteQuery` like the existing ones, writes only through SQL functions with an idempotency key.
 
 ### Who does what (the owner's order, 2026-12-29)
 

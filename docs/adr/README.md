@@ -1,4 +1,4 @@
-# ADR index (docs/adr/, 189 files)
+# ADR index (docs/adr/, 191 files)
 
 | File | Area | Status | Title |
 |---|---|---|---|
@@ -217,3 +217,5 @@
 | 2026-12-24-own-date-field-and-audio-player.md | ui | Accepted | Own calendar and voice player instead of the browser ones, `pagina` tabs for Campanhas and Leads, the brand opens and closes the menu |
 | 2026-12-27-financeiro-ledger-written-only-by-sql-functions.md | data, billing | Accepted | The tenant's money is written only by locked, idempotent SQL functions; table 2b of the spec is still provisional |
 | 2026-12-29-one-service-table-for-agenda-and-charges.md | data, billing, agent-ai | Accepted (branch) | `agenda_servicos` is the one service (`preco`, `na_agenda`), `financeiro_servicos` is gone; the price never reaches the agent; the core functions are not edited and the app filter is the guard |
+| 2026-12-30-management-tables-use-numbered-pages.md | ui, data, realtime | Accepted (branch) | Management tables show numbered pages of 10 with exact totals in SQL; `p_pular` added last with a default; feeds keep the keyset |
+| 2026-12-30-the-service-holds-appointments-installments-and-payments.md | data, billing | Accepted (branch) | A charge is the service being done and holds past and future appointments; services are managed on `/servicos` |
