@@ -1,5 +1,5 @@
 -- Financeiro payables and the month summary (docs/plano-financeiro.md, O6 and P4): owner only, by
--- RLS on the table and by a refusal inside the summary. NOT applied in production.
+-- RLS on the table and by a refusal inside the summary.
 -- Rollback:
 --   drop function public.financeiro_salvar_despesa(uuid, uuid, text, uuid, text, bigint, date, bigint),
 --     public.financeiro_pagar_despesa(uuid, uuid, text, uuid, bigint, date, boolean),

@@ -94,8 +94,9 @@ function Ficha(p: Props) {
   const [vistas, setVistas] = useState<Aba[]>([aba]);
   if (!vistas.includes(aba)) setVistas([...vistas, aba]);
   const corpo = useRef<HTMLDivElement>(null);
-  const ir = (nova: Aba, parte?: ParteDoFinanceiro) => {
-    void setUrl({ aba: nova === "resumo" ? null : nova, ver: parte ? (parte === "a_receber" ? null : parte) : nova === "financeiro" ? ver : null });
+  // `ver` stays when only the tab changes: Financeiro is still mounted, with the form that was open in it.
+  const ir = (nova: Aba, parte: ParteDoFinanceiro = ver) => {
+    void setUrl({ aba: nova === "resumo" ? null : nova, ver: parte === "a_receber" ? null : parte });
     if (corpo.current) corpo.current.scrollTop = 0;
   };
 
@@ -111,10 +112,17 @@ function Ficha(p: Props) {
       setNova((n) => ({ inicio, vez: (n?.vez ?? 0) + 1 }));
       ir("financeiro");
     });
-  const pagar = (p: Pagando | null) =>
+  const pagar = (p: Pagando, depois?: () => void) =>
     seguir(() => {
       setNova(null);
-      setPagando(p);
+      setPagando((x) => ({ ...p, vez: (x?.vez ?? 0) + 1 }));
+      depois?.();
+    });
+  const verParte = (parte: ParteDoFinanceiro) =>
+    seguir(() => {
+      setAberta(null);
+      setPagando(null);
+      ir("financeiro", parte);
     });
 
   const memoria = useMemoriaDoContato(p.memoria ?? fonteMemoriaDoNavegador(), clientId, phone);
@@ -139,16 +147,10 @@ function Ficha(p: Props) {
           phone={phone}
           nome={nome}
           pendencias={memoria.pendencias}
-          onReceber={(cobrancaId) =>
-            seguir(() => {
-              setNova(null);
-              setPagando({ cobrancaId });
-              ir("financeiro", "a_receber");
-            })
-          }
+          onReceber={(cobrancaId) => pagar({ cobrancaId }, () => ir("financeiro", "a_receber"))}
           onLancar={lancar}
         />
-        <ResumoDoFinanceiro phone={phone} onAbrir={() => ir("financeiro", "a_receber")} onNova={() => lancar({})} />
+        <ResumoDoFinanceiro phone={phone} onAbrir={() => (ver === "a_receber" ? ir("financeiro") : verParte("a_receber"))} onNova={() => lancar({})} />
         <ProximoHorario phone={phone} />
         <div className="flex flex-col gap-3">
           {notas}
@@ -165,13 +167,7 @@ function Ficha(p: Props) {
         phone={phone}
         nome={nome}
         ver={ver}
-        setVer={(v) =>
-          seguir(() => {
-            setAberta(null);
-            setPagando(null);
-            ir("financeiro", v);
-          })
-        }
+        setVer={verParte}
         aberta={aberta}
         pagando={pagando}
         setPagando={(p) => (p ? pagar(p) : setPagando(null))}

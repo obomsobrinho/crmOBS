@@ -2,7 +2,7 @@
 -- received stays without name, phone, description, item names, reference, notes, reasons or
 -- receipt; what was still owed is written off; then apagar_contato runs, all in ONE
 -- transaction. financeiro_cobrancas has client_id and phone, so it MUST be in the kept list of
--- lib/apagar-contato.ts in the SAME deploy, or contact deletion breaks. NOT applied in production.
+-- lib/apagar-contato.ts in the SAME deploy, or contact deletion breaks.
 -- Rollback:
 --   drop function public.apagar_contato_e_financeiro(uuid, text, text[], text[]);
 

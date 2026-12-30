@@ -1,8 +1,7 @@
 -- Financeiro reads (docs/plano-financeiro.md, section 5): security invoker (RLS of the caller),
 -- p_client_id first and filtered on top of RLS (a user can belong to two companies), 10 per page along
 -- a partial index. The tables of the screens take numbered pages (p_pular rows skipped, 0 to 10000,
--- their total in financeiro_total, 20261227120400); the feeds of the customer sheet stay keyset.
--- NOT applied in production.
+-- their total in financeiro_total, financeiro_despesas migration); the feeds of the customer sheet stay keyset.
 -- Rollback:
 --   drop function public.financeiro_parcelas_pagina(uuid, text, text, text[], integer, integer, date, date),
 --     public.financeiro_recebidos_pagina(uuid, date, date, text, text[], integer, integer),
@@ -326,7 +325,7 @@ language sql stable set search_path = '' as $$
 $$;
 
 -- Who owes something (p_atrasados: something late), for the filters of Contatos (clientes_pagina,
--- clientes_total and clientes_contagens, 20261230120000_listas_em_paginas.sql).
+-- clientes_total and clientes_contagens, listas_em_paginas migration).
 create function public.financeiro_devedores(p_client_id uuid, p_atrasados boolean)
 returns text[] language sql stable set search_path = '' as $$
   select coalesce(array_agg(distinct c.phone), '{}')

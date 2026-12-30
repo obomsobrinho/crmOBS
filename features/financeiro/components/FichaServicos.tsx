@@ -58,8 +58,10 @@ export default function Servicos({
 }) {
   const { fonte } = useFinanceiro();
   const q = useLancamentos(fonte, phone);
-  // The list does not move under the payment being filled in it.
-  const itens = useCongelado(q.itens, !!pagamento);
+  // The charge being paid stays, as it was, when a reread drops it: its form is in it.
+  const recebendo = (c: Lancamento) => !!pagamento && c.parcelas.some((p) => p.id === pagamento.parcelaId);
+  const presa = useCongelado(q.itens.find(recebendo), !!pagamento);
+  const itens = pagamento && presa && !q.itens.some((c) => c.id === presa.id) ? [...q.itens, presa] : q.itens;
   const [abertos, setAbertos] = useState<Record<number, boolean>>({});
   const [corrigidas, setCorrigidas] = useState(false);
   const [verEncerrados, setVerEncerrados] = useState(false);
@@ -88,8 +90,8 @@ export default function Servicos({
   }
   if (q.isPending) return <p className="text-apoio text-ink-3">Carregando…</p>;
   const substituidas = itens.filter((c) => c.substituidaPor !== null).length;
-  const visiveis = itens.filter((c) => corrigidas || c.substituidaPor === null);
-  const vivo = (c: Lancamento) => !agrupa || c.saldo > 0 || (!c.canceladaEm && exitoAguardado(c) !== null);
+  const visiveis = itens.filter((c) => corrigidas || c.substituidaPor === null || c.id === presa?.id);
+  const vivo = (c: Lancamento) => !agrupa || c.id === presa?.id || c.saldo > 0 || (!c.canceladaEm && exitoAguardado(c) !== null);
   const vivos = visiveis.filter(vivo);
   // What falls due first, first: the late one is on top.
   const vence = (c: Lancamento) => parcelasNaOrdem(c.parcelas).find((p) => p.saldo > 0)?.vencimento ?? "9999";
@@ -98,8 +100,7 @@ export default function Servicos({
   const mostraFechados = verEncerrados || fechados.some((c) => c.id === alvo);
   const cartao = (c: Lancamento, primeiro: boolean) => {
     // With the payment open in it, the card stays open.
-    const pagando = !!pagamento && c.parcelas.some((p) => p.id === pagamento.parcelaId);
-    const aberto = pagando || (abertos[c.id] ?? (alvo === null ? primeiro : c.id === alvo));
+    const aberto = c.id === presa?.id || (abertos[c.id] ?? (alvo === null ? primeiro : c.id === alvo));
     return (
       <CartaoDoServico
         key={c.id}
@@ -109,7 +110,7 @@ export default function Servicos({
         alternar={() => setAbertos((a) => ({ ...a, [c.id]: !aberto }))}
         onCorrigir={() => setCorrigindo(c)}
         onPagar={onPagar}
-        pagamento={pagamento}
+        pagamento={c.id === presa?.id ? pagamento : null}
       />
     );
   };
@@ -319,7 +320,7 @@ function Parcelas({ lancamento: c, onPagar, pagamento }: { lancamento: Lancament
   const ordenadas = parcelasNaOrdem(c.parcelas);
   const primeiraAberta = ordenadas.findIndex((p) => estadoDaParcela(p, hoje) !== "paga");
   const pagas = primeiraAberta < 0 ? ordenadas.length : primeiraAberta;
-  const recolhe = !todas && c.saldo > 0 && pagas > PAGAS_A_VISTA;
+  const recolhe = !todas && c.saldo > 0 && pagas > PAGAS_A_VISTA && !ordenadas.slice(0, pagas).some((p) => p.id === pagamento?.parcelaId);
   return (
     <section>
       <h3 className="text-rotulo text-ink-3">Parcelas</h3>
@@ -369,6 +370,8 @@ function Parcelas({ lancamento: c, onPagar, pagamento }: { lancamento: Lancament
           );
         })}
       </ul>
+      {/* The installment left the charge: the form itself says why. */}
+      {pagamento && !ordenadas.some((p) => p.id === pagamento.parcelaId) && pagamento.formulario}
     </section>
   );
 }

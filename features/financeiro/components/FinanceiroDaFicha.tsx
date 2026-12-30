@@ -24,6 +24,8 @@ export type ParteDoFinanceiro = (typeof PARTES_DO_FINANCEIRO)[number];
 export interface Pagando {
   cobrancaId: number;
   parcelaId?: number;
+  /** Tells one opening from the next. */
+  vez?: number;
 }
 
 /** The new charge being filled; `vez` tells one opening from the next. */
@@ -78,7 +80,7 @@ export default function FinanceiroDaFicha({
   }
   const formulario = pagando && (
     <NoLugar onSujo={onSujo}>
-      <RegistrarPagamento key={`${pagando.cobrancaId}:${pagando.parcelaId}`} {...pagando} onFechar={() => setPagando(null)} />
+      <RegistrarPagamento key={`${pagando.cobrancaId}:${pagando.parcelaId}:${pagando.vez}`} cobrancaId={pagando.cobrancaId} parcelaId={pagando.parcelaId} onFechar={() => setPagando(null)} />
     </NoLugar>
   );
   return (

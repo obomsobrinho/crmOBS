@@ -1,6 +1,6 @@
 -- Financeiro receipts (docs/plano-financeiro.md, section 7, P14): private bucket, 10 MB, photo or
 -- PDF, enforced by the bucket. No policy on storage.objects: only service_role writes and signs.
--- Path {client_id}/{uuid}.{ext}, so the company purge already covers it. NOT applied in production.
+-- Path {client_id}/{uuid}.{ext}, so the company purge already covers it.
 -- Rollback (after emptying the bucket):
 --   delete from storage.buckets where id = 'financeiro-comprovantes';
 

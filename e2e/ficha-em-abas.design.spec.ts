@@ -137,6 +137,30 @@ test.describe("Ficha em abas", () => {
     await expect(page.locator('[data-slot="painel-nome"]')).toHaveText("Marina Souza");
   });
 
+  test("em Por serviço, passar por outra aba guarda o pagamento, e a lista segue viva", async ({ page }) => {
+    await abrir(page, "&aba=financeiro&ver=servicos");
+    const aqui = financeiro(page);
+    await aqui.getByRole("button", { name: "Receber", exact: true }).first().click();
+    const obs = aqui.getByLabel("Observação (opcional)");
+    await obs.fill("pagou a metade");
+    await aba(page, "Resumo").click();
+    await aba(page, "Financeiro").click();
+    await expect(obs).toHaveValue("pagou a metade");
+    // A write in the same list shows at once, with the form still open.
+    const cartao = aqui.locator('[data-financeiro="cartao"]').filter({ has: page.getByLabel("Observação (opcional)") });
+    const resumo = cartao.getByRole("button", { expanded: true }).first();
+    const antes = await resumo.innerText();
+    await cartao.getByRole("button", { name: "Alterar cobrança" }).click();
+    await page.getByRole("menuitem", { name: "Dar desconto" }).click();
+    const d = page.getByRole("dialog").last();
+    await d.getByLabel(/Desconto|Valor/).first().fill("1000");
+    await d.getByLabel(/Motivo/).fill("teste");
+    await d.getByRole("button", { name: /desconto/i }).last().click();
+    await expect(page.getByRole("dialog").filter({ hasText: "Motivo" })).toHaveCount(0);
+    await expect(resumo).not.toHaveText(antes, { useInnerText: true });
+    await expect(obs).toHaveValue("pagou a metade");
+  });
+
   test("a parcela paga em outro lugar não leva junto o formulário aberto", async ({ page }) => {
     await abrir(page, "&aba=financeiro&falha=perdida:receber");
     const aqui = financeiro(page);

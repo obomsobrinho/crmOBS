@@ -1,7 +1,7 @@
 -- Financeiro and the agenda (docs/plano-financeiro.md, O1 and P1; docs/plano-financeiro-servico-unico.md,
 -- sections 3 and 5): the unique key that lets a charge point at an appointment of the SAME company,
 -- "Faltou" and "Ja incluso", the "Previstos" and "A confirmar" (financeiro_falta_lancar) reads with
--- the CURRENT price of the service, and the timeline of one contact. NOT applied in production.
+-- the CURRENT price of the service, and the timeline of one contact.
 -- Rollback:
 --   drop function public.financeiro_falta_lancar(uuid, text[], integer, integer, text),
 --     public.financeiro_falta_lancar_total(uuid, text[], text, integer),

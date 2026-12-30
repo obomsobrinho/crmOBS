@@ -2,8 +2,8 @@
 -- here, called only by the routes with service_role. Each one locks, then looks for the browser's
 -- key, then acts, and writes one financeiro_eventos row in the same transaction. A refusal is
 -- `raise exception` with a stable code (features/financeiro/erros.ts); DETAIL carries an amount
--- in cents when the sentence needs it. NOT applied in production.
--- financeiro_criar_cobranca also reads financeiro_horarios, created by 20261227120300.
+-- in cents when the sentence needs it.
+-- financeiro_criar_cobranca also reads financeiro_horarios, created by the financeiro_agenda migration.
 -- Rollback:
 --   drop function public.financeiro_criar_cobranca(uuid, uuid, text, uuid, text, text, jsonb, jsonb, bigint, text, text, bigint, numeric, jsonb),
 --     public.financeiro_receber(uuid, uuid, text, bigint, uuid, bigint, date, text, text, bigint, integer, bigint),

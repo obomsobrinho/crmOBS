@@ -2,8 +2,7 @@
 -- the shared helpers. Money is integer cents; due and payment dates are civil dates in Sao Paulo.
 -- Not to be confused with the Atenda subscription (billing_events, lib/asaas.ts).
 -- The link to the agenda (financeiro_horarios, the appointment key and its indexes) is in
--- 20261227120300_financeiro_agenda.sql. Apply every *_financeiro_* migration together.
--- NOT applied in production.
+-- the financeiro_agenda migration. Apply every *_financeiro_* migration together.
 -- Rollback (after rolling back the later financeiro migrations):
 --   drop table public.financeiro_eventos, public.financeiro_pagamentos, public.financeiro_parcelas,
 --     public.financeiro_itens, public.financeiro_cobrancas, public.financeiro_formas, public.financeiro_config;
