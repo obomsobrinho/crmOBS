@@ -7,7 +7,7 @@ import { ArrowLeft } from "lucide-react";
 import { Aviso } from "@/components/ui/aviso";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
+import { AreaRolavel, useDissolverLateral } from "@/components/ui/dissolver-rolagem";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ehAbaDoCliente, type AbaDoCliente, type DetalheDoCliente } from "@/lib/admin-cliente";
 import {
@@ -28,6 +28,9 @@ import AbaVisaoGeral from "@/features/central/components/AbaVisaoGeral";
 import AbaFinanceiro from "@/features/central/components/AbaFinanceiro";
 import AbaAcoes from "@/features/central/components/AbaAcoes";
 import { AvatarCliente, ChipAlerta, SeloSituacao } from "@/features/central/components/pecas";
+
+// One line per tab, 44px to touch on a phone; the focus ring stays inside the scrolling strip.
+const GATILHO = "shrink-0 whitespace-nowrap focus-visible:-outline-offset-2 max-md:min-h-11 max-md:justify-end";
 
 // O diálogo do limite só pesa quando o dono clica em editar (chunk à parte). As abas de gráfico
 // (Recharts) só entram no pacote quando a aba abre: a Visão geral não paga por elas. Os três chunks
@@ -203,6 +206,18 @@ export default function DetalheCliente({
     setVisitadas((cur) => (cur.has(v) ? cur : new Set(cur).add(v)));
   }
 
+  // Six tabs do not fit a phone: the strip scrolls sideways (the page does not), and the tab on screen is
+  // brought to the middle of it, also when the URL opened it. Only the strip moves, never the page.
+  const { ref: faixaRef, style: faixaStyle, onScroll: aoRolarFaixa } = useDissolverLateral<HTMLDivElement>();
+  useEffect(() => {
+    const lista = faixaRef.current;
+    const ativa = lista?.querySelector<HTMLElement>('[data-state="active"]');
+    if (!lista || !ativa) return;
+    const l = lista.getBoundingClientRect();
+    const a = ativa.getBoundingClientRect();
+    lista.scrollLeft += a.left + a.width / 2 - (l.left + l.width / 2);
+  }, [aba, faixaRef]);
+
   if (apagado) {
     return (
       <Card asChild variant="pagina" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -257,12 +272,19 @@ export default function DetalheCliente({
               {principal && <ChipAlerta alerta={principal} />}
             </div>
             {/* Seis abas não cabem em 390px: a faixa rola de lado, a página não. */}
-            <TabsList aria-label="Seções do cliente" className="mt-3 overflow-x-auto [scrollbar-width:none]">
-              <TabsTrigger value="visao" data-slot="central-aba-visao-gatilho">
+            <TabsList
+              aria-label="Seções do cliente"
+              ref={faixaRef}
+              style={faixaStyle}
+              onScroll={aoRolarFaixa}
+              className="mt-3 overflow-x-auto [scrollbar-width:none]"
+            >
+              <TabsTrigger value="visao" className={GATILHO} data-slot="central-aba-visao-gatilho">
                 Visão geral
               </TabsTrigger>
               <TabsTrigger
                 value="uso"
+                className={GATILHO}
                 data-slot="central-aba-uso-gatilho"
                 onPointerEnter={() => lerDaAba("uso")}
                 onPointerDown={() => lerDaAba("uso")}
@@ -272,6 +294,7 @@ export default function DetalheCliente({
               </TabsTrigger>
               <TabsTrigger
                 value="atendimento"
+                className={GATILHO}
                 data-slot="central-aba-atendimento-gatilho"
                 onPointerEnter={() => lerDaAba("atendimento")}
                 onPointerDown={() => lerDaAba("atendimento")}
@@ -279,13 +302,13 @@ export default function DetalheCliente({
               >
                 Atendimento
               </TabsTrigger>
-              <TabsTrigger value="execucoes" data-slot="central-aba-execucoes-gatilho">
+              <TabsTrigger value="execucoes" className={GATILHO} data-slot="central-aba-execucoes-gatilho">
                 Execuções
               </TabsTrigger>
-              <TabsTrigger value="financeiro" data-slot="central-aba-financeiro-gatilho">
+              <TabsTrigger value="financeiro" className={GATILHO} data-slot="central-aba-financeiro-gatilho">
                 Financeiro
               </TabsTrigger>
-              <TabsTrigger value="acoes" data-slot="central-aba-acoes-gatilho">
+              <TabsTrigger value="acoes" className={GATILHO} data-slot="central-aba-acoes-gatilho">
                 Ações
               </TabsTrigger>
             </TabsList>
