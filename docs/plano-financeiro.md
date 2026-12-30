@@ -6,7 +6,7 @@ review (done the same day: 5 blockers and 13 fixes, then 3 more in a second read
 section 12.** Section 2 separates what he decided from what was chosen for him.
 **Second round built on 28/12/2026 (section 0). Below it, a line marked REPLACED is history: do not follow it.**
 
-**Next round, closed with the owner on 2026-12-29 and not built yet: `docs/plano-financeiro-servico-unico.md` (it wins over this file).**
+**Sixth round (2026-12-29), built on the branch, nothing applied or deployed: `docs/plano-financeiro-servico-unico.md` (it wins over this file).**
 
 ## 0. Second round (28/12/2026): the simpler model. WINS over anything below that differs
 
@@ -40,10 +40,10 @@ patient record; a debt links back to its treatment.
   lançamento, below the sum, with an optional reason; the parts sum exactly `valor_bruto - desconto`.
 - `financeiro_parcelas` = the simple charges, "n de N" when N > 1, kinds `parte` and `exito` only.
 - `financeiro_servicos` (new) = the saved list: `nome`, `preco` null, `ativo`, unique by `(client_id, sem_acento(nome))`
-  among active ones. Any member reads. Creating a lançamento saves an unknown name with the value typed as
+  among active ones. Any member reads. Creating a lançamento saves an unknown name with the value typed as **(REPLACED: no `financeiro_servicos` and no separate "Serviços" dialog: the one list is `agenda_servicos`; `docs/plano-financeiro-servico-unico.md`, section 2)**
   the suggested price; it never changes the price of a saved one. The owner renames, prices and removes in a "Serviços" dialog.
   `agenda_servicos.preco` is REMOVED: one price list only. A past appointment suggests the saved service with
-  the same name; the active agenda services also appear in the search, without duplicates.
+  the same name; the active agenda services also appear in the search, without duplicates. **(REPLACED: `agenda_servicos` has `preco` and is that list; `docs/plano-financeiro-servico-unico.md`, section 2)**
 - `financeiro_pagamentos.vezes` smallint null, 2 to 24, only with `cartao_credito`. The whole value counts on the payment date.
 - Discount given later (owner, reason): on the open balance of the whole lançamento, taken from the LAST part
   backwards (technical choice). A part brought to zero with nothing paid shows "Abatida" and is not in Pagas.
@@ -103,7 +103,7 @@ implementation, PROVISIONAL until the owner confirms them.
   "Salvar e registrar pagamento" and its second dialog are gone. "Paga depois" is the default, so money is
   never recorded without choosing the method.
 - **"Falta lançar" is gone as a place (P).** Every attendance is a service. The ones with no value yet are
-  the filter "Sem valor" (second in the row, with its count) inside "A receber": "Informar valor", "Faltou" or "Não cobrei". "Não cobrei" opens the
+  the filter "Sem valor" (second in the row, with its count) inside "A receber": "Informar valor", "Faltou" or "Não cobrei". "Não cobrei" opens the **(REPLACED: the filter is "A confirmar", with Atendido, Faltou, Já incluso, Não cobrei; `docs/plano-financeiro-servico-unico.md`, section 3)**
   same form at 0,00 and saves a courtesy, so the service stays in the customer's history. The situation
   `sem_cobranca` does not exist any more. The charge is still born after the appointment (O1).
 - **One period for the whole screen**: day, week (Monday to Sunday), month or two chosen dates, at most 366
@@ -168,7 +168,7 @@ legal documents, any payment processing (no Pix generation, boleto, link, card o
 Each is the option that is easiest to undo. None may be described as his decision.
 | # | Question | Chosen | Consequence | Alternative |
 |---|---|---|---|---|
-| P1 | A past appointment nobody charged | List "Falta lançar" until someone picks Lançar valor, Faltou or Sem cobrança | One step per appointment, nothing is lost | Only from the agenda: an oversight stays invisible |
+| P1 | A past appointment nobody charged | List "Falta lançar" until someone picks Lançar valor, Faltou or Sem cobrança | One step per appointment, nothing is lost | Only from the agenda: an oversight stays invisible **(REPLACED: now the filter "A confirmar"; `docs/plano-financeiro-servico-unico.md`, section 3)** |
 | P2 | WhatsApp payment reminder | Not in this version | Collecting stays manual | A later phase, under the active messaging rules of `CLAUDE.md` |
 | P3 | Receipt the customer sends in the chat | Manual: the team attaches the file | Nothing is settled by mistake | Suggest the settlement for a person to confirm |
 | P4 | What the attendant sees | Charges and payments of each contact and the lists; no company totals, no payables | The receptionist works, the revenue stays with the owner. Not a secret: someone who reads every charge can add them up | Show totals to everyone |
@@ -178,9 +178,9 @@ Each is the option that is easiest to undo. None may be described as his decisio
 | P8 | Paying more than the charge owes | Refused, saying how much is missing. Inside one charge the excess goes to the next installments | No customer credit exists | Keep credit for later |
 | P9 | Undo payment, discount, renegotiate, cancel charge | Owner only | The attendant asks the owner to fix a mistake | Allow the attendant |
 | P10 | Deleting a contact | What was received stays, without name, phone, description, reference or receipt; what was still owed is written off ~~and its monthly charge ends~~ (S11) | The month's totals do not change after a deletion and no debt is left with no one to collect from | Refuse to delete, or delete the values too |
-| P11 | Methods in the list | Pix, dinheiro, cartão de crédito, cartão de débito, transferência, boleto, outro; required | He named Pix and card; the rest is completed | Another list, or optional |
+| P11 | Methods in the list | Pix, dinheiro, cartão de crédito, cartão de débito, transferência, boleto, outro; required | He named Pix and card; the rest is completed | Another list, or optional **(REPLACED: four ready methods plus the company's own; `docs/plano-financeiro-servico-unico.md`, section 4)** |
 | P12 | Date of a payment | Today or before, never future | A post-dated payment is an installment with that due date | Allow future dates |
-| P13 | Service price | Only the owner edits it (in the "Serviços" dialog of Financeiro, section 0) | Charging with a new name saves it with the value typed | Attendant too |
+| P13 | Service price | Only the owner edits it (in the "Serviços" dialog of Financeiro, section 0) | Charging with a new name saves it with the value typed | Attendant too **(REPLACED: the list is edited in Configurações of Financeiro and in the agenda settings; `docs/plano-financeiro-servico-unico.md`, section 2 and 4)** |
 | P14 | Receipt file | JPG, PNG, WebP or PDF up to 10 MB, one per payment | Covers photo and bank PDF | More files or types |
 
 Reference: Simples Dental help center (read 27/12/2026). A debt lives in the patient's record, comes
@@ -206,7 +206,7 @@ a row of one-tap buttons, never a select.
    3, checks the dates in the preview. **7 clicks.** The value to receive comes filled with the DOWN
    PAYMENT (300), never with the 1.200. Next month: Financeiro, Receber on the row, method, Confirmar. **4.**
 3. No-show: **Faltou, 1 click** inside the list, with "Desfazer" in the row until she leaves the screen.
-4. Reschedule: done in the agenda as today. The old slot is canceled and never enters "Falta lançar";
+4. Reschedule: done in the agenda as today. The old slot is canceled and never enters "Falta lançar"; **(REPLACED: "Falta lançar" of these days is "A confirmar", with "Atendido" opening the charge; `docs/plano-financeiro-servico-unico.md`, section 3)**
    the new one enters after it ends.
 5. Pays R$ 100 of R$ 300: she changes the value before confirming. The installment shows "Falta R$ 200".
 
@@ -221,7 +221,7 @@ a row of one-tap buttons, never a select.
 
 ## 4. Charging rules (one pure module, `lib/financeiro.ts`; SQL repeats only what is marked)
 
-**Vocabulary on screen:** Cobrança, Serviço, Êxito, Registrar pagamento, Falta lançar, A receber, A pagar, parts as "1 de 4". Never "paciente", "consulta", "honorário", "processo" as fixed text. ("Entrada" only names the down payment field; no list row says it, S5.)
+**Vocabulary on screen:** Cobrança, Serviço, Êxito, Registrar pagamento, Falta lançar, A receber, A pagar, parts as "1 de 4". Never "paciente", "consulta", "honorário", "processo" as fixed text. ("Entrada" only names the down payment field; no list row says it, S5.) **(REPLACED: "Falta lançar" is "A confirmar"; "Previsto" and "Já incluso" were added; `docs/plano-financeiro-servico-unico.md`, section 3)**
 receber, A pagar. Never "paciente", "consulta", "honorário", "processo" as fixed text. Placeholders
 use "O que foi feito ou combinado" and "Referência (opcional)".
 
@@ -244,7 +244,7 @@ use "O que foi feito ou combinado" and "Referência (opcional)".
   one, only while it has no valid payment. "Encerrar sem êxito" is the same function with no base
   amount: the situation becomes `sem_exito`, and it can still be defined later.
 - **Payment**: value above 0, date (today by default, never future), method
-  `pix|dinheiro|cartao_credito|cartao_debito|transferencia|boleto|outro` (required, no default),
+  `pix|dinheiro|cartao_credito|cartao_debito|transferencia|boleto|outro` (required, no default), **(REPLACED: ready `pix|cartao_credito|cartao_debito|dinheiro` or a custom one of the company; a single active one comes chosen; `docs/plano-financeiro-servico-unico.md`, section 4)**
   optional note. The dialog opens with the balance of the chosen installment (or the first open one by
   due date), never of the whole charge. The excess goes to the other open ones of the SAME charge by due
   date, ~~skipping `mensal` ones due after the current month~~ (S11) (a person who wants to pay ahead chooses
@@ -260,11 +260,11 @@ use "O que foi feito ou combinado" and "Referência (opcional)".
   ~~(close it first).~~
 - **Cancel a charge**: reason required; refused while it has a valid payment (undo it first).
 - **Appointment**: only `confirmado`, with `fim <= now()`, can be charged or resolved. At most one
-  live charge per appointment. Canceling the charge returns the appointment to "Falta lançar".
+  live charge per appointment. Canceling the charge returns the appointment to "Falta lançar". **(REPLACED: the appointment returns to "A confirmar"; `docs/plano-financeiro-servico-unico.md`, section 3)**
   An appointment with a live charge can no longer be canceled or moved by the team route (409, "este horário
   já tem cobrança"): moving it would charge twice. The AI only touches future slots.
-  `segurado` and `cancelado` never enter. Launching a charge clears "Faltou" or "Sem cobrança".
-- **Service without a price**: the value field comes empty and is required. "Sem cobrança" is the way
+  `segurado` and `cancelado` never enter. Launching a charge clears "Faltou" or "Sem cobrança". **(REPLACED: the answers are "Faltou" and "Já incluso"; a courtesy is a charge worth zero; `docs/plano-financeiro-servico-unico.md`, section 3)**
+- **Service without a price**: the value field comes empty and is required. "Sem cobrança" is the way **(REPLACED: "Não cobrei" says zero; a service with no price receives the first value typed; `docs/plano-financeiro-servico-unico.md`, section 2 and 3)**
   to say zero. The service price is only a suggestion: changing it changes no existing charge.
 - **Notices number** (`lib/avisos.ts`) never receives a charge (route) nor enters the lists: the reads take
   `p_fora text[]` with its spellings, as the Contatos list does.
@@ -280,13 +280,13 @@ civil `date`; "today" is `(now() at time zone 'America/Sao_Paulo')::date` in SQL
 |---|---|
 | `financeiro_cobrancas` | `phone text` (null only when anonymized), `contato_nome` (snapshot), `descricao` (built from the item names, 1 to 200), `referencia`, `agendamento_id`, `valor_bruto`, `desconto`, `desconto_motivo`, `exito_percentual`, `exito_base`, `exito_situacao`, `chave`, `criado_por`, cancel and anonymization columns. No `mensal_*` (S11) |
 | `financeiro_itens` | `cobranca_id`, `nome`, `valor`, `ordem` (section 0) |
-| `financeiro_servicos` | `nome`, `preco` null, `ativo` (section 0) |
+| `financeiro_servicos` | `nome`, `preco` null, `ativo` (section 0) **(REPLACED: the table does not exist: `agenda_servicos`; `docs/plano-financeiro-servico-unico.md`, section 2)** |
 | `financeiro_parcelas` | `cobranca_id`, `numero`, `tipo`, `vencimento`, `valor`, `desconto`, `renegociado`, `pago` (all default 0 but `valor`), `saldo` generated stored, `busca text`, `cancelada_em` |
-| `financeiro_pagamentos` | `cobranca_id`, `parcela_id`, `recebimento_id uuid`, `valor`, `pago_em date`, `forma`, `vezes` (null, 2 to 24, credit card only), `observacao` (up to 200), `comprovante_path`, `registrado_por`, `estornado_em`, `estornado_por`, `motivo_estorno` |
-| `financeiro_horarios` | `agendamento_id` unique `-> agendamentos on delete cascade`, `situacao` (`faltou|sem_cobranca`), `por` |
+| `financeiro_pagamentos` | `cobranca_id`, `parcela_id`, `recebimento_id uuid`, `valor`, `pago_em date`, `forma`, `vezes` (null, 2 to 24, credit card only), `observacao` (up to 200), `comprovante_path`, `registrado_por`, `estornado_em`, `estornado_por`, `motivo_estorno` **(REPLACED: `forma` is a ready one or `personalizada`, with `forma_id` and `forma_nome`; new tables `financeiro_config` and `financeiro_formas`; `docs/plano-financeiro-servico-unico.md`, section 4)** |
+| `financeiro_horarios` | `agendamento_id` unique `-> agendamentos on delete cascade`, `situacao` (`faltou|sem_cobranca`), `por` **(REPLACED: `situacao` is `faltou` or `incluso`, the latter with `cobranca_id`; `docs/plano-financeiro-servico-unico.md`, section 3)** |
 | `financeiro_despesas` | `descricao`, `valor`, `vencimento`, `pago_em`, `chave uuid`, `criado_por`, `cancelada_em` |
 | `financeiro_eventos` | `entidade`, `entidade_id`, `acao`, `chave uuid`, `detalhe jsonb`, `por uuid`, `por_nome` (snapshot) |
-| `agenda_servicos` | ~~new `preco bigint` null~~ (REMOVED, section 0: one price list) |
+| `agenda_servicos` | ~~new `preco bigint` null~~ (REMOVED, section 0: one price list) **(REPLACED: it gains `preco` and `na_agenda`, `duracao_min` becomes nullable; `docs/plano-financeiro-servico-unico.md`, section 2)** |
 
 - **Isolation**: composite foreign keys, so a row never points at another company nor at another charge:
   installments `(client_id, cobranca_id)`, payments `(client_id, cobranca_id, parcela_id)`. `agendamentos`
@@ -375,16 +375,16 @@ the gate, `loading.tsx`, TanStack Query with a key factory, tabs, filter, month 
 (nuqs), one source interface with a database and a memory implementation. Base layer and tokens only.
 
 - **Menu**: "Financeiro" (`Wallet`) in "Relacionamento", after Pipeline, for both roles. On mobile, in "Mais".
-- **`/financeiro`**: month selector and "Nova cobrança". For the owner, a line of `Stat`: Entrou, A
+- **`/financeiro`**: month selector and "Nova cobrança". For the owner, a line of `Stat`: Entrou, A **(REPLACED: filters Em aberto, A confirmar, Atrasadas, Do período, Recebidos, Previstos; "Configurações" (owner) replaces "Serviços"; `docs/plano-financeiro-servico-unico.md`, section 3 and 4)**
   receber, Atrasado, Contas pagas, Sobra. Tabs: **A receber** (default; filter Atrasadas, A vencer,
   Pagas), **Falta lançar** (with a count; hidden when the agenda is off and nothing is pending), **A
   pagar** (owner). The attendant sees no Stat line.
 - **Row of A receber**: see section 0 (service, "2 de 4", missing, "de R$ total", Registrar pagamento). Late uses the state color plus the words. Click opens the customer sheet.
   Late uses the state color plus the words. Click opens the charge.
 - ~~Charge sheet with history~~ **(REPLACED: the customer sheet of section 0; the events are still recorded, no screen lists them)**
-- **Contact card** (`FichaContato`, both surfaces): block "Financeiro" with open balance, last 10
+- **Contact card** (`FichaContato`, both surfaces): block "Financeiro" with open balance, last 10 **(REPLACED: one block "Linha do tempo" with appointments and charges; `docs/plano-financeiro-servico-unico.md`, section 5)**
   charges with "Ver mais" and Nova cobrança. Loaded with `dynamic()` so the conversation keeps its JS budget.
-- **Agenda**: the detail of a past appointment gets, in the footer, Lançar valor, Faltou, Sem cobrança;
+- **Agenda**: the detail of a past appointment gets, in the footer, Lançar valor, Faltou, Sem cobrança; **(REPLACED: Atendido, Faltou, Já incluso, Não cobrei; the agenda service settings have an optional value; `docs/plano-financeiro-servico-unico.md`, section 2 and 3)**
   resolved shows the result and a link to the charge. ~~Service settings get an optional price.~~ (REMOVED, section 0)
 - **Mobile**: cards instead of table rows, dialogs as full-height sheets, 44px touch targets, numeric keypad for money.
 - **Empty and error states** for each tab. Blocked company: reads, with no action (routes answer 402).
@@ -398,15 +398,15 @@ the gate, `loading.tsx`, TanStack Query with a key factory, tabs, filter, month 
 
 | Action | dono | atendente |
 |---|---|---|
-| See charges, installments, payments, receipts; Falta lançar | yes | yes |
-| Create a charge, receive, attach a receipt, Faltou, Sem cobrança, Definir êxito, Encerrar sem êxito | yes | yes |
+| See charges, installments, payments, receipts; Falta lançar | yes | yes **(REPLACED: Falta lançar is "A confirmar"; `docs/plano-financeiro-servico-unico.md`, section 3)** |
+| Create a charge, receive, attach a receipt, Faltou, Sem cobrança, Definir êxito, Encerrar sem êxito | yes | yes **(REPLACED: "Sem cobrança" is gone; "Já incluso" is open to both roles; `docs/plano-financeiro-servico-unico.md`, section 3)** |
 | Undo payment, discount, renegotiate, cancel charge | yes | 403 |
 | Company totals, payables, events | yes | 403, and RLS returns nothing |
-| Rename, price or remove a saved service | yes | 403 |
+| Rename, price or remove a saved service | yes | 403 **(REPLACED: also creating one, turning it on in the agenda, and the payment methods; `docs/plano-financeiro-servico-unico.md`, section 2 and 4)** |
 
 Every route: `sessaoDaRota` (`ativa: true` on writes, `revalidar: true` on the owner-only ones), Zod
 schema, tenant from the session. **AI**: `features/nucleo` and `lib/agent-*` never read `financeiro_*`
-(`financeiro_servicos` included); a test greps for it.
+(`financeiro_servicos` included); a test greps for it. **(REPLACED: there is no `financeiro_servicos`; the agent reads `agenda_servicos` names and durations only, never the price; `docs/plano-financeiro-servico-unico.md`, section 2)**
 
 ## 10. Phases
 
@@ -434,13 +434,38 @@ later `profissional_id` on the charge and a table of shares fit without rewritin
 ## 12. Release, waiting for the owner
 
 The contact deletion guard ties the migrations to the deploy, so they go together, in this order, outside
-attendance hours and only with his word:
+attendance hours and only with his word.
+
+**The migrations are applied BEFORE the code is deployed, never after.** The new `lerAgendaDoTenant`
+(`lib/agenda-leitura.ts`) filters `na_agenda`; without the column the read fails and the live agent loses its
+agenda.
+
+**Before applying**, list the active services with the same name in one company (SELECT only; the unique index
+fails while any exists). The owner solves them by hand, before applying; no code merges them:
+
+```sql
+select client_id, public.sem_acento(nome) as nome, count(*), array_agg(id order by id) as ids
+  from public.agenda_servicos where ativo group by 1, 2 having count(*) > 1;
+```
+
+**What changes in tables that are already in production** (all in the financeiro migrations, additive):
+- `agenda_servicos`: columns `preco` (cents, null) and `na_agenda` (not null, default true); `duracao_min`
+  becomes nullable, required while `na_agenda`; the name check goes to 120 characters (80 while `na_agenda`);
+  unique index `agenda_servicos_nome` (active names, per company, without accents) and trigram index
+  `agenda_servicos_busca`.
+- `agendamentos`: unique constraint `agendamentos_do_dono` `(client_id, id)`, index
+  `agendamentos_do_contato_todos` and the trigger `financeiro_horario_cobrado`.
+
+Altering these tables and building the indexes and the constraint (not `concurrently`) locks them for a moment,
+so the agent's bookings and reads wait. That is one more reason to apply outside attendance hours.
+
+Order:
 1. He reviews `/design/financeiro` and table 2b.
 2. Apply the migrations, rename the files to the recorded versions if they differ, regenerate `lib/database.types.ts`.
 3. Merge and deploy right after. Until then nobody can delete a contact: keep the interval to minutes.
 4. Real proofs of section 10 on OBS with the DDD 00 contact.
 What breaks in each half state:
-- **Deploy before migrating**: the team's cancel and reschedule of an appointment answer 503 (the route asks
+- **Deploy before migrating**: the live agent loses its agenda (above), and the team's cancel and reschedule of an appointment answer 503 (the route asks
   a table that does not exist yet).
 - **Between migration and deploy**: contact deletion and "Apagar de vez" abort (the code in production does
   not know the new tables).

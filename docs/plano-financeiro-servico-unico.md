@@ -1,12 +1,23 @@
 # Plan: one service, from the agenda to the charge (Financeiro, sixth round)
 
-**Status: 2026-12-29, spec closed with the owner. Nothing of it is built.** It wins over
+**Status: 2026-12-29, BUILT on branch `claude/financeiro` (local commits). Nothing applied or deployed.** It wins over
 `docs/plano-financeiro.md` wherever the two differ; everything not mentioned here stays as it is there
 (section 0d is the latest state of the screens). Points marked (P) were chosen for him: build them as
 written and list them in the final message.
 
 The owner asked to go straight to implementation: no new design round, no market research, no prototype.
 Reuse the screens and pieces that exist. Small adjustments come after he uses it.
+
+## Decisions taken while building
+
+- In the timeline a live charge wins over "Cancelado": money owed never hides behind a canceled appointment.
+- A charge that only has a success fee (nothing due, nothing received) has its own sentence, not "Pago".
+- A typed price is positive or empty; zero is refused by the routes.
+- Moving an answered appointment ("Faltou", "Já incluso") clears its answer.
+- A canceled charge of an appointment has no row of its own: the appointment returns to "A confirmar".
+- Removing a service asks for confirmation.
+- The agenda settings send a value only when it was changed there, so a value edited in the Financeiro is not overwritten.
+- The timeline reads again when it opens and on focus; no realtime.
 
 ## 0. Where the work happens
 

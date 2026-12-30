@@ -168,7 +168,7 @@ Decided and built:
 |---|---|---|
 | A | National holidays (fixed and Good Friday, computed, no API) are marked on the grid and blocked for the AI; the owner releases a specific one in the settings | `lib/feriados.ts`, `feriadoQueFecha`, `agenda_config.feriadosLiberados` |
 | B | Block one or more whole days with a reason (local holiday, recess, vacation); the AI offers nothing and the grid shows the block on every day it covers | "Bloquear" dialog, "Dias inteiros" |
-| C | The contact's bookings (future, past, cancelled) on the contact card, newest first, 10 at a time; titled "Horários marcados" (mixed audience) | `components/ContactAgendamentos.tsx` |
+| C | The contact's bookings (future, past, cancelled) on the contact card, newest first, 10 at a time; titled "Horários marcados" (mixed audience) | `components/ContactAgendamentos.tsx` (REPLACED 2026-12-29 by the timeline, `features/financeiro/components/LinhaDoTempo.tsx`) |
 | 1 | The AI reads the periods from the agenda hours (13h to 17h means afternoon only); morning before 12h, afternoon 12h to 18h, evening from 18h | `periodosDoDia`, `resumoDosPeriodos`, `textoDaConsulta` |
 | 2 | Reminder on by default | `AGENDA_PADRAO.lembrete` |
 | 3 | Settings: gear on the Agenda plus an entry in the agent | `/agenda/configuracoes` |

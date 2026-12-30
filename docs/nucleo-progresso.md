@@ -163,7 +163,7 @@ Agendamentos query | includes `segurado` | Correct because
 `app/api/agenda/lembretes/route.ts` `pendentesDaEmpresa` (window and retries) | no | requirement (b): a reminder must never go to a held slot; proven by the test
 `app/api/agenda/lembretes/route.ts` claim update (line 226) | n/a | updates one id already selected; it filters no status
 `features/agenda/api/fonte.ts` `semana` (team grid) | no | the grid shows bookings; a hold lives minutes, and a manual booking over it is refused by the exclusion constraint (now including `segurado`) with 409
-`components/ContactAgendamentos.tsx` | no (excluded with `neq`) | already correct (comment T2-35): the contact record shows bookings and history
+`components/ContactAgendamentos.tsx` | no (excluded with `neq`) | already correct (comment T2-35): the contact record shows bookings and history; since 2026-12-29 the file is replaced by `features/financeiro/components/LinhaDoTempo.tsx`
 `lib/agent-turn.ts` confirm of today's engine | no | the old engine only confirms a booked appointment; holds belong to the core
 `20261028193508_agenda_propria.sql`: `agendamentos_do_contato`, `agendamentos_lembrete_pendente`, `admin_lembretes_com_falha` | no | their readers (contact list, reminders, owner alert) only want booked slots; proven by the `explain` test (c)
 `20261214135124_nucleo_fase_2.sql`: `nucleo_confirmar_segurado`, `nucleo_liberar_segurado`, due holds in `nucleo_relogio` | yes | the core owns the hold: `pode` turns the same row into the appointment, `não pode` deletes it, the clock expires it

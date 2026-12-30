@@ -216,3 +216,4 @@
 | 2026-12-23-browser-bundle-diet-for-the-js-ceiling.md | performance, onboarding | Accepted | Every screen stops downloading Node Buffer, the Iceberg client and the cookie banner it does not use; B8 back under the ceiling |
 | 2026-12-24-own-date-field-and-audio-player.md | ui | Accepted | Own calendar and voice player instead of the browser ones, `pagina` tabs for Campanhas and Leads, the brand opens and closes the menu |
 | 2026-12-27-financeiro-ledger-written-only-by-sql-functions.md | data, billing | Accepted | The tenant's money is written only by locked, idempotent SQL functions; table 2b of the spec is still provisional |
+| 2026-12-29-one-service-table-for-agenda-and-charges.md | data, billing, agent-ai | Accepted (branch) | `agenda_servicos` is the one service (`preco`, `na_agenda`), `financeiro_servicos` is gone; the price never reaches the agent; the core functions are not edited and the app filter is the guard |

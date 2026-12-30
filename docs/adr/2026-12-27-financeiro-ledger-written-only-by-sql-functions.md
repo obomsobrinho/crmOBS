@@ -2,6 +2,9 @@
 
 Date: 2026-12-27. Status: accepted, built, NOT released (migrations not applied).
 
+Superseded in part: the service list is now `agenda_servicos`, not `financeiro_servicos`
+(`2026-12-29-one-service-table-for-agenda-and-charges.md`), and the list of methods changed (sixth round spec).
+
 ## Context
 The tenant needs to know who paid, what is missing, who owes and for how long, and what came in this
 month (`docs/plano-financeiro.md`). Money recorded twice (double click, retry), a balance that does
