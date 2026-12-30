@@ -126,30 +126,13 @@ test.describe("Agenda: configurações", () => {
     await expect(page.locator('[data-agenda="texto-antecedencia"]')).toContainText("pelo menos 2h de antecedência");
   });
 
-  test("no limite de serviços, Adicionar serviço desliga e diz por quê", async ({ page }) => {
+  test("os serviços aparecem em lista só de leitura, com o caminho para Serviços", async ({ page }) => {
     await page.goto("/design/agenda/configuracoes");
-    const servicos = page.locator('[data-agenda="servico"]');
-    const adicionar = page.getByRole("button", { name: "Adicionar serviço" });
-    const aviso = page.locator('[data-agenda="limite-de-servicos"]');
-    await page.waitForLoadState("networkidle");
-    // Um clique antes da hidratação não faz nada: repete até encher.
-    while ((await servicos.count()) < SERVICOS_NA_AGENDA_MAX) await adicionar.click();
-    await expect(servicos).toHaveCount(SERVICOS_NA_AGENDA_MAX);
-    await expect(adicionar).toBeDisabled();
-    await expect(aviso).toHaveText(`A agenda aceita até ${SERVICOS_NA_AGENDA_MAX} serviços.`);
-    await page.getByRole("button", { name: `Remover serviço ${SERVICOS_NA_AGENDA_MAX}` }).click();
-    await expect(adicionar).toBeEnabled();
-    await expect(aviso).toHaveCount(0);
-  });
-
-  test("serviço sem nome não salva; com um serviço a mais salva", async ({ page }) => {
-    await page.goto("/design/agenda/configuracoes");
-    await page.getByRole("button", { name: "Adicionar serviço" }).click();
-    await page.getByRole("button", { name: "Salvar" }).click();
-    await expect(page.locator('[data-agenda="configuracoes"]').getByRole("alert")).toContainText("Todo serviço precisa de nome");
-    await page.getByLabel("Nome do serviço 4").fill("Retorno");
-    await page.getByRole("button", { name: "Salvar" }).click();
-    await expect(page.locator('[data-agenda="configuracoes"]').getByRole("status")).toContainText("Salvo");
+    const bloco = page.locator('[data-agenda="bloco-servicos"]');
+    await expect(bloco.locator('[data-agenda="servico"]')).toHaveText([/Exame de vista30 min/, /Ajuste de armação15 min/, /Retirada de óculos15 min/]);
+    await expect(bloco.locator("input")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Adicionar serviço" })).toHaveCount(0);
+    await expect(bloco.getByRole("link", { name: "Editar em Serviços" })).toHaveAttribute("href", "/design/servicos");
   });
 });
 
@@ -340,20 +323,40 @@ test("montagem: o mesmo item Agenda no passo 2, sem pergunta, e marcado pede só
   await expect(page.locator('[data-slot="montagem-bancada"]')).toBeVisible();
 });
 
-test("configurações: serviço com erro fica vermelho, com a mensagem no bloco, e a tela rola até ele", async ({ page }) => {
-  await page.goto("/design/agenda/configuracoes");
-  await page.getByRole("button", { name: "Adicionar serviço" }).click();
-  // Serviço novo sem nome: salvar recusa.
-  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+test("configurações: ligada sem serviço não salva, com a mensagem no bloco, e a tela rola até ele", async ({ page }) => {
+  await page.goto("/design/agenda/configuracoes?semservicos=1");
   const bloco = page.locator('[data-agenda="bloco-servicos"]');
-  await expect(bloco.locator('[data-agenda="servicos"]')).toHaveAttribute("data-erro", "");
-  await expect(bloco).toContainText("Todo serviço precisa de nome");
-  const ultimo = bloco.getByRole("textbox", { name: /Nome do serviço/ }).last();
-  await expect(ultimo).toHaveAttribute("aria-invalid", "true");
+  await expect(bloco).toContainText("Nenhum serviço na agenda.");
+  // A click before hydration does nothing: repeat until the refusal shows.
+  await expect(async () => {
+    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(bloco).toContainText("Cadastre pelo menos um serviço para ligar a agenda.", { timeout: 1000 });
+  }).toPass();
   await expect(bloco).toBeInViewport();
-  // Corrigiu: o vermelho sai.
-  await ultimo.fill("Retorno");
-  await expect(bloco.locator('[data-agenda="servicos"]')).not.toHaveAttribute("data-erro", "");
+});
+
+// The editable list lives on in the montagem: its limit and its refusal of an unnamed service.
+test("montagem: serviço sem nome não passa; no limite, Adicionar serviço desliga e diz por quê", async ({ page }) => {
+  await page.goto("/design/montagem?passo=sabe");
+  const item = page.locator('[data-agenda="item-agenda"]');
+  const lista = item.locator('[data-agenda="montagem-servicos"]');
+  await expect(async () => {
+    if (!(await lista.isVisible())) await item.getByLabel("Agenda ativa").click();
+    await expect(lista).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  const servicos = lista.locator('[data-agenda="servico"]');
+  const adicionar = lista.getByRole("button", { name: "Adicionar serviço" });
+  const aviso = lista.locator('[data-agenda="limite-de-servicos"]');
+  await adicionar.click();
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.locator('[data-agenda="montagem-erro"]')).toContainText("Todo serviço precisa de nome");
+  while ((await servicos.count()) < SERVICOS_NA_AGENDA_MAX) await adicionar.click();
+  await expect(servicos).toHaveCount(SERVICOS_NA_AGENDA_MAX);
+  await expect(adicionar).toBeDisabled();
+  await expect(aviso).toHaveText(`A agenda aceita até ${SERVICOS_NA_AGENDA_MAX} serviços.`);
+  await lista.getByRole("button", { name: `Remover serviço ${SERVICOS_NA_AGENDA_MAX}` }).click();
+  await expect(adicionar).toBeEnabled();
+  await expect(aviso).toHaveCount(0);
 });
 
 // PASSO 3b de docs/plano-dados-e-estado.md: a semana exibida fica na URL.
@@ -391,27 +394,24 @@ test("horário que passou: o detalhe oferece Atendido, Faltou e Mais, também no
 });
 
 test.describe("o valor do serviço nas configurações da agenda", () => {
-  const valor = (page: Page, n: number) => page.getByLabel(`Valor (R$) do serviço ${n}`);
+  const valores = (page: Page) => page.locator('[data-agenda="valor-do-servico"]');
 
-  test("mostra o gravado, é opcional e fica depois de salvar", async ({ page }) => {
+  test("mostra o gravado, diz quando não há e continua igual depois de salvar", async ({ page }) => {
     await page.goto("/design/agenda/configuracoes");
-    await expect(valor(page, 1)).toHaveValue("250,00");
-    await expect(valor(page, 3)).toHaveValue("");
-    // A digit typed before hydration is lost: repeat until the mask takes it.
+    const gravados = ["R$ 250,00", "R$ 120,00", "Sem valor"];
+    await expect(valores(page)).toHaveText(gravados.map((v) => new RegExp(v.replace("$", "\\$").replace(" ", "\\s"))));
     await expect(async () => {
-      await valor(page, 3).fill("4550");
-      await expect(valor(page, 3)).toHaveValue("45,50", { timeout: 1000 });
+      await page.getByRole("button", { name: "Salvar" }).click();
+      await expect(page.locator('[data-agenda="configuracoes"]').getByRole("status")).toContainText("Salvo", { timeout: 1000 });
     }).toPass();
-    await page.getByRole("button", { name: "Salvar" }).click();
-    await expect(page.locator('[data-agenda="configuracoes"]').getByRole("status")).toContainText("Salvo");
-    await expect(valor(page, 1)).toHaveValue("250,00");
-    await expect(valor(page, 3)).toHaveValue("45,50");
+    await expect(valores(page)).toHaveText(gravados.map((v) => new RegExp(v.replace("$", "\\$").replace(" ", "\\s"))));
+    await expect(page.locator('[data-agenda="servico"]')).toHaveCount(3);
   });
 
   test("leitura dos valores que falhou: sem a coluna, com o aviso", async ({ page }) => {
     await page.goto("/design/agenda/configuracoes?semvalores=1");
-    await expect(page.locator('[data-agenda="sem-valores"]')).toContainText("Eles continuam como estão");
-    await expect(page.locator('[data-agenda="valor-do-servico"]')).toHaveCount(0);
+    await expect(page.locator('[data-agenda="sem-valores"]')).toContainText("Recarregue a página");
+    await expect(valores(page)).toHaveCount(0);
   });
 
   for (const tema of ["light", "dark"]) {
@@ -421,7 +421,7 @@ test.describe("o valor do serviço nas configurações da agenda", () => {
       await page.goto("/design/agenda/configuracoes");
       const linha = page.locator('[data-agenda="servico"]').first();
       await expect(linha).toBeVisible();
-      for (const caixa of await linha.locator("input, button").all()) {
+      for (const caixa of await linha.locator("span").all()) {
         const c = (await caixa.boundingBox())!;
         expect(c.x + c.width).toBeLessThanOrEqual(375);
       }

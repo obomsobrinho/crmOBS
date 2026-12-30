@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus, Settings } from "lucide-react";
+import { CreditCard, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cardVariants } from "@/components/ui/card";
 import { AreaRolavel, DISSOLVER_LISTA } from "@/components/ui/dissolver-rolagem";
@@ -61,6 +61,19 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
       filtro: d === "recebidos" || d === "atrasadas" ? d : d === "a_receber" ? "no_periodo" : null,
     });
 
+  const segmento = dono && (
+    <Tabs value={aba} onValueChange={(v) => void url.setU({ aba: v === "receber" ? null : (v as Aba), q: null, filtro: null, contas: null })}>
+      <TabsList variant="painel" aria-label="A receber ou a pagar" className="rounded-lg border border-line p-0.5 max-sm:w-full">
+        <TabsTrigger variant="painel" value="receber" className="max-md:h-11 max-sm:flex-1 max-sm:justify-center">
+          A receber
+        </TabsTrigger>
+        <TabsTrigger variant="painel" value="pagar" className="max-md:h-11 max-sm:flex-1 max-sm:justify-center">
+          A pagar
+        </TabsTrigger>
+      </TabsList>
+    </Tabs>
+  );
+
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-financeiro="tela">
       <AreaRolavel tamanho={DISSOLVER_LISTA} className="flex min-h-0 flex-1 flex-col max-md:px-3 max-md:pb-6 max-md:pt-2 md:pb-3">
@@ -78,11 +91,11 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
                     variant="ghost"
                     size="field"
                     className="px-3 max-md:h-11 max-md:min-w-11"
-                    aria-label="Configurações"
+                    aria-label="Formas de pagamento"
                     onClick={() => setConfigurando(true)}
                   >
-                    <Settings size={15} />
-                    <span className="max-md:hidden">Configurações</span>
+                    <CreditCard size={15} />
+                    <span className="max-md:hidden">Formas de pagamento</span>
                   </Button>
                 )}
                 <Button size="field" className="px-4 max-md:h-11" onClick={() => setNova({})}>
@@ -93,23 +106,12 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
             )}
           </header>
           {leitura && <p className="px-1 text-apoio text-ink-2">Conta em modo de leitura: nada muda até regularizar.</p>}
-          {dono && <NumerosDoDono periodo={url.periodo} irPara={irPara} />}
+          {dono && <NumerosDoDono periodo={url.periodo} lado={aba} irPara={irPara} />}
           <section className={cn(cardVariants(), "flex min-w-0 flex-col gap-4 p-[18px] max-md:gap-2.5 max-md:p-3")} aria-label="Cobranças e contas">
             <FaixaDeErro />
-            {dono && (
-              <Tabs value={aba} onValueChange={(v) => void url.setU({ aba: v === "receber" ? null : (v as Aba), q: null, filtro: null, contas: null })}>
-                <TabsList variant="filtro" className="justify-start gap-5 border-b border-line">
-                  <TabsTrigger variant="filtro" value="receber">
-                    A receber
-                  </TabsTrigger>
-                  <TabsTrigger variant="filtro" value="pagar">
-                    A pagar
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
-            )}
             {aba === "receber" ? (
               <AReceber
+                lado={segmento}
                 periodo={url.periodo}
                 aConfirmar={mostraAConfirmar ? (total.data ?? 0) : null}
                 comPrevistos={mostraPrevistos}
@@ -120,7 +122,7 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
                 listaDePrevistos={(busca) => <Previstos busca={busca} />}
               />
             ) : (
-              <APagar periodo={url.periodo} />
+              <APagar periodo={url.periodo} lado={segmento} />
             )}
           </section>
         </div>

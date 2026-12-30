@@ -9,18 +9,19 @@ import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { Input } from "@/components/ui/input";
-import { Paginacao } from "@/components/ui/paginacao";
-import { PAGINA_FINANCEIRO, dinheiro } from "@/lib/financeiro";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { dinheiro } from "@/lib/financeiro";
 import { devidaNoPeriodo, type Intervalo } from "@/lib/financeiro-periodo";
-import { diaBR } from "@/lib/fuso";
-import { cn } from "@/lib/utils";
+import { diaBR, diaMes } from "@/lib/fuso";
 import { chavesDoFinanceiro } from "../api/chaves";
 import type { Despesa, SituacaoDeDespesa } from "../api/fonte";
 import { useAtualizarFinanceiro, useDespesas } from "../hooks/useFinanceiro";
+import { BarraDaLista } from "./AReceber";
 import { useFinanceiro } from "./contexto";
 import { comChave, useEnvio } from "./envio";
 import { useFinanceiroNaUrl } from "./na-url";
 import { AvisoSemResposta, Campo, CampoDeValor, Dialogo, prazo } from "./pecas";
+import { AcoesDaLinha, Celula, Linha, NomeDaLinha, RodapeDaLista, Tabela, type Coluna } from "./tabela";
 
 // "Do período" is what the "Contas a pagar" card adds up: the late ones come along in the period of today.
 const FILTROS_DAS_CONTAS: [Exclude<SituacaoDeDespesa, "a_pagar"> | null, string][] = [
@@ -29,12 +30,23 @@ const FILTROS_DAS_CONTAS: [Exclude<SituacaoDeDespesa, "a_pagar"> | null, string]
   ["pagas", "Pagas"],
 ];
 
+const colunasDasContas = (pagas: boolean): Coluna[] => [
+  { titulo: "Conta" },
+  { titulo: pagas ? "Paga em" : "Vencimento", largura: "w-32" },
+  { titulo: "Valor", largura: "w-32", direita: true },
+  { titulo: "Ações", largura: "w-44", direita: true, oculto: true },
+];
+
 /** The owner's bills, ordered by due date: the late ones of any month stay at the top. */
-export default function APagar({ periodo }: { periodo: Intervalo }) {
+export default function APagar({ periodo, lado }: { periodo: Intervalo; lado?: React.ReactNode }) {
   const { fonte, leitura, hoje, avisar, limpar, confirmar } = useFinanceiro();
   const { contas, setU, paginas } = useFinanceiroNaUrl(hoje);
   const pagas = contas === "pagas";
   const q = useDespesas(fonte, contas ?? "a_pagar", paginas, contas ? periodo : undefined);
+  // A page change dims the rows; another filter or period never shows its rows under this one.
+  const recorte = `${contas}:${periodo.de}:${periodo.ate}`;
+  const [lido, setLido] = useState(recorte);
+  if (!q.isPlaceholderData && lido !== recorte) setLido(recorte);
   const atualizar = useAtualizarFinanceiro();
   const [conta, setConta] = useState<Despesa | "nova" | null>(null);
   const [pagando, setPagando] = useState<Despesa | null>(null);
@@ -86,61 +98,95 @@ export default function APagar({ periodo }: { periodo: Intervalo }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-1.5" role="group" aria-label="Filtro">
-          {FILTROS_DAS_CONTAS.map(([valor, rotulo]) => (
-            <Button key={rotulo} variant="alternavel" size="chip" className="max-md:h-11" aria-pressed={contas === valor} onClick={() => void setU({ contas: valor })}>
-              {rotulo}
+      <BarraDaLista
+        lado={lado}
+        acao={
+          !leitura && (
+            <Button variant="outline" size="control" className="max-md:h-11" onClick={() => setConta("nova")}>
+              Nova conta
             </Button>
-          ))}
-        </div>
-        {!leitura && (
-          <Button variant="outline" size="control" className="max-md:h-11" onClick={() => setConta("nova")}>
-            Nova conta
-          </Button>
-        )}
-      </div>
+          )
+        }
+      >
+        <Select value={contas ?? "aberto"} onValueChange={(v) => void setU({ contas: v === "aberto" ? null : (v as "no_periodo" | "pagas") })}>
+          <SelectTrigger aria-label="Mostrar" className="min-w-40 max-md:h-11">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {FILTROS_DAS_CONTAS.map(([valor, rotulo]) => (
+              <SelectItem key={rotulo} value={valor ?? "aberto"} className="max-md:h-11">
+                {rotulo}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </BarraDaLista>
       {q.isError && !q.itens.length ? (
         <ErroDoBloco frase="Não deu para carregar as contas." aoTentar={() => void q.refetch()} tentando={q.isFetching} />
-      ) : q.isPending || (contas && q.isPlaceholderData) || (!lista.length && q.total > 0) ? (
+      ) : q.isPending || (q.isPlaceholderData && lido !== recorte) || (!lista.length && q.total > 0) ? (
         <Esqueleto forma="bloco" className="h-40" />
       ) : lista.length === 0 ? (
         <EstadoVazio icone={Receipt} texto={pagas ? "Nenhuma conta paga neste período." : contas ? "Nenhuma conta a pagar neste período." : "Nenhuma conta em aberto."} />
       ) : (
-        <ul className="flex flex-col gap-2" data-financeiro="lista">
+        <Tabela rotulo="A pagar" colunas={leitura ? colunasDasContas(pagas).slice(0, -1) : colunasDasContas(pagas)} esmaecida={q.isPlaceholderData}>
           {lista.map((d) => {
-            const quando = d.pagoEm ? { atrasada: false, texto: `Paga em ${diaBR(d.pagoEm)}` } : prazo(d.vencimento, hoje);
+            const atraso = d.pagoEm ? null : prazo(d.vencimento, hoje);
+            const data = d.vencimento.slice(0, 4) === hoje.slice(0, 4) ? diaMes(d.vencimento) : diaBR(d.vencimento);
             return (
-              <li key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line-soft px-3 py-2.5" data-financeiro="conta">
-                <div className="min-w-0 flex-1 basis-40">
-                  <p className="line-clamp-2 break-words text-corpo font-semibold">{d.descricao}</p>
-                  <p className={cn("text-legenda", quando.atrasada ? "text-danger-ink" : "text-ink-2")}>{quando.texto}</p>
-                </div>
-                <span className="ml-auto text-corpo font-semibold tabular-nums">{dinheiro(d.valor)}</span>
+              <Linha key={d.id} data-financeiro="conta">
+                <Celula papel="nome">
+                  <NomeDaLinha nome={d.descricao} />
+                </Celula>
+                <Celula papel="resto" className="text-apoio tabular-nums">
+                  {d.pagoEm ? (
+                    <span>
+                      <span className="@xl:sr-only">Paga em </span>
+                      {diaBR(d.pagoEm)}
+                    </span>
+                  ) : (
+                    <>
+                      <span className="@xl:block">
+                        <span className="@xl:sr-only">{atraso?.atrasada ? "Venceu " : "Vence "}</span>
+                        {data}
+                      </span>
+                      {atraso?.atrasada && (
+                        <span className="text-legenda text-danger-ink @max-xl:ml-1.5 @xl:block">
+                          <span className="sr-only">Atrasada </span>
+                          {atraso.texto.replace("Atrasada ", "")}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </Celula>
+                <Celula papel="valor" className="text-corpo font-bold tabular-nums">
+                  {dinheiro(d.valor)}
+                </Celula>
                 {!leitura && (
-                  <div className="flex justify-end gap-1.5 max-sm:w-full">
-                    {d.pagoEm ? (
-                      <Button variant="ghost" size="control" className="max-md:h-11" carregando={ocupada(d.id)} onClick={() => desfazer.mutate(d)}>
-                        Desfazer
-                      </Button>
-                    ) : (
-                      <>
-                        <Button variant="ghost" size="control" className="max-md:h-11" onClick={() => setConta(d)}>
-                          Editar
+                  <Celula papel="acao">
+                    <AcoesDaLinha>
+                      {d.pagoEm ? (
+                        <Button variant="ghost" size="chrome" className="max-md:h-11" carregando={ocupada(d.id)} onClick={() => desfazer.mutate(d)}>
+                          Desfazer
                         </Button>
-                        <Button variant="outline" size="control" className="max-md:h-11" carregando={ocupada(d.id)} onClick={() => setPagando(d)}>
-                          Paguei
-                        </Button>
-                      </>
-                    )}
-                  </div>
+                      ) : (
+                        <>
+                          <Button variant="ghost" size="chrome" className="max-md:h-11" onClick={() => setConta(d)}>
+                            Editar
+                          </Button>
+                          <Button variant="outline" size="chrome" className="max-md:h-11" carregando={ocupada(d.id)} onClick={() => setPagando(d)}>
+                            Paguei
+                          </Button>
+                        </>
+                      )}
+                    </AcoesDaLinha>
+                  </Celula>
                 )}
-              </li>
+              </Linha>
             );
           })}
-        </ul>
+        </Tabela>
       )}
-      {q.total > 0 && <Paginacao pagina={paginas.pagina} porPagina={PAGINA_FINANCEIRO} total={q.total} aoMudar={paginas.aoMudar} />}
+      <RodapeDaLista total={q.total} paginas={paginas} />
       {conta && <DialogoDaConta conta={conta === "nova" ? null : conta} onFechar={() => setConta(null)} />}
       {pagando && (
         <DialogoDoPagamentoDaConta

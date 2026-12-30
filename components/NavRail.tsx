@@ -44,6 +44,7 @@ import {
   Ellipsis,
   Lock,
   Wallet,
+  Tags,
   type LucideIcon,
 } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -99,6 +100,8 @@ const NAV: ItemDoMenu[] = [
   // FINANCEIRO (docs/plano-financeiro.md): dono e atendente; no celular fica em "Mais".
   { href: "/financeiro", label: "Financeiro", icon: Wallet, grupo: "relacionamento" },
   { href: "/agente", label: "Agente", icon: Bot, donoOnly: true, grupo: "configuracao" },
+  // SERVIÇOS (docs/plano-financeiro-tabelas.md, 6): o catálogo único, da cobrança e da agenda.
+  { href: "/servicos", label: "Serviços", icon: Tags, donoOnly: true, grupo: "configuracao" },
   // "Conhecimento" saiu do menu em 26/08/2026, pelo mesmo motivo do Playground:
   // a base de conhecimento virou um bloco dentro do grupo "O que ele sabe" do
   // /agente. O prompt já tratava "detalhes do negócio" e os trechos da base como

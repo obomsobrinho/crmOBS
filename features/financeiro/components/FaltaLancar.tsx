@@ -4,8 +4,7 @@ import { CalendarCheck } from "lucide-react";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
-import { Paginacao } from "@/components/ui/paginacao";
-import { PAGINA_FINANCEIRO, chaveDoServico, dinheiro, type SituacaoDoHorario } from "@/lib/financeiro";
+import { chaveDoServico, dinheiro, type SituacaoDoHorario } from "@/lib/financeiro";
 import { diaMesCurtoHoraSP } from "@/lib/fuso";
 import type { HorarioPendente } from "../api/fonte";
 import { useFaltaLancar, useResolverHorario } from "../hooks/useFinanceiro";
@@ -14,6 +13,15 @@ import { useFinanceiro } from "./contexto";
 import type { InicioDaCobranca } from "./NovaCobranca";
 import { useFinanceiroNaUrl } from "./na-url";
 import { nomeNaTela } from "./pecas";
+import { AcoesDaLinha, Celula, Linha, NomeDaLinha, RodapeDaLista, Tabela, type Coluna } from "./tabela";
+
+const COLUNAS: Coluna[] = [
+  { titulo: "Cliente", largura: "w-[20%]" },
+  { titulo: "Serviço" },
+  { titulo: "Horário", largura: "w-32" },
+  { titulo: "Valor", largura: "w-24", direita: true },
+  { titulo: "Ações", largura: "w-64", direita: true, oculto: true },
+];
 
 /** `pagina`: the page the row was answered on, where it stays. */
 export type Resolvidos = Record<number, { item: HorarioPendente; situacao: SituacaoDoHorario; pagina: number }>;
@@ -72,36 +80,48 @@ export default function FaltaLancar({
   return (
     <>
       <p className="text-apoio text-ink-2">Horários da agenda que já passaram. Diga se a pessoa foi atendida ou faltou.</p>
-      <ul className="flex flex-col gap-2" data-financeiro="lista">
+      <Tabela rotulo="A confirmar" colunas={COLUNAS} corte="larga" esmaecida={q.isPlaceholderData}>
         {itens.map((h) => {
           const feito = resolvidos[h.id]?.situacao;
           return (
-            <li key={h.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line-soft px-3 py-2.5" data-financeiro="horario">
-              <div className="min-w-0 flex-1 basis-48">
-                <p className="truncate text-corpo font-semibold">{nomeDoHorario(h)}</p>
-                <p className="line-clamp-2 break-words text-legenda text-ink-3">
-                  {h.servicoNome} · {diaMesCurtoHoraSP(h.inicio)}
-                  {h.preco ? ` · ${dinheiro(h.preco)}` : ""}
-                </p>
-              </div>
-              {feito ? (
-                <RespostaDoAtendimento
-                  situacao={feito}
-                  carregando={resolver.isPending && resolver.variables?.id === h.id}
-                  onDesfazer={() => mudar(h, null)}
-                />
-              ) : (
-                <AcoesDoAtendimento
-                  atendimento={{ id: h.id, phone: h.phone, nome: nomeDoHorario(h), servicoNome: h.servicoNome, preco: h.preco }}
-                  onLancar={onLancar}
-                  onMarcar={(situacao, cobrancaId) => mudar(h, situacao, cobrancaId)}
-                />
-              )}
-            </li>
+            <Linha key={h.id} corte="larga" data-financeiro="horario">
+              <Celula papel="nome" corte="larga">
+                <NomeDaLinha nome={nomeDoHorario(h)} />
+              </Celula>
+              <Celula papel="resto" corte="larga">
+                <span className="block truncate text-apoio text-ink-2" title={h.servicoNome}>
+                  {h.servicoNome}
+                </span>
+              </Celula>
+              <Celula papel="resto" corte="larga" className="text-apoio tabular-nums">
+                {diaMesCurtoHoraSP(h.inicio)}
+              </Celula>
+              <Celula papel="valor" corte="larga" className={h.preco ? "text-corpo font-bold tabular-nums" : "text-legenda text-ink-3"}>
+                {h.preco ? dinheiro(h.preco) : "Sem valor"}
+              </Celula>
+              <Celula papel="acaoLarga" corte="larga">
+                <AcoesDaLinha>
+                  {feito ? (
+                    <RespostaDoAtendimento
+                      situacao={feito}
+                      carregando={resolver.isPending && resolver.variables?.id === h.id}
+                      onDesfazer={() => mudar(h, null)}
+                    />
+                  ) : (
+                    <AcoesDoAtendimento
+                      className="justify-end"
+                      atendimento={{ id: h.id, phone: h.phone, nome: nomeDoHorario(h), servicoNome: h.servicoNome, preco: h.preco }}
+                      onLancar={onLancar}
+                      onMarcar={(situacao, cobrancaId) => mudar(h, situacao, cobrancaId)}
+                    />
+                  )}
+                </AcoesDaLinha>
+              </Celula>
+            </Linha>
           );
         })}
-      </ul>
-      <Paginacao pagina={paginas.pagina} porPagina={PAGINA_FINANCEIRO} total={q.total} aoMudar={paginas.aoMudar} />
+      </Tabela>
+      <RodapeDaLista total={q.total} paginas={paginas} />
     </>
   );
 }

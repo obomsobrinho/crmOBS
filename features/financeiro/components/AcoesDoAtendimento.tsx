@@ -53,7 +53,7 @@ export default function AcoesDoAtendimento({
   onLancar: (inicio: InicioDaCobranca) => void;
   /** `cobrancaId` goes with `incluso`. */
   onMarcar: (situacao: SituacaoDoHorario, cobrancaId?: number) => void;
-  /** "Atendido" and "Faltou" share the whole width (a detail panel). */
+  /** A detail panel: "Atendido" and "Faltou" share the width and "Atendido" is its primary. */
   largo?: boolean;
   className?: string;
 }) {
@@ -61,11 +61,12 @@ export default function AcoesDoAtendimento({
   const [aberto, setAberto] = useState(false);
   const [escolhendo, setEscolhendo] = useState(false);
   if (leitura) return null;
-  const tamanho = largo ? "field" : "control";
+  // In the table and in the timeline the actions are quiet: the primary color is someone else's there.
+  const tamanho = largo ? "field" : "chrome";
   const botao = cn("justify-center max-md:h-11", largo && "flex-1");
   return (
     <div className={cn("flex flex-wrap gap-1.5", className)} data-financeiro="atendimento-acoes">
-      <Button size={tamanho} className={botao} onClick={() => onLancar(inicioDaCobranca(atendimento))}>
+      <Button variant={largo ? "brand" : "outline"} size={tamanho} className={botao} onClick={() => onLancar(inicioDaCobranca(atendimento))}>
         Atendido
       </Button>
       <Button variant="outline" size={tamanho} className={botao} onClick={() => onMarcar("faltou")}>
@@ -97,6 +98,32 @@ export default function AcoesDoAtendimento({
         />
       )}
     </div>
+  );
+}
+
+/** "Incluir em um serviço": an appointment still to come, put in a live charge the person picks. */
+export function IncluirEmServico({ atendimento, onIncluir }: { atendimento: AtendimentoDaAcao; onIncluir: (cobrancaId: number) => void }) {
+  const { fonte, leitura } = useFinanceiro();
+  const q = useLancamentos(fonte, atendimento.phone);
+  const [escolhendo, setEscolhendo] = useState(false);
+  if (leitura || !q.itens.some(viva)) return null;
+  return (
+    <>
+      <Button variant="link" size="link" className="self-start text-legenda max-md:-my-2 max-md:h-11" onClick={() => setEscolhendo(true)}>
+        Incluir em um serviço
+      </Button>
+      {escolhendo && (
+        <EscolherCobranca
+          titulo="Em qual serviço entra?"
+          atendimento={atendimento}
+          onFechar={() => setEscolhendo(false)}
+          onIncluir={(id) => {
+            setEscolhendo(false);
+            onIncluir(id);
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -153,7 +180,9 @@ function EscolherCobranca({
   atendimento,
   onIncluir,
   onFechar,
+  titulo = "Em qual cobrança está incluso?",
 }: {
+  titulo?: string;
   atendimento: AtendimentoDaAcao;
   onIncluir: (id: number) => void;
   onFechar: () => void;
@@ -163,7 +192,7 @@ function EscolherCobranca({
   return (
     <Dialog open onOpenChange={(v) => !v && onFechar()}>
       <DialogContent aria-describedby={undefined} data-financeiro="escolher-cobranca">
-        <DialogTitle>Em qual cobrança está incluso?</DialogTitle>
+        <DialogTitle>{titulo}</DialogTitle>
         <DialogDescription className="mt-1 line-clamp-2 break-words">{atendimento.servicoNome}</DialogDescription>
         <AreaRolavel className="mt-3 max-h-[50dvh]">
           {q.isError && !q.itens.length ? (

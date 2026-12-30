@@ -1,12 +1,13 @@
 import { test, expect, type Page } from "@playwright/test";
 
 // The contact's "Linha do tempo" over the memory source (/design/contatos?sel=1),
-// docs/plano-financeiro-servico-unico.md, section 5. The preview seeds one row of every situation.
+// docs/plano-financeiro-tabelas.md, sections 5 and 8. The preview seeds one row of every situation.
 
 const bloco = (page: Page) => page.locator('[data-slot="linha-do-tempo"]');
 const itens = (page: Page) => bloco(page).locator('[data-slot="linha-do-tempo-item"]');
 const item = (page: Page, servico: string, situacao: string) =>
   bloco(page).locator(`[data-slot="linha-do-tempo-item"][data-situacao="${situacao}"]`).filter({ hasText: servico });
+const marco = (page: Page, tipo: "mes" | "hoje") => bloco(page).locator(`[data-slot="linha-do-tempo-${tipo}"]`);
 const ficha = (page: Page) => page.locator('[data-financeiro="ficha"]');
 const nova = (page: Page) => page.locator('[data-financeiro="nova"]');
 const emAberto = (page: Page) => bloco(page).locator('[data-financeiro="aberto"]');
@@ -17,10 +18,12 @@ async function ir(page: Page, q = "") {
   await expect(bloco(page)).toBeVisible();
 }
 
-/** The next pages come when the end of the list is in view. */
+const verMais = (page: Page) => bloco(page).getByRole("button", { name: "Ver mais" });
+
+/** 10 at a time, the next ones by "Ver mais". */
 async function ateOFim(page: Page, quantas: number) {
   await expect(async () => {
-    await novaCobranca(page).scrollIntoViewIfNeeded();
+    if (await verMais(page).count()) await verMais(page).click({ timeout: 500 });
     await expect(itens(page)).toHaveCount(quantas, { timeout: 500 });
   }).toPass();
 }
@@ -41,40 +44,76 @@ async function mais(page: Page, linha: ReturnType<typeof item>) {
 test.describe("Linha do tempo do contato", () => {
   test("10 por vez, do mais recente ao mais antigo, uma linha por horário com cobrança", async ({ page }) => {
     await ir(page);
-    await expect(itens(page).first()).toContainText("Avaliação");
-    await expect(itens(page).first()).toHaveAttribute("data-situacao", "previsto");
-    await ateOFim(page, 12);
+    // The furthest appointment to come is on top: a session of the treatment.
+    await expect(itens(page).first()).toContainText("Retorno");
+    await expect(itens(page).first()).toHaveAttribute("data-situacao", "incluso");
+    await expect(itens(page)).toHaveCount(10);
+    await ateOFim(page, 14);
     await expect(itens(page).last()).toContainText("Avaliação, Limpeza");
     // The charged appointment is one row (with time, value and situation), never a second charge row.
     const retorno = item(page, "Retorno", "pago");
     await expect(retorno).toHaveCount(1);
     await expect(retorno).toHaveAttribute("data-tipo", "horario");
     await expect(retorno).toContainText("R$ 120,00");
-    await expect(retorno).toContainText(/\d{2}\/\d{2}\/\d{4}, \d{2}:\d{2} às \d{2}:\d{2}/);
+    await expect(retorno).toContainText(/[A-ZÁ][a-zá]{2}, \d{2}\/\d{2}, \d{2}:\d{2} às \d{2}:\d{2}/);
     await expect(retorno).toContainText(/Pago em \d{2}\/\d{2}/);
-    await expect(itens(page).filter({ hasText: "Retorno" })).toHaveCount(3);
+    await expect(itens(page).filter({ hasText: "Retorno" })).toHaveCount(5);
   });
 
   test("cada situação, quem marcou e a presença confirmada", async ({ page }) => {
     await ir(page);
-    await ateOFim(page, 12);
-    await expect(item(page, "Avaliação", "previsto")).toContainText("Previsto");
+    await ateOFim(page, 14);
+    // The ordinary state says nothing; the icon has its own text.
+    await expect(item(page, "Avaliação", "previsto")).not.toContainText("Previsto");
+    await expect(item(page, "Avaliação", "previsto").getByRole("img", { name: "Agendamento por vir" })).toBeVisible();
     await expect(item(page, "Avaliação", "previsto")).toContainText("R$ 250,00");
     await expect(item(page, "Avaliação", "previsto")).toContainText("Confirmou presença");
     await expect(item(page, "Avaliação", "previsto")).toContainText("Marcado pela IA");
     await expect(item(page, "Avaliação", "a_confirmar")).toContainText("A confirmar");
     await expect(item(page, "Retorno", "faltou")).toContainText("Marcado pela equipe");
-    await expect(item(page, "Retorno", "incluso")).toContainText("Incluso");
+    await expect(item(page, "Retorno", "incluso").first()).toContainText("Parte de Tratamento completo");
     await expect(item(page, "Tratamento completo", "atrasado")).toContainText("Atrasado R$ 300,00");
     await expect(item(page, "Aparelho", "falta")).toContainText("Falta R$ 600,00");
     await expect(item(page, "Revisão sem custo", "cortesia")).toContainText("Cortesia");
     await expect(item(page, "Avaliação", "cancelado")).toContainText("Cancelado");
     await expect(item(page, "Clareamento", "cancelado")).toContainText("R$ 350,00");
+    for (const [linha, nome] of [
+      [item(page, "Avaliação", "a_confirmar"), "A confirmar"],
+      [item(page, "Tratamento completo", "atrasado"), "Pagamento atrasado"],
+      [item(page, "Aparelho", "falta"), "Cobrança em aberto"],
+      [item(page, "Retorno", "pago"), "Pago"],
+      [item(page, "Retorno", "faltou"), "Faltou"],
+    ] as const) {
+      await expect(linha.getByRole("img", { name: nome, exact: true })).toBeVisible();
+    }
+  });
+
+  test("meses, Hoje entre o que vem e o que passou, e a linha centrada que para no último", async ({ page }) => {
+    await ir(page);
+    await ateOFim(page, 14);
+    await expect(marco(page, "mes").first()).toHaveText(/^[A-ZÇ][a-zç]+ de \d{4}$/);
+    expect(await marco(page, "mes").count()).toBeGreaterThan(1);
+    await expect(marco(page, "hoje")).toHaveCount(1);
+    const ordem = await bloco(page)
+      .locator("ol > li")
+      .evaluateAll((ls) => ls.map((l) => (l.getAttribute("data-slot") === "linha-do-tempo-hoje" ? "hoje" : (l.getAttribute("data-situacao") ?? "mes"))));
+    expect(ordem.indexOf("previsto")).toBeLessThan(ordem.indexOf("hoje"));
+    expect(ordem.indexOf("a_confirmar")).toBeGreaterThan(ordem.indexOf("hoje"));
+    // The line of each row runs through the center of its node; the last row draws none.
+    const desvios = await itens(page).evaluateAll((ls) =>
+      ls.map((l) => {
+        const no = l.querySelector('[role="img"]')!.getBoundingClientRect();
+        const linha = l.querySelector(":scope > span[aria-hidden]")?.getBoundingClientRect();
+        return linha ? Math.abs(linha.x + linha.width / 2 - (no.x + no.width / 2)) : null;
+      })
+    );
+    expect(desvios.pop()).toBeNull();
+    expect(Math.max(...desvios.map((d) => d ?? 99))).toBeLessThan(0.6);
   });
 
   test("a cobrança cancelada de um horário tem linha própria, apagada, e o horário volta a A confirmar", async ({ page }) => {
     await ir(page);
-    await ateOFim(page, 12);
+    await ateOFim(page, 14);
     const cancelada = item(page, "Raio-X", "cancelado");
     await expect(cancelada).toHaveCount(1);
     await expect(cancelada).toHaveAttribute("data-tipo", "cobranca");
@@ -86,7 +125,8 @@ test.describe("Linha do tempo do contato", () => {
 
   test("no topo só o que é devido; o clique abre a cobrança certa", async ({ page }) => {
     await ir(page);
-    await expect(emAberto(page)).toHaveText("Em aberto R$ 1.500,00, atrasado R$ 300,00");
+    await expect(emAberto(page)).toContainText("Em aberto R$ 1.500,00");
+    await expect(emAberto(page)).toContainText("R$ 300,00 atrasado");
     const aberta = ficha(page).locator('[data-financeiro="cartao"][data-aberto]').first();
     for (const [linha, nome] of [
       [item(page, "Aparelho", "falta"), "Aparelho"],
@@ -112,7 +152,7 @@ test.describe("Linha do tempo do contato", () => {
     await expect(aConfirmar.getByRole("button", { name: "Atendido" })).toBeVisible();
   });
 
-  test("Já incluso, escolhendo a cobrança, e Desfazer", async ({ page }) => {
+  test("Já incluso, escolhendo a cobrança; sem Desfazer na linha", async ({ page }) => {
     await ir(page);
     await mais(page, item(page, "Avaliação", "a_confirmar"));
     await page.getByRole("menuitem", { name: /Já incluso/ }).click();
@@ -122,8 +162,21 @@ test.describe("Linha do tempo do contato", () => {
     await incluso.getByRole("button", { name: /Avaliação/ }).click();
     await expect(ficha(page).locator('[data-financeiro="cartao"][data-aberto]').first()).toContainText("Aparelho");
     await ficha(page).getByRole("button", { name: "Fechar", exact: true }).first().click();
-    await incluso.getByRole("button", { name: "Desfazer" }).click();
-    await expect(item(page, "Avaliação", "a_confirmar")).toBeVisible();
+    // Taking it out is the sheet's "Tirar".
+    await expect(incluso.getByRole("button", { name: "Desfazer" })).toHaveCount(0);
+  });
+
+  test("Incluir em um serviço: o horário que vem passa a ser parte dele", async ({ page }) => {
+    await ir(page);
+    // Only the upcoming one in no charge offers it.
+    await expect(bloco(page).getByRole("button", { name: "Incluir em um serviço" })).toHaveCount(1);
+    await item(page, "Avaliação", "previsto").getByRole("button", { name: "Incluir em um serviço" }).click();
+    const escolher = page.locator('[data-financeiro="escolher-cobranca"]');
+    await expect(escolher).toContainText("Em qual serviço entra?");
+    await escolher.getByRole("button", { name: /Aparelho/ }).click();
+    const parte = item(page, "Avaliação", "incluso").filter({ hasText: "Parte de Aparelho" });
+    await expect(parte).toBeVisible();
+    await expect(parte.getByRole("img", { name: "Agendamento por vir" })).toBeVisible();
   });
 
   test("Atendido: a cobrança nasce na linha, e o total e a lista mudam sem recarregar", async ({ page }) => {
@@ -134,7 +187,7 @@ test.describe("Linha do tempo do contato", () => {
     await expect(nova(page)).toHaveCount(0);
     await expect(item(page, "Avaliação", "falta")).toContainText("Falta R$ 250,00");
     await expect(emAberto(page)).toContainText("R$ 1.750,00");
-    await ateOFim(page, 12);
+    await ateOFim(page, 14);
   });
 
   test("Não cobrei vira cortesia", async ({ page }) => {
@@ -149,7 +202,7 @@ test.describe("Linha do tempo do contato", () => {
   test("com muitas cobranças, as páginas chegam até o fim sem repetir", async ({ page }) => {
     await ir(page, "&muitos=1");
     await expect(itens(page).first()).toBeVisible();
-    await ateOFim(page, 17);
+    await ateOFim(page, 19);
   });
 
   test("erro tem Tentar de novo, nunca uma linha do tempo vazia", async ({ page }) => {
@@ -163,12 +216,12 @@ test.describe("Linha do tempo do contato", () => {
   test("erro na página seguinte mantém o que já veio", async ({ page }) => {
     await ir(page, "&falha=pagina:linhaDoTempo");
     await expect(async () => {
-      await novaCobranca(page).scrollIntoViewIfNeeded();
+      if (await verMais(page).count()) await verMais(page).click({ timeout: 500 });
       await expect(bloco(page)).toContainText("Não deu para carregar o resto da lista.", { timeout: 500 });
     }).toPass();
     await expect(itens(page)).toHaveCount(10);
     await bloco(page).getByRole("button", { name: "Tentar de novo" }).click();
-    await ateOFim(page, 12);
+    await ateOFim(page, 14);
   });
 
   test("vazio", async ({ page }) => {
@@ -181,11 +234,12 @@ test.describe("Linha do tempo do contato", () => {
   test("empresa bloqueada só lê", async ({ page }) => {
     await ir(page, "&leitura=1");
     await expect(item(page, "Avaliação", "a_confirmar")).toBeVisible();
-    await expect(bloco(page).getByRole("button", { name: /^(Atendido|Faltou|Desfazer|Mais|Nova cobrança)$/ })).toHaveCount(0);
+    await expect(bloco(page).getByRole("button", { name: /^(Atendido|Faltou|Desfazer|Mais|Nova cobrança|Incluir em um serviço)$/ })).toHaveCount(0);
   });
 
   test("o atendente tem as mesmas ações de horário e a Nova cobrança", async ({ page }) => {
     await ir(page, "&papel=atendente");
+    await ateOFim(page, 14);
     await expect(item(page, "Avaliação", "a_confirmar").getByRole("button", { name: "Atendido" })).toBeVisible();
     await expect(item(page, "Retorno", "faltou").getByRole("button", { name: "Desfazer" })).toBeVisible();
     await expect(novaCobranca(page)).toBeVisible();
@@ -199,7 +253,7 @@ test.describe("Linha do tempo do contato", () => {
 
   test("painel lateral da conversa (256px) com o pior caso: nada passa para o lado", async ({ page }) => {
     await ir(page, "&pior=1");
-    await ateOFim(page, 13);
+    await ateOFim(page, 15);
     // The narrowest column the sheet lives in: the conversation's side panel.
     await bloco(page).evaluate((b) => ((b.parentElement as HTMLElement).style.width = "256px"));
     expect(await passaDoBloco(page)).toBe(0);
@@ -209,11 +263,11 @@ test.describe("Linha do tempo do contato", () => {
     test(`coluna estreita (${largura}px) com o pior caso: nada passa para o lado, toque de 44px`, async ({ page }) => {
       await page.setViewportSize({ width: largura, height: 812 });
       await ir(page, "&pior=1");
-      await ateOFim(page, 13);
+      await ateOFim(page, 15);
       expect(await passaDoBloco(page)).toBe(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
       const alturas = await bloco(page)
-        .getByRole("button", { name: /^(Atendido|Faltou|Desfazer|Mais|Nova cobrança)$/ })
+        .getByRole("button", { name: /^(Atendido|Faltou|Desfazer|Mais|Nova cobrança|Incluir em um serviço|Ver mais)$/ })
         .evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
       expect(alturas.length).toBeGreaterThan(0);
       expect(Math.min(...alturas)).toBeGreaterThanOrEqual(44);

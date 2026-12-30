@@ -89,13 +89,14 @@ export function AgendaDeMemoria(props: {
   );
 }
 
-export function ConfiguracaoDeMemoria(props: { agora: number; desligada: boolean; semHorario: boolean; semValores: boolean }) {
+export function ConfiguracaoDeMemoria(props: { agora: number; desligada: boolean; semHorario: boolean; semValores: boolean; semServicos: boolean }) {
   const { fonte, hours } = useFonte(props.agora, false, props.semHorario);
   return (
     <ConfiguracaoDaAgenda
       fonte={fonte}
       configInicial={{ ...CONFIG, ativa: !props.desligada }}
-      servicosIniciais={SERVICOS}
+      servicosIniciais={props.semServicos ? [] : SERVICOS}
+      hrefServicos="/design/servicos"
       precosIniciais={props.semValores ? null : PRECOS}
       horarioAtendimento={hours}
       hrefHorario="/design/agente"

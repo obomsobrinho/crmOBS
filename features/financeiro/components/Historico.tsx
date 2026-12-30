@@ -24,25 +24,25 @@ const FEZ: Record<AcaoDoHistorico, string> = {
   contato_apagado: "Apagou o contato",
 };
 
-/** "Quem fez o quê" of one charge: closed until asked for, owner only (the database refuses others). */
+/** "Histórico" (who did what) of one charge: closed until asked for, owner only (the database refuses others). */
 export default function Historico({ cobrancaId }: { cobrancaId: number }) {
   const { fonte } = useFinanceiro();
   const [aberto, setAberto] = useState(false);
   const q = useHistorico(fonte, cobrancaId, aberto);
   return (
-    <div data-financeiro="historico">
-      <Button variant="link-discreto" size="link" className="max-md:h-11" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
-        Quem fez o quê
-        <ChevronDown size={13} className={cn(aberto && "rotate-180")} aria-hidden />
+    <div className="contents" data-financeiro="historico">
+      <Button variant="ghost" size="control" className="max-md:h-11" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
+        Histórico
+        <ChevronDown size={14} className={cn(aberto && "rotate-180")} aria-hidden />
       </Button>
       {aberto &&
         (q.isError && !q.itens.length ? (
           <ErroDoBloco frase="Não deu para carregar o histórico." aoTentar={() => void q.refetch()} tentando={q.isFetching} />
         ) : q.isPending ? (
-          <p className="text-legenda text-ink-3">Carregando…</p>
+          <p className="basis-full text-legenda text-ink-3">Carregando…</p>
         ) : (
           <>
-            <ul className="mt-1 flex flex-col gap-0.5">
+            <ul className="flex basis-full flex-col gap-0.5">
               {q.itens.map((e) => (
                 <li key={e.id} className="flex flex-wrap justify-between gap-x-2 text-legenda text-ink-2">
                   <span>

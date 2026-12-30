@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { Amostra, AreaDoGrafico, ItemDaLegenda, TabelaDoGrafico } from "@/components/painel/grafico";
 import { NumeroAnimado, Selo } from "@/components/painel/pecas";
 import { Button } from "@/components/ui/button";
@@ -30,66 +31,88 @@ import { useFinanceiro } from "./contexto";
 /** Where each number leads: the list that adds up to it. */
 export type DestinoDoNumero = "a_receber" | "atrasadas" | "recebidos" | "a_pagar" | "pagas";
 
-const CARTAO = cn(cardVariants(), "flex min-w-0 flex-col gap-1 px-[18px] py-3.5 max-lg:px-3 max-md:py-2.5");
-
 /**
- * The owner's numbers in one short row: what is to receive, what is to pay, and the balance. The two first
- * have the same shape: the period on screen, then what is late and what is already done. The chart and
- * the methods open on demand.
+ * The owner's numbers in ONE card of three parts split by hairlines. The side on screen (A receber or
+ * A pagar) is the big figure. On a phone it is one line that opens the rest. The chart and the methods
+ * open on demand, inside the same card.
  */
 export default function NumerosDoDono({
   periodo: pedidoNaTela,
+  lado,
   irPara,
 }: {
   periodo: PeriodoDoFinanceiro;
+  lado: "receber" | "pagar";
   irPara: (d: DestinoDoNumero) => void;
 }) {
   const { fonte, hoje } = useFinanceiro();
   const q = useResumo(fonte, pedidoNaTela, hoje);
   const [aberto, setAberto] = useState(false);
+  const [expandido, setExpandido] = useState(false);
   if (q.isError && !q.data) {
     return <ErroDoBloco frase="Não deu para carregar os totais." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
   }
   const r = q.data;
-  if (!r) return <Esqueleto forma="bloco" className="h-[104px] rounded-xl max-md:h-24" />;
+  if (!r) return <Esqueleto forma="bloco" className="h-[108px] rounded-xl max-md:h-12" />;
   const { pedido, periodo } = r;
   const quando = noPeriodo(periodo, hoje);
   // Late money belongs to the period running today; in another one it would not add up.
   const agora = contem(periodo, hoje);
   const delta = calcularDelta({ atual: r.entrou, anterior: r.entrouAntes, direcao: "maior-melhor", piso: 0, semBase: "" });
+  const resumido = lado === "pagar" ? { rotulo: "A pagar", valor: r.contasAPagar, atrasado: r.contasAtrasadas } : { rotulo: "A receber", valor: r.aReceber, atrasado: r.atrasado };
 
   return (
-    <div className={cn("flex flex-col gap-3 transition-opacity max-md:gap-1", q.isPlaceholderData && "opacity-50")} aria-busy={q.isPlaceholderData} data-financeiro="totais">
-      <div className="grid grid-cols-2 gap-3 max-md:gap-2 md:grid-cols-3">
-        <section className={CARTAO} aria-label="A receber">
-          <Numero rotulo="A receber" quando={quando} valor={r.aReceber} aoAbrir={() => irPara("a_receber")} />
-          <div className="flex flex-wrap gap-x-4 gap-y-0.5">
+    <div
+      className={cn(cardVariants(), "flex min-w-0 flex-col transition-opacity", q.isPlaceholderData && "opacity-50")}
+      aria-busy={q.isPlaceholderData}
+      data-financeiro="totais"
+    >
+      <Button
+        variant="nu"
+        size="none"
+        className="min-h-12 w-full gap-2 whitespace-normal px-3 py-2 text-left md:hidden"
+        aria-expanded={expandido}
+        data-financeiro="resumo"
+        onClick={() => setExpandido(!expandido)}
+      >
+        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 text-apoio">
+          <span className="text-ink-2">{resumido.rotulo}</span>
+          <span className="text-cartao tabular-nums">{dinheiro(resumido.valor)}</span>
+          {agora && resumido.atrasado > 0 && (
+            <span className="text-legenda text-ink-3">
+              · <span className="tabular-nums text-danger-ink">{dinheiro(resumido.atrasado)}</span> atrasado
+            </span>
+          )}
+        </span>
+        <ChevronDown size={16} aria-hidden className={cn("shrink-0 text-ink-3", expandido && "rotate-180")} />
+      </Button>
+      <div className={cn("grid md:grid-cols-3 md:divide-x md:divide-line-soft max-md:divide-y max-md:divide-line-soft max-md:border-t max-md:border-line-soft", !expandido && "max-md:hidden")}>
+        <Parte3 rotulo="A receber">
+          <Numero rotulo="A receber" quando={quando} valor={r.aReceber} destaque={lado === "receber"} aoAbrir={() => irPara("a_receber")} />
+          <Abaixo>
             {agora && <Parte rotulo="Atrasado" valor={r.atrasado} alerta aoAbrir={() => irPara("atrasadas")} />}
             <Parte rotulo="Já recebido" valor={r.entrou} aoAbrir={() => irPara("recebidos")} />
-          </div>
-        </section>
-        <section className={CARTAO} aria-label="A pagar">
-          <Numero rotulo="A pagar" quando={quando} valor={r.contasAPagar} aoAbrir={() => irPara("a_pagar")} />
-          <div className="flex flex-wrap gap-x-4 gap-y-0.5">
+          </Abaixo>
+        </Parte3>
+        <Parte3 rotulo="A pagar">
+          <Numero rotulo="A pagar" quando={quando} valor={r.contasAPagar} destaque={lado === "pagar"} aoAbrir={() => irPara("a_pagar")} />
+          <Abaixo>
             {agora && <Parte rotulo="Atrasado" valor={r.contasAtrasadas} alerta aoAbrir={() => irPara("a_pagar")} />}
             <Parte rotulo="Já pago" valor={r.contasPagas} aoAbrir={() => irPara("pagas")} />
-          </div>
-        </section>
-        <section className={cn(CARTAO, "max-md:col-span-2", !aberto && "max-md:hidden")} aria-label="Saldo">
+          </Abaixo>
+        </Parte3>
+        <Parte3 rotulo="Saldo">
           <Numero rotulo="Saldo" quando={quando} valor={r.sobra} />
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <Abaixo className="justify-between">
             <span className="text-legenda text-ink-3">Recebido menos pago</span>
-            <Button variant="link-discreto" size="link" className="max-md:hidden" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
+            <Button variant="link-discreto" size="link" className="text-legenda max-md:h-11" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
               {aberto ? "Fechar gráfico" : "Ver gráfico"}
             </Button>
-          </div>
-        </section>
+          </Abaixo>
+        </Parte3>
       </div>
-      <Button variant="link-discreto" size="link" className="self-end py-1.5 md:hidden" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
-        {aberto ? "Fechar saldo e gráfico" : "Ver saldo e gráfico"}
-      </Button>
       {aberto && (
-        <section className={CARTAO} aria-label="Movimento">
+        <section className={cn("border-t border-line-soft px-[18px] py-3.5 max-md:px-3", !expandido && "max-md:hidden")} aria-label="Movimento">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3">
             <h2 className="text-cartao">Movimento {quando}</h2>
             {/* A period that has not started has nothing to compare; above ten times, the one before is no base. */}
@@ -99,7 +122,9 @@ export default function NumerosDoDono({
               </span>
             )}
           </div>
-          <Grafico r={r} pedido={pedido} periodo={periodo} hoje={hoje} />
+          <div className="flex flex-col">
+            <Grafico r={r} pedido={pedido} periodo={periodo} hoje={hoje} />
+          </div>
           {r.formas.length > 0 && (
             <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-0.5 border-t border-line-soft pt-2.5 text-legenda text-ink-2" data-financeiro="formas">
               {r.formas.map((f) => (
@@ -115,21 +140,48 @@ export default function NumerosDoDono({
   );
 }
 
-function Numero({ rotulo, quando, valor, aoAbrir }: { rotulo: string; quando: string; valor: number; aoAbrir?: () => void }) {
+function Parte3({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+  return (
+    <section className="flex min-w-0 flex-col gap-1 px-[18px] py-3 max-lg:px-3" aria-label={rotulo}>
+      {children}
+    </section>
+  );
+}
+
+function Abaixo({ className, children }: { className?: string; children: React.ReactNode }) {
+  return <div className={cn("flex flex-wrap items-baseline gap-x-4 gap-y-0.5", className)}>{children}</div>;
+}
+
+function Numero({
+  rotulo,
+  quando,
+  valor,
+  destaque,
+  aoAbrir,
+}: {
+  rotulo: string;
+  quando: string;
+  valor: number;
+  destaque?: boolean;
+  aoAbrir?: () => void;
+}) {
   const miolo = (
     <>
-      <span className="text-apoio text-ink-2 max-md:text-legenda">
-        <b className="font-semibold text-ink">{rotulo}</b>
-        <span className="max-md:hidden"> {quando}</span>
+      <span className="text-rotulo text-ink-3">
+        {rotulo}
+        <span className="max-lg:hidden"> {quando}</span>
       </span>
-      <span className="break-words text-numero tabular-nums text-ink max-xl:text-cartao">
-        <NumeroAnimado valor={valor} formatar={dinheiro} />
+      {/* One height for both sizes, so what is under the figure lines up across the three. */}
+      <span className="flex min-h-9 items-center">
+        <span className={cn("break-words tabular-nums text-ink", destaque ? "text-numero max-xl:text-pagina" : "text-pagina")}>
+          <NumeroAnimado valor={valor} formatar={dinheiro} />
+        </span>
       </span>
     </>
   );
-  const classe = "min-w-0 flex-col items-start gap-0.5 whitespace-normal text-left";
+  const classe = "min-w-0 flex-col items-start whitespace-normal text-left";
   return aoAbrir ? (
-    <Button variant="nu" size="none" className={cn(classe, "self-start hover:opacity-75")} data-financeiro="total" onClick={aoAbrir}>
+    <Button variant="nu" size="none" className={cn(classe, "-mx-2 -my-1 self-start rounded-md px-2 py-1 hover:bg-[var(--active-bg)]")} data-financeiro="total" onClick={aoAbrir}>
       {miolo}
     </Button>
   ) : (
@@ -141,9 +193,15 @@ function Numero({ rotulo, quando, valor, aoAbrir }: { rotulo: string; quando: st
 
 function Parte({ rotulo, valor, alerta, aoAbrir }: { rotulo: string; valor: number; alerta?: boolean; aoAbrir: () => void }) {
   return (
-    <Button variant="nu" size="none" className="max-w-full flex-wrap justify-start items-baseline gap-x-1.5 whitespace-normal text-left text-legenda text-ink-2 hover:opacity-75 max-md:py-0.5" data-financeiro="parte" onClick={aoAbrir}>
+    <Button
+      variant="nu"
+      size="none"
+      className="max-w-full flex-wrap items-baseline gap-x-1.5 whitespace-normal rounded-sm text-left text-legenda text-ink-3 hover:text-ink hover:underline max-md:min-h-11 max-md:items-center"
+      data-financeiro="parte"
+      onClick={aoAbrir}
+    >
       {rotulo}
-      <span className={cn("font-semibold tabular-nums", alerta && valor > 0 ? "text-danger-ink" : "text-ink")}>{dinheiro(valor)}</span>
+      <span className={cn("font-semibold tabular-nums", alerta && valor > 0 ? "text-danger-ink" : "text-ink-2")}>{dinheiro(valor)}</span>
     </Button>
   );
 }

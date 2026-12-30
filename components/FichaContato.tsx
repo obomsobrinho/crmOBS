@@ -259,12 +259,12 @@ export default function FichaContato({
         editable={contactExists}
       />
 
+      {/* Appointments and charges in one place, before the files (docs/plano-financeiro-tabelas.md, 8). */}
+      <LinhaDoTempo phone={phone} nome={nome || null} preview={financeiroPreview} />
+
       {/* Depois dos Dados e antes das Notas (27/10/2026): o papel que a pessoa
           mandou é cadastro, e é o que se procura depois de "quem é". */}
       <ContactArquivos clientId={clientId} phone={phone} preview={arquivosPreview} />
-
-      {/* Appointments and charges in one place (docs/plano-financeiro-servico-unico.md, 5). */}
-      <LinhaDoTempo phone={phone} nome={nome || null} preview={financeiroPreview} />
 
       <ContactNotes
         clientId={clientId}

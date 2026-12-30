@@ -43,7 +43,16 @@ async function escolher(d: Locator, campo: "Forma de pagamento" | "Parcelas" | "
 }
 const servico = (d: Locator, i = 0) => d.getByLabel(/^Serviço/).nth(i);
 const previa = (d: Locator) => d.locator('[data-financeiro="previa"] li');
-const registrar = (l: Locator) => l.getByRole("button", { name: "Registrar pagamento" });
+/** "Receber" on a row, "Registrar pagamento" on the sheet: the same dialog. */
+const registrar = (l: Locator) => l.getByRole("button", { name: /^(Receber|Registrar pagamento)$/ });
+const mostrar = (page: Page) => page.getByRole("combobox", { name: "Mostrar" });
+const opcao = (page: Page, nome: string) => page.getByRole("option", { name: new RegExp(`^${nome}`) });
+async function filtrar(page: Page, nome: string) {
+  await mostrar(page).click();
+  await opcao(page, nome).click();
+}
+/** The quiet link beside the list filter. */
+const aConfirmar = (page: Page) => page.getByRole("button", { name: /a confirmar$/ });
 const confirmacao = (page: Page) => page.locator('[data-financeiro="confirmacao"]');
 const descartar = (page: Page) => page.locator('[data-financeiro="descartar"]');
 
@@ -64,14 +73,18 @@ async function abrirFicha(page: Page, nome: string) {
 }
 
 async function acaoDoCartao(page: Page, nome: string) {
-  await cartaoAberto(page).getByRole("button", { name: "Ações da cobrança" }).click();
+  await cartaoAberto(page).getByRole("button", { name: "Alterar cobrança" }).click();
   await page.getByRole("menuitem", { name: nome }).click();
 }
 
-/** The three numbers of the sheet, in cents. */
+/** Total, paid and missing on the sheet, in cents. */
 async function numeros(page: Page) {
-  const textos = await ficha(page).locator('[data-financeiro="numeros"] dd').allInnerTexts();
-  return textos.map((t) => Number(t.replace(/\D/g, "")));
+  const texto = await ficha(page).locator('[data-financeiro="numeros"]').innerText();
+  const cents = (v: string) => Number(v.replace(/\D/g, ""));
+  const primeiro = cents(texto.match(/R\$\s*([\d.,]+)/)![1]);
+  if (/Tudo pago/.test(texto)) return [primeiro, primeiro, 0];
+  const [, pago, total] = texto.match(/R\$\s*([\d.,]+) pagos de R\$\s*([\d.,]+)/)!;
+  return [cents(total), cents(pago), primeiro];
 }
 
 async function novaCobranca(page: Page, contato: string, valor: string) {
@@ -88,7 +101,7 @@ test.describe("Financeiro: os caminhos contados", () => {
   test("do horário a confirmar até pago: 7 cliques, numa janela só", async ({ page }) => {
     await ir(page);
     const c = contador();
-    await c.click(page.getByRole("button", { name: /^A confirmar/ }));
+    await c.click(aConfirmar(page));
     const pendente = page.locator('[data-financeiro="horario"]').filter({ hasText: "Beatriz Lima" });
     await c.click(pendente.getByRole("button", { name: "Atendido" }));
     // Description and price come from the service.
@@ -142,14 +155,14 @@ test.describe("Financeiro: os caminhos contados", () => {
     await expect(d.getByRole("alert")).toContainText("Não foi possível falar com o servidor");
     await salvar.click();
     await expect(d).toHaveCount(0);
-    await page.getByRole("button", { name: "Recebidos", exact: true }).click();
+    await filtrar(page, "Recebidos");
     await expect(page.locator('[data-financeiro="recebido"]').filter({ hasText: "Pedro Alves" })).toHaveCount(1);
   });
 
   test("R$ 1.200 com 300 recebidos na hora e o resto em 3x: 9 cliques, de 1 de 4 a 4 de 4", async ({ page }) => {
     await ir(page);
     const c = contador();
-    await c.click(page.getByRole("button", { name: /^A confirmar/ }));
+    await c.click(aConfirmar(page));
     await c.click(page.locator('[data-financeiro="horario"]').filter({ hasText: "Beatriz Lima" }).getByRole("button", { name: "Atendido" }));
     const d = dialogoNova(page);
     await valorDo(d).fill("120000");
@@ -165,10 +178,10 @@ test.describe("Financeiro: os caminhos contados", () => {
     await c.click(d.getByRole("button", { name: "Salvar", exact: true }));
     expect(c.total).toBe(9);
     await expect(confirmacao(page)).toContainText("pagamento de R$ 300,00 registrado");
-    await page.getByRole("button", { name: "Em aberto", exact: true }).click();
+    await filtrar(page, "Em aberto");
     const proxima = linha(page, "Retorno");
     await expect(proxima).toContainText("2 de 4");
-    await expect(proxima).toContainText("de R$ 1.200,00");
+    await expect(proxima).toContainText("R$ 300,00");
   });
 
   test("pagar a partir da lista: 5 cliques", async ({ page }) => {
@@ -295,7 +308,7 @@ test.describe("Financeiro: regras na tela", () => {
     await escolher(dialogoReceber(page), "Forma de pagamento", "Dinheiro");
     await confirmarPagamento(page).click();
     await expect(linha(page, "Marina Souza")).toContainText("R$ 200,00");
-    await expect(linha(page, "Marina Souza")).toContainText("Falta");
+    await expect(linha(page, "Marina Souza")).toContainText("de R$ 300,00");
   });
 
   test("o que passa vai para a próxima, mostrado antes; acima do total é recusado", async ({ page }) => {
@@ -319,7 +332,7 @@ test.describe("Financeiro: regras na tela", () => {
     await escolher(dialogoReceber(page), "Parcelas no cartão", "3x");
     await confirmarPagamento(page).click();
     await expect(confirmacao(page)).toContainText("Pagamento de R$ 250,00 registrado");
-    await page.getByRole("button", { name: "Recebidos", exact: true }).click();
+    await filtrar(page, "Recebidos");
     await page.locator('[data-financeiro="recebido"]').filter({ hasText: "Beatriz Lima" }).getByRole("button").click();
     await expect(page.locator('[data-financeiro="recebido"]').filter({ hasText: "Beatriz Lima" })).toContainText("Cartão de crédito, 3x");
     await ficha(page).getByRole("tab", { name: "Pagamentos" }).click();
@@ -336,11 +349,14 @@ test.describe("Financeiro: regras na tela", () => {
     await expect(cartoes).toHaveCount(2);
     await expect(cartaoAberto(page)).toContainText("Tratamento completo");
     expect(await numeros(page)).toEqual([160000, 70000, 90000]);
-    await cartoes.nth(1).getByRole("button", { name: /Avaliação/ }).click();
+    // Each service header says its total and what is missing.
     const soma = [0, 0, 0];
     for (let i = 0; i < 2; i++) {
-      const linhas = await cartoes.nth(i).locator('[data-financeiro="conta"] div').allInnerTexts();
-      ["Total", "Pago", "Falta"].forEach((rotulo, k) => (soma[k] += Number(linhas.find((l) => l.startsWith(rotulo))!.replace(/\D/g, ""))));
+      const cabeca = await cartoes.nth(i).getByRole("button").first().innerText();
+      const valores = [...cabeca.matchAll(/R\$\s*([\d.,]+)/g)].map((m) => Number(m[1].replace(/\D/g, "")));
+      const total = valores[valores.length - 1];
+      const falta = /Falta/.test(cabeca) ? valores[0] : 0;
+      [total, total - falta, falta].forEach((v, k) => (soma[k] += v));
     }
     expect(soma).toEqual([160000, 70000, 90000]);
     await ficha(page).getByRole("tab", { name: "Pagamentos" }).click();
@@ -364,7 +380,7 @@ test.describe("Financeiro: regras na tela", () => {
     await abrirFicha(page, "Marina Souza");
     await ficha(page).getByRole("tab", { name: "Pagamentos" }).click();
     const primeiro = ficha(page).locator('[data-financeiro="pagamento"]').first();
-    await primeiro.getByRole("button", { name: "Desfazer pagamento" }).click();
+    await primeiro.getByRole("button", { name: "Desfazer", exact: true }).click();
     const d = page.locator('[data-financeiro="acao-estornar"]');
     const confirmar = d.getByRole("button", { name: "Desfazer pagamento" });
     await expect(confirmar).toBeDisabled();
@@ -396,7 +412,7 @@ test.describe("Financeiro: regras na tela", () => {
   test("desconto no total sai da última parte e não passa do que falta; dividir de novo troca o resto", async ({ page }) => {
     await ir(page);
     await abrirFicha(page, "Marina Souza");
-    await acaoDoCartao(page, "Desconto no total");
+    await acaoDoCartao(page, "Dar desconto");
     const desconto = page.locator('[data-financeiro="acao-descontar"]');
     await desconto.getByLabel(/^Desconto \(R\$\)/).fill("90001");
     await desconto.getByLabel("Motivo").fill("Combinado");
@@ -406,7 +422,7 @@ test.describe("Financeiro: regras na tela", () => {
     await expect.poll(() => numeros(page)).toEqual([130000, 70000, 60000]);
     const partes = cartaoAberto(page).locator('[data-financeiro="parcela"]');
     await expect(partes.nth(3)).toContainText("Abatida");
-    await expect(partes.nth(3).getByRole("button", { name: "Registrar pagamento" })).toHaveCount(0);
+    await expect(partes.nth(3).getByRole("button", { name: "Receber" })).toHaveCount(0);
 
     await acaoDoCartao(page, "Dividir de novo o que falta");
     const d = page.locator('[data-financeiro="acao-renegociar"]');
@@ -447,10 +463,10 @@ test.describe("Financeiro: regras na tela", () => {
     const sobra = total(page, /^Saldo/);
     await pagueiAConta(page, conta);
     await expect(sobra).toContainText("R$ 65,00");
-    await page.getByRole("button", { name: "Pagas", exact: true }).click();
+    await filtrar(page, "Pagas");
     await conta.getByRole("button", { name: "Desfazer" }).click();
     await expect(sobra).toContainText("R$ 195,00");
-    await page.getByRole("button", { name: "Em aberto", exact: true }).click();
+    await filtrar(page, "Em aberto");
     await conta.getByRole("button", { name: "Editar" }).click();
     await d.getByRole("button", { name: "Cancelar conta" }).click();
     await expect(conta).toHaveCount(0);
@@ -468,12 +484,22 @@ test.describe("Financeiro: regras na tela", () => {
     await expect(primeiro.getByRole("button", { name: "Abrir comprovante" })).toBeVisible();
   });
 
-  test("páginas de 10 com rolagem infinita", async ({ page }) => {
+  test("páginas de 10, numeradas, com a página na URL", async ({ page }) => {
     await ir(page, "&muitos=1");
     const linhas = page.locator('[data-financeiro="linha"]');
     await expect(linhas).toHaveCount(10);
-    await linhas.last().scrollIntoViewIfNeeded();
-    await expect.poll(() => linhas.count()).toBeGreaterThan(10);
+    await expect(page.locator('[data-slot="paginacao-texto"]')).toHaveText(/^Mostrando 1 a 10 de \d+$/);
+    const primeira = await linhas.allInnerTexts();
+    await page.getByRole("button", { name: "Página 2", exact: true }).click();
+    await expect(page).toHaveURL(/pagina=2/);
+    await expect(page.locator('[data-slot="paginacao-texto"]')).toHaveText(/^Mostrando 11 a 20 de/);
+    await expect(linhas).toHaveCount(10);
+    expect(await linhas.allInnerTexts()).not.toEqual(primeira);
+    await page.reload();
+    await expect(page.locator('[data-slot="paginacao-texto"]')).toHaveText(/^Mostrando 11 a 20 de/);
+    // Another filter starts on its first page.
+    await filtrar(page, "Atrasadas");
+    await expect(page).not.toHaveURL(/pagina=/);
   });
 });
 
@@ -482,21 +508,21 @@ test.describe("Financeiro: papel, vazio, bloqueio e celular", () => {
     await ir(page, "&papel=atendente&aba=pagar");
     await expect(page.locator('[data-financeiro="totais"]')).toHaveCount(0);
     await expect(page.getByRole("tab", { name: "A pagar" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Configurações", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Formas de pagamento", exact: true })).toHaveCount(0);
     await abrirFicha(page, "Marina Souza");
     await expect(cartaoAberto(page).locator('[data-financeiro="parcela"]')).toHaveCount(4);
-    await expect(ficha(page).getByRole("button", { name: "Ações da cobrança" })).toHaveCount(0);
+    await expect(ficha(page).getByRole("button", { name: "Alterar cobrança" })).toHaveCount(0);
     await ficha(page).getByRole("tab", { name: "Pagamentos" }).click();
     await expect(ficha(page).getByRole("button", { name: "Anexar comprovante" }).first()).toBeVisible();
-    await expect(ficha(page).getByRole("button", { name: "Desfazer pagamento" })).toHaveCount(0);
+    await expect(ficha(page).getByRole("button", { name: "Desfazer", exact: true })).toHaveCount(0);
   });
 
   test("conta bloqueada lê e não age", async ({ page }) => {
     await ir(page, "&leitura=1");
     await expect(page.getByRole("button", { name: "Nova cobrança" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Registrar pagamento" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^(Receber|Registrar pagamento)$/ })).toHaveCount(0);
     await abrirFicha(page, "Marina Souza");
-    const acoes = ficha(page).getByRole("button", { name: /Registrar pagamento|Anexar|Desfazer|Ações/ });
+    const acoes = ficha(page).getByRole("button", { name: /Receber|Registrar pagamento|Anexar|Desfazer|Alterar|Tirar|Incluir/ });
     await expect(acoes).toHaveCount(0);
     await ficha(page).getByRole("tab", { name: "Pagamentos" }).click();
     await expect(ficha(page).locator('[data-financeiro="pagamento"]').first()).toBeVisible();
@@ -506,12 +532,14 @@ test.describe("Financeiro: papel, vazio, bloqueio e celular", () => {
   test("estados vazios de cada aba", async ({ page }) => {
     await ir(page, "&vazio=1");
     await expect(page.getByText("Nada a receber por enquanto.")).toBeVisible();
-    await page.getByRole("button", { name: /^A confirmar/ }).click();
+    await filtrar(page, "A confirmar");
     await expect(page.getByText("Nada para confirmar.")).toBeVisible();
     await page.getByRole("tab", { name: "A pagar" }).click();
     await expect(page.getByText("Nenhuma conta em aberto.")).toBeVisible();
     await ir(page, "&vazio=1&semagenda=1");
-    await expect(page.getByRole("button", { name: /^A confirmar/ })).toHaveCount(0);
+    await expect(aConfirmar(page)).toHaveCount(0);
+    await mostrar(page).click();
+    await expect(opcao(page, "A confirmar")).toHaveCount(0);
   });
 
   for (const tema of ["light", "dark"]) {
@@ -544,7 +572,8 @@ test.describe("Financeiro: papel, vazio, bloqueio e celular", () => {
       await ir(page, "&filtro=a_confirmar");
       await semSobra("a confirmar");
       await ir(page, "&por=livre&de=2026-01-01&ate=2026-12-28");
-      await page.getByRole("button", { name: "Ver saldo e gráfico" }).click();
+      await page.locator('[data-financeiro="resumo"]').click();
+      await page.getByRole("button", { name: "Ver gráfico" }).click();
       await semSobra("números abertos");
       await ir(page, "&aba=pagar");
       await semSobra("a pagar");
@@ -689,19 +718,21 @@ test.describe("Financeiro: falha, demora e sem internet", () => {
     await ir(page, "&muitos=1&falha=pagina:parcelas");
     const linhas = page.locator('[data-financeiro="linha"]');
     await expect(linhas).toHaveCount(10);
-    await linhas.last().scrollIntoViewIfNeeded();
-    const tentar = page.getByRole("button", { name: /Tentar/ });
-    await expect(tentar).toBeVisible();
-    await expect(linhas).toHaveCount(10);
-    await tentar.click();
-    await expect(async () => {
-      await linhas.last().scrollIntoViewIfNeeded();
-      expect(await linhas.count()).toBeGreaterThan(30);
-    }).toPass();
-    const textos = await linhas.allInnerTexts();
-    const primeiraAVencer = textos.findIndex((t) => /Vence/.test(t));
-    const ultimaAtrasada = textos.map((t) => /Atrasada há/.test(t)).lastIndexOf(true);
-    expect(ultimaAtrasada).toBeGreaterThan(9);
+    await page.getByRole("button", { name: "Página 2", exact: true }).click();
+    await page.getByRole("button", { name: /Tentar/ }).click();
+    const textos: string[] = [];
+    // Page by page until the first one that is not late has come in.
+    for (let n = 2; n <= 12; n++) {
+      await expect(page.locator('[data-slot="paginacao-texto"]')).toContainText(`Mostrando ${(n - 1) * 10 + 1} a`);
+      await expect(linhas.first()).toBeVisible();
+      textos.push(...(await linhas.allInnerTexts()));
+      if (textos.some((t) => /Vence(?!u)/.test(t)) || n === 12) break;
+      await page.getByRole("button", { name: "Próxima página" }).click();
+    }
+    const primeiraAVencer = textos.findIndex((t) => /Vence(?!u)/.test(t));
+    const ultimaAtrasada = textos.map((t) => /Atrasada\s+há/.test(t)).lastIndexOf(true);
+    // Page 1 is all late (10), and they go on into the next ones.
+    expect(ultimaAtrasada).toBeGreaterThanOrEqual(0);
     expect(ultimaAtrasada).toBeLessThan(primeiraAVencer);
   });
 });
@@ -751,7 +782,7 @@ test.describe("Financeiro: envio anterior já registrado, e o dia que vira", () 
     await page.goto("/design/financeiro?agora=2027-01-01T02:59:00Z&relogio=1&simples=1");
     const mes = page.locator('[data-financeiro="periodo"]');
     await expect(mes).toContainText(/dezembro de 2026/i);
-    const atraso = async () => Number((await linha(page, "Marina Souza").innerText()).match(/Atrasada há (\d+)/)![1]);
+    const atraso = async () => Number((await linha(page, "Marina Souza").innerText()).match(/Atrasada\s+há (\d+)/)![1]);
     const antes = await atraso();
     await page.clock.runFor("02:00");
     await expect(mes).toContainText(/janeiro de 2027/i);
@@ -766,16 +797,20 @@ test.describe("Financeiro: celular do dono", () => {
   test("a receber e a pagar de cara, saldo e gráfico a um toque e duas linhas na primeira tela", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await ir(page);
-    await expect(page.locator('[data-financeiro="total"]').filter({ visible: true })).toHaveText([/^A receber/, /^A pagar/]);
+    // One line: what the side on screen is owed; the rest is a tap away.
+    const resumo = page.locator('[data-financeiro="resumo"]');
+    await expect(resumo).toHaveText(/A receber\s*R\$\s770,00.*R\$\s620,00\s*atrasado/);
+    await expect(page.locator('[data-financeiro="total"]').filter({ visible: true })).toHaveCount(0);
     await expect(page.locator('[data-financeiro="grafico"]')).toHaveCount(0);
     const menu = await page.getByRole("navigation").filter({ visible: true }).last().boundingBox();
     const segunda = await page.locator('[data-financeiro="linha"]').nth(1).boundingBox();
     expect(segunda!.y + segunda!.height).toBeLessThanOrEqual(menu!.y);
-    // The appointments to confirm are seen without scrolling the row of filters.
-    await expect(page.getByRole("button", { name: /^A confirmar/ })).toBeInViewport({ ratio: 1 });
-    await page.getByRole("button", { name: "Ver saldo e gráfico" }).click();
+    // The appointments to confirm are one tap away from the first screen.
+    await expect(aConfirmar(page)).toBeInViewport({ ratio: 1 });
+    await resumo.click();
+    await expect(page.locator('[data-financeiro="total"]').filter({ visible: true })).toHaveText([/^A receber/, /^A pagar/, /^Saldo/]);
+    await page.getByRole("button", { name: "Ver gráfico" }).click();
     await expect(page.locator('[data-financeiro="grafico"]')).toBeVisible();
-    await expect(total(page, /^Saldo/)).toBeVisible();
   });
 
   test("corrigir: as datas voltam como estavam e mudar a primeira arrasta as outras", async ({ page }) => {
@@ -959,7 +994,7 @@ test.describe("Financeiro: formulários", () => {
     // What is owed in the period adds up to its card.
     const aReceber = total(page, /^A receber/);
     await aReceber.click();
-    await expect(page.getByRole("button", { name: "Do período", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(mostrar(page)).toHaveText("Do período");
     const linhas = page.locator('[data-financeiro="linha"]');
     await expect(linhas).toHaveCount(2);
     const fecha = () =>
@@ -988,12 +1023,12 @@ test.describe("Financeiro: formulários", () => {
     // The tallest bar is really drawn.
     await expect.poll(() => colunas.locator(".painel-dia-ia").evaluateAll((els) => Math.max(...els.map((e) => e.getBoundingClientRect().height)))).toBeGreaterThan(60);
     await parte(page, "A receber", "Atrasado").click();
-    await expect(page.getByRole("button", { name: "Atrasadas", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(mostrar(page)).toHaveText("Atrasadas");
     await parte(page, "A pagar", "Já pago").click();
-    await expect(page.getByRole("button", { name: "Pagas", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(mostrar(page)).toHaveText("Pagas");
     await expect(page.locator('[data-financeiro="conta"]').first()).toContainText("Paga em");
     await total(page, /^A pagar/).click();
-    await expect(page.getByRole("button", { name: "Do período", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(mostrar(page)).toHaveText("Do período");
     // The number animates: both sides are read again until they agree.
     const contasFecham = () =>
       expect(async () => {
@@ -1013,7 +1048,7 @@ test.describe("Financeiro: formulários", () => {
     await ir(page, "&aba=pagar");
     await pagueiAConta(page, page.locator('[data-financeiro="conta"]').filter({ hasText: "Internet" }));
     await expect(page.locator('[data-financeiro="conta"]').filter({ hasText: "Internet" })).toContainText("Paga em");
-    await page.getByRole("button", { name: "Do período", exact: true }).click();
+    await filtrar(page, "Do período");
     await page.getByRole("button", { name: "Mês anterior" }).click();
     await page.getByRole("button", { name: "Mês anterior" }).click();
     await expect(page.getByText("Nenhuma conta a pagar neste período.")).toBeVisible();
@@ -1063,7 +1098,7 @@ test.describe("Financeiro: formulários", () => {
     await registrar(linha(page, "Marina Souza")).click();
     await valorRecebido(page).fill("40000");
     await pagarCom(page);
-    await page.getByRole("button", { name: "Recebidos", exact: true }).click();
+    await filtrar(page, "Recebidos");
     const recebidos = page.locator('[data-financeiro="recebido"]');
     await expect(recebidos.filter({ hasText: "Marina Souza" })).toContainText("2 e 3 de 4");
     await expect(recebidos.filter({ hasText: "Rafael Nogueira" })).not.toContainText(/ de \d/);
@@ -1075,15 +1110,15 @@ test.describe("Financeiro: formulários", () => {
   test("atendente: período só nas listas de período, sem desconto, sem histórico e sem trocar comprovante", async ({ page }) => {
     await ir(page, "&papel=atendente");
     await expect(page.locator('[data-financeiro="periodo"]')).toBeHidden();
-    await page.getByRole("button", { name: "Recebidos", exact: true }).click();
+    await filtrar(page, "Recebidos");
     await expect(page.locator('[data-financeiro="periodo"]')).toBeVisible();
     await page.getByRole("button", { name: "Nova cobrança" }).click();
     await expect(dialogoNova(page)).toBeVisible();
     await expect(dialogoNova(page).getByText("Desconto")).toHaveCount(0);
     await dialogoNova(page).getByRole("button", { name: "Voltar" }).click();
-    await page.getByRole("button", { name: "Em aberto", exact: true }).click();
+    await filtrar(page, "Em aberto");
     await abrirFicha(page, "Marina Souza");
-    await expect(ficha(page).getByRole("button", { name: "Quem fez o quê" })).toHaveCount(0);
+    await expect(ficha(page).getByRole("button", { name: "Histórico" })).toHaveCount(0);
     await ficha(page).getByRole("tab", { name: "Pagamentos" }).click();
     const primeiro = ficha(page).locator('[data-financeiro="pagamento"]').first();
     await primeiro.locator('input[type="file"]').setInputFiles({ name: "a.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
@@ -1128,12 +1163,12 @@ test.describe("Financeiro: formulários", () => {
     await expect(linha(page, "Pedro Alves")).toHaveCount(0);
   });
 
-  test("Quem fez o quê, fechado até pedir", async ({ page }) => {
+  test("Histórico: quem fez o quê, fechado até pedir", async ({ page }) => {
     await ir(page);
     await abrirFicha(page, "Marina Souza");
     const historico = cartaoAberto(page).locator('[data-financeiro="historico"]');
     await expect(historico.locator("li")).toHaveCount(0);
-    await historico.getByRole("button", { name: "Quem fez o quê" }).click();
+    await historico.getByRole("button", { name: "Histórico" }).click();
     await expect(historico).toContainText("Lançou a cobrança");
     await expect(historico).toContainText("Registrou um pagamento");
   });
@@ -1143,14 +1178,9 @@ test.describe("Financeiro nas outras telas", () => {
   test("ficha do contato: linha do tempo com o saldo e Nova cobrança", async ({ page }) => {
     await page.goto("/design/contatos?sel=1");
     const bloco = page.locator('[data-slot="linha-do-tempo"]');
-    await expect(bloco).toContainText("Em aberto R$ 1.500,00, atrasado R$ 300,00");
-    // The next pages of the timeline come when its end is in view.
-    const tratamento = bloco.getByRole("button", { name: /Tratamento completo/ });
-    await expect(async () => {
-      await bloco.locator('[data-slot="linha-do-tempo-item"]').last().scrollIntoViewIfNeeded();
-      await expect(tratamento).toBeVisible({ timeout: 1000 });
-    }).toPass();
-    await tratamento.click();
+    await expect(bloco).toContainText(/Em aberto R\$\s1\.500,00\s*R\$\s300,00 atrasado/);
+    // An appointment that is part of a service opens that service's sheet.
+    await bloco.getByRole("button", { name: /Tratamento completo/ }).first().click();
     await expect(ficha(page).locator('[data-financeiro="numeros"]')).toContainText("R$ 2.320,00");
     await ficha(page).getByRole("button", { name: "Fechar", exact: true }).first().click();
     await bloco.getByRole("button", { name: "Nova cobrança" }).click();
@@ -1187,8 +1217,7 @@ test.describe("Financeiro nas outras telas", () => {
 
 });
 const horario = (page: Page, nome: string) => page.locator('[data-financeiro="horario"]').filter({ hasText: nome });
-const filtro = (page: Page, nome: string) => page.getByRole("group", { name: "Filtro" }).getByRole("button", { name: new RegExp(`^${nome}`) });
-const FILTROS_NA_ORDEM = ["Em aberto", "A confirmar", "Atrasadas", "Do período", "Recebidos", "Previstos"];
+const FILTROS_NA_ORDEM = ["Em aberto", "Atrasadas", "A confirmar", "Previstos", "Do período", "Recebidos"];
 const abrirMais = async (page: Page, nome: string) => horario(page, nome).getByRole("button", { name: "Mais" }).click();
 const incluir = (page: Page) => page.getByRole("menuitem", { name: /^Já incluso/ });
 
@@ -1197,34 +1226,36 @@ test.describe("Financeiro: busca, previstos, a confirmar e formas", () => {
     test(`a busca aparece nos seis filtros e a linha não se move (${largura}px${papel})`, async ({ page }) => {
       await page.setViewportSize({ width: largura, height: 900 });
       await ir(page, papel);
-      const grupo = page.getByRole("group", { name: "Filtro" });
-      await expect(grupo.getByRole("button")).toHaveText(FILTROS_NA_ORDEM.map((f) => new RegExp(`^${f}`)));
       const busca = page.getByRole("textbox", { name: "Buscar", exact: true });
-      // The owner's cards arrive after the list: measure once they are in.
+      // The owner's card arrives after the list: measure once it is in.
       if (!papel) await expect(page.locator('[data-financeiro="totais"]')).toContainText("R$");
       await expect(page.locator('[data-financeiro="linha"]').first()).toBeVisible();
+      await mostrar(page).click();
+      await expect(page.getByRole("option")).toHaveText(FILTROS_NA_ORDEM.map((f) => new RegExp(`^${f}`)));
+      await page.keyboard.press("Escape");
       const inicial = await busca.boundingBox();
-      const y = (await grupo.boundingBox())!.y;
+      const y = (await mostrar(page).boundingBox())!.y;
       for (const nome of FILTROS_NA_ORDEM) {
-        await filtro(page, nome).click();
-        await expect(filtro(page, nome)).toHaveAttribute("aria-pressed", "true");
+        await filtrar(page, nome);
+        await expect(mostrar(page)).toHaveText(new RegExp(`^${nome}`));
         await expect(busca).toHaveAttribute("placeholder", "Buscar por nome ou referência");
         expect(await busca.boundingBox(), nome).toEqual(inicial);
-        expect((await grupo.boundingBox())!.y, nome).toBe(y);
+        expect((await mostrar(page).boundingBox())!.y, nome).toBe(y);
       }
     });
   }
 
   test("a busca procura no filtro ativo, diz quando não acha e não muda a contagem", async ({ page }) => {
     await ir(page);
-    await expect(filtro(page, "A confirmar")).toHaveText("A confirmar4");
+    await expect(aConfirmar(page)).toHaveText("4 a confirmar");
     const busca = page.getByRole("textbox", { name: "Buscar", exact: true });
-    await filtro(page, "A confirmar").click();
+    await filtrar(page, "A confirmar");
     await busca.fill("beatriz");
     await expect(page.locator('[data-financeiro="horario"]')).toHaveCount(1);
-    await expect(filtro(page, "A confirmar")).toHaveText("A confirmar4");
+    // The count is of everything to confirm, not of what the search found.
+    await expect(mostrar(page)).toHaveText("A confirmar4");
     for (const nome of FILTROS_NA_ORDEM) {
-      await filtro(page, nome).click();
+      await filtrar(page, nome);
       await busca.fill("zzz");
       await expect(page.getByText('Nada encontrado para "zzz".'), nome).toBeVisible();
     }
@@ -1235,7 +1266,7 @@ test.describe("Financeiro: busca, previstos, a confirmar e formas", () => {
     const cartoes = page.locator('[data-financeiro="totais"]');
     await expect(total(page, /^A receber/)).toBeVisible();
     const antes = await cartoes.innerText();
-    await filtro(page, "Previstos").click();
+    await filtrar(page, "Previstos");
     const linhas = page.locator('[data-financeiro="previsto"]');
     await expect(linhas).toHaveCount(3);
     await expect(linhas.nth(0)).toContainText("Marina Souza");
@@ -1251,9 +1282,10 @@ test.describe("Financeiro: busca, previstos, a confirmar e formas", () => {
 
   test("sem agenda e sem horários, A confirmar e Previstos não existem", async ({ page }) => {
     await ir(page, "&empresa=advocacia&filtro=previstos");
-    await expect(filtro(page, "Em aberto")).toHaveAttribute("aria-pressed", "true");
-    await expect(filtro(page, "Previstos")).toHaveCount(0);
-    await expect(filtro(page, "A confirmar")).toHaveCount(0);
+    await expect(mostrar(page)).toHaveText("Em aberto");
+    await mostrar(page).click();
+    await expect(opcao(page, "Previstos")).toHaveCount(0);
+    await expect(opcao(page, "A confirmar")).toHaveCount(0);
   });
 
   test("conta bloqueada vê os horários a confirmar e não age", async ({ page }) => {
@@ -1267,7 +1299,7 @@ test.describe("Financeiro: busca, previstos, a confirmar e formas", () => {
     await horario(page, "Beatriz Lima").getByRole("button", { name: "Atendido" }).click();
     await dialogoNova(page).getByRole("button", { name: "Salvar", exact: true }).dblclick();
     await expect(horario(page, "Beatriz Lima")).toHaveCount(0);
-    await filtro(page, "Em aberto").click();
+    await filtrar(page, "Em aberto");
     await expect(page.locator('[data-financeiro="linha"]').filter({ hasText: "Beatriz Lima" }).filter({ hasText: "Retorno" })).toHaveCount(1);
   });
 
@@ -1287,7 +1319,7 @@ test.describe("Financeiro: busca, previstos, a confirmar e formas", () => {
     await ir(page);
     await (await novaCobranca(page, "Beatriz", "9000")).getByRole("button", { name: "Salvar", exact: true }).click();
     await expect(dialogoNova(page)).toHaveCount(0);
-    await filtro(page, "A confirmar").click();
+    await filtrar(page, "A confirmar");
     await abrirMais(page, "Beatriz Lima");
     await expect(incluir(page)).toContainText("Escolher a cobrança");
     await incluir(page).click();

@@ -575,6 +575,11 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         const id = criar(1 + (i % (quantos - 1)), [[nomes[i % 4], valor]], [[quando, valor]]);
         pagar(id, valor, quando, formas[i % 5], i % 5 === 1 ? 3 : undefined);
       }
+      // Open installments ahead, so "Em aberto" has pages to turn. Never the first contact's.
+      for (let i = 0; i < 20; i++) {
+        const valor = [22000, 38000, 16000, 52000, 27000][i % 5];
+        criar(1 + (i % (quantos - 1)), [[nomes[(i + 1) % 4], valor]], [[dia(i < 2 ? -6 - i : 2 + i * 3), valor]]);
+      }
     }
     if (o.pior) {
       contatos[0].nome = "Maria Aparecida dos Santos Albuquerque de Vasconcelos Figueiredo Junior";

@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CalendarClock, Clock, Copy } from "lucide-react";
 import AgentHoursEditor from "@/components/AgentHoursEditor";
-import { ItemAgenda, ListaDeServicos } from "@/components/agenda/CamposDaAgenda";
+import { ItemAgenda } from "@/components/agenda/CamposDaAgenda";
 import { Field, Hint, MOLDURA_LISTA, SubBloco } from "@/components/agente/ui";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -12,6 +12,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { dinheiro } from "@/lib/financeiro";
+import { cn } from "@/lib/utils";
 import { DAY_ORDER, type BusinessHours } from "@/lib/agent-prompt";
 import {
   ANTECEDENCIA_MAX,
@@ -52,6 +54,7 @@ export default function ConfiguracaoDaAgenda({
   horarioAtendimento,
   hrefHorario,
   hrefAgenda,
+  hrefServicos = "/servicos",
   agora,
   precosIniciais,
   lidos,
@@ -64,11 +67,13 @@ export default function ConfiguracaoDaAgenda({
   /** Onde se vê e edita o horário de atendimento do agente. */
   hrefHorario: string;
   hrefAgenda: string;
+  /** A página onde os serviços são cadastrados e editados. */
+  hrefServicos?: string;
   /** O agora, para listar os próximos feriados. */
   agora: number;
   /** Valores por id (leitura à parte). null = a leitura falhou: sem a coluna, e nada é enviado. */
   precosIniciais: Record<number, number | null> | null;
-  /** Releitura feita no navegador: vale se a lista ainda não foi mexida aqui. */
+  /** Releitura feita no navegador: a lista daqui é só de leitura, então ela sempre vale. */
   lidos?: { servicos: ServicoDaAgenda[]; precos: Record<number, number | null> };
 }) {
   const [c, setC] = useState(configInicial);
@@ -85,14 +90,11 @@ export default function ConfiguracaoDaAgenda({
   );
   const [servicos, setServicos] = useState<ServicoEditavel[]>(() => comPrecos(servicosIniciais, precosIniciais));
   const [comValor, setComValor] = useState(precosIniciais !== null);
-  const [mexeu, setMexeu] = useState(false);
   const [vistos, setVistos] = useState(lidos);
   if (lidos && lidos !== vistos) {
     setVistos(lidos);
-    if (!mexeu) {
-      setServicos(comPrecos(lidos.servicos, lidos.precos));
-      setComValor(true);
-    }
+    setServicos(comPrecos(lidos.servicos, lidos.precos));
+    setComValor(true);
   }
   const inicial = antecedenciaParaCampo(configInicial.antecedenciaMin);
   const [antValor, setAntValor] = useState(inicial.valor);
@@ -130,7 +132,6 @@ export default function ConfiguracaoDaAgenda({
     if (!r.ok) return setErro(r.erro);
     setC(r.config);
     setServicos(comPrecos(r.servicos, comValor ? Object.fromEntries(r.servicos.map((s) => [s.id, s.preco])) : null));
-    setMexeu(false);
     setSalvo(true);
   };
 
@@ -176,32 +177,37 @@ export default function ConfiguracaoDaAgenda({
                 </SubBloco>
 
                 <div ref={blocoServicos} className="scroll-mt-4" data-agenda="bloco-servicos">
-                  <SubBloco
-                    titulo="Serviços"
-                    icone={Clock}
-                    descricao={
-                      comValor
-                        ? "Cada um com quanto tempo ocupa e, se quiser, o valor. Com um serviço só, a IA não pergunta qual."
-                        : "Cada um com quanto tempo ocupa. Com um serviço só, a IA não pergunta qual."
-                    }
-                    error={erroServicos ?? undefined}
-                  >
+                  <SubBloco titulo="Serviços" icone={Clock} descricao="O que a agenda oferece. Com um serviço só, a IA não pergunta qual." error={erroServicos ?? undefined}>
                     {!comValor && (
                       <p className="mb-2 text-legenda text-ink-3" data-agenda="sem-valores">
-                        Não deu para carregar os valores agora. Eles continuam como estão; recarregue a página para editar.
+                        Não deu para carregar os valores agora. Recarregue a página para ver.
                       </p>
                     )}
-                    <ListaDeServicos
-                      servicos={servicos}
-                      comValor={comValor}
-                      comErro={!!erroServicos}
-                      onChange={(l) => {
-                        setMexeu(true);
-                        setServicos(l);
-                        setSalvo(false);
-                        setErroServicos(null);
-                      }}
-                    />
+                    {servicos.length === 0 ? (
+                      <p className="text-apoio text-ink-3" data-agenda="sem-servicos">
+                        Nenhum serviço na agenda.
+                      </p>
+                    ) : (
+                      <ul className={MOLDURA_LISTA} data-agenda="servicos">
+                        {servicos.map((s) => (
+                          <li key={s.chave} className="flex items-baseline gap-3 px-3 py-2 text-apoio" data-agenda="servico">
+                            <span className="min-w-0 flex-1 break-words">{s.nome}</span>
+                            <span className="w-16 shrink-0 whitespace-nowrap text-right tabular-nums text-ink-3 max-sm:w-12">{textoDeDuracao(Number(s.duracao))}</span>
+                            {comValor && (
+                              <span
+                                className={cn("w-28 shrink-0 whitespace-nowrap text-right tabular-nums max-sm:w-24", s.preco == null && "text-ink-3")}
+                                data-agenda="valor-do-servico"
+                              >
+                                {s.preco == null ? "Sem valor" : dinheiro(s.preco)}
+                              </span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <Button variant="link" size="link" className="mt-2 max-md:h-11" asChild>
+                      <Link href={hrefServicos}>Editar em Serviços</Link>
+                    </Button>
                   </SubBloco>
                 </div>
 

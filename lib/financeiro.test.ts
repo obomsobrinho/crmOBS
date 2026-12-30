@@ -280,7 +280,8 @@ describe("the one situation of a timeline row", () => {
   });
   it("only a confirmed appointment in no charge and with no answer enters a service", () => {
     expect(podeIncluirNoServico(horario)).toBe(true);
-    expect(podeIncluirNoServico({ ...horario, fim: "2027-03-10T14:00:00Z" })).toBe(true);
+    const passado = { ...horario, fim: "2027-03-10T14:00:00Z" };
+    expect(podeIncluirNoServico(passado)).toBe(true);
     expect(podeIncluirNoServico({ ...horario, status: "cancelado" })).toBe(false);
     expect(podeIncluirNoServico({ ...horario, resposta: "faltou" })).toBe(false);
     expect(podeIncluirNoServico({ ...horario, total: 100 })).toBe(false);

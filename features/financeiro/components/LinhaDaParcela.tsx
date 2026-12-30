@@ -2,12 +2,14 @@
 
 import { Button } from "@/components/ui/button";
 import { dinheiro, rotuloDaParcela } from "@/lib/financeiro";
+import { diaBR, diaMes } from "@/lib/fuso";
 import { cn } from "@/lib/utils";
 import type { LinhaDeParcela } from "../api/fonte";
 import { useFinanceiro } from "./contexto";
 import { nomeNaTela, prazo } from "./pecas";
+import { AcoesDaLinha, Celula, Linha, NomeDaLinha } from "./tabela";
 
-/** One installment of the list: who, what, how much is left, when. A click opens the customer. */
+/** One installment of the list: who, what, when, how much is left. A click opens the customer. */
 export default function LinhaDaParcela({
   linha: l,
   onAbrir,
@@ -20,32 +22,48 @@ export default function LinhaDaParcela({
   const { hoje, leitura } = useFinanceiro();
   const quando = prazo(l.vencimento, hoje);
   const ordem = rotuloDaParcela(l.tipo, l.ordem, l.ordemTotal);
-  const complemento = [l.descricao, l.referencia].filter(Boolean).join(" · ");
-  // With more than one part or a partial payment, the value missing is not the whole: say of how much.
-  const deQuanto = l.total > l.saldo;
+  const legenda = [ordem, l.referencia].filter(Boolean).join(" · ");
+  const data = l.vencimento.slice(0, 4) === hoje.slice(0, 4) ? diaMes(l.vencimento) : diaBR(l.vencimento);
+  const dias = quando.atrasada ? quando.texto.replace("Atrasada ", "") : quando.texto === "Vence hoje" ? "hoje" : null;
+  // Only THIS installment partly paid: say of how much.
+  const parcial = l.saldo < l.valor;
 
   return (
-    <li className="flex flex-wrap items-center gap-x-2 rounded-lg border border-line-soft pr-2" data-financeiro="linha">
-      <Button variant="linha" size="linha-alta" className="min-w-0 flex-1 basis-56 flex-row items-center gap-3 rounded-lg py-2.5" onClick={onAbrir}>
-        <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-          <span className="w-full truncate text-corpo font-semibold">{nomeNaTela(l.contatoNome, l.phone)}</span>
-          <span className="w-full truncate text-legenda font-normal text-ink-3">{complemento}</span>
-          {/* The part and the date never cut: the service name above is what gives way. */}
-          <span className={cn("whitespace-normal text-left text-legenda font-normal", quando.atrasada ? "text-danger-ink" : "text-ink-2")}>
-            {[ordem, quando.texto].filter(Boolean).join(" · ")}
+    <Linha data-financeiro="linha">
+      <Celula papel="nome">
+        <NomeDaLinha nome={nomeNaTela(l.contatoNome, l.phone)} aoAbrir={onAbrir} />
+      </Celula>
+      <Celula papel="resto">
+        <span className="block truncate text-apoio text-ink-2" title={l.descricao}>
+          {l.descricao}
+        </span>
+        {legenda && <span className="block truncate text-legenda text-ink-3">{legenda}</span>}
+      </Celula>
+      <Celula papel="resto" className="text-apoio tabular-nums">
+        <span className="@xl:block">
+          <span className="@xl:sr-only">{quando.atrasada ? "Venceu " : "Vence "}</span>
+          {data}
+        </span>
+        {dias && (
+          <span className={cn("text-legenda @xl:block", quando.atrasada ? "text-danger-ink" : "text-ink-3", "@max-xl:ml-1.5")}>
+            {quando.atrasada && <span className="sr-only">Atrasada </span>}
+            {dias}
           </span>
-        </span>
-        <span className="shrink-0 text-right text-corpo font-semibold tabular-nums">
-          {deQuanto && <span className="block text-legenda font-normal text-ink-3">Falta</span>}
-          {dinheiro(l.saldo)}
-          {deQuanto && <span className="block text-legenda font-normal text-ink-3">de {dinheiro(l.total)}</span>}
-        </span>
-      </Button>
+        )}
+      </Celula>
+      <Celula papel="valor" className="whitespace-nowrap">
+        <span className="block text-corpo font-bold tabular-nums">{dinheiro(l.saldo)}</span>
+        {parcial && <span className="block text-legenda tabular-nums text-ink-3">de {dinheiro(l.valor)}</span>}
+      </Celula>
       {!leitura && (
-        <Button variant="outline" size="control" className="ml-auto shrink-0 max-sm:mb-2 max-md:h-11" onClick={onPagar}>
-          Registrar pagamento
-        </Button>
+        <Celula papel="acao">
+          <AcoesDaLinha>
+            <Button variant="outline" size="chrome" className="max-md:h-11 max-md:px-3" onClick={onPagar}>
+              Receber
+            </Button>
+          </AcoesDaLinha>
+        </Celula>
       )}
-    </li>
+    </Linha>
   );
 }

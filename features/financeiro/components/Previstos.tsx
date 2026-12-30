@@ -4,13 +4,20 @@ import { CalendarClock } from "lucide-react";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
-import { Paginacao } from "@/components/ui/paginacao";
-import { PAGINA_FINANCEIRO, dinheiro } from "@/lib/financeiro";
+import { dinheiro } from "@/lib/financeiro";
 import { diaMesCurtoHoraSP } from "@/lib/fuso";
 import { usePrevistos, usePrevistosTotal } from "../hooks/useFinanceiro";
 import { useFinanceiro } from "./contexto";
 import { nomeDoHorario } from "./FaltaLancar";
 import { useFinanceiroNaUrl } from "./na-url";
+import { Celula, Linha, NomeDaLinha, RodapeDaLista, Tabela, type Coluna } from "./tabela";
+
+const COLUNAS: Coluna[] = [
+  { titulo: "Cliente", largura: "w-[26%]" },
+  { titulo: "Serviço" },
+  { titulo: "Horário", largura: "w-36" },
+  { titulo: "Valor", largura: "w-32", direita: true },
+];
 
 /** Every future appointment, the nearest first, at the current price. Read only, and in no card. */
 export default function Previstos({ busca }: { busca: string }) {
@@ -35,22 +42,27 @@ export default function Previstos({ busca }: { busca: string }) {
           {total.data.semValor > 0 && <span className="text-ink-3">{total.data.semValor} sem valor</span>}
         </p>
       )}
-      <ul className="flex flex-col gap-2" data-financeiro="lista">
+      <Tabela rotulo="Previstos" colunas={COLUNAS} esmaecida={q.isPlaceholderData}>
         {q.itens.map((h) => (
-          <li key={h.id} className="flex items-center gap-3 rounded-lg border border-line-soft px-3 py-2.5" data-financeiro="previsto">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-corpo font-semibold">{nomeDoHorario(h)}</p>
-              <p className="line-clamp-2 break-words text-legenda text-ink-3">
-                {h.servicoNome} · {diaMesCurtoHoraSP(h.inicio)}
-              </p>
-            </div>
-            <span className={h.preco === null ? "shrink-0 text-legenda text-ink-3" : "shrink-0 text-corpo font-semibold tabular-nums"}>
+          <Linha key={h.id} data-financeiro="previsto">
+            <Celula papel="nome">
+              <NomeDaLinha nome={nomeDoHorario(h)} />
+            </Celula>
+            <Celula papel="resto">
+              <span className="block truncate text-apoio text-ink-2" title={h.servicoNome}>
+                {h.servicoNome}
+              </span>
+            </Celula>
+            <Celula papel="resto" className="text-apoio tabular-nums">
+              {diaMesCurtoHoraSP(h.inicio)}
+            </Celula>
+            <Celula papel="valor" className={h.preco === null ? "text-legenda text-ink-3" : "text-corpo font-bold tabular-nums"}>
               {h.preco === null ? "Sem valor" : dinheiro(h.preco)}
-            </span>
-          </li>
+            </Celula>
+          </Linha>
         ))}
-      </ul>
-      <Paginacao pagina={paginas.pagina} porPagina={PAGINA_FINANCEIRO} total={q.total} aoMudar={paginas.aoMudar} />
+      </Tabela>
+      <RodapeDaLista total={q.total} paginas={paginas} />
     </>
   );
 }

@@ -1,7 +1,7 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 
-// The "Configurações" of the Financeiro (payment methods and services) over the memory source,
-// docs/plano-financeiro-servico-unico.md, sections 2 and 4. Fixed instant: 28/12/2026, 12h in São Paulo.
+// The "Formas de pagamento" of the Financeiro over the memory source (the services have their own
+// page, e2e/servicos.design.spec.ts), docs/plano-financeiro-servico-unico.md. Fixed instant: 28/12/2026, 12h in São Paulo.
 
 const AGORA = "agora=2026-12-28T15:00:00Z&simples=1";
 const ir = async (page: Page, q = "") => {
@@ -12,18 +12,15 @@ const ir = async (page: Page, q = "") => {
 const dialogo = (page: Page) => page.locator('[data-financeiro="configuracoes"]');
 const dialogoNova = (page: Page) => page.locator('[data-financeiro="nova"]');
 const chave = (page: Page, nome: string) => dialogo(page).getByRole("switch", { name: nome, exact: true });
-const botao = (page: Page) => page.getByRole("button", { name: "Configurações", exact: true });
-const servicos = (page: Page) => dialogo(page).locator('[data-financeiro="servico"]');
-const edicao = (page: Page) => dialogo(page).locator('[data-financeiro="servico-edicao"]');
+const botao = (page: Page) => page.getByRole("button", { name: "Formas de pagamento", exact: true });
 
-async function abrir(page: Page, aba?: "Serviços") {
+async function abrir(page: Page) {
   // A click before hydration does nothing: repeat until the dialog opens.
   await expect(async () => {
     await botao(page).click();
     await expect(dialogo(page)).toBeVisible({ timeout: 1000 });
   }).toPass();
-  if (aba) await dialogo(page).getByRole("tab", { name: aba }).click();
-  else await expect(chave(page, "Pix")).toBeVisible();
+  await expect(chave(page, "Pix")).toBeVisible();
 }
 const fechar = async (page: Page) => {
   await dialogo(page).getByRole("button", { name: "Voltar" }).click();
@@ -55,7 +52,7 @@ async function descartarCobranca(page: Page) {
 }
 
 test.describe("Configurações do Financeiro: formas de pagamento", () => {
-  test("só o dono vê o botão; duas abas, as quatro prontas ligadas e as próprias com o seu estado", async ({ page }) => {
+  test("só o dono vê o botão; sem abas, as quatro prontas ligadas e as próprias com o seu estado", async ({ page }) => {
     await ir(page, "&papel=atendente");
     await expect(page.getByRole("button", { name: "Nova cobrança" })).toBeVisible();
     await expect(botao(page)).toHaveCount(0);
@@ -63,7 +60,8 @@ test.describe("Configurações do Financeiro: formas de pagamento", () => {
     await expect(botao(page)).toHaveCount(0);
     await ir(page);
     await abrir(page);
-    await expect(dialogo(page).getByRole("tab")).toHaveText(["Formas de pagamento", "Serviços"]);
+    await expect(dialogo(page).getByRole("tab")).toHaveCount(0);
+    await expect(dialogo(page)).not.toContainText("Serviço");
     for (const nome of ["Pix", "Cartão de crédito", "Cartão de débito", "Dinheiro", "Convênio"]) await expect(chave(page, nome)).toBeChecked();
     await expect(chave(page, "Cheque")).not.toBeChecked();
   });
@@ -92,8 +90,7 @@ test.describe("Configurações do Financeiro: formas de pagamento", () => {
     await expect(page.locator('[data-financeiro="confirmacao"]')).toBeVisible();
     await page.waitForTimeout(2500);
     await fechar(page);
-    await abrir(page, "Serviços");
-    await dialogo(page).getByRole("tab", { name: "Formas de pagamento" }).click();
+    await abrir(page);
     for (const nome of ["Pix", "Dinheiro", "Convênio"]) await expect(chave(page, nome)).not.toBeChecked();
     await expect(chave(page, "Cartão de crédito")).toBeChecked();
   });
@@ -143,7 +140,8 @@ test.describe("Configurações do Financeiro: formas de pagamento", () => {
     expect(opcoes).not.toContain("Convênio");
     expect(opcoes).toContain("Pix");
     await descartarCobranca(page);
-    await page.getByRole("button", { name: /^Recebidos/ }).click();
+    await page.getByRole("combobox", { name: "Mostrar" }).click();
+    await page.getByRole("option", { name: /^Recebidos/ }).click();
     await expect(page.locator('[data-financeiro="lista"]')).toContainText("Convênio");
   });
 
@@ -180,79 +178,12 @@ test.describe("Configurações do Financeiro: formas de pagamento", () => {
   });
 });
 
-test.describe("Configurações do Financeiro: serviços", () => {
-  test("o dono renomeia, dá valor e remove um serviço salvo, com confirmação", async ({ page }) => {
+test.describe("Configurações do Financeiro: no celular", () => {
+  test("fechar com o nome de uma forma digitado pergunta antes", async ({ page }) => {
     await ir(page);
-    await abrir(page, "Serviços");
-    await dialogo(page).getByRole("button", { name: "Editar Ajuste", exact: true }).click();
-    await edicao(page).getByLabel("Nome").fill("retorno");
-    await edicao(page).getByRole("button", { name: "Salvar" }).click();
-    await expect(edicao(page).getByRole("alert")).toContainText("Já existe um serviço com este nome.");
-    await expect(edicao(page).getByLabel("Nome")).toHaveValue("retorno");
-    await edicao(page).getByLabel("Nome").fill("Ajuste fino");
-    await edicao(page).getByLabel("Valor (R$)").fill("9000");
-    await edicao(page).getByRole("button", { name: "Salvar" }).click();
-    await expect(servicos(page).filter({ hasText: "Ajuste fino" })).toContainText("R$ 90,00");
-    await dialogo(page).getByRole("button", { name: "Editar Ajuste fino" }).click();
-    await edicao(page).getByRole("button", { name: "Remover", exact: true }).click();
-    await edicao(page).getByRole("button", { name: "Não", exact: true }).click();
-    await edicao(page).getByRole("button", { name: "Remover", exact: true }).click();
-    await edicao(page).getByRole("button", { name: "Sim, remover" }).click();
-    await expect(dialogo(page).getByText("Ajuste fino")).toHaveCount(0);
-  });
-
-  test("novo serviço fora e dentro da agenda; a duração é exigida e fica guardada ao sair", async ({ page }) => {
-    await ir(page);
-    await abrir(page, "Serviços");
-    const linha = servicos(page).filter({ hasText: "Banho" });
-    await dialogo(page).getByRole("button", { name: "Novo serviço" }).click();
-    await edicao(page).getByLabel("Nome").fill("Banho");
-    await edicao(page).getByRole("button", { name: "Salvar" }).click();
-    await expect(linha).toContainText("Fora da agenda");
-    await expect(linha).toContainText("Sem valor");
-
-    await dialogo(page).getByRole("button", { name: "Editar Banho" }).click();
-    await edicao(page).getByRole("switch", { name: "Atende na agenda" }).click();
-    await edicao(page).getByRole("button", { name: "Salvar" }).click();
-    await expect(edicao(page).getByRole("alert")).toContainText("Informe uma duração de 5 a 480 minutos.");
-    await edicao(page).getByLabel("Duração (minutos)").fill("45");
-    await edicao(page).getByRole("button", { name: "Salvar" }).click();
-    await expect(linha).toContainText("Atende na agenda, 45 min");
-
-    await dialogo(page).getByRole("button", { name: "Editar Banho" }).click();
-    await edicao(page).getByRole("switch", { name: "Atende na agenda" }).click();
-    await expect(edicao(page).getByLabel("Duração (minutos)")).toHaveCount(0);
-    await edicao(page).getByRole("button", { name: "Salvar" }).click();
-    await expect(linha).toContainText("Fora da agenda");
-    await dialogo(page).getByRole("button", { name: "Editar Banho" }).click();
-    await edicao(page).getByRole("switch", { name: "Atende na agenda" }).click();
-    await expect(edicao(page).getByLabel("Duração (minutos)")).toHaveValue("45");
-  });
-
-  test("o último serviço da agenda, com a agenda ligada, não sai", async ({ page }) => {
-    await ir(page);
-    await abrir(page, "Serviços");
-    const tirar = async (nome: string) => {
-      await dialogo(page).getByRole("button", { name: `Editar ${nome}`, exact: true }).click();
-      await edicao(page).getByRole("switch", { name: "Atende na agenda" }).click();
-      await edicao(page).getByRole("button", { name: "Salvar" }).click();
-    };
-    for (const nome of ["Avaliação", "Retorno"]) {
-      await tirar(nome);
-      await expect(servicos(page).filter({ has: page.getByText(nome, { exact: true }) })).toContainText("Fora da agenda");
-    }
-    await tirar("Limpeza");
-    await expect(edicao(page).getByRole("alert")).toContainText("Cadastre pelo menos um serviço para ligar a agenda.");
-  });
-
-  test("fechar com algo digitado pergunta antes", async ({ page }) => {
-    await ir(page);
-    await abrir(page, "Serviços");
-    await dialogo(page).getByRole("button", { name: "Novo serviço" }).click();
-    await edicao(page).getByLabel("Nome").fill("Rascunho");
-    await dialogo(page).getByRole("tab", { name: "Formas de pagamento" }).click();
-    await dialogo(page).getByRole("tab", { name: "Serviços" }).click();
-    await expect(edicao(page).getByLabel("Nome")).toHaveValue("Rascunho");
+    await abrir(page);
+    await dialogo(page).getByRole("button", { name: "Adicionar forma" }).click();
+    await dialogo(page).getByLabel("Nome da forma de pagamento").fill("Rascunho");
     await dialogo(page).getByRole("button", { name: "Voltar" }).click();
     await expect(page.locator('[data-financeiro="descartar"]')).toBeVisible();
   });
@@ -278,12 +209,6 @@ test.describe("Configurações do Financeiro: serviços", () => {
       await semSobra("formas");
       await dialogo(page).getByRole("button", { name: "Adicionar forma" }).click();
       await semSobra("nova forma");
-      await dialogo(page).getByRole("button", { name: "Cancelar" }).click();
-      await dialogo(page).getByRole("tab", { name: "Serviços" }).click();
-      await expect(servicos(page).first()).toBeVisible();
-      await semSobra("serviços");
-      await servicos(page).first().getByRole("button", { name: /^Editar/ }).click();
-      await semSobra("edição do serviço");
       expect(await dialogo(page).innerText()).not.toMatch(/[—–]/);
     });
   }
