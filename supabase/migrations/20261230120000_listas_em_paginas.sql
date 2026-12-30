@@ -5,11 +5,13 @@
 -- with a default, so the deployed calls by name (cursor included) still match, and there
 -- is never a second overload. Same body, grants, security mode and search_path. Two new
 -- functions give the exact total with the same WHERE as the page. No table is touched.
--- Apply BEFORE the code that sends `p_pular`.
+-- The filters `aberto` and `atrasado` (who owes) read `financeiro_devedores`, and clientes_contagens counts
+-- them too: apply AFTER the financeiro migrations. Apply BEFORE the code that sends `p_pular`.
 --
 -- Rollback (in one transaction): drop function public.clientes_total(uuid, text, text, text[], timestamptz, timestamptz);
 -- drop function public.admin_empresas_total(text, text); then drop the two list functions and
--- create them again from 20261002132820 (clientes_pagina, with the grants of 20261001151219)
+-- clientes_contagens and create them again from 20261002132820 (clientes_pagina, with the grants of
+-- 20261001151219), 20261001151219 (clientes_contagens)
 -- and 20261214135145 (admin_empresas_pagina, with its revoke and grant).
 
 drop function if exists public.clientes_pagina(uuid, text, text, text[], timestamptz, timestamptz, timestamptz, bigint, integer);
@@ -27,12 +29,17 @@ declare
   v_var text[];
   v_lim int := greatest(1, least(coalesce(p_limite, 10), 50));
   v_f text := coalesce(p_filtro, 'todos');
+  -- Filters by money: only these phones. Null in every other filter.
+  v_so text[];
   v_pula int := greatest(0, least(coalesce(p_pular, 0), 10000000));
   -- The keyset reads stop at the rows skipped plus the page.
   v_ate int;
   v_corte timestamptz;
 begin
   v_ate := v_pula + v_lim;
+  if v_f in ('aberto', 'atrasado') then
+    v_so := public.financeiro_devedores(p_client, v_f = 'atrasado');
+  end if;
   -- As variantes do telefone buscado, com e sem o nono digito (variantesSemNove).
   v_var := array[v_dig];
   if length(v_dig) = 11 and substr(v_dig, 3, 1) = '9' then
@@ -42,7 +49,7 @@ begin
     v_var := v_var || (left(v_dig, 4) || substr(v_dig, 6));
   end if;
 
-  if v_q is null then
+  if v_q is null and v_so is null then
     -- O corte entra na consulta como valor, nao como subconsulta: com um InitPlan o
     -- planejador nao estima a faixa e cai em hash join sobre todos os contatos.
     if v_f in ('todos', 'conversa', 'frio', 'incompleto') then
@@ -170,6 +177,7 @@ begin
         on c.client_id = d.client_id and c.phone = d.telefone
       left join tn on tn.cid = c.id
       where d.client_id = p_client
+        and (v_so is null or d.telefone = any (v_so))
         and not (split_part(d.telefone, '@', 1) = any (coalesce(p_fora, '{}')))
     ),
     pg as (
@@ -178,6 +186,7 @@ begin
       where
         (
           v_f = 'todos'
+          or v_so is not null
           or (p_filtro = 'conversa' and p_hoje is not null and x.b_em >= p_hoje)
           or (p_filtro = 'frio' and p_frio_antes is not null and x.b_em < p_frio_antes)
           or (p_filtro = 'nunca' and x.b_em is null)
@@ -187,7 +196,8 @@ begin
                 and nullif(btrim(coalesce(x.b_email, '')), '') is not null))
         )
         and (
-          public.sem_acento(
+          v_q is null
+          or public.sem_acento(
             concat_ws(' ', coalesce(x.b_dn, x.b_nw), x.b_email, x.b_tn,
               case when x.b_cf = '{}'::jsonb then null
                    else (select string_agg(v, ' ') from jsonb_each_text(x.b_cf) as f(c, v)) end)
@@ -330,8 +340,13 @@ declare
   v_dig text := regexp_replace(coalesce(p_busca, ''), '\D', '', 'g');
   v_var text[];
   v_f text := coalesce(p_filtro, 'todos');
+  -- Filters by money: only these phones. Null in every other filter.
+  v_so text[];
   v_total bigint;
 begin
+  if v_f in ('aberto', 'atrasado') then
+    v_so := public.financeiro_devedores(p_client, v_f = 'atrasado');
+  end if;
   v_var := array[v_dig];
   if length(v_dig) = 11 and substr(v_dig, 3, 1) = '9' then
     v_var := v_var || (left(v_dig, 2) || substr(v_dig, 4));
@@ -346,8 +361,10 @@ begin
     from public.dados_cliente d
     left join public.conversations c on c.client_id = d.client_id and c.phone = d.telefone
     where d.client_id = p_client
+      and (v_so is null or d.telefone = any (v_so))
       and not (split_part(d.telefone, '@', 1) = any (coalesce(p_fora, '{}')))
       and (v_f = 'todos'
+        or v_so is not null
         or (v_f = 'conversa' and p_hoje is not null and c.last_message_at >= p_hoje)
         or (v_f = 'frio' and p_frio_antes is not null and c.last_message_at < p_frio_antes)
         or (v_f = 'nunca' and c.last_message_at is null)
@@ -371,8 +388,10 @@ begin
   left join tn on tn.cid = c.id
   cross join lateral (select split_part(d.telefone, '@', 1) as fone) f
   where d.client_id = p_client
+    and (v_so is null or d.telefone = any (v_so))
     and not (f.fone = any (coalesce(p_fora, '{}')))
     and (v_f = 'todos'
+      or v_so is not null
       or (v_f = 'conversa' and p_hoje is not null and c.last_message_at >= p_hoje)
       or (v_f = 'frio' and p_frio_antes is not null and c.last_message_at < p_frio_antes)
       or (v_f = 'nunca' and c.last_message_at is null)
@@ -397,6 +416,47 @@ end;
 $$;
 revoke execute on function public.clientes_total(uuid, text, text, text[], timestamptz, timestamptz) from public, anon;
 grant execute on function public.clientes_total(uuid, text, text, text[], timestamptz, timestamptz) to authenticated;
+
+-- The numbers of the filter, with who owes. Deployed code reads the columns by name.
+drop function if exists public.clientes_contagens(uuid, text[], timestamptz, timestamptz);
+create function public.clientes_contagens(
+  p_client uuid,
+  p_fora text[] default '{}',
+  p_hoje timestamptz default null,
+  p_frio_antes timestamptz default null
+)
+returns table (todos bigint, conversa bigint, frio bigint, nunca bigint, incompleto bigint, aberto bigint, atrasado bigint)
+language plpgsql
+stable
+security invoker
+set search_path = ''
+set plan_cache_mode = force_custom_plan
+as $$
+#variable_conflict use_column
+declare
+  v_devem text[] := public.financeiro_devedores(p_client, false);
+  v_atrasados text[] := public.financeiro_devedores(p_client, true);
+begin
+  return query
+  select
+    count(*),
+    count(*) filter (where p_hoje is not null and c.last_message_at >= p_hoje),
+    count(*) filter (where p_frio_antes is not null and c.last_message_at < p_frio_antes),
+    count(*) filter (where c.last_message_at is null),
+    count(*) filter (where not (
+      nullif(btrim(coalesce(d.display_name, '')), '') is not null
+      and d.birth_date is not null
+      and nullif(btrim(coalesce(d.email, '')), '') is not null)),
+    count(*) filter (where d.telefone = any (v_devem)),
+    count(*) filter (where d.telefone = any (v_atrasados))
+  from public.dados_cliente d
+  left join public.conversations c on c.client_id = d.client_id and c.phone = d.telefone
+  where d.client_id = p_client
+    and not (split_part(d.telefone, '@', 1) = any (coalesce(p_fora, '{}')));
+end;
+$$;
+revoke execute on function public.clientes_contagens(uuid, text[], timestamptz, timestamptz) from public, anon;
+grant execute on function public.clientes_contagens(uuid, text[], timestamptz, timestamptz) to authenticated;
 
 -- The total of admin_empresas_pagina: the same search and situation filter.
 create function public.admin_empresas_total(p_busca text default null, p_situacao text default null)

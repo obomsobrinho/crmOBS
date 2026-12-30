@@ -18,5 +18,8 @@ export async function POST(req: NextRequest) {
     p_preco: d.preco,
     p_na_agenda: d.naAgenda,
     p_duracao_min: d.duracaoMin,
+    p_descricao: d.descricao,
+    p_inclui: d.inclui,
+    p_combinar_antes: d.combinarAntes,
   }));
 }

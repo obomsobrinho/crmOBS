@@ -175,6 +175,21 @@ interface LinhaDespesa extends Despesa {
   canceladaEm: string | null;
 }
 type LinhaServico = Servico & { ativo: boolean };
+/** What explains the example's services: one full, one with the description only, the rest empty. */
+const TEXTOS: Record<string, Pick<Servico, "descricao" | "inclui" | "combinarAntes">> = {
+  Avaliação: {
+    descricao: "Primeira conversa com exame completo. Sai daqui sabendo o que precisa, em que ordem e quanto custa.",
+    inclui: "Exame completo\nFotos\nPlano por escrito",
+    combinarAntes: "Trazer os exames que já tiver.",
+  },
+  Limpeza: { descricao: "Limpeza completa, com orientação para o dia a dia.", inclui: null, combinarAntes: null },
+  "Consulta inicial": {
+    descricao: "Reunião para entender o caso e dizer quais são os caminhos.",
+    inclui: "Leitura dos documentos\nResumo por escrito",
+    combinarAntes: "Enviar os documentos um dia antes.",
+  },
+};
+const SEM_TEXTO = { descricao: null, inclui: null, combinarAntes: null };
 type Resposta = { situacao: SituacaoDoHorario; cobrancaId: number | null };
 
 const recusar = (codigo: CodigoDoFinanceiro, detalhe?: number): never => {
@@ -232,6 +247,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         preco,
         naAgenda: duracaoMin !== null,
         duracaoMin,
+        ...(TEXTOS[nome] ?? SEM_TEXTO),
         ativo: true,
       }));
   /** Null until the company saves its methods (`financeiro_config` has no row). */
@@ -382,7 +398,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       for (const i of itens) {
         // An unknown name is saved outside the agenda; a service with no price takes the first one charged.
         const ja = salvoComo(i.nome);
-        if (!ja) salvos.push({ id: seq++, nome: i.nome, preco: i.valor || null, naAgenda: false, duracaoMin: null, ativo: true });
+        if (!ja) salvos.push({ id: seq++, nome: i.nome, preco: i.valor || null, naAgenda: false, duracaoMin: null, ...SEM_TEXTO, ativo: true });
         else if (ja.preco === null && i.valor > 0) ja.preco = i.valor;
       }
       anotar(id, "criar_cobranca");
@@ -823,7 +839,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
     soDono("só o dono muda a lista de serviços");
     const p = validar(corpoDoServico, corpo);
     const s = id === null ? null : (salvos.find((x) => x.id === id) ?? recusar("nao_encontrado"));
-    const pedido = ["servico", id, p.nome, p.preco, p.naAgenda ?? null, p.duracaoMin ?? null];
+    const pedido = ["servico", id, p.nome, p.preco, p.naAgenda ?? null, p.duracaoMin ?? null, p.descricao ?? null, p.inclui ?? null, p.combinarAntes ?? null];
     return umaVez(p.chave, pedido, () => {
       if (s && !s.ativo) recusar("nao_encontrado");
       const naAgenda = p.naAgenda ?? s?.naAgenda ?? false;
@@ -836,7 +852,16 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       if (s?.naAgenda && !naAgenda && (o.agendaAtiva ?? true) && !outroNaAgenda(s.id)) recusar("ultimo_servico_da_agenda");
       const outro = salvoComo(p.nome);
       if (outro && outro.id !== id) recusar("servico_repetido");
-      const dados = { nome: p.nome, preco: p.preco, naAgenda, duracaoMin };
+      const texto = (novo: string | undefined, atual: string | null | undefined) => (novo === undefined ? (atual ?? null) : novo || null);
+      const dados = {
+        nome: p.nome,
+        preco: p.preco,
+        naAgenda,
+        duracaoMin,
+        descricao: texto(p.descricao, s?.descricao),
+        inclui: texto(p.inclui, s?.inclui),
+        combinarAntes: texto(p.combinarAntes, s?.combinarAntes),
+      };
       if (s) {
         Object.assign(s, dados);
         return { servicoId: s.id };
@@ -969,6 +994,16 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         atrasado: soma(deles.map((c) => c.atrasado)),
       };
     },
+    async abertos(phones) {
+      const vivas = cobrancas.filter((c) => !c.canceladaEm && c.phone !== null);
+      return Object.fromEntries(
+        phones.flatMap((phone) => {
+          const deles = vivas.filter((c) => c.phone === phone).map(lancamentoDe);
+          if (!deles.length) return [];
+          return [[phone, { saldo: soma(deles.map((c) => c.saldo)), atrasado: soma(deles.map((c) => c.atrasado)), pago: soma(deles.map((c) => c.pago)) }]];
+        })
+      );
+    },
     async abertoDoContato(phone) {
       const deles = cobrancas.filter((c) => c.phone === phone);
       const linhas = deles.flatMap((c) => {
@@ -1052,7 +1087,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       const q = chaveDoServico(busca);
       const lista = salvos
         .filter((s) => s.ativo && chaveDoServico(s.nome).includes(q))
-        .map((s) => ({ id: s.id, nome: s.nome, preco: s.preco, naAgenda: s.naAgenda, duracaoMin: s.duracaoMin }));
+        .map(({ ativo: _ativo, ...s }) => s);
       return numerada(lista, qual, n, (a, b) => chaveDoServico(a.nome).localeCompare(chaveDoServico(b.nome)) || a.id - b.id);
     },
 

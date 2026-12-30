@@ -54,6 +54,8 @@ export interface ClienteItem {
   birthDate: string | null;
   /** Foto de perfil guardada (lib/fotos.ts). */
   fotoPath?: string | null;
+  /** Preview only: what the contact owes. The app reads it apart (`FonteFinanceiro.abertos`). */
+  deve?: { saldo: number; atrasado: number };
   /** Chave de ordem que o banco devolve (o cursor da página seguinte). */
   ordem?: string;
 }
@@ -166,7 +168,7 @@ function variantesSemNove(d: string): string[] {
  */
 export const LIMIAR_FRIO_DIAS = 60;
 
-export type FiltroClientes = "todos" | "conversa" | "frio" | "nunca" | "incompleto";
+export type FiltroClientes = "todos" | "conversa" | "frio" | "nunca" | "incompleto" | "aberto" | "atrasado";
 
 export const ROTULO_FILTRO: Record<FiltroClientes, string> = {
   todos: "Todos",
@@ -174,6 +176,8 @@ export const ROTULO_FILTRO: Record<FiltroClientes, string> = {
   frio: `Sem contato há ${LIMIAR_FRIO_DIAS}+ dias`,
   nunca: "Nunca escreveram",
   incompleto: "Cadastro incompleto",
+  aberto: "Em aberto",
+  atrasado: "Com atraso",
 };
 
 export function passaFiltro(c: ClienteItem, f: FiltroClientes, agora: number): boolean {
@@ -181,6 +185,8 @@ export function passaFiltro(c: ClienteItem, f: FiltroClientes, agora: number): b
   if (f === "frio") return estadoContato(c.lastMessageAt, agora) === "frio";
   if (f === "nunca") return estadoContato(c.lastMessageAt, agora) === "nunca";
   if (f === "incompleto") return !cadastroCompleto(c);
+  if (f === "aberto") return (c.deve?.saldo ?? 0) > 0;
+  if (f === "atrasado") return (c.deve?.atrasado ?? 0) > 0;
   return true;
 }
 

@@ -180,6 +180,13 @@ export interface ResumoDoContato {
 }
 
 /** The open balance of a contact, charge by charge (late first, then by due date). */
+/** The money of one row of Contatos; absent when the contact has no live charge. */
+export interface SaldoDoContato {
+  saldo: number;
+  atrasado: number;
+  pago: number;
+}
+
 export interface AbertoDoContato {
   /** The newest charge of the contact; null when there is none. */
   ultima: number | null;
@@ -198,6 +205,11 @@ export interface Servico extends SugestaoDeServico {
   naAgenda: boolean;
   /** Minutes; required in the agenda, kept after it leaves. */
   duracaoMin: number | null;
+  /** What it is, for the team (the AI does not read it). */
+  descricao: string | null;
+  /** What comes with it, one per line. */
+  inclui: string | null;
+  combinarAntes: string | null;
 }
 
 /** Create and edit. `naAgenda` and `duracaoMin` absent keep what is stored (a new one is outside). */
@@ -208,6 +220,10 @@ export interface DadosDoServico {
   preco: number | null;
   naAgenda?: boolean;
   duracaoMin?: number;
+  /** Absent keeps what is stored; empty clears it. */
+  descricao?: string;
+  inclui?: string;
+  combinarAntes?: string;
 }
 
 /** One row of a contact's timeline; its situation is `situacaoDaLinha` (lib/financeiro.ts). */
@@ -341,6 +357,8 @@ export interface FonteFinanceiro {
   pagamentos(de: DonoDosPagamentos, depois: Pagamento | null, n?: number): Promise<Pagamento[]>;
   resumoDoContato(phone: string): Promise<ResumoDoContato>;
   abertoDoContato(phone: string): Promise<AbertoDoContato>;
+  /** The column "Em aberto" of one page of Contatos, by phone. */
+  abertos(phones: string[]): Promise<Record<string, SaldoDoContato>>;
   /** "A confirmar": past appointments nobody answered, newest first; `busca` is the contact's name. */
   faltaLancar(busca: string, pagina: number, n?: number): Promise<Pagina<HorarioPendente>>;
   /** Counts up to 100 ("99+"). */
@@ -845,6 +863,11 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
       }));
       return { itens, total: quantas };
     },
+    async abertos(phones) {
+      const { data, error } = await supabase.rpc("financeiro_abertos", { p_client_id: clientId, p_phones: phones });
+      falhou(error);
+      return Object.fromEntries((data ?? []).map((l) => [l.phone, { saldo: l.saldo, atrasado: l.atrasado, pago: l.pago }]));
+    },
     async buscarServicos(busca) {
       const { data, error } = await supabase.rpc("financeiro_servicos_busca", { p_client_id: clientId, p_busca: busca.trim() });
       falhou(error);
@@ -861,7 +884,7 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
         total("servicos", { busca }),
       ]);
       falhou(error);
-      const itens = (data ?? []).map((s) => ({ id: s.id, nome: s.nome, preco: s.preco, naAgenda: s.na_agenda, duracaoMin: s.duracao_min }));
+      const itens = (data ?? []).map((s) => ({ id: s.id, nome: s.nome, preco: s.preco, naAgenda: s.na_agenda, duracaoMin: s.duracao_min, descricao: s.descricao, inclui: s.inclui, combinarAntes: s.combinar_antes }));
       return { itens, total: quantos };
     },
 

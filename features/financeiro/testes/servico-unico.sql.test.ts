@@ -131,6 +131,51 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: one service, from the agenda to the 
     expect(await como(b.dono, "select * from public.financeiro_servicos_pagina($1)", [a.id])).toEqual([]);
   });
 
+  it("what explains a service: saved, kept when absent, cleared when empty, limited, out of the history", async () => {
+    const textos = async (id: number) => um(pool, "select descricao, inclui, combinar_antes from public.agenda_servicos where id = $1", [id]);
+    const chave = randomUUID();
+    const pedido = { p_chave: chave, p_preco: 900, p_descricao: " O que e ", p_inclui: "Um\nDois", p_combinar_antes: "Chegar antes" };
+    const { servicoId: id } = await salvarServico(a, null, "Com texto", pedido);
+    const cheio = { descricao: "O que e", inclui: "Um\nDois", combinar_antes: "Chegar antes" };
+    expect(await textos(id)).toEqual(cheio);
+    // The same send again, and the same key with another text.
+    expect((await salvarServico(a, null, "Com texto", pedido)).servicoId).toBe(id);
+    await expect(salvarServico(a, null, "Com texto", { ...pedido, p_descricao: "Outra" })).rejects.toThrow("chave_reusada");
+    // The agenda and the switch send no text: it stays.
+    await salvarServico(a, id, "Com texto", { p_preco: 900 });
+    expect(await textos(id)).toEqual(cheio);
+    await salvarServico(a, id, "Com texto", { p_preco: 900, p_inclui: "  " });
+    expect(await textos(id)).toEqual({ ...cheio, inclui: null });
+    await expect(salvarServico(a, id, "Com texto", { p_descricao: "x".repeat(301) })).rejects.toThrow("texto_longo");
+    await expect(salvarServico(a, id, "Com texto", { p_inclui: "x".repeat(601) })).rejects.toThrow("texto_longo");
+    await expect(salvarServico(a, id, "Com texto", { p_combinar_antes: "x".repeat(201) })).rejects.toThrow("texto_longo");
+    const [linha] = await como(a.dono, "select descricao, inclui, combinar_antes from public.financeiro_servicos_pagina($1, 'com texto')", [a.id]);
+    expect(linha).toEqual({ ...cheio, inclui: null });
+    const eventos = await linhas<{ d: string }>("select detalhe::text d from public.financeiro_eventos where client_id = $1 and entidade = 'servico' and entidade_id = $2", [a.id, id]);
+    expect(eventos.some((e) => /O que e|Chegar/.test(e.d))).toBe(false);
+  });
+
+  it("the money of a page of contacts and who owes: live charges only, one company, attendant too", async () => {
+    const outro = "5500911119999@s.whatsapp.net";
+    const abertos = (e: Empresa, quem: string) =>
+      como(quem, "select phone, saldo::int saldo, atrasado::int atrasado, pago::int pago from public.financeiro_abertos($1, $2) order by phone", [e.id, [e.fone, outro]]);
+    const devem = async (atrasados: boolean) => (await como<{ d: string[] }>(a.atendente, "select public.financeiro_devedores($1, $2) d", [a.id, atrasados]))[0].d;
+    const antes = (await abertos(a, a.atendente))[0] as { saldo: number; atrasado: number; pago: number } | undefined;
+    const c = await f.criar(a, { p_parcelas: [{ vencimento: hoje, valor: 3000 }] });
+    const { rows: [ontem] } = await pool.query("select ($1::date - 1)::text d", [hoje]);
+    const v = await f.criar(a, { p_parcelas: [{ vencimento: ontem.d, valor: 2000 }] });
+    await f.receber(a, c.cobrancaId, 1000);
+    expect(await abertos(a, a.atendente)).toEqual([
+      { phone: a.fone, saldo: (antes?.saldo ?? 0) + 4000, atrasado: (antes?.atrasado ?? 0) + 2000, pago: (antes?.pago ?? 0) + 1000 },
+    ]);
+    expect(await devem(false)).toEqual([a.fone]);
+    expect(await devem(true)).toEqual([a.fone]);
+    expect(await como(b.dono, "select * from public.financeiro_abertos($1, $2)", [a.id, [a.fone]])).toEqual([]);
+    expect(await como(b.dono, "select public.financeiro_devedores($1, false) d", [a.id])).toEqual([{ d: [] }]);
+    await f.escrever("financeiro_cancelar_cobranca", a, { p_cobranca_id: v.cobrancaId, p_motivo: "teste" });
+    expect((await abertos(a, a.atendente))[0]).toMatchObject({ saldo: (antes?.saldo ?? 0) + 2000, atrasado: antes?.atrasado ?? 0 });
+  });
+
   it("the company with the agenda on cannot lose its last agenda service", async () => {
     const um1 = await servico(a, "Corte");
     await servico(a, "Digitado", null, false);

@@ -11,6 +11,8 @@
 --     public.financeiro_pagamentos_do_contato(uuid, text, date, bigint, integer, bigint),
 --     public.financeiro_contato_resumo(uuid, text),
 --     public.financeiro_contato_aberto(uuid, text),
+--     public.financeiro_abertos(uuid, text[]),
+--     public.financeiro_devedores(uuid, boolean),
 --     public.financeiro_servicos_busca(uuid, text, integer),
 --     public.financeiro_servicos_pagina(uuid, text, integer, integer),
 --     public.financeiro_formas_da_empresa(uuid);
@@ -309,6 +311,30 @@ returns jsonb language sql stable set search_path = '' as $$
         from primeira x join cobranca c on c.id = x.cobranca_id), '[]'::jsonb))
 $$;
 
+-- The column "Em aberto" of one page of Contatos: only the phones that have a live charge, 50 at most.
+create function public.financeiro_abertos(p_client_id uuid, p_phones text[])
+returns table (phone text, saldo bigint, atrasado bigint, pago bigint)
+language sql stable set search_path = '' as $$
+  select c.phone, coalesce(sum(p.saldo), 0)::bigint,
+         coalesce(sum(p.saldo) filter (where p.vencimento < public.financeiro_hoje()), 0)::bigint,
+         coalesce(sum(p.pago), 0)::bigint
+    from public.financeiro_cobrancas c
+    join public.financeiro_parcelas p on p.client_id = c.client_id and p.cobranca_id = c.id and p.cancelada_em is null
+   where c.client_id = p_client_id and c.cancelada_em is null and c.phone = any (p_phones[1:50])
+   group by c.phone
+$$;
+
+-- Who owes something (p_atrasados: something late), for the filters of Contatos (clientes_pagina,
+-- clientes_total and clientes_contagens, 20261230120000_listas_em_paginas.sql).
+create function public.financeiro_devedores(p_client_id uuid, p_atrasados boolean)
+returns text[] language sql stable set search_path = '' as $$
+  select coalesce(array_agg(distinct c.phone), '{}')
+    from public.financeiro_parcelas p
+    join public.financeiro_cobrancas c on c.client_id = p.client_id and c.id = p.cobranca_id
+   where p.client_id = p_client_id and p.saldo > 0 and p.cancelada_em is null and c.phone is not null
+     and (not p_atrasados or p.vencimento < public.financeiro_hoje())
+$$;
+
 -- The search of "Nova cobranca": the active services, in or out of the agenda.
 create function public.financeiro_servicos_busca(
   p_client_id uuid, p_busca text default null, p_limite integer default 10)
@@ -328,14 +354,15 @@ end $$;
 -- The services themselves, by name. The WHERE is repeated by financeiro_total: change both.
 create function public.financeiro_servicos_pagina(
   p_client_id uuid, p_busca text default null, p_pular integer default 0, p_limite integer default 10)
-returns table (id bigint, nome text, preco bigint, na_agenda boolean, duracao_min integer)
+returns table (id bigint, nome text, preco bigint, na_agenda boolean, duracao_min integer,
+  descricao text, inclui text, combinar_antes text)
 language plpgsql stable set search_path = '' set plan_cache_mode = 'force_custom_plan' as $$
 #variable_conflict use_column
 declare
   v_q text := public.sem_acento(btrim(coalesce(p_busca, '')));
 begin
   return query
-    select s.id, s.nome, s.preco, s.na_agenda, s.duracao_min from public.agenda_servicos s
+    select s.id, s.nome, s.preco, s.na_agenda, s.duracao_min, s.descricao, s.inclui, s.combinar_antes from public.agenda_servicos s
      where s.client_id = p_client_id and s.ativo and public.sem_acento(s.nome) like '%' || v_q || '%'
      order by public.sem_acento(s.nome), s.id
      limit greatest(1, least(coalesce(p_limite, 10), 50)) offset greatest(0, least(coalesce(p_pular, 0), 10000));
@@ -365,6 +392,8 @@ begin
     'financeiro_pagamentos_do_contato(uuid, text, date, bigint, integer, bigint)',
     'financeiro_contato_resumo(uuid, text)',
     'financeiro_contato_aberto(uuid, text)',
+    'financeiro_abertos(uuid, text[])',
+    'financeiro_devedores(uuid, boolean)',
     'financeiro_servicos_busca(uuid, text, integer)',
     'financeiro_servicos_pagina(uuid, text, integer, integer)',
     'financeiro_formas_da_empresa(uuid)']

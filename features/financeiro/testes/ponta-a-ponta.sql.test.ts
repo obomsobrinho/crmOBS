@@ -776,10 +776,13 @@ async function roteiro(
   await passo("formas no fim", () => f().formas());
 
   // services in and out of the agenda
-  const servicoNovo = { chave: k(), nome: "Pilates", preco: 7000, naAgenda: true, duracaoMin: 50 };
+  const servicoNovo = { chave: k(), nome: "Pilates", preco: 7000, naAgenda: true, duracaoMin: 50, descricao: " Aula em grupo ", inclui: "Um\nDois", combinarAntes: "" };
   const pilates = await passo("criar servico", () => f().criarServico(servicoNovo));
   await passo("criar servico de novo", () => f().criarServico(servicoNovo));
   await passo("criar servico repetido", () => f().criarServico({ chave: k(), nome: "PILATES", preco: null }));
+  await passo("servico com texto", () => f().servicos("pilates", 1));
+  await passo("texto fica", () => f().salvarServico(pilates.servicoId, { chave: k(), nome: "Pilates", preco: 7000, naAgenda: true, duracaoMin: 50, inclui: "" }));
+  await passo("servico com texto depois", () => f().servicos("pilates", 1));
   await passo("nome longo na agenda", () => f().criarServico({ chave: k(), nome: "n".repeat(81), preco: null, naAgenda: true, duracaoMin: 30 }));
   await passo("nome longo fora", () => f().criarServico({ chave: k(), nome: "m".repeat(81), preco: null }));
   await passo("agenda sem duracao", () => f().criarServico({ chave: k(), nome: "Yoga", preco: null, naAgenda: true }));
@@ -880,6 +883,8 @@ async function roteiro(
     await passo("resumo do contato", () => f().resumoDoContato(phone));
     await passo("aberto do contato", () => f().abertoDoContato(phone));
   }
+  await passo("abertos da pagina", () => f().abertos([marina, carlos, beatriz]));
+  await passo("abertos de ninguem", () => f().abertos([]));
   await passo("pagamentos de um", () => f().pagamentos({ cobrancaId: c1.cobrancaId }, null));
   await passo("lancamento inexistente", () => f().lancamento(999999));
   for (const c of [c1, c3, c4]) {

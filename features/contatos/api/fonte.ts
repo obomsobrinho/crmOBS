@@ -35,6 +35,8 @@ export interface ContagensClientes {
   frio: number;
   nunca: number;
   incompleto: number;
+  aberto: number;
+  atrasado: number;
 }
 
 export const CONTAGENS_CLIENTES_VAZIAS: ContagensClientes = {
@@ -43,6 +45,8 @@ export const CONTAGENS_CLIENTES_VAZIAS: ContagensClientes = {
   frio: 0,
   nunca: 0,
   incompleto: 0,
+  aberto: 0,
+  atrasado: 0,
 };
 
 export function paramsClientes(
@@ -189,6 +193,8 @@ export function fonteClientesDoBanco(supabase: Supa, clientId: string): FonteCli
         frio: Number(c.frio) || 0,
         nunca: Number(c.nunca) || 0,
         incompleto: Number(c.incompleto) || 0,
+        aberto: Number(c.aberto) || 0,
+        atrasado: Number(c.atrasado) || 0,
       };
     },
   };
@@ -231,6 +237,8 @@ export function fonteClientesDaMemoria(todos: ClienteItem[], agora: number): Fon
         frio: todos.filter((c) => passaFiltro(c, "frio", agora)).length,
         nunca: todos.filter((c) => passaFiltro(c, "nunca", agora)).length,
         incompleto: todos.filter((c) => passaFiltro(c, "incompleto", agora)).length,
+        aberto: todos.filter((c) => passaFiltro(c, "aberto", agora)).length,
+        atrasado: todos.filter((c) => passaFiltro(c, "atrasado", agora)).length,
       };
     },
   };

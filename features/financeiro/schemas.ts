@@ -8,6 +8,7 @@ import {
   NOME_DA_FORMA_MAXIMO,
   NOME_DO_ITEM_MAXIMO,
   PARCELAS_MAXIMO,
+  TEXTOS_DO_SERVICO,
   VALOR_MAXIMO,
   VEZES_MAXIMO,
   diferencaDaSoma,
@@ -120,13 +121,18 @@ export const corpoDoDesconto = z.strictObject({ chave, valor: centavos, motivo }
 
 const duracao = `A duração vai de ${DURACAO_MIN} a ${DURACAO_MAX} minutos.`;
 
-/** Create and edit. `naAgenda` and `duracaoMin` absent keep what is stored; `preco` null is "no price". */
+const textoDoServico = (maximo: number) => z.string().trim().max(maximo, `O texto passa de ${maximo} caracteres.`).optional();
+
+/** Create and edit; an absent text keeps what is stored, an empty one clears it. `naAgenda` and `duracaoMin` absent keep what is stored; `preco` null is "no price". */
 export const corpoDoServico = z.strictObject({
   chave,
   nome: nomeDoServico,
   preco: centavos.nullable(),
   naAgenda: z.boolean().optional(),
   duracaoMin: z.int(duracao).min(DURACAO_MIN, duracao).max(DURACAO_MAX, duracao).optional(),
+  descricao: textoDoServico(TEXTOS_DO_SERVICO.descricao),
+  inclui: textoDoServico(TEXTOS_DO_SERVICO.inclui),
+  combinarAntes: textoDoServico(TEXTOS_DO_SERVICO.combinarAntes),
 });
 
 export const corpoDaRemocaoDoServico = z.strictObject({ chave });

@@ -17,6 +17,7 @@ export const RECUSAS = {
   cobranca_cancelada: [409, "Esta cobrança foi cancelada."],
   descricao_invalida: [422, "Escreva a descrição, com até 200 caracteres."],
   item_invalido: [422, "Escreva o nome de cada serviço (de 1 a 20 serviços, até 120 caracteres)."],
+  texto_longo: [422, "A descrição vai até 300 caracteres, o que inclui até 600 e o que combinar antes até 200."],
   servico_repetido: [409, "Já existe um serviço com este nome."],
   motivo_invalido: [422, "O motivo passa de 200 caracteres."],
   vezes_invalidas: [422, "Escolha um número de vezes dentro do limite, só no cartão de crédito."],

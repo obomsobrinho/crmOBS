@@ -16,6 +16,7 @@
 --     drop index public.agenda_servicos_nome, public.agenda_servicos_busca;
 --     alter table public.agenda_servicos drop constraint agenda_servicos_nome_check,
 --       drop constraint agenda_servicos_duracao_na_agenda, drop column preco, drop column na_agenda,
+--       drop column descricao, drop column inclui, drop column combinar_antes,
 --       alter column duracao_min set not null,
 --       add constraint agenda_servicos_nome_check check (char_length(btrim(nome)) between 1 and 80);
 --
@@ -142,10 +143,15 @@ create index financeiro_itens_da_cobranca on public.financeiro_itens (client_id,
 -- A service exists ONCE: agenda_servicos (in production, read by the live agent; only additive
 -- changes) is also the price list. na_agenda says the agenda offers it; a service typed in a charge
 -- is born outside it, with no duration. Not personal data, it stays when a contact goes. RLS and
--- grants are the ones of 20261028193508 (members read, only service_role writes).
+-- grants are the ones of 20261028193508 (members read, only service_role writes). descricao, inclui (one
+-- per line) and combinar_antes explain the service to the team; the agent does not read them.
+-- Limits repeated in lib/financeiro.ts (TEXTOS_DO_SERVICO): keep them equal.
 alter table public.agenda_servicos
   add column preco bigint check (preco >= 0 and preco <= 100000000000),
   add column na_agenda boolean not null default true,
+  add column descricao text check (char_length(descricao) <= 300),
+  add column inclui text check (char_length(inclui) <= 600),
+  add column combinar_antes text check (char_length(combinar_antes) <= 200),
   alter column duracao_min drop not null,
   add constraint agenda_servicos_duracao_na_agenda check (not na_agenda or duracao_min is not null),
   drop constraint agenda_servicos_nome_check,

@@ -88,9 +88,12 @@ export type Database = {
         Row: {
           ativo: boolean
           client_id: string
+          combinar_antes: string | null
           created_at: string
+          descricao: string | null
           duracao_min: number | null
           id: number
+          inclui: string | null
           na_agenda: boolean
           nome: string
           ordem: number
@@ -100,9 +103,12 @@ export type Database = {
         Insert: {
           ativo?: boolean
           client_id: string
+          combinar_antes?: string | null
           created_at?: string
+          descricao?: string | null
           duracao_min?: number | null
           id?: never
+          inclui?: string | null
           na_agenda?: boolean
           nome: string
           ordem?: number
@@ -111,9 +117,12 @@ export type Database = {
         Update: {
           ativo?: boolean
           client_id?: string
+          combinar_antes?: string | null
           created_at?: string
+          descricao?: string | null
           duracao_min?: number | null
           id?: never
+          inclui?: string | null
           na_agenda?: boolean
           nome?: string
           ordem?: number
@@ -3337,6 +3346,8 @@ export type Database = {
           p_hoje?: string
         }
         Returns: {
+          aberto: number
+          atrasado: number
           conversa: number
           frio: number
           incompleto: number
@@ -4010,12 +4021,28 @@ export type Database = {
         }
         Returns: Json
       }
+      financeiro_abertos: {
+        Args: { p_client_id: string; p_phones: string[] }
+        Returns: {
+          atrasado: number
+          pago: number
+          phone: string
+          saldo: number
+        }[]
+      }
+      financeiro_devedores: {
+        Args: { p_atrasados: boolean; p_client_id: string }
+        Returns: string[]
+      }
       financeiro_salvar_servico: {
         Args: {
           p_chave: string
           p_client_id: string
+          p_combinar_antes?: string
+          p_descricao?: string
           p_duracao_min?: number
           p_id: number
+          p_inclui?: string
           p_na_agenda?: boolean
           p_nome: string
           p_por: string
@@ -4043,8 +4070,11 @@ export type Database = {
           p_pular?: number
         }
         Returns: {
+          combinar_antes: string
+          descricao: string
           duracao_min: number
           id: number
+          inclui: string
           na_agenda: boolean
           nome: string
           preco: number

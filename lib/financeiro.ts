@@ -18,6 +18,8 @@ export const VALOR_MAXIMO = 100_000_000_000;
 export const PARCELAS_MAXIMO = 60;
 export const ITENS_MAXIMO = 20;
 export const NOME_DO_ITEM_MAXIMO = 120;
+/** What explains a service to the team. The table checks repeat these limits. `inclui`: one per line. */
+export const TEXTOS_DO_SERVICO = { descricao: 300, inclui: 600, combinarAntes: 200 } as const;
 export const VEZES_MAXIMO = 24;
 export const PAGINA_FINANCEIRO = POR_PAGINA;
 export const BUCKET_DE_COMPROVANTES = "financeiro-comprovantes";

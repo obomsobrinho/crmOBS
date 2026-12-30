@@ -15,7 +15,7 @@
 --     public.financeiro_resolver_horario(uuid, uuid, text, bigint, uuid, text, bigint),
 --     public.financeiro_anexar_comprovante(uuid, uuid, text, uuid, bigint, text, boolean),
 --     public.financeiro_corrigir_cobranca(uuid, uuid, text, bigint, uuid, jsonb, jsonb, bigint, text, text, numeric),
---     public.financeiro_salvar_servico(uuid, uuid, text, uuid, bigint, text, bigint, boolean, integer),
+--     public.financeiro_salvar_servico(uuid, uuid, text, uuid, bigint, text, bigint, boolean, integer, text, text, text),
 --     public.financeiro_remover_servico(uuid, uuid, text, uuid, bigint),
 --     public.financeiro_salvar_formas(uuid, uuid, text, uuid, text[], integer),
 --     public.financeiro_salvar_forma(uuid, uuid, text, uuid, bigint, text, boolean),
@@ -799,10 +799,12 @@ end $$;
 
 -- The owner creates (p_id null), renames and prices services, in or out of the agenda. p_na_agenda
 -- and p_duracao_min null keep what is stored (a new one is outside the agenda). The duration stays
--- when a service leaves the agenda. p_preco null is "no price".
+-- when a service leaves the agenda. p_preco null is "no price". A null text (p_descricao, p_inclui,
+-- p_combinar_antes) keeps what is stored, an empty one clears it; texts never enter financeiro_eventos.
 create function public.financeiro_salvar_servico(
   p_client_id uuid, p_por uuid, p_por_nome text, p_chave uuid, p_id bigint, p_nome text,
-  p_preco bigint default null, p_na_agenda boolean default null, p_duracao_min integer default null)
+  p_preco bigint default null, p_na_agenda boolean default null, p_duracao_min integer default null,
+  p_descricao text default null, p_inclui text default null, p_combinar_antes text default null)
 returns jsonb language plpgsql set search_path = '' as $$
 declare
   v_ex public.agenda_servicos%rowtype;
@@ -822,7 +824,10 @@ begin
   v_resultado := public.financeiro_repetido(p_client_id, p_chave, 'salvar_servico', p_id, v_pedido);
   if v_resultado is not null then
     if not exists (select 1 from public.agenda_servicos s where s.client_id = p_client_id
-                    and s.id = (v_resultado ->> 'servicoId')::bigint and s.nome = v_nome) then
+                    and s.id = (v_resultado ->> 'servicoId')::bigint and s.nome = v_nome
+                    and (p_descricao is null or coalesce(s.descricao, '') = btrim(p_descricao))
+                    and (p_inclui is null or coalesce(s.inclui, '') = btrim(p_inclui))
+                    and (p_combinar_antes is null or coalesce(s.combinar_antes, '') = btrim(p_combinar_antes))) then
       raise exception 'chave_reusada';
     end if;
     return v_resultado;
@@ -832,6 +837,10 @@ begin
   v_duracao := coalesce(p_duracao_min, v_ex.duracao_min);
   if char_length(v_nome) not between 1 and 120 then raise exception 'item_invalido'; end if;
   if v_na and char_length(v_nome) > 80 then raise exception 'nome_longo_da_agenda'; end if;
+  if char_length(btrim(p_descricao)) > 300 or char_length(btrim(p_inclui)) > 600
+     or char_length(btrim(p_combinar_antes)) > 200 then
+    raise exception 'texto_longo';
+  end if;
   if p_preco < 0 or p_preco > 100000000000 then raise exception 'valor_invalido'; end if;
   if p_duracao_min not between 5 and 480 or (v_na and v_duracao is null) then
     raise exception 'duracao_invalida';
@@ -846,14 +855,19 @@ begin
   end if;
   begin
     if p_id is null then
-      insert into public.agenda_servicos (client_id, nome, preco, na_agenda, duracao_min, ordem)
+      insert into public.agenda_servicos (client_id, nome, preco, na_agenda, duracao_min, ordem,
+        descricao, inclui, combinar_antes)
       values (p_client_id, v_nome, p_preco, v_na, v_duracao,
         (select coalesce(max(s.ordem) + 1, 0) from public.agenda_servicos s
-          where s.client_id = p_client_id and s.ativo and s.na_agenda))
+          where s.client_id = p_client_id and s.ativo and s.na_agenda),
+        nullif(btrim(p_descricao), ''), nullif(btrim(p_inclui), ''), nullif(btrim(p_combinar_antes), ''))
       returning id into v_id;
     else
       -- One that enters the agenda goes to the end of its list.
       update public.agenda_servicos set nome = v_nome, preco = p_preco, na_agenda = v_na, duracao_min = v_duracao,
+        descricao = case when p_descricao is null then descricao else nullif(btrim(p_descricao), '') end,
+        inclui = case when p_inclui is null then inclui else nullif(btrim(p_inclui), '') end,
+        combinar_antes = case when p_combinar_antes is null then combinar_antes else nullif(btrim(p_combinar_antes), '') end,
         ordem = case when v_na and not v_ex.na_agenda then
             (select coalesce(max(s.ordem) + 1, 0) from public.agenda_servicos s
               where s.client_id = p_client_id and s.ativo and s.na_agenda)
@@ -1000,7 +1014,7 @@ begin
     'financeiro_resolver_horario(uuid, uuid, text, bigint, uuid, text, bigint)',
     'financeiro_anexar_comprovante(uuid, uuid, text, uuid, bigint, text, boolean)',
     'financeiro_corrigir_cobranca(uuid, uuid, text, bigint, uuid, jsonb, jsonb, bigint, text, text, numeric)',
-    'financeiro_salvar_servico(uuid, uuid, text, uuid, bigint, text, bigint, boolean, integer)',
+    'financeiro_salvar_servico(uuid, uuid, text, uuid, bigint, text, bigint, boolean, integer, text, text, text)',
     'financeiro_remover_servico(uuid, uuid, text, uuid, bigint)',
     'financeiro_travar_empresa(uuid)',
     'financeiro_exigir_outro_servico(uuid, jsonb, bigint)',

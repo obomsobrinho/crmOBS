@@ -24,6 +24,7 @@ export const chavesDoFinanceiro = {
   pagamentos: (de: DonoDosPagamentos) => ["financeiro", "pagamentos", "lista", de] as const,
   resumoDoContato: (phone: string) => ["financeiro", "contato", "resumo", phone] as const,
   abertoDoContato: (phone: string) => ["financeiro", "contato", "aberto", phone] as const,
+  abertosDos: (phones: string[]) => ["financeiro", "contato", "abertos", phones] as const,
   horarios: () => ["financeiro", "horarios"] as const,
   faltaLancarListas: () => [...chavesDoFinanceiro.horarios(), "lista"] as const,
   faltaLancar: (busca: string, pagina: number) => [...chavesDoFinanceiro.faltaLancarListas(), busca, pagina] as const,

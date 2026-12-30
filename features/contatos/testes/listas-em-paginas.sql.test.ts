@@ -200,6 +200,11 @@ describe.skipIf(!URL_DE_TESTE)("Contatos and Clientes: numbered pages", () => {
     for (const f of FILTROS) for (const b of BUSCAS) antigas.set(`${f}|${b}`, await logado(dono, () => porCursor(f, b)));
     for (const s of SITUACOES) antigasCentral.set(`${s}`, await servico(() => centralPorCursor(s, null)));
 
+    // Who owes, by the ids: the real function is proved in features/financeiro/testes/servico-unico.
+    await db.query(`create function public.financeiro_devedores(p_client_id uuid, p_atrasados boolean)
+      returns text[] language sql stable set search_path = '' as $$
+        select coalesce(array_agg(telefone), '{}') from public.dados_cliente
+         where client_id = p_client_id and id % (case when p_atrasados then 50 else 10 end) = 0 $$`);
     await db.query(ler("supabase/migrations/20261230120000_listas_em_paginas.sql"));
     await db.query("analyze");
   }, 180_000);
@@ -233,6 +238,30 @@ describe.skipIf(!URL_DE_TESTE)("Contatos and Clientes: numbered pages", () => {
       });
     }
   }, 120_000);
+
+  it.each([["aberto", 10], ["atrasado", 50]] as const)("contacts, filter %s: only who owes, in the list order, with its total and count", async (filtro, passo) => {
+    for (const busca of [null, "maria"]) {
+      await logado(dono, async () => {
+        const esperado = (antigas.get(`todos|${busca}`) as Linha[]).filter((l) => Number(l.id) % passo === 0);
+        const paginas: Linha[] = [];
+        for (let n = 0; ; n++) {
+          const p = await rpc<Linha>("clientes_pagina", { ...args(filtro, busca), p_limite: 50, p_pular: n * 50 });
+          paginas.push(...p);
+          if (p.length < 50) break;
+        }
+        expect(paginas).toEqual(esperado);
+        expect(esperado.length).toBeGreaterThan(5);
+        const [t] = await rpc<{ clientes_total: string }>("clientes_total", args(filtro, busca));
+        expect(Number(t.clientes_total)).toBe(esperado.length);
+        if (busca) return;
+        const { p_filtro: _f, p_busca: _b, ...soDatas } = args(filtro, null);
+        const [c] = await rpc("clientes_contagens", soDatas);
+        expect(Number(c[filtro])).toBe(esperado.length);
+        expect(Number(c.todos)).toBe(3000);
+      });
+    }
+    await logado(deFora, async () => expect(await rpc("clientes_pagina", args(filtro, null))).toEqual([]));
+  }, 60_000);
 
   it("the old calls by name, cursor included, answer the same as before", async () => {
     await logado(dono, async () => {
