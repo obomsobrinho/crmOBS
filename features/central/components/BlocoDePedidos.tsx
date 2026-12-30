@@ -132,7 +132,7 @@ export default function BlocoDePedidos({
           <h3 className="mt-5 border-t border-line-soft pt-4 text-legenda font-semibold text-ink-2">
             Todos os pedidos, do mais antigo ao mais novo
           </h3>
-          <ul data-slot="atendimento-pedidos-lista" className="mt-2 flex flex-col gap-2">
+          <ul data-slot="atendimento-pedidos-lista" className="mt-1">
             {itens.map((p) => {
               // A mesma régua de espera da página Pedidos (`ESPERA_AVISO_MS`, lib/painel.ts): passou dela, âmbar.
               const longa = agora - Date.parse(p.abertoEm) >= ESPERA_AVISO_MS;
@@ -142,7 +142,7 @@ export default function BlocoDePedidos({
                   data-slot="atendimento-pedido"
                   data-pedido={p.id}
                   data-longa={longa ? "sim" : undefined}
-                  className="flex flex-col gap-1 rounded-lg border border-line-soft bg-bloco px-3 py-2.5"
+                  className="flex flex-col gap-1 border-b border-line-soft py-2.5 last:border-b-0"
                 >
                   <div className="flex items-start gap-2">
                     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
@@ -166,23 +166,23 @@ export default function BlocoDePedidos({
                     </span>
                   </div>
                   {p.resumo && (
-                    <p data-slot="atendimento-pedido-resumo" className="line-clamp-2 text-apoio text-ink-3">
+                    <p data-slot="atendimento-pedido-resumo" className="line-clamp-2 text-apoio text-ink-2">
                       {p.resumo}
                     </p>
                   )}
                 </li>
               );
             })}
-            {temMais && (
-              <li
-                ref={(el) => {
-                  fimRef.current = el;
-                }}
-                aria-hidden
-                className="h-px"
-              />
-            )}
           </ul>
+          {temMais && (
+            <div
+              ref={(el) => {
+                fimRef.current = el;
+              }}
+              aria-hidden
+              className="h-px"
+            />
+          )}
           {carregando && <p className="mt-2 text-legenda text-ink-3">Carregando mais…</p>}
         </>
       )}
