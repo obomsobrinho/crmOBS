@@ -5,17 +5,22 @@ import { MOLDURA_LISTA } from "@/components/agente/ui";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { paraEditar, paraSalvar, type ServicoEditavel } from "@/features/agenda/api/editaveis";
-import { CampoDeValor } from "@/features/financeiro/components/pecas";
-import { LIMITE_DE_SERVICOS_NA_AGENDA, SERVICOS_NA_AGENDA_MAX, problemaDosServicos } from "@/lib/agenda";
+import type { ServicoDaMontagem } from "@/features/agenda/api/servicos-da-montagem";
+import {
+  LIMITE_DE_SERVICOS_NA_AGENDA,
+  SERVICOS_NA_AGENDA_MAX,
+  problemaDosServicos,
+  type ServicoDaAgenda,
+} from "@/lib/agenda";
 import { cn } from "@/lib/utils";
 
-// Os campos da agenda que aparecem em DOIS lugares (decisão do dono,
-// 28/10/2026): o item "Agenda" com a caixa de ativar e a lista de serviços,
-// nas Configurações da agenda e na montagem. Um componente só, para as duas
-// telas nunca divergirem.
+// Os campos da agenda que aparecem nas telas dela (decisão do dono, 28/10/2026):
+// o item "Agenda" com a caixa de ativar (Configurações e montagem) e a lista
+// editável de serviços, que hoje só a montagem usa (o resto é a página Serviços).
 
-export { paraEditar, paraSalvar, type ServicoEditavel };
+export function paraEditar(s: ServicoDaAgenda): ServicoDaMontagem {
+  return { id: s.id, chave: `s${s.id}`, nome: s.nome, duracao: String(s.duracaoMin) };
+}
 
 /** O item "Agenda": a caixa de ativar e o texto curto. Marcado, `children` abre embaixo. */
 export function ItemAgenda({
@@ -51,30 +56,27 @@ export function ListaDeServicos({
   servicos,
   onChange,
   comErro = false,
-  comValor = false,
 }: {
-  servicos: ServicoEditavel[];
-  onChange: (lista: ServicoEditavel[]) => void;
+  servicos: ServicoDaMontagem[];
+  onChange: (lista: ServicoDaMontagem[]) => void;
   /**
    * O salvar recusou a lista (29/10/2026, dono: o erro do serviço não ficava
    * claro): a moldura fica vermelha e cada campo errado é marcado.
    */
   comErro?: boolean;
-  /** Mostra o valor (opcional) de cada serviço. A montagem não mostra, e então não o envia. */
-  comValor?: boolean;
 }) {
-  const trocar = (i: number, p: Partial<ServicoEditavel>) => onChange(servicos.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const trocar = (i: number, p: Partial<ServicoDaMontagem>) => onChange(servicos.map((x, j) => (j === i ? { ...x, ...p } : x)));
   const cheia = servicos.length >= SERVICOS_NA_AGENDA_MAX;
   const [nomeRuim, duracaoRuim] = [
-    (s: ServicoEditavel) => comErro && !s.nome.trim(),
-    (s: ServicoEditavel) => comErro && !!problemaDosServicos(false, [{ nome: "x", duracaoMin: Number(s.duracao) }]),
+    (s: ServicoDaMontagem) => comErro && !s.nome.trim(),
+    (s: ServicoDaMontagem) => comErro && !!problemaDosServicos(false, [{ nome: "x", duracaoMin: Number(s.duracao) }]),
   ];
   return (
     <>
       <div className={cn(MOLDURA_LISTA, comErro && "border-danger-line")} data-agenda="servicos" data-erro={comErro ? "" : undefined}>
         {servicos.length === 0 && <p className="px-3 py-2.5 text-legenda text-ink-3">Nenhum serviço ainda.</p>}
         {servicos.map((s, i) => (
-          <div key={s.chave} className={cn("flex items-center gap-2 px-3 py-2", comValor && "max-sm:flex-wrap")} data-agenda="servico">
+          <div key={s.chave} className="flex items-center gap-2 px-3 py-2" data-agenda="servico">
             <Input
               variant="sutil"
               value={s.nome}
@@ -82,7 +84,7 @@ export function ListaDeServicos({
               onChange={(e) => trocar(i, { nome: e.target.value })}
               aria-label={`Nome do serviço ${i + 1}`}
               aria-invalid={nomeRuim(s) || undefined}
-              className={cn("min-w-0 flex-1", comValor && "max-sm:basis-full", nomeRuim(s) && "border-danger-line")}
+              className={cn("min-w-0 flex-1", nomeRuim(s) && "border-danger-line")}
               maxLength={80}
             />
             <div className="flex items-center gap-1.5">
@@ -98,20 +100,6 @@ export function ListaDeServicos({
               />
               <span className="text-legenda text-ink-3">min</span>
             </div>
-            {comValor && (
-              <div className="flex items-center gap-1.5 max-sm:flex-1" data-agenda="valor-do-servico">
-                <span className="text-legenda text-ink-3">R$</span>
-                <div className="w-28 max-sm:w-full">
-                  <CampoDeValor
-                    variant="sutil"
-                    valor={s.preco ?? null}
-                    aoMudar={(preco) => trocar(i, { preco })}
-                    placeholder="Sem valor"
-                    aria-label={`Valor (R$) do serviço ${i + 1}`}
-                  />
-                </div>
-              </div>
-            )}
             <Button
               variant="danger-ghost"
               size="icon-control"

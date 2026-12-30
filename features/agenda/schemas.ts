@@ -32,7 +32,7 @@ export const corpoDoBloqueio = corpoJson({ inicio: campo<unknown>(), fim: campo<
 export const consultaDoBloqueio = z.object({ id: z.string().optional() });
 
 /** `PUT /api/agenda/config`. */
-export const corpoDaConfigDaAgenda = corpoJson({ config: campo<unknown>(), servicos: campo<unknown>() }, "JSON inválido");
+export const corpoDaConfigDaAgenda = corpoJson({ config: campo<unknown>() }, "JSON inválido");
 
 /** `GET /api/agenda/horarios?servico=&dia=&ignorar=&fora=`: conferidos no handler. */
 export const consultaDosHorarios = z.object({

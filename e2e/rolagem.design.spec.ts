@@ -15,6 +15,7 @@ const TELAS = [
   { rota: "/design/conhecimento", nome: "base de conhecimento" },
   { rota: "/design/equipe", nome: "equipe" },
   { rota: "/design/financeiro?muitos=1", nome: "financeiro" },
+  { rota: "/design/servicos?muitos=1", nome: "serviços" },
   { rota: "/design/agenda", nome: "agenda" },
   { rota: "/design/agenda/configuracoes", nome: "configurações da agenda" },
   { rota: "/design/playground", nome: "bancada de teste" },

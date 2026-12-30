@@ -56,7 +56,9 @@ import type { KnowledgeDoc } from "@/lib/crm";
 import { problemaDosServicos, type AgendaConfig, type ServicoDaAgenda } from "@/lib/agenda";
 import { fonteDoBancoAgenda } from "@/features/agenda/api/fonte";
 import { createClient } from "@/lib/supabase/client";
-import { ItemAgenda, ListaDeServicos, paraEditar, paraSalvar, type ServicoEditavel } from "./agenda/CamposDaAgenda";
+import { gravarServicosDaMontagem, lerServicosAtivos, type ServicoDaMontagem } from "@/features/agenda/api/servicos-da-montagem";
+import { fonteDoBancoFinanceiro } from "@/features/financeiro/api/fonte";
+import { ItemAgenda, ListaDeServicos, paraEditar } from "./agenda/CamposDaAgenda";
 
 // O assistente de montagem (`/montagem`). Roda UMA vez na vida da conta e some
 // para sempre depois da primeira ativação.
@@ -204,9 +206,11 @@ export default function MontagemWizard({
   // horário de atendimento já está no banco para a cópia.
   const [agendaBase, setAgendaBase] = useState(agendaInicial?.config ?? null);
   const [agendaAtiva, setAgendaAtiva] = useState(!!agendaInicial?.config.ativa);
-  const [servicosAgenda, setServicosAgenda] = useState<ServicoEditavel[]>(
+  const [servicosAgenda, setServicosAgenda] = useState<ServicoDaMontagem[]>(
     () => agendaInicial?.servicos.map(paraEditar) ?? []
   );
+  // Os ids que esta montagem mostrou ou gravou: o que sair da lista sai da agenda.
+  const [servicosVistos, setServicosVistos] = useState<number[]>(() => agendaInicial?.servicos.map((s) => s.id) ?? []);
   const [erroAgenda, setErroAgenda] = useState<string | null>(null);
   const [gravandoAgenda, setGravandoAgenda] = useState(false);
   // Gravando o passo (agente e agenda) ou ativando: o botão principal gira e
@@ -217,18 +221,35 @@ export default function MontagemWizard({
   async function gravarAgenda(): Promise<boolean> {
     // A lista já foi conferida no Continuar, antes de gravar o agente.
     if (!agendaBase || (!agendaAtiva && !agendaBase.ativa) || preview) return true;
-    const lista = paraSalvar(servicosAgenda);
     setGravandoAgenda(true);
-    const r = await fonteDoBancoAgenda(createClient(), clientId).salvarConfig({ ...agendaBase, ativa: agendaAtiva }, lista);
+    const erro = await salvarAgenda(agendaBase);
     setGravandoAgenda(false);
-    if (!r.ok) {
-      setErroAgenda(r.erro);
-      return false;
+    if (erro) setErroAgenda(erro);
+    return !erro;
+  }
+
+  /** Os serviços, um a um, pela mesma porta da página Serviços; depois as regras. */
+  async function salvarAgenda(base: AgendaConfig): Promise<string | null> {
+    const supabase = createClient();
+    // Desmarcada, a lista nem aparece: só as regras mudam.
+    if (agendaAtiva) {
+      const erro = await gravarServicosDaMontagem({
+        lista: servicosAgenda,
+        vistos: servicosVistos,
+        ler: () => lerServicosAtivos(supabase, clientId),
+        fonte: fonteDoBancoFinanceiro(supabase, clientId),
+        // O id fica na linha: continuar de novo não duplica serviço.
+        aoGravar: (chave, id) => {
+          setServicosAgenda((l) => l.map((s) => (s.chave === chave ? { ...s, id } : s)));
+          setServicosVistos((v) => (v.includes(id) ? v : [...v, id]));
+        },
+      });
+      if (erro) return erro;
     }
-    // Com os ids devolvidos: voltar e continuar de novo não duplica serviço.
+    const r = await fonteDoBancoAgenda(supabase, clientId).salvarConfig({ ...base, ativa: agendaAtiva });
+    if (!r.ok) return r.erro;
     setAgendaBase(r.config);
-    setServicosAgenda(r.servicos.map(paraEditar));
-    return true;
+    return null;
   }
 
   // Recomeçar a conversa de teste = remontar a bancada (a `key` muda), o mesmo
@@ -308,7 +329,7 @@ export default function MontagemWizard({
       // A lista de serviços é conferida antes de gravar o agente: recusada, a
       // pessoa corrige aqui mesmo, sem nada pela metade.
       setErroAgenda(null);
-      const lista = paraSalvar(servicosAgenda);
+      const lista = servicosAgenda.map((s) => ({ nome: s.nome.trim(), duracaoMin: Number(s.duracao) }));
       const problema = agendaBase ? problemaDosServicos(agendaAtiva, lista) : null;
       if (problema) return setErroAgenda(problema);
       const { ok, campos } = await form.save();

@@ -1,12 +1,13 @@
-// The agenda settings route (PUT /api/agenda/config) over the real SQL: the whole list in one
-// transaction (`agenda_salvar_servicos`).
+// The services typed in the montagem over the real routes and SQL (one write per line, through
+// `financeiro_salvar_servico`), then PUT /api/agenda/config, for a company that never published.
 import type pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { AGENDA_PADRAO, SERVICOS_NA_AGENDA_MAX } from "../../../lib/agenda";
+import { gravarServicosDaMontagem, type ServicoDaMontagem, type ServicoGravado } from "../../agenda/api/servicos-da-montagem";
+import { AGENDA_PADRAO, SEM_SERVICO_PARA_LIGAR } from "../../../lib/agenda";
 import { novoPool, URL_DE_TESTE } from "../../nucleo/testes/banco";
 import { PUT } from "@/app/api/agenda/config/route";
 import { ferramentas, type Empresa } from "./apoio";
-import { estado, sessao } from "./servidor-falso";
+import { buscarNaRota, estado, servidorFalso, sessao } from "./servidor-falso";
 import { armazenamento, supabaseFalso } from "./supabase-falso";
 
 vi.mock("server-only", () => ({}));
@@ -19,115 +20,116 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceClient: () => estado.servico }));
 
-type Linha = { id: number; nome: string; preco: number | null; na_agenda: boolean; ativo: boolean; ordem: number };
-type Item = { id: number | null; nome: string; duracaoMin: number; preco?: number | null };
+type Linha = { nome: string; preco: number | null; na_agenda: boolean; duracao_min: number | null };
 
-describe.skipIf(!URL_DE_TESTE)("agenda settings: the services are saved at once", () => {
+describe.skipIf(!URL_DE_TESTE)("montagem: services one by one, then the agenda settings", () => {
   let pool: pg.Pool;
   let f: ReturnType<typeof ferramentas>;
   let e: Empresa;
+  let fonte: ReturnType<ReturnType<typeof servidorFalso>["fonteDe"]>;
 
   beforeAll(() => {
     pool = novoPool();
     f = ferramentas(pool);
+    vi.stubGlobal("fetch", buscarNaRota);
+  });
+  afterAll(() => {
+    vi.unstubAllGlobals();
+    return pool.end();
+  });
+  beforeEach(async () => {
+    e = await f.empresa("agenda-config");
+    const servidor = servidorFalso(pool);
     const falso = supabaseFalso(pool, { role: "service_role" }, armazenamento());
     // The funnel function lives in a migration the test database does not run.
     estado.servico = { ...falso, rpc: (fn: string, args: Record<string, unknown>) => (fn === "agenda_etapa_do_funil" ? { error: null } : falso.rpc(fn, args)) };
-  });
-  afterAll(() => pool.end());
-  beforeEach(async () => {
-    e = await f.empresa("agenda-config");
     estado.pessoa = { clientId: e.id, userId: e.dono, papel: "dono" };
+    fonte = servidor.fonteDe(estado.pessoa);
   });
 
-  const servico = async (nome: string, preco: number | null = null, naAgenda = true, ativo = true) =>
-    Number(
-      (
-        await pool.query(
-          "insert into public.agenda_servicos (client_id, nome, preco, na_agenda, duracao_min, ativo) values ($1,$2,$3,$4,$5,$6) returning id",
-          [e.id, nome, preco, naAgenda, naAgenda ? 30 : null, ativo],
-        )
-      ).rows[0].id,
-    );
   const banco = async () =>
-    (await pool.query("select id::int, nome, preco::int, na_agenda, ativo, ordem from public.agenda_servicos where client_id = $1 order by id", [e.id]))
+    (await pool.query("select nome, preco::int, na_agenda, duracao_min from public.agenda_servicos where client_id = $1 and ativo order by id", [e.id]))
       .rows as Linha[];
-  const item = (id: number | null, nome: string, extra: Partial<Item> = {}): Item => ({ id, nome, duracaoMin: 30, ...extra });
-  async function salvar(servicos: Item[]) {
-    const req = new Request("http://app.test/api/agenda/config", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ config: { ...AGENDA_PADRAO, ativa: true }, servicos }),
+  const ler = async (): Promise<ServicoGravado[]> =>
+    (await pool.query("select id::int, nome, preco::int, na_agenda, duracao_min from public.agenda_servicos where client_id = $1 and ativo order by id", [e.id]))
+      .rows.map((s) => ({ id: s.id, nome: s.nome, preco: s.preco, naAgenda: s.na_agenda, duracaoMin: s.duracao_min }));
+  let seq = 0;
+  const linha = (nome: string, duracao = "30"): ServicoDaMontagem => ({ id: null, chave: `t${++seq}`, nome, duracao });
+  /** Saves the list, keeping the ids on the lines as the screen does. */
+  async function gravar(lista: ServicoDaMontagem[], vistos: number[], porta = fonte) {
+    const erro = await gravarServicosDaMontagem({
+      lista,
+      vistos,
+      ler,
+      fonte: porta,
+      aoGravar: (chave, id) => {
+        lista.find((l) => l.chave === chave)!.id = id;
+        if (!vistos.includes(id)) vistos.push(id);
+      },
     });
-    const r = await PUT(req);
-    return { status: r.status, corpo: (await r.json()) as { error?: string; servicos?: Item[] } };
+    return erro;
   }
-  const MUDOU = "A lista de serviços mudou em outra tela. Recarregue a página e tente de novo.";
-
-  it("keeps the order; no preco is untouched, null clears it; the ones left out leave the agenda", async () => {
-    const corte = await servico("Corte", 4000);
-    const barba = await servico("Barba", 3000);
-    const sai = await servico("Sai", 100);
-    const r = await salvar([item(barba, "Barba", { preco: null }), item(corte, "Corte"), item(null, "Novo", { preco: 50 })]);
-    expect(r.status).toBe(200);
-    expect(r.corpo.servicos?.map((s) => [s.nome, s.preco])).toEqual([["Barba", null], ["Corte", 4000], ["Novo", 50]]);
-    expect((await banco()).find((s) => s.id === sai)).toMatchObject({ na_agenda: false, ativo: true, preco: 100 });
-  });
-
-  it("swaps two names and renames in a chain", async () => {
-    const x = await servico("Xis", 1);
-    const y = await servico("Ipsilon", 2);
-    expect((await salvar([item(x, "Ipsilon"), item(y, "Xis")])).status).toBe(200);
-    expect((await banco()).map((s) => [s.id, s.nome, s.preco])).toEqual([[x, "Ipsilon", 1], [y, "Xis", 2]]);
-    expect((await salvar([item(x, "Zê"), item(y, "Ipsilon"), item(null, "Xis")])).status).toBe(200);
-    expect((await banco()).map((s) => s.nome)).toEqual(["Zê", "Ipsilon", "Xis"]);
-  });
-
-  it("more than the limit is refused and nothing changes", async () => {
-    const ids: Item[] = [];
-    for (let i = 0; i < SERVICOS_NA_AGENDA_MAX; i++) ids.push(item(await servico(`S${i}`), `S${i}`));
-    const antes = await banco();
-    const r = await salvar([...ids, item(null, "A mais")]);
-    expect(r).toMatchObject({ status: 409, corpo: { error: `A agenda aceita até ${SERVICOS_NA_AGENDA_MAX} serviços.` } });
-    expect(await banco()).toEqual(antes);
-    expect((await salvar(ids)).status).toBe(200);
-    // The database keeps the same number on its own.
-    await expect(f.rpc("agenda_salvar_servicos", { p_client_id: e.id, p_servicos: [...ids, item(null, "A mais")] })).rejects.toThrow("limite_da_agenda");
-  });
-
-  it("an id removed or taken out of the agenda meanwhile, of another company or unknown is refused, never revived", async () => {
-    const corte = await servico("Corte");
-    const removido = await servico("Removido", null, true, false);
-    const saiu = await servico("Saiu da agenda", null, false);
-    const outra = await f.empresa("agenda-config-outra");
-    const alheio = Number(
-      (await pool.query("insert into public.agenda_servicos (client_id, nome, duracao_min) values ($1,'Alheio',30) returning id", [outra.id])).rows[0].id,
+  async function ligar() {
+    const r = await PUT(
+      new Request("http://app.test/api/agenda/config", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ config: { ...AGENDA_PADRAO, ativa: true } }),
+      }),
     );
-    const antes = await banco();
-    for (const id of [removido, saiu, alheio, 999_999_999]) {
-      expect(await salvar([item(corte, "Corte novo"), item(id, "Removido")])).toMatchObject({ status: 409, corpo: { error: MUDOU } });
-    }
-    expect(await banco()).toEqual(antes);
+    return { status: r.status, corpo: (await r.json()) as { error?: string } };
+  }
+
+  it("a new company saves its services and turns the agenda on; without one it is refused", async () => {
+    expect(await ligar()).toEqual({ status: 400, corpo: { error: SEM_SERVICO_PARA_LIGAR } });
+    const lista = [linha("Corte"), linha("Barba", "15")];
+    expect(await gravar(lista, [])).toBeNull();
+    expect((await ligar()).status).toBe(200);
+    expect(await banco()).toEqual([
+      { nome: "Corte", preco: null, na_agenda: true, duracao_min: 30 },
+      { nome: "Barba", preco: null, na_agenda: true, duracao_min: 15 },
+    ]);
   });
 
-  it("a new name turns on the one outside the agenda, or reuses the one leaving", async () => {
-    const fora = await servico("Avaliação", 700, false);
-    const sai = await servico("Corte", 4000);
-    expect((await salvar([item(null, "avaliacao"), item(null, "Corte")])).status).toBe(200);
-    expect((await banco()).map((s) => [s.id, s.preco, s.na_agenda])).toEqual([[fora, 700, true], [sai, 4000, true]]);
+  it("a failure in the middle names the service; the retry duplicates nothing", async () => {
+    const lista = [linha("Corte"), linha("Barba"), linha("Sobrancelha")];
+    const vistos: number[] = [];
+    // The second answer is lost after the database recorded the service.
+    let n = 0;
+    const perde = {
+      salvarServico: fonte.salvarServico,
+      criarServico: async (p: Parameters<typeof fonte.criarServico>[0]) => {
+        const r = await fonte.criarServico(p);
+        if (++n === 2) throw new TypeError("rede");
+        return r;
+      },
+    };
+    expect(await gravar(lista, vistos, { ...fonte, ...perde })).toContain("Serviço “Barba”");
+    expect(lista.map((l) => l.id !== null)).toEqual([true, false, false]);
+    expect(await gravar(lista, vistos)).toBeNull();
+    expect((await banco()).map((s) => s.nome)).toEqual(["Corte", "Barba", "Sobrancelha"]);
   });
 
-  it("repeated names are refused and nothing is half saved", async () => {
-    const corte = await servico("Corte");
-    const barba = await servico("Barba");
-    await servico("Fora", null, false);
-    const antes = await banco();
-    expect(await salvar([item(corte, "Igual"), item(barba, "igual")])).toMatchObject({ status: 409, corpo: { error: "já existe um serviço com este nome" } });
-    expect(await salvar([item(corte, "Primeiro"), item(barba, "Fora")])).toMatchObject({
-      status: 409,
-      corpo: { error: "já existe um serviço com este nome fora da agenda: use outro nome, ou remova este e adicione um novo com esse nome" },
-    });
-    expect(await salvar([item(corte, "Barba")])).toMatchObject({ status: 409, corpo: { error: "já existe um serviço com este nome" } });
-    expect(await banco()).toEqual(antes);
+  it("keeps a stored price, turns on a same name outside the agenda, takes off what left the list", async () => {
+    const novo = async (nome: string, preco: number, naAgenda: boolean) =>
+      (await fonte.criarServico({ chave: crypto.randomUUID(), nome, preco, naAgenda, ...(naAgenda ? { duracaoMin: 30 } : {}) })).servicoId;
+    const corte = await novo("Corte", 4000, true);
+    await novo("Avaliação", 700, false);
+    const vistos = [corte];
+    const editado = { ...linha("Corte curto", "45"), id: corte };
+    expect(await gravar([editado], vistos)).toBeNull();
+    expect((await banco())[0]).toEqual({ nome: "Corte curto", preco: 4000, na_agenda: true, duracao_min: 45 });
+    // The only service is swapped for another: the agenda, on, is never left empty.
+    expect((await ligar()).status).toBe(200);
+    expect(await gravar([linha("avaliacao")], vistos)).toBeNull();
+    expect((await banco()).map((s) => [s.nome, s.preco, s.na_agenda])).toEqual([
+      ["Corte curto", 4000, false],
+      ["avaliacao", 700, true],
+    ]);
+  });
+
+  it("two lines with the same name are refused, naming it", async () => {
+    expect(await gravar([linha("Corte"), linha("CORTE")], [])).toBe("Serviço “CORTE”: Já existe um serviço com este nome.");
+    expect(await banco()).toHaveLength(1);
   });
 });

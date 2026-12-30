@@ -19,13 +19,12 @@ import {
   ANTECEDENCIA_MAX,
   OPCOES_INICIO,
   OPCOES_INTERVALO,
-  problemaDosServicos,
+  SEM_SERVICO_PARA_LIGAR,
   textoDeDuracao,
   type AgendaConfig,
   type InicioDosHorarios,
   type ServicoDaAgenda,
 } from "@/lib/agenda";
-import { comPrecos, paraSalvar, type ServicoEditavel } from "@/features/agenda/api/editaveis";
 import type { FonteAgenda } from "@/features/agenda/api/fonte";
 import { feriadosDoAno } from "@/lib/feriados";
 import { diaIsoSP, diaMes, somarDias } from "@/lib/fuso";
@@ -88,14 +87,9 @@ export default function ConfiguracaoDaAgenda({
   const [horario, setHorario] = useState<BusinessHours>(
     () => configInicial.horario ?? horarioAtendimento ?? HORARIO_FECHADO
   );
-  const [servicos, setServicos] = useState<ServicoEditavel[]>(() => comPrecos(servicosIniciais, precosIniciais));
-  const [comValor, setComValor] = useState(precosIniciais !== null);
-  const [vistos, setVistos] = useState(lidos);
-  if (lidos && lidos !== vistos) {
-    setVistos(lidos);
-    setServicos(comPrecos(lidos.servicos, lidos.precos));
-    setComValor(true);
-  }
+  // Só leitura: a releitura do navegador, quando chega, vale sobre a do servidor.
+  const servicos = lidos?.servicos ?? servicosIniciais;
+  const precos = lidos?.precos ?? precosIniciais;
   const inicial = antecedenciaParaCampo(configInicial.antecedenciaMin);
   const [antValor, setAntValor] = useState(inicial.valor);
   const [antUnidade, setAntUnidade] = useState<Unidade>(inicial.unidade);
@@ -116,22 +110,19 @@ export default function ConfiguracaoDaAgenda({
   const salvar = async () => {
     setErro(null);
     setErroServicos(null);
-    const lista = paraSalvar(servicos);
-    const problema = problemaDosServicos(c.ativa, lista);
-    if (problema) {
-      setErro(problema);
-      setErroServicos(problema);
+    if (c.ativa && servicos.length === 0) {
+      setErro(SEM_SERVICO_PARA_LIGAR);
+      setErroServicos(SEM_SERVICO_PARA_LIGAR);
       blocoServicos.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
     if (!antValida) return setErro("Antecedência mínima inválida.");
     if (c.ativa && !DAY_ORDER.some((d) => horario[d].open)) return setErro("Abra pelo menos um dia nos dias e horários da agenda.");
     setEnviando(true);
-    const r = await fonte.salvarConfig({ ...c, antecedenciaMin: antMin, horario }, lista);
+    const r = await fonte.salvarConfig({ ...c, antecedenciaMin: antMin, horario });
     setEnviando(false);
     if (!r.ok) return setErro(r.erro);
     setC(r.config);
-    setServicos(comPrecos(r.servicos, comValor ? Object.fromEntries(r.servicos.map((s) => [s.id, s.preco])) : null));
     setSalvo(true);
   };
 
@@ -178,7 +169,7 @@ export default function ConfiguracaoDaAgenda({
 
                 <div ref={blocoServicos} className="scroll-mt-4" data-agenda="bloco-servicos">
                   <SubBloco titulo="Serviços" icone={Clock} descricao="O que a agenda oferece. Com um serviço só, a IA não pergunta qual." error={erroServicos ?? undefined}>
-                    {!comValor && (
+                    {!precos && (
                       <p className="mb-2 text-legenda text-ink-3" data-agenda="sem-valores">
                         Não deu para carregar os valores agora. Recarregue a página para ver.
                       </p>
@@ -190,15 +181,15 @@ export default function ConfiguracaoDaAgenda({
                     ) : (
                       <ul className={MOLDURA_LISTA} data-agenda="servicos">
                         {servicos.map((s) => (
-                          <li key={s.chave} className="flex items-baseline gap-3 px-3 py-2 text-apoio" data-agenda="servico">
+                          <li key={s.id} className="flex items-baseline gap-3 px-3 py-2 text-apoio" data-agenda="servico">
                             <span className="min-w-0 flex-1 break-words">{s.nome}</span>
-                            <span className="w-16 shrink-0 whitespace-nowrap text-right tabular-nums text-ink-3 max-sm:w-12">{textoDeDuracao(Number(s.duracao))}</span>
-                            {comValor && (
+                            <span className="w-16 shrink-0 whitespace-nowrap text-right tabular-nums text-ink-3 max-sm:w-12">{textoDeDuracao(s.duracaoMin)}</span>
+                            {precos && (
                               <span
-                                className={cn("w-28 shrink-0 whitespace-nowrap text-right tabular-nums max-sm:w-24", s.preco == null && "text-ink-3")}
+                                className={cn("w-28 shrink-0 whitespace-nowrap text-right tabular-nums max-sm:w-24", precos[s.id] == null && "text-ink-3")}
                                 data-agenda="valor-do-servico"
                               >
-                                {s.preco == null ? "Sem valor" : dinheiro(s.preco)}
+                                {precos[s.id] == null ? "Sem valor" : dinheiro(precos[s.id]!)}
                               </span>
                             )}
                           </li>

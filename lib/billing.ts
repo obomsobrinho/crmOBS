@@ -318,7 +318,7 @@ export const ROTA_DA_COBRANCA = "/regularizar";
  * Conhecimento, Equipe) e as de `GuardaDaTela ativa` (Painel, Pipeline). O menu põe o
  * cadeado nelas; mudar uma das três listas é mudar as outras.
  */
-export const TELAS_TRAVADAS_NO_BLOQUEIO: readonly string[] = ["/painel", "/pipeline", "/agente", "/conhecimento", "/equipe"];
+export const TELAS_TRAVADAS_NO_BLOQUEIO: readonly string[] = ["/painel", "/pipeline", "/agente", "/servicos", "/conhecimento", "/equipe"];
 
 export interface AccessState {
   /** O tipo de acesso; rótulos e filtros mapeiam daqui. */

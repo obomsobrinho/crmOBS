@@ -68,7 +68,7 @@ export const AGENDA_PADRAO: AgendaConfig = {
 export const OFERTAS_DE_UMA_VEZ = 3;
 /** Antecedência aceita (minutos): até 7 dias. */
 export const ANTECEDENCIA_MAX = 7 * 24 * 60;
-/** Quantos serviços a agenda aceita. Igual ao 20 do SQL (`agenda_salvar_servicos` e a gravação de um serviço na migração 20261227120100). */
+/** Quantos serviços a agenda aceita. Igual ao 20 do SQL (a gravação de um serviço na migração 20261227120100). */
 export const SERVICOS_NA_AGENDA_MAX = 20;
 export const LIMITE_DE_SERVICOS_NA_AGENDA = `A agenda aceita até ${SERVICOS_NA_AGENDA_MAX} serviços.`;
 /** Duração aceita para um serviço, em minutos. Igual ao check da migration. */
@@ -152,9 +152,12 @@ export const servicoSaiuDaAgenda = (g: { servicoId: number | null }, servicos: S
 /** A agenda ligada precisa de um serviço (SQL: `ultimo_servico_da_agenda`, a mesma frase). */
 export const SEM_SERVICO_NA_AGENDA = "Cadastre pelo menos um serviço para ligar a agenda.";
 
+/** Ligar a agenda sem serviço nas Configurações (a lista é de Serviços). */
+export const SEM_SERVICO_PARA_LIGAR = "Cadastre pelo menos um serviço em Serviços para ligar a agenda.";
+
 /**
  * O que impede salvar a lista de serviços, na frase da tela, ou null. Usada
- * pelas Configurações da agenda e pela montagem (a rota confere de novo).
+ * pela montagem (a gravação de cada serviço confere de novo).
  */
 export function problemaDosServicos(
   ativa: boolean,

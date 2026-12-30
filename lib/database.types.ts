@@ -3166,6 +3166,13 @@ export type Database = {
         Args: { p_ate: string; p_client: string; p_de: string }
         Returns: Json
       }
+      admin_empresas_total: {
+        Args: {
+          p_busca?: string
+          p_situacao?: string
+        }
+        Returns: number
+      }
       admin_empresas_pagina: {
         Args: {
           p_busca?: string
@@ -3174,6 +3181,7 @@ export type Database = {
           p_id?: string
           p_limite?: number
           p_mes: string
+          p_pular?: number
           p_situacao?: string
         }
         Returns: {
@@ -3292,10 +3300,6 @@ export type Database = {
           user_id: string
         }[]
       }
-      agenda_salvar_servicos: {
-        Args: { p_client_id: string; p_servicos: Json }
-        Returns: undefined
-      }
       agenda_etapa_do_funil: {
         Args: { p_ativa: boolean; p_client: string }
         Returns: undefined
@@ -3340,6 +3344,17 @@ export type Database = {
           todos: number
         }[]
       }
+      clientes_total: {
+        Args: {
+          p_busca?: string
+          p_client: string
+          p_filtro?: string
+          p_fora?: string[]
+          p_frio_antes?: string
+          p_hoje?: string
+        }
+        Returns: number
+      }
       clientes_pagina: {
         Args: {
           p_busca?: string
@@ -3350,6 +3365,7 @@ export type Database = {
           p_frio_antes?: string
           p_hoje?: string
           p_limite?: number
+          p_pular?: number
         }
         Returns: {
           assigned_user_id: string
@@ -3488,6 +3504,10 @@ export type Database = {
           total: number
           valor_bruto: number
         }[]
+      }
+      financeiro_contato_aberto: {
+        Args: { p_client_id: string; p_phone: string }
+        Returns: Json
       }
       financeiro_contato_resumo: {
         Args: { p_client_id: string; p_phone: string }

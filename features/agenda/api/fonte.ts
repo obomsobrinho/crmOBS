@@ -71,15 +71,9 @@ export interface FonteAgenda {
   remarcar(id: number, inicio: number): Promise<Resultado>;
   bloquear(p: { inicio: number; fim: number; motivo: string }): Promise<Resultado>;
   desbloquear(id: number): Promise<Resultado>;
-  salvarConfig(
-    config: AgendaConfig,
-    /** `preco` (centavos) ausente não mexe no gravado; null é "sem preço". */
-    servicos: { id: number | null; nome: string; duracaoMin: number; preco?: number | null }[]
-  ): Promise<{ ok: true; config: AgendaConfig; servicos: ServicoSalvo[] } | { ok: false; erro: string }>;
+  /** Só as regras: os serviços são gravados na página Serviços. */
+  salvarConfig(config: AgendaConfig): Promise<{ ok: true; config: AgendaConfig } | { ok: false; erro: string }>;
 }
-
-/** O serviço como as Configurações o recebem de volta, com o preço gravado. */
-export type ServicoSalvo = ServicoDaAgenda & { preco: number | null };
 
 /** Teto de uma semana de agenda (uma pessoa): cabe com folga. */
 export const TETO_DA_SEMANA = 500;
@@ -198,10 +192,10 @@ export function fonteDoBancoAgenda(supabase: Supa, clientId: string, fora: strin
     async desbloquear(id) {
       return resultado(await chamar(`/api/agenda/bloqueios?id=${id}`, { method: "DELETE" }));
     },
-    async salvarConfig(config, servicos) {
-      const r = await chamar("/api/agenda/config", { method: "PUT", body: JSON.stringify({ config, servicos }) });
+    async salvarConfig(config) {
+      const r = await chamar("/api/agenda/config", { method: "PUT", body: JSON.stringify({ config }) });
       if (!r.ok) return { ok: false, erro: String(r.corpo.error ?? "não foi possível salvar") };
-      return { ok: true, config: r.corpo.config as AgendaConfig, servicos: r.corpo.servicos as ServicoSalvo[] };
+      return { ok: true, config: r.corpo.config as AgendaConfig };
     },
   };
 }
@@ -214,8 +208,6 @@ export function fonteDaMemoriaAgenda(dados: {
   linhas: LinhaAgenda[];
   bloqueios: BloqueioAgenda[];
   servicos: ServicoDaAgenda[];
-  /** Valores (centavos) por id, como o banco teria gravado. */
-  precos?: Record<number, number | null>;
   hours: BusinessHours;
   config: AgendaConfig;
   agora: number;
@@ -224,9 +216,8 @@ export function fonteDaMemoriaAgenda(dados: {
 }): FonteAgenda {
   let linhas = [...dados.linhas];
   let bloqueios = [...dados.bloqueios];
-  let servicos = [...dados.servicos];
+  const servicos = [...dados.servicos];
   let seq = 1000;
-  const precos = new Map<number, number | null>(Object.entries(dados.precos ?? {}).map(([id, v]) => [Number(id), v]));
   const ocupados = (ignorar?: number) => [
     ...linhas.filter((l) => l.status === "confirmado" && l.id !== ignorar),
     ...bloqueios,
@@ -294,13 +285,8 @@ export function fonteDaMemoriaAgenda(dados: {
       bloqueios = bloqueios.filter((b) => b.id !== id);
       return { ok: true };
     },
-    async salvarConfig(config, novos) {
-      servicos = novos.map((s, i) => {
-        const id = s.id ?? ++seq + i;
-        if (s.preco !== undefined) precos.set(id, s.preco);
-        return { id, nome: s.nome, duracaoMin: s.duracaoMin };
-      });
-      return { ok: true, config, servicos: servicos.map((s) => ({ ...s, preco: precos.get(s.id) ?? null })) };
+    async salvarConfig(config) {
+      return { ok: true, config };
     },
   };
 }

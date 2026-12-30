@@ -1,11 +1,15 @@
-// What `PUT /api/agenda/config` does itself: validation, what it asks the database to save and how
-// it answers a refusal. The saving rules are SQL (`agenda_salvar_servicos`), tested in
-// features/financeiro/testes/agenda-config.sql.test.ts.
+// What `PUT /api/agenda/config` does: only the rules and the funnel column, and no turning the
+// agenda on without a service in it (read from the database). The services have their own routes.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PUT } from "@/app/api/agenda/config/route";
-import { SERVICOS_NA_AGENDA_MAX } from "@/lib/agenda";
+import { SEM_SERVICO_PARA_LIGAR } from "@/lib/agenda";
 
-const banco = vi.hoisted(() => ({ chamadas: [] as { fn: string; args: unknown }[], escritas: 0, recusa: null as string | null }));
+const banco = vi.hoisted(() => ({
+  chamadas: [] as { fn: string; args: unknown }[],
+  escritas: [] as unknown[],
+  servicos: [] as unknown[],
+  falha: false,
+}));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/rota", async (original) => ({
@@ -17,68 +21,54 @@ vi.mock("@/lib/supabase/service", () => ({
     from() {
       const q = {
         select: () => q,
-        order: () => q,
         eq: () => q,
-        update: () => (banco.escritas++, q),
+        limit: () => q,
+        update: (v: unknown) => (banco.escritas.push(v), q),
         maybeSingle: async () => ({ data: null, error: null }),
-        then: (ok: (r: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok),
+        then: (ok: (r: unknown) => unknown) =>
+          Promise.resolve({ data: banco.servicos, error: banco.falha ? { message: "caiu" } : null }).then(ok),
       };
       return q;
     },
     async rpc(fn: string, args: unknown) {
       banco.chamadas.push({ fn, args });
-      const recusa = fn === "agenda_salvar_servicos" ? banco.recusa : null;
-      return { data: null, error: recusa ? { message: recusa } : null };
+      return { data: null, error: null };
     },
   }),
 }));
 
-async function salvar(servicos: unknown[], ativa = true) {
-  const r = await PUT(
-    new Request("http://app.test/api/agenda/config", {
-      method: "PUT",
-      body: JSON.stringify({ config: { ativa }, servicos }),
-    }),
-  );
-  return { status: r.status, corpo: (await r.json()) as { error?: string } };
+async function salvar(corpo: unknown) {
+  const r = await PUT(new Request("http://app.test/api/agenda/config", { method: "PUT", body: JSON.stringify(corpo) }));
+  return { status: r.status, corpo: (await r.json()) as { error?: string; config?: { ativa: boolean } } };
 }
-const s = (id: number | null, nome: string, extra: Record<string, unknown> = {}) => ({ id, nome, duracaoMin: 30, ...extra });
-const enviado = () => (banco.chamadas.find((c) => c.fn === "agenda_salvar_servicos")?.args as { p_servicos: unknown[] })?.p_servicos;
 
 beforeEach(() => {
   banco.chamadas = [];
-  banco.escritas = 0;
-  banco.recusa = null;
+  banco.escritas = [];
+  banco.servicos = [];
+  banco.falha = false;
 });
 
-describe("saving the agenda's services", () => {
-  it("sends the whole list; an absent `preco` stays absent and null is sent", async () => {
-    expect((await salvar([s(1, " Corte "), s(null, "Barba", { preco: null })])).status).toBe(200);
-    // What travels is the JSON: an undefined key is not sent.
-    expect(JSON.parse(JSON.stringify(enviado()))).toStrictEqual([s(1, "Corte"), s(null, "Barba", { preco: null })]);
-    expect(banco.chamadas.map((c) => c.fn)).toEqual(["agenda_salvar_servicos", "agenda_etapa_do_funil"]);
+describe("saving the agenda settings", () => {
+  it("writes only the rules and the funnel column, never a service", async () => {
+    banco.servicos = [{ id: 1 }];
+    const r = await salvar({ config: { ativa: true }, servicos: [{ id: null, nome: "Ignorado", duracaoMin: 30 }] });
+    expect(r).toMatchObject({ status: 200, corpo: { config: { ativa: true } } });
+    expect(banco.chamadas.map((c) => c.fn)).toEqual(["agenda_etapa_do_funil"]);
+    expect(banco.escritas).toHaveLength(1);
+    expect(Object.keys(banco.escritas[0] as object)).toEqual(["agenda_config"]);
   });
 
-  it("refuses bad values, repeated names and a list over the limit before any write", async () => {
-    for (const preco of [-1, 0, 1.5, "10"]) expect((await salvar([s(1, "Corte", { preco })])).status).toBe(400);
-    expect((await salvar([s(1, "Corte"), s(null, "CORTE")])).status).toBe(409);
-    const demais = Array.from({ length: SERVICOS_NA_AGENDA_MAX + 1 }, (_, i) => s(i + 1, `S${i}`));
-    expect(await salvar(demais)).toEqual({ status: 409, corpo: { error: `A agenda aceita até ${SERVICOS_NA_AGENDA_MAX} serviços.` } });
+  it("turning it on with no service is refused, pointing at Serviços, before any write", async () => {
+    expect(await salvar({ config: { ativa: true } })).toEqual({ status: 400, corpo: { error: SEM_SERVICO_PARA_LIGAR } });
+    banco.falha = true;
+    expect(await salvar({ config: { ativa: true } })).toEqual({ status: 503, corpo: { error: "agenda indisponível" } });
+    expect(banco.escritas).toEqual([]);
     expect(banco.chamadas).toEqual([]);
-    expect(banco.escritas).toBe(0);
   });
 
-  it("a refused list changes nothing else and answers in Portuguese", async () => {
-    for (const [codigo, status, frase] of [
-      ["agenda_lista_mudou", 409, "A lista de serviços mudou em outra tela. Recarregue a página e tente de novo."],
-      ["servico_repetido", 409, "já existe um serviço com este nome"],
-      ["nome_fora_da_agenda", 409, "já existe um serviço com este nome fora da agenda: use outro nome, ou remova este e adicione um novo com esse nome"],
-      ["qualquer outra falha", 503, "agenda indisponível"],
-    ] as const) {
-      banco.recusa = codigo;
-      expect(await salvar([s(1, "Corte")])).toEqual({ status, corpo: { error: frase } });
-    }
-    expect(banco.escritas).toBe(0);
-    expect(banco.chamadas.filter((c) => c.fn === "agenda_etapa_do_funil")).toEqual([]);
+  it("off needs no service", async () => {
+    expect((await salvar({ config: { ativa: false } })).status).toBe(200);
+    expect(banco.escritas).toHaveLength(1);
   });
 });

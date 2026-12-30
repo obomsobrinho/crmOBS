@@ -330,7 +330,7 @@ test("configurações: ligada sem serviço não salva, com a mensagem no bloco, 
   // A click before hydration does nothing: repeat until the refusal shows.
   await expect(async () => {
     await page.getByRole("button", { name: "Salvar", exact: true }).click();
-    await expect(bloco).toContainText("Cadastre pelo menos um serviço para ligar a agenda.", { timeout: 1000 });
+    await expect(bloco).toContainText("Cadastre pelo menos um serviço em Serviços para ligar a agenda.", { timeout: 1000 });
   }).toPass();
   await expect(bloco).toBeInViewport();
 });

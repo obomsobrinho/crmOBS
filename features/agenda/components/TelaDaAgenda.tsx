@@ -60,7 +60,7 @@ export default function TelaDaAgenda() {
       remarcar: (id, inicio) => depois(base.remarcar(id, inicio)),
       bloquear: (p) => depois(base.bloquear(p)),
       desbloquear: (id) => depois(base.desbloquear(id)),
-      salvarConfig: (c, sv) => depois(base.salvarConfig(c, sv)),
+      salvarConfig: (c) => depois(base.salvarConfig(c)),
     };
   }, [s.clientId, s.avisos, qc]);
 

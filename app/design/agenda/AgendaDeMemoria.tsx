@@ -21,7 +21,6 @@ function useFonte(agora: number, vazio: boolean, semHorario: boolean, horario?: 
       linhas: vazio ? [] : linhas(agora),
       bloqueios: vazio ? [] : bloqueios(agora),
       servicos: SERVICOS,
-      precos: PRECOS,
       hours: expediente,
       config: CONFIG,
       contatos: CONTATOS,

@@ -39,6 +39,7 @@ const ROTAS = [
   "/design/financeiro",
   "/design/financeiro?aba=falta",
   "/design/financeiro?aba=pagar",
+  "/design/servicos",
   "/design/montagem",
   "/design/montagem?passo=conectar",
   "/design/montagem?passo=conectar&conectado=1",
