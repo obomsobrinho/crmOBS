@@ -11,6 +11,8 @@
 --     public.financeiro_preco_do_horario(uuid, bigint, text);
 --   drop trigger financeiro_horario_cobrado on public.agendamentos;
 --   drop function public.financeiro_proteger_horario();
+--   drop trigger financeiro_horario_remarcado on public.agendamentos;
+--   drop function public.financeiro_levar_incluso();
 --   drop table public.financeiro_horarios;
 --   drop index public.financeiro_cobrancas_horario_vivo, public.agendamentos_do_contato_todos;
 --   alter table public.financeiro_cobrancas drop constraint financeiro_cobrancas_horario;
@@ -77,6 +79,23 @@ create policy financeiro_horarios_do_tenant on public.financeiro_horarios for se
 revoke all on public.financeiro_horarios from anon, authenticated;
 grant select on public.financeiro_horarios to authenticated;
 grant all on public.financeiro_horarios to service_role;
+
+-- Rescheduling never moves a row: it cancels it and writes a new one with remarcado_de (the agent's
+-- nucleo_remarcar and the team's remarcarAgendamento). 'incluso' follows to the new one once it is
+-- confirmed, or the same service would be charged twice. A refused move or a hold that expires moves
+-- nothing. A target that already has an answer keeps it, so the reschedule never fails on this.
+create function public.financeiro_levar_incluso()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  update public.financeiro_horarios h set agendamento_id = new.id
+   where h.client_id = new.client_id and h.agendamento_id = new.remarcado_de and h.situacao = 'incluso'
+     and not exists (select 1 from public.financeiro_horarios x where x.agendamento_id = new.id);
+  return null;
+end $$;
+revoke execute on function public.financeiro_levar_incluso() from public, anon, authenticated;
+create trigger financeiro_horario_remarcado after insert or update of status, remarcado_de on public.agendamentos
+  for each row when (new.remarcado_de is not null and new.status = 'confirmado')
+  execute function public.financeiro_levar_incluso();
 
 -- The CURRENT price of an appointment's service: by servico_id, without it by the active service of
 -- the same name.

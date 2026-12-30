@@ -84,6 +84,8 @@ function tabela(pool: pg.Pool, quem: Quem, nome: string) {
   const ordem: string[] = [];
   let limite: number | null = null;
   let mudar: string | null = null;
+  let inserir: string | null = null;
+  let devolver = false;
   const com = (sql: (n: string) => string, valor: unknown) => {
     valores.push(valor);
     onde.push(sql(`$${valores.length}`));
@@ -92,7 +94,9 @@ function tabela(pool: pg.Pool, quem: Quem, nome: string) {
     resposta(
       comoPapel(pool, quem, async (c) => {
         const filtro = onde.length ? ` where ${onde.join(" and ")}` : "";
-        if (mudar) return (await c.query({ text: `update public.${nome} set ${mudar}${filtro}`, values: valores })).rows;
+        const volta = devolver ? ` returning ${colunas}` : "";
+        if (inserir) return (await c.query({ text: `insert into public.${nome} ${inserir}${volta}`, values: valores, types })).rows;
+        if (mudar) return (await c.query({ text: `update public.${nome} set ${mudar}${filtro}${volta}`, values: valores, types })).rows;
         const text = `select ${colunas} from public.${nome}${filtro}${
           ordem.length ? ` order by ${ordem.join(", ")}` : ""
         }${limite === null ? "" : ` limit ${limite}`}`;
@@ -102,6 +106,13 @@ function tabela(pool: pg.Pool, quem: Quem, nome: string) {
   const q = {
     select(lista: string) {
       colunas = lista;
+      devolver = true;
+      return q;
+    },
+    insert(linha: Record<string, unknown>) {
+      const nomes = Object.keys(linha);
+      valores.push(...nomes.map((n) => linha[n]));
+      inserir = `(${nomes.join(", ")}) values (${nomes.map((_, i) => `$${i + 1}`).join(", ")})`;
       return q;
     },
     update(novos: Record<string, unknown>) {

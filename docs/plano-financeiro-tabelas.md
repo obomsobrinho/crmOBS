@@ -172,7 +172,11 @@ Only after section 11 is met and committed, and only while there is usage left (
 5. In section 13 write a short table for him: screen, what was wrong, what changed or what is proposed, commit.
 
 ## 13. Progress
-(empty: the session that implements writes here, one line per step with the commit)
+- Step 1 (data of section 2): `31c7623`. The shared table moved to `components/tabela.tsx`: `e8f05c4`.
+- Step 2 (Serviços for real): `e7d2c8c`.
+- Step 3 (adjustments 1, 3, 5, 6): `b670107`.
+- Step 5 (Contatos and Clientes as tables): `ae9a4e3`, before step 4 because they shared no file.
+- Step 6 (docs): `387bb8f`.
 
 ### Provisional decisions
 - The montagem writes services line by line through the Serviços routes and, with Agenda unchecked, does not save typed lines.

@@ -294,7 +294,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: reads", () => {
       total: (await c.query("select public.financeiro_falta_lancar_total($1,$2) n", [e.id, fora])).rows[0].n as number,
     }));
 
-  it("the queue: only past confirmed ones; rescheduled, canceled, held and future never enter", async () => {
+  it("the queue: only past confirmed ones; canceled, held and future never enter", async () => {
     const servico = Number((await um<{ id: string }>(pool, "insert into public.agenda_servicos (client_id, nome, duracao_min) values ($1,'Corte',30) returning id", [a.id])).id);
     // The price is the CURRENT one of the appointment's service (servico_id, else the same name).
     await pool.query("update public.agenda_servicos set preco = 4500 where id = $1", [servico]);
@@ -302,7 +302,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: reads", () => {
     await f.horario(a, 4, { status: "cancelado" });
     await f.horario(a, 6, { status: "segurado" });
     await f.horario(a, -3);
-    // Rescheduled: the old one is canceled, the new one points to it.
+    // The shape a reschedule leaves (the real paths are in remarcar.sql.test.ts).
     const antigo = await f.horario(a, 9, { status: "cancelado" });
     const novo = await f.horario(a, 8);
     await pool.query("update public.agendamentos set remarcado_de = $1 where id = $2", [antigo, novo]);

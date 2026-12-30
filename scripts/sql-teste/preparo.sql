@@ -177,6 +177,7 @@ create table public.agendamentos (
   created_at timestamptz not null default now(),
   cancelado_em timestamptz,
   cancelado_por text check (cancelado_por in ('cliente', 'time')),
+  criado_por uuid references auth.users(id) on delete set null,
   remarcado_de bigint references public.agendamentos(id) on delete set null,
   resumo text,
   lembrete_enviado_em timestamptz,

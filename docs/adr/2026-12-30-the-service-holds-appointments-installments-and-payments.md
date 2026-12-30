@@ -12,6 +12,9 @@ Quotes are not part of this. Services also left the settings dialogs for a page 
   installments and many payments.
 - An appointment past or future can be included (`situacao = 'incluso'`). "Faltou" stays past only. Moving an
   appointment drops only "Faltou": "incluso" is about the service, not the time.
+- A reschedule is a canceled row plus a new one with `remarcado_de`, so a trigger on `agendamentos` moves the
+  "incluso" answer to the new one once it is confirmed. Left behind, the new one showed in "Previstos" and later in
+  "A confirmar", where the same service could be charged twice.
 - `financeiro_previstos` and its total leave out an appointment included in a live charge, whose value is
   already in that charge.
 - The contact card has a "Financeiro" block (`financeiro_contato_aberto`): one row per charge with a balance,
