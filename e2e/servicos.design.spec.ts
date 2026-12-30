@@ -178,6 +178,28 @@ test.describe("Serviços", () => {
     await linha(page, "Limpeza").getByRole("button", { name: "Limpeza", exact: true }).click();
     await pergunta.getByRole("button", { name: "Descartar" }).click();
     await expect(detalhe(page).getByRole("heading", { name: "Limpeza" })).toBeVisible();
+
+    // "Novo serviço" over a filled one starts clean; a link of the page asks too.
+    await abrirNovo(page);
+    await dialogo(page).getByLabel("Nome").fill("Outro rascunho");
+    await page.getByRole("button", { name: "Novo serviço" }).click();
+    await pergunta.getByRole("button", { name: "Descartar" }).click();
+    await expect(dialogo(page).getByLabel("Nome")).toHaveValue("");
+    await dialogo(page).getByLabel("Nome").fill("Mais um");
+    await page.locator('[data-slot="rail-grupo"][data-grupo="configuracao"]').getByRole("link", { name: "Equipe" }).click();
+    await pergunta.getByRole("button", { name: "Continuar editando" }).click();
+    await expect(dialogo(page).getByLabel("Nome")).toHaveValue("Mais um");
+  });
+
+  test("fora da página da lista, a chave da agenda do serviço aberto fica onde foi posta", async ({ page }) => {
+    await ir(page);
+    await abrirLinha(page, "Avaliação");
+    await page.getByLabel("Buscar serviço").fill("ajuste");
+    await expect(linhas(page)).toHaveCount(1);
+    await chave(page).click();
+    await expect(detalhe(page).locator('[aria-busy="true"]')).toHaveCount(0);
+    await expect(chave(page)).not.toBeChecked();
+    await expect(detalhe(page).locator('[data-servicos="agenda"]')).toContainText("Não oferece");
   });
 
   test("páginas de 10 na URL; a busca volta para a primeira", async ({ page }) => {

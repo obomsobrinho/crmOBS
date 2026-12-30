@@ -22,7 +22,7 @@ import {
 import { diaBR, diaMes } from "@/lib/fuso";
 import { cn } from "@/lib/utils";
 import type { Lancamento } from "../api/fonte";
-import { useLancamentos } from "../hooks/useFinanceiro";
+import { useCongelado, useLancamentos } from "../hooks/useFinanceiro";
 import AcoesDaCobranca, { type AcaoDaCobranca } from "./AcoesDaCobranca";
 import { useFinanceiro } from "./contexto";
 import Agendamentos from "./FichaAgendamentos";
@@ -58,15 +58,17 @@ export default function Servicos({
 }) {
   const { fonte } = useFinanceiro();
   const q = useLancamentos(fonte, phone);
+  // The list does not move under the payment being filled in it.
+  const itens = useCongelado(q.itens, !!pagamento);
   const [abertos, setAbertos] = useState<Record<number, boolean>>({});
   const [corrigidas, setCorrigidas] = useState(false);
   const [verEncerrados, setVerEncerrados] = useState(false);
   // Above the list: a reread that hides the replaced row never takes the dialog away.
   const [corrigindo, setCorrigindo] = useState<Lancamento | null>(null);
-  const achado = q.itens.find((c) => c.id === aberta);
+  const achado = itens.find((c) => c.id === aberta);
   // A replaced charge sends to the one that took its place.
   const alvo = achado?.substituidaPor ?? aberta;
-  const achada = alvo === null || q.itens.some((c) => c.id === alvo);
+  const achada = alvo === null || itens.some((c) => c.id === alvo);
   const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = q;
   // An older charge is further down: keep reading pages until its row exists.
   useEffect(() => {
@@ -81,12 +83,12 @@ export default function Servicos({
     if (el.getBoundingClientRect().top > window.innerHeight - 80) el.scrollIntoView({ block: "start" });
   }, []);
 
-  if (q.isError && !q.itens.length) {
+  if (q.isError && !itens.length) {
     return <ErroDoBloco frase="Não deu para carregar os serviços." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
   }
   if (q.isPending) return <p className="text-apoio text-ink-3">Carregando…</p>;
-  const substituidas = q.itens.filter((c) => c.substituidaPor !== null).length;
-  const visiveis = q.itens.filter((c) => corrigidas || c.substituidaPor === null);
+  const substituidas = itens.filter((c) => c.substituidaPor !== null).length;
+  const visiveis = itens.filter((c) => corrigidas || c.substituidaPor === null);
   const vivo = (c: Lancamento) => !agrupa || c.saldo > 0 || (!c.canceladaEm && exitoAguardado(c) !== null);
   const vivos = visiveis.filter(vivo);
   // What falls due first, first: the late one is on top.
@@ -95,7 +97,9 @@ export default function Servicos({
   const fechados = visiveis.filter((c) => !vivo(c));
   const mostraFechados = verEncerrados || fechados.some((c) => c.id === alvo);
   const cartao = (c: Lancamento, primeiro: boolean) => {
-    const aberto = abertos[c.id] ?? (alvo === null ? primeiro : c.id === alvo);
+    // With the payment open in it, the card stays open.
+    const pagando = !!pagamento && c.parcelas.some((p) => p.id === pagamento.parcelaId);
+    const aberto = pagando || (abertos[c.id] ?? (alvo === null ? primeiro : c.id === alvo));
     return (
       <CartaoDoServico
         key={c.id}

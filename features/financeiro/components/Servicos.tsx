@@ -20,7 +20,7 @@ import { ProvedorDoFinanceiro, useFinanceiro, type AmbienteDoFinanceiro } from "
 import DetalheDoServico from "./DetalheDoServico";
 import EdicaoDoServico, { DialogoDeRemocao, type FocoDoServico } from "./EdicaoDoServico";
 import { comChave, semResposta } from "./envio";
-import { NoLugar, PerguntaDeDescarte } from "./pecas";
+import { NoLugar, useTrocaDeFormulario } from "./pecas";
 import { RodapeDaLista } from "@/components/tabela";
 
 /** `q`, `pagina` (1 omitted) and the open `servico` in the URL, like the other management screens. */
@@ -29,7 +29,7 @@ const PARAMETROS = { q: parametroDeBusca, pagina: parseAsInteger, servico: parse
 const ULTIMA_PAGINA = 1001;
 
 /** The form open in the panel: a new service, or one being edited. */
-type Edicao = { servico?: Servico; foco?: FocoDoServico } | null;
+type Edicao = { servico?: Servico; foco?: FocoDoServico; vez: number } | null;
 
 /** The "Serviços" page (docs/plano-financeiro-tabelas.md, 6, 8 and 15): the list and, beside it, the open service. Owner only. */
 export default function Servicos({ ambiente, agendaAtiva }: { ambiente: AmbienteDoFinanceiro; agendaAtiva: boolean }) {
@@ -58,12 +58,12 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
   const abrir = (id: number | null) => void gravar({ servico: id }, { history: "push" });
 
   const [edicao, setEdicao] = useState<Edicao>(null);
+  // Each opening is a new form, never the text of the one before.
+  const vez = useRef(0);
+  const editar = (e: { servico?: Servico; foco?: FocoDoServico }) => setEdicao({ ...e, vez: ++vez.current });
   const [removendo, setRemovendo] = useState<Servico | null>(null);
   // What is typed in the form is asked about before another service takes its place.
-  const sujo = useRef(false);
-  const aoSujar = useCallback((v: boolean) => void (sujo.current = v), []);
-  const [depois, setDepois] = useState<{ ir: () => void } | null>(null);
-  const seguir = (ir: () => void) => (sujo.current ? setDepois({ ir }) : ir());
+  const { onSujo, seguir, pergunta } = useTrocaDeFormulario();
   const escolher = (s: Servico) =>
     seguir(() => {
       setEdicao(null);
@@ -80,7 +80,7 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
 
   async function mudarAgenda(s: Servico, ligar: boolean) {
     // Turning on with no duration yet: the form asks for it.
-    if (ligar && !s.duracaoMin) return setEdicao({ servico: s, foco: "duracao" });
+    if (ligar && !s.duracaoMin) return editar({ servico: s, foco: "duracao" });
     if (emVoo.current.has(s.id)) return;
     emVoo.current.add(s.id);
     limpar();
@@ -96,6 +96,8 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
         })
       );
       await atualizar();
+      // Out of the page on screen, the open one is this copy.
+      setVisto((x) => (x?.id === s.id ? { ...x, naAgenda: ligar } : x));
       confirmar("Serviço salvo");
     } catch (e) {
       avisar(e);
@@ -121,7 +123,7 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
           <h1 className="text-pagina">Serviços</h1>
           {!busca && q.total > 0 && <span className="text-apoio font-semibold tabular-nums text-ink-3">{q.total}</span>}
           {!leitura && (
-            <Button variant={comPainel ? "outline" : "brand"} size="primary" className="ml-auto max-md:h-11" onClick={() => seguir(() => setEdicao({}))}>
+            <Button variant={comPainel ? "outline" : "brand"} size="primary" className="ml-auto max-md:h-11" onClick={() => seguir(() => editar({}))}>
               <Plus size={15} />
               Novo serviço
             </Button>
@@ -190,12 +192,11 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
           data-servicos="painel"
         >
           {edicao ? (
-            <NoLugar painel>
+            <NoLugar painel onSujo={onSujo}>
               <EdicaoDoServico
-                key={edicao.servico?.id ?? "novo"}
+                key={edicao.vez}
                 servico={edicao.servico}
                 foco={edicao.foco}
-                onSujo={aoSujar}
                 onSalvo={(s) => {
                   setVisto(s);
                   setEdicao(null);
@@ -214,7 +215,7 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
                 ligada={mudando[aberto.id] ?? aberto.naAgenda}
                 mudando={aberto.id in mudando}
                 aoMudarAgenda={(v) => void mudarAgenda(aberto, v)}
-                onEditar={(foco) => setEdicao({ servico: aberto, foco })}
+                onEditar={(foco) => editar({ servico: aberto, foco })}
                 onRemover={() => setRemovendo(aberto)}
                 onFechar={() => abrir(null)}
               />
@@ -233,15 +234,7 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
           }}
         />
       )}
-      {depois && (
-        <PerguntaDeDescarte
-          onFicar={() => setDepois(null)}
-          onDescartar={() => {
-            setDepois(null);
-            depois.ir();
-          }}
-        />
-      )}
+      {pergunta}
     </div>
   );
 }

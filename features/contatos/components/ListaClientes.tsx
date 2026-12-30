@@ -293,7 +293,7 @@ export default function ListaClientes({
             <div data-slot="clientes-lista" className="px-3 md:px-4">
               <Tabela rotulo="Contatos" colunas={COLUNAS} esmaecida={lista.isPlaceholderData}>
                 {itens.map((it) => (
-                  <LinhaDoContato key={it.id} it={it} agora={agora} ativa={it.id === ativo} href={enderecoDe(it.id)} saldos={abertos.data} />
+                  <LinhaDoContato key={it.id} it={it} agora={agora} ativa={it.id === ativo} href={enderecoDe(it.id)} saldos={abertos.data} lendo={abertos.isPlaceholderData} />
                 ))}
               </Tabela>
             </div>
@@ -324,6 +324,7 @@ function LinhaDoContato({
   ativa,
   href,
   saldos,
+  lendo,
 }: {
   it: ClienteItem;
   agora: number;
@@ -331,6 +332,8 @@ function LinhaDoContato({
   href: string;
   /** Undefined while the read is on the way. */
   saldos?: Saldos;
+  /** `saldos` is still of the rows before. */
+  lendo: boolean;
 }) {
   const hoje = emConversa(it.lastMessageAt, agora);
   const quem = quemAtende({ pausada: it.pausada, temAtendente: it.temAtendente });
@@ -423,7 +426,7 @@ function LinhaDoContato({
 
       <Celula papel="valor">
         <span data-slot="clientes-aberto" className="block">
-          <EmAberto saldos={saldos} phone={it.phone} />
+          <EmAberto saldos={saldos} lendo={lendo} phone={it.phone} />
         </span>
       </Celula>
     </Linha>
@@ -433,10 +436,12 @@ function LinhaDoContato({
 type Saldos = Record<string, NonNullable<ClienteItem["deve"]>>;
 
 /** What the contact owes; how much of it is late, under it. */
-function EmAberto({ saldos, phone }: { saldos?: Saldos; phone: string }) {
-  if (!saldos) return null;
-  const s = saldos[phone];
-  if (!s?.saldo) return <span className="text-legenda text-ink-3 @xl:text-apoio">{s?.pago ? "Tudo pago" : "Sem cobrança"}</span>;
+function EmAberto({ saldos, lendo, phone }: { saldos?: Saldos; lendo: boolean; phone: string }) {
+  const s = saldos?.[phone];
+  // Not read yet is not "no charge".
+  if (!saldos || (lendo && !s)) return null;
+  // A charge with nothing owed nor paid is a courtesy, or a success fee still open.
+  if (!s?.saldo) return <span className="text-legenda text-ink-3 @xl:text-apoio">{!s ? "Sem cobrança" : s.pago ? "Tudo pago" : "Nada em aberto"}</span>;
   return (
     <span className="flex flex-col items-end whitespace-nowrap tabular-nums">
       <span className="text-corpo font-semibold">{dinheiro(s.saldo)}</span>

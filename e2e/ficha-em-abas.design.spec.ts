@@ -97,6 +97,60 @@ test.describe("Ficha em abas", () => {
     await expect(financeiro(page).locator('[data-financeiro="falta"]')).toContainText("1.500,00");
   });
 
+  test("cada cobrança aberta é uma nova: o horário nunca herda o que se digitava em outra", async ({ page }) => {
+    await abrir(page, "&aba=financeiro");
+    await financeiro(page).getByRole("button", { name: "Nova cobrança" }).click();
+    const servico = financeiro(page).getByRole("combobox", { name: "Serviço" }).first();
+    await servico.fill("Texto de antes");
+    await aba(page, "Resumo").click();
+    const atendido = resolver(page, "horario").getByRole("button", { name: "Atendido" });
+    const pergunta = page.locator('[data-financeiro="descartar"]');
+    await atendido.click();
+    await pergunta.getByRole("button", { name: "Continuar editando" }).click();
+    // Who stays is taken back to what was being typed.
+    await expect(servico).toHaveValue("Texto de antes");
+    await aba(page, "Resumo").click();
+    await atendido.click();
+    await pergunta.getByRole("button", { name: "Descartar" }).click();
+    await expect(servico).toHaveValue("Avaliação");
+  });
+
+  test("pagamento digitado: outra parcela, outra parte ou outro contato perguntam antes", async ({ page }) => {
+    await abrir(page, "&aba=financeiro");
+    const aqui = financeiro(page);
+    await aqui.locator('[data-financeiro="atrasado"]').getByRole("button", { name: /^Receber/ }).click();
+    const valor = aqui.getByLabel("Valor (R$)");
+    await valor.fill("12345");
+    const pergunta = page.locator('[data-financeiro="descartar"]');
+    const fica = async () => {
+      await pergunta.getByRole("button", { name: "Continuar editando" }).click();
+      await expect(valor).toHaveValue("123,45");
+    };
+    await aqui.locator('[data-financeiro="a-receber"]').last().getByRole("button", { name: "Receber" }).click();
+    await fica();
+    await page.getByRole("tab", { name: "Pagamentos" }).click();
+    await fica();
+    await linhas(page).filter({ hasText: "Marina Souza" }).getByRole("link").click();
+    await fica();
+    await linhas(page).filter({ hasText: "Marina Souza" }).getByRole("link").click();
+    await pergunta.getByRole("button", { name: "Descartar" }).click();
+    await expect(page.locator('[data-slot="painel-nome"]')).toHaveText("Marina Souza");
+  });
+
+  test("a parcela paga em outro lugar não leva junto o formulário aberto", async ({ page }) => {
+    await abrir(page, "&aba=financeiro&falha=perdida:receber");
+    const aqui = financeiro(page);
+    await aqui.locator('[data-financeiro="atrasado"]').getByRole("button", { name: /^Receber/ }).click();
+    await aqui.getByLabel("Forma de pagamento").click();
+    await page.getByRole("option", { name: "Dinheiro" }).click();
+    const registrar = aqui.getByRole("button", { name: "Registrar pagamento" });
+    await registrar.click();
+    await expect(aqui.getByRole("alert").first()).toBeVisible();
+    await aqui.getByLabel("Valor (R$)").fill("10000");
+    await registrar.click();
+    await expect(aqui.locator('[data-financeiro="ja-registrado"]')).toContainText("já tinha sido registrado");
+  });
+
   test("no celular os botões da ficha dão para o dedo", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     for (const resto of ["", "&aba=financeiro", "&aba=financeiro&ver=servicos"]) {

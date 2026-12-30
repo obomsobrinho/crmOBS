@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryKey } from "@tanstack/react-query";
 import type { Paginas } from "@/components/tabela";
 import { PAGINA_FINANCEIRO, type SituacaoDoHorario } from "@/lib/financeiro";
@@ -168,19 +168,28 @@ export interface ParcelaDaPessoa {
 
 /**
  * Every open installment of the contact, by due date. The charges come 10 at a time: older ones are
- * read until the installments in hand add up to `saldo`, the contact's whole open balance.
+ * read until the installments in hand add up to `saldo`, the contact's whole open balance. With no
+ * `saldo` (null: its read failed) every page is read; undefined is still on the way.
  */
-export function useParcelasAbertas(fonte: FonteFinanceiro, phone: string, saldo: number) {
+export function useParcelasAbertas(fonte: FonteFinanceiro, phone: string, saldo: number | null | undefined) {
   const q = useLancamentos(fonte, phone);
   const abertas: ParcelaDaPessoa[] = q.itens
     .flatMap((cobranca) => cobranca.parcelas.filter((p) => p.saldo > 0).map((parcela) => ({ cobranca, parcela })))
     .sort((a, b) => a.parcela.vencimento.localeCompare(b.parcela.vencimento) || a.parcela.id - b.parcela.id);
-  const falta = abertas.reduce((s, x) => s + x.parcela.saldo, 0) < saldo;
+  const falta = saldo === null || (saldo !== undefined && abertas.reduce((s, x) => s + x.parcela.saldo, 0) < saldo);
   const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = q;
   useEffect(() => {
     if (falta && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage();
   }, [falta, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
-  return { q, abertas, completa: !q.isPending && !(falta && hasNextPage) };
+  return { q, abertas, completa: !q.isPending && saldo !== undefined && !(falta && hasNextPage) };
+}
+
+/** `valor` as it was when `preso` began: a list never moves, nor drops a row, under the form open in it. */
+export function useCongelado<T>(valor: T, preso: boolean): T {
+  const [guardado, setGuardado] = useState<{ valor: T } | null>(null);
+  if (preso && !guardado) setGuardado({ valor });
+  if (!preso && guardado) setGuardado(null);
+  return preso && guardado ? guardado.valor : valor;
 }
 
 /** The appointments of the contact, read back at least to today (the ones to come are first). */

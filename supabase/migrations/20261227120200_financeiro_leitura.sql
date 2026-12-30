@@ -311,7 +311,8 @@ returns jsonb language sql stable set search_path = '' as $$
         from primeira x join cobranca c on c.id = x.cobranca_id), '[]'::jsonb))
 $$;
 
--- The column "Em aberto" of one page of Contatos: only the phones that have a live charge, 50 at most.
+-- The column "Em aberto" of one page of Contatos: only the phones that have a live charge, 50 at most. A
+-- courtesy has no installment and comes back with zeros.
 create function public.financeiro_abertos(p_client_id uuid, p_phones text[])
 returns table (phone text, saldo bigint, atrasado bigint, pago bigint)
 language sql stable set search_path = '' as $$
@@ -319,7 +320,7 @@ language sql stable set search_path = '' as $$
          coalesce(sum(p.saldo) filter (where p.vencimento < public.financeiro_hoje()), 0)::bigint,
          coalesce(sum(p.pago), 0)::bigint
     from public.financeiro_cobrancas c
-    join public.financeiro_parcelas p on p.client_id = c.client_id and p.cobranca_id = c.id and p.cancelada_em is null
+    left join public.financeiro_parcelas p on p.client_id = c.client_id and p.cobranca_id = c.id and p.cancelada_em is null
    where c.client_id = p_client_id and c.cancelada_em is null and c.phone = any (p_phones[1:50])
    group by c.phone
 $$;

@@ -665,6 +665,8 @@ async function roteiro(
   const c2 = await passo("criar com desconto", () =>
     f().criar(nova(carlos, [["Manutenção", 9000]], [[5, 4000], [35, 4000]], { desconto: 1000, descontoMotivo: "cortesia" })));
   const zero = await passo("criar de graça", () => f().criar(nova(beatriz, [["Retorno", 0]], [])));
+  // Only a courtesy: a charge with nothing owed nor paid, not "no charge".
+  expect(await passo("abertos de so cortesia", () => f().abertos([beatriz]))).toEqual({ [beatriz]: { saldo: 0, atrasado: 0, pago: 0 } });
   const c3 = await passo("criar com exito", () => f().criar(nova(beatriz, [["Causa", 0]], [], { exitoPercentual: 20 })));
 
   // paid at once

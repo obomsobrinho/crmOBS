@@ -8,7 +8,7 @@ import { Esqueleto } from "@/components/ui/esqueleto";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { dinheiro, haQuantosDias, nomeDaParcela, ordemNaCobranca } from "@/lib/financeiro";
 import { diaBR, diaMes, mesAnoDoDia } from "@/lib/fuso";
-import { useParcelasAbertas, useResumoDoContato, type ParcelaDaPessoa } from "../hooks/useFinanceiro";
+import { useCongelado, useParcelasAbertas, useResumoDoContato, type ParcelaDaPessoa } from "../hooks/useFinanceiro";
 import { useFinanceiro } from "./contexto";
 import Pagamentos from "./FichaPagamentos";
 import Servicos from "./FichaServicos";
@@ -24,6 +24,12 @@ export type ParteDoFinanceiro = (typeof PARTES_DO_FINANCEIRO)[number];
 export interface Pagando {
   cobrancaId: number;
   parcelaId?: number;
+}
+
+/** The new charge being filled; `vez` tells one opening from the next. */
+export interface NovaNoLugar {
+  inicio: InicioDaCobranca;
+  vez: number;
 }
 
 const MESES_A_VISTA = 3;
@@ -42,7 +48,9 @@ export default function FinanceiroDaFicha({
   pagando,
   setPagando,
   nova,
-  setNova,
+  onNova,
+  onFecharNova,
+  onSujo,
 }: {
   phone: string;
   nome: string | null;
@@ -52,22 +60,24 @@ export default function FinanceiroDaFicha({
   aberta: number | null;
   pagando: Pagando | null;
   setPagando: (p: Pagando | null) => void;
-  nova: InicioDaCobranca | null;
-  setNova: (i: InicioDaCobranca | null) => void;
+  nova: NovaNoLugar | null;
+  onNova: () => void;
+  onFecharNova: () => void;
+  onSujo: (sujo: boolean) => void;
 }) {
   const { fonte, leitura } = useFinanceiro();
   const numeros = useResumoDoContato(fonte, phone);
   if (nova) {
     return (
-      <NoLugar voltar="Voltar ao financeiro">
+      <NoLugar voltar="Voltar ao financeiro" onSujo={onSujo}>
         <div data-slot="ficha-financeiro-aba">
-          <NovaCobranca inicio={{ contato: { phone, nome }, ...nova }} onFechar={() => setNova(null)} />
+          <NovaCobranca key={nova.vez} inicio={{ contato: { phone, nome }, ...nova.inicio }} onFechar={onFecharNova} />
         </div>
       </NoLugar>
     );
   }
   const formulario = pagando && (
-    <NoLugar>
+    <NoLugar onSujo={onSujo}>
       <RegistrarPagamento key={`${pagando.cobrancaId}:${pagando.parcelaId}`} {...pagando} onFechar={() => setPagando(null)} />
     </NoLugar>
   );
@@ -78,7 +88,7 @@ export default function FinanceiroDaFicha({
           numeros={numeros.data}
           acao={
             !leitura && (
-              <Button variant="outline" size="primary" className="max-md:h-11" onClick={() => setNova({})}>
+              <Button variant="outline" size="primary" className="max-md:h-11" onClick={onNova}>
                 <Plus size={15} />
                 Nova cobrança
               </Button>
@@ -105,7 +115,7 @@ export default function FinanceiroDaFicha({
         </TabsList>
       </Tabs>
       {ver === "a_receber" ? (
-        <AReceberDaPessoa phone={phone} saldo={numeros.data?.saldo} pagando={pagando} setPagando={setPagando} formulario={formulario} />
+        <AReceberDaPessoa phone={phone} saldo={numeros.data?.saldo ?? (numeros.isError ? null : undefined)} pagando={pagando} setPagando={setPagando} formulario={formulario} />
       ) : ver === "servicos" ? (
         <Servicos
           key={aberta ?? "primeira"}
@@ -133,14 +143,20 @@ function AReceberDaPessoa({
   formulario,
 }: {
   phone: string;
-  saldo: number | undefined;
+  /** Undefined on the way, null when it could not be read. */
+  saldo: number | null | undefined;
   pagando: Pagando | null;
   setPagando: (p: Pagando) => void;
   formulario: React.ReactNode;
 }) {
   const { fonte, hoje, leitura } = useFinanceiro();
-  const { q, abertas, completa } = useParcelasAbertas(fonte, phone, saldo ?? 0);
+  const { q, abertas: lidas, completa: leu } = useParcelasAbertas(fonte, phone, saldo);
   const [todos, setTodos] = useState(false);
+  // Held from the first complete read with the form open, until it closes.
+  const [segura, setSegura] = useState(false);
+  if (segura !== (!!pagando && (segura || leu))) setSegura(!segura);
+  const abertas = useCongelado(lidas, segura);
+  const completa = leu || segura;
   if (q.isError && !q.itens.length) {
     return <ErroDoBloco frase="Não deu para carregar o que falta receber." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
   }
@@ -150,7 +166,7 @@ function AReceberDaPessoa({
     }
     return <Esqueleto forma="bloco" className="h-40" />;
   }
-  if (!abertas.length) {
+  if (!abertas.length && !formulario) {
     return <p className="text-apoio text-ink-2">Nada a receber desta pessoa. O que ela já pagou está em Pagamentos.</p>;
   }
   // The row under which the payment form is open.
@@ -172,6 +188,8 @@ function AReceberDaPessoa({
   );
   return (
     <div className="flex flex-col gap-6">
+      {/* The installment is not in the list any more: the form itself says why. */}
+      {!alvo && formulario}
       {antiga && (
         <section className="flex flex-col gap-3" aria-label="Atrasado" data-financeiro="atrasado">
           <div className="rounded-xl border border-danger-line bg-danger-surface p-4">

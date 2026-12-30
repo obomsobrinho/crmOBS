@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -79,15 +80,66 @@ export function CampoDeValor({
   );
 }
 
-const Lugar = createContext<{ voltar?: string; painel?: boolean } | null>(null);
+interface OLugar {
+  voltar?: string;
+  painel?: boolean;
+  /** Told when something is typed and not saved (`useTrocaDeFormulario`). */
+  onSujo?: (sujo: boolean) => void;
+}
+const Lugar = createContext<OLugar | null>(null);
 
 /**
  * The `Dialogo` inside opens in place, in the page (the tabbed contact card), instead of over it. With
  * `voltar` it takes the whole tab, under a way back; with `painel`, a whole side panel, with its own
  * scroll and footer; with neither, it is a box under the row that asked.
  */
-export function NoLugar({ voltar, painel, children }: { voltar?: string; painel?: boolean; children: React.ReactNode }) {
-  return <Lugar.Provider value={{ voltar, painel }}>{children}</Lugar.Provider>;
+export function NoLugar({ voltar, painel, onSujo, children }: OLugar & { children: React.ReactNode }) {
+  const lugar = useMemo(() => ({ voltar, painel, onSujo }), [voltar, painel, onSujo]);
+  return <Lugar.Provider value={lugar}>{children}</Lugar.Provider>;
+}
+
+/**
+ * A form in place does not cover the page, so another action can take its place: `seguir` asks first when
+ * something was typed. `onSujo` goes to the `NoLugar` around the form; `pergunta` is rendered by the caller.
+ */
+export function useTrocaDeFormulario(onFicar?: () => void) {
+  const sujo = useRef(false);
+  const onSujo = useCallback((v: boolean) => void (sujo.current = v), []);
+  const [depois, setDepois] = useState<{ ir: () => void } | null>(null);
+  const seguir = (ir: () => void) => (sujo.current ? setDepois({ ir }) : ir());
+  const pergunta = depois && (
+    <PerguntaDeDescarte
+      onFicar={() => {
+        setDepois(null);
+        onFicar?.();
+      }}
+      onDescartar={() => {
+        setDepois(null);
+        depois.ir();
+      }}
+    />
+  );
+  return { onSujo, seguir, pergunta };
+}
+
+/** In place, a link of the page (another contact, the menu) also asks before it throws the form away. */
+function useLinkComPergunta(ativo: boolean) {
+  const [destino, setDestino] = useState<string | null>(null);
+  useEffect(() => {
+    if (!ativo) return;
+    const aoClicar = (e: MouseEvent) => {
+      if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = (e.target as Element).closest?.<HTMLAnchorElement>("a[href]");
+      if (!link || link.target === "_blank" || link.origin !== window.location.origin) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setDestino(link.pathname + link.search + link.hash);
+    };
+    // Capture: before the link's own handler.
+    document.addEventListener("click", aoClicar, true);
+    return () => document.removeEventListener("click", aoClicar, true);
+  }, [ativo]);
+  return { destino, setDestino };
 }
 
 /**
@@ -123,6 +175,13 @@ export function Dialogo({
     caixa.current.scrollIntoView({ block: "nearest" });
   }, []);
   const [perguntando, setPerguntando] = useState(false);
+  const router = useRouter();
+  const { destino, setDestino } = useLinkComPergunta(!!lugar && sujo);
+  const onSujo = lugar?.onSujo;
+  useEffect(() => {
+    onSujo?.(sujo);
+    return () => onSujo?.(false);
+  }, [sujo, onSujo]);
   const fechar = () => {
     if (travado) return;
     if (sujo) setPerguntando(true);
@@ -136,7 +195,18 @@ export function Dialogo({
       {rodape}
     </>
   );
-  const pergunta = perguntando && <PerguntaDeDescarte onFicar={() => setPerguntando(false)} onDescartar={onFechar} />;
+  const pergunta = (perguntando || destino !== null) && (
+    <PerguntaDeDescarte
+      onFicar={() => {
+        setPerguntando(false);
+        setDestino(null);
+      }}
+      onDescartar={() => {
+        onFechar();
+        if (destino !== null) router.push(destino);
+      }}
+    />
+  );
   if (lugar?.painel) {
     return (
       <section ref={caixa} tabIndex={-1} aria-label={titulo} className="flex min-h-0 flex-1 flex-col focus-visible:outline-none!" {...props}>

@@ -1087,7 +1087,10 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       const q = chaveDoServico(busca);
       const lista = salvos
         .filter((s) => s.ativo && chaveDoServico(s.nome).includes(q))
-        .map(({ ativo: _ativo, ...s }) => s);
+        .map((s): Servico => ({
+          id: s.id, nome: s.nome, preco: s.preco, naAgenda: s.naAgenda, duracaoMin: s.duracaoMin,
+          descricao: s.descricao, inclui: s.inclui, combinarAntes: s.combinarAntes,
+        }));
       return numerada(lista, qual, n, (a, b) => chaveDoServico(a.nome).localeCompare(chaveDoServico(b.nome)) || a.id - b.id);
     },
 

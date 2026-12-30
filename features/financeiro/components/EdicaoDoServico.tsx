@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -23,14 +23,11 @@ const limpo = (t: string) => t.trim() || null;
 export default function EdicaoDoServico({
   servico,
   foco = "nome",
-  onSujo,
   onSalvo,
   onFechar,
 }: {
   servico?: Servico;
   foco?: FocoDoServico;
-  /** The list asks before it throws away what is here. */
-  onSujo: (sujo: boolean) => void;
   onSalvo: (s: Servico) => void;
   onFechar: () => void;
 }) {
@@ -51,10 +48,6 @@ export default function EdicaoDoServico({
   const [erroDaDuracao, setErroDaDuracao] = useState<string | null>(null);
   const { enviar, enviando, erro } = useEnvio();
   const sujo = (Object.keys(inicial) as (keyof typeof inicial)[]).some((k) => v[k] !== inicial[k]);
-  useEffect(() => {
-    onSujo(sujo);
-    return () => onSujo(false);
-  }, [sujo, onSujo]);
   const escopo = servico ? `salvar-servico:${servico.id}` : "criar-servico";
 
   async function salvar(e: React.FormEvent) {

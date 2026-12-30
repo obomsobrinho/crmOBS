@@ -16,9 +16,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import AmbienteDaFicha, { type PreviaDoBloco } from "@/features/financeiro/components/AmbienteDaFicha";
 import { FaixaDeErro } from "@/features/financeiro/components/contexto";
 import { ParaResolver, PontoDeAtraso, ProximoHorario, ResumoDoFinanceiro } from "@/features/financeiro/components/FichaResumo";
-import FinanceiroDaFicha, { PARTES_DO_FINANCEIRO, type Pagando, type ParteDoFinanceiro } from "@/features/financeiro/components/FinanceiroDaFicha";
+import FinanceiroDaFicha, { PARTES_DO_FINANCEIRO, type NovaNoLugar, type Pagando, type ParteDoFinanceiro } from "@/features/financeiro/components/FinanceiroDaFicha";
 import LinhaDoTempo from "@/features/financeiro/components/LinhaDoTempo";
 import type { InicioDaCobranca } from "@/features/financeiro/components/NovaCobranca";
+import { useTrocaDeFormulario } from "@/features/financeiro/components/pecas";
 import { preenchidos } from "@/lib/clientes";
 import { diaMesLimpoSP } from "@/lib/fuso";
 import { numeroBR, phoneDigits, plural, prettyPhone } from "@/lib/format";
@@ -100,11 +101,21 @@ function Ficha(p: Props) {
 
   const [aberta, setAberta] = useState<number | null>(null);
   const [pagando, setPagando] = useState<Pagando | null>(null);
-  const [nova, setNova] = useState<InicioDaCobranca | null>(null);
-  const lancar = (inicio: InicioDaCobranca) => {
-    setNova(inicio);
-    ir("financeiro");
-  };
+  const [nova, setNova] = useState<NovaNoLugar | null>(null);
+  // One money form at a time: opening another asks first when this one has something typed. Who stays goes
+  // back to it.
+  const { onSujo, seguir, pergunta } = useTrocaDeFormulario(() => ir("financeiro"));
+  const lancar = (inicio: InicioDaCobranca) =>
+    seguir(() => {
+      setPagando(null);
+      setNova((n) => ({ inicio, vez: (n?.vez ?? 0) + 1 }));
+      ir("financeiro");
+    });
+  const pagar = (p: Pagando | null) =>
+    seguir(() => {
+      setNova(null);
+      setPagando(p);
+    });
 
   const memoria = useMemoriaDoContato(p.memoria ?? fonteMemoriaDoNavegador(), clientId, phone);
   const temMemoria = !!memoria.resumo || memoria.pendencias.length > 0 || memoria.memorias.length > 0;
@@ -128,11 +139,13 @@ function Ficha(p: Props) {
           phone={phone}
           nome={nome}
           pendencias={memoria.pendencias}
-          onReceber={(cobrancaId) => {
-            setNova(null);
-            setPagando({ cobrancaId });
-            ir("financeiro", "a_receber");
-          }}
+          onReceber={(cobrancaId) =>
+            seguir(() => {
+              setNova(null);
+              setPagando({ cobrancaId });
+              ir("financeiro", "a_receber");
+            })
+          }
           onLancar={lancar}
         />
         <ResumoDoFinanceiro phone={phone} onAbrir={() => ir("financeiro", "a_receber")} onNova={() => lancar({})} />
@@ -152,16 +165,20 @@ function Ficha(p: Props) {
         phone={phone}
         nome={nome}
         ver={ver}
-        setVer={(v) => {
-          setAberta(null);
-          setPagando(null);
-          ir("financeiro", v);
-        }}
+        setVer={(v) =>
+          seguir(() => {
+            setAberta(null);
+            setPagando(null);
+            ir("financeiro", v);
+          })
+        }
         aberta={aberta}
         pagando={pagando}
-        setPagando={setPagando}
+        setPagando={(p) => (p ? pagar(p) : setPagando(null))}
         nova={nova}
-        setNova={setNova}
+        onNova={() => lancar({})}
+        onFecharNova={() => setNova(null)}
+        onSujo={onSujo}
       />
     ),
     dados: (
@@ -185,12 +202,14 @@ function Ficha(p: Props) {
         phone={phone}
         nome={nome}
         preview={p.previa}
-        onAbrirCobranca={(id) => {
-          setNova(null);
-          setPagando(null);
-          setAberta(id);
-          ir("financeiro", "servicos");
-        }}
+        onAbrirCobranca={(id) =>
+          seguir(() => {
+            setNova(null);
+            setPagando(null);
+            setAberta(id);
+            ir("financeiro", "servicos");
+          })
+        }
       />
     ),
   };
@@ -266,6 +285,7 @@ function Ficha(p: Props) {
           </TabsContent>
         ))}
       </AreaRolavel>
+      {pergunta}
     </Tabs>
   );
 }
