@@ -88,6 +88,22 @@ test.describe("Perfil, Plano e pagamento (/design/perfil)", () => {
     await expect(dialogo.getByRole("button", { name: "Assinar o Profissional, R$ 347 por mês" })).toBeVisible();
   });
 
+  test("histórico em 360px: data e valor na primeira linha, o link à direita, fatura baixa", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/design/perfil?aba=plano");
+    const linha = page.locator('[data-slot="historico-linha"]').first();
+    const caixa = async (l: import("@playwright/test").Locator) => (await l.boundingBox())!;
+    const data = await caixa(linha.getByText("25/11/2026"));
+    const valor = await caixa(linha.getByText("347,00"));
+    const link = await caixa(linha.getByRole("link", { name: "Ver recibo" }));
+    const toda = await caixa(linha);
+    expect(Math.abs(data.y - valor.y)).toBeLessThan(6);
+    expect(valor.x).toBeGreaterThan(data.x + data.width);
+    expect(link.x + link.width).toBeGreaterThan(toda.x + toda.width - 12);
+    expect(link.height).toBeGreaterThanOrEqual(44);
+    expect(toda.height).toBeLessThan(100);
+  });
+
   test("dados de pagamento começam recolhidos e abrem ao clicar", async ({ page }) => {
     await page.goto("/design/perfil?aba=plano");
     const dados = page.locator('[data-slot="dados-pagamento"]');

@@ -6,6 +6,7 @@ import type { LinhaDoHistorico } from "@/lib/billing-respostas";
 import type { FonteDaCobranca } from "@/lib/cobranca-fonte";
 import { diaBR } from "@/lib/fuso";
 import { reais } from "@/lib/format";
+import { Celula, Linha, Tabela } from "@/components/tabela";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
@@ -89,48 +90,57 @@ export default function HistoricoDePagamentos({ fonte }: { fonte: FonteDaCobranc
 
   return (
     <div data-slot="historico-pagamentos">
-      <table className="w-full text-left text-apoio">
-        <thead className="text-legenda text-ink-2 max-md:sr-only">
-          <tr>
-            <th className="px-4 py-2 font-medium">Vencimento</th>
-            <th className="px-4 py-2 font-medium">Descrição</th>
-            <th className="px-4 py-2 font-medium">Valor</th>
-            <th className="px-4 py-2 font-medium">Forma</th>
-            <th className="px-4 py-2 font-medium">Situação</th>
-            <th className="px-4 py-2">
-              <span className="sr-only">Ação</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {itens.map((l) => (
-            <tr key={l.id} data-slot="historico-linha" className="border-t border-line max-md:grid max-md:grid-cols-2 max-md:gap-1 max-md:py-2">
-              <td className="px-4 py-2.5 tabular-nums">{diaBR(l.vencimento)}</td>
-              <td className="px-4 py-2.5 text-ink-2">{l.descricao ?? "Assinatura"}</td>
-              <td className="px-4 py-2.5 font-semibold tabular-nums">{reais(l.valor)}</td>
-              <td className="px-4 py-2.5 text-ink-2">{forma(l)}</td>
-              <td className="px-4 py-2.5">
-                <Badge variant={TOM[l.situacao]}>{ROTULO_DA_SITUACAO[l.situacao]}</Badge>
-              </td>
-              <td className="px-4 py-2.5 text-right">
-                {l.pagar ? (
-                  <Button asChild variant="link" size="link">
-                    <a href={l.pagar} target="_blank" rel="noreferrer">
-                      Pagar
-                    </a>
-                  </Button>
-                ) : l.recibo ? (
-                  <Button asChild variant="link" size="link">
-                    <a href={l.recibo} target="_blank" rel="noreferrer">
-                      Ver recibo
-                    </a>
-                  </Button>
-                ) : null}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* 14px + os 4px da linha = o respiro de 18px dos outros cartões. */}
+      <div className="px-3.5">
+        <Tabela
+          corte="larga"
+          rotulo="Histórico de pagamentos"
+          colunas={[
+            { titulo: "Vencimento", largura: "w-28" },
+            { titulo: "Descrição" },
+            { titulo: "Valor", largura: "w-28", direita: true },
+            { titulo: "Forma", largura: "w-40" },
+            { titulo: "Situação", largura: "w-28" },
+            { titulo: "Ação", largura: "w-24", oculto: true },
+          ]}
+        >
+          {itens.map((l) => {
+            const link = l.pagar ? { href: l.pagar, texto: "Pagar" } : l.recibo ? { href: l.recibo, texto: "Ver recibo" } : null;
+            return (
+              <Linha key={l.id} corte="larga" data-slot="historico-linha" className="gap-y-1 hover:bg-transparent">
+                <Celula papel="nome" corte="larga" className="text-corpo font-semibold tabular-nums @3xl:text-apoio @3xl:font-normal">
+                  {diaBR(l.vencimento)}
+                </Celula>
+                <Celula papel="resto" corte="larga" className="text-apoio text-ink-2 [overflow-wrap:anywhere]">
+                  {l.descricao ?? "Assinatura"}
+                </Celula>
+                <Celula papel="valor" corte="larga" className="whitespace-nowrap text-corpo font-bold tabular-nums">
+                  {reais(l.valor)}
+                </Celula>
+                {/* Empilhada, a forma anda junto da situação; na tabela ela tem coluna. */}
+                <Celula papel="resto" corte="larga" className="hidden text-apoio text-ink-2 @3xl:table-cell">
+                  {forma(l)}
+                </Celula>
+                <Celula papel="resto" corte="larga">
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <Badge variant={TOM[l.situacao]}>{ROTULO_DA_SITUACAO[l.situacao]}</Badge>
+                    <span className="text-legenda text-ink-2 @3xl:hidden">{forma(l)}</span>
+                  </span>
+                </Celula>
+                <Celula papel="acao" corte="larga" className="whitespace-nowrap">
+                  {link && (
+                    <Button asChild variant="link" size="link" className="inline-flex min-h-11 items-center @3xl:min-h-0">
+                      <a href={link.href} target="_blank" rel="noreferrer">
+                        {link.texto}
+                      </a>
+                    </Button>
+                  )}
+                </Celula>
+              </Linha>
+            );
+          })}
+        </Tabela>
+      </div>
       <div ref={fim} className="flex flex-col items-center gap-2 border-t border-line p-3">
         {erro && <p className="text-legenda text-danger-ink">{erro}</p>}
         {temMais ? (
