@@ -114,7 +114,7 @@ export default function ListaCentral({
         <div className="border-b border-line px-4 pb-3 pt-4 md:px-5">
           <div className="flex items-center gap-2">
             <h1 className="text-pagina">Clientes</h1>
-            <Button asChild variant="outline" size="control" className="ml-auto" data-slot="central-campanhas">
+            <Button asChild variant="outline" size="control" className="ml-auto max-md:h-11" data-slot="central-campanhas">
               <Link href="/campanhas">
                 <Megaphone size={14} />
                 Campanhas
@@ -123,6 +123,7 @@ export default function ListaCentral({
             <Button
               variant="outline"
               size="control"
+              className="max-md:h-11"
               data-slot="central-atualizar"
               carregando={carregando}
               onClick={() => void revalidar()}
@@ -153,6 +154,7 @@ export default function ListaCentral({
             />
             <BotaoDeFiltro
               slot="central-filtro"
+              className="max-md:size-11"
               largura="w-52"
               ativos={situacao ? 1 : 0}
               rotulo={

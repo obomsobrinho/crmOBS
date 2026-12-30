@@ -125,7 +125,7 @@ function LinhaDoPagamento({ p, podeAgir, onDesfazer }: { p: Pagamento; podeAgir:
                 e.target.value = "";
               }}
             />
-            <Button variant="link" size="link" className="max-md:h-11" carregando={enviando} onClick={() => arquivo.current?.click()}>
+            <Button variant="link-discreto" size="link" className="max-md:h-11" carregando={enviando} onClick={() => arquivo.current?.click()}>
               {p.temComprovante ? "Trocar arquivo" : "Anexar comprovante"}
             </Button>
           </>

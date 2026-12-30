@@ -312,7 +312,7 @@ function Evento({
       </span>
       <div className="flex min-w-0 flex-col">
         {cobranca !== null ? (
-          <Button variant="linha" size="none" className={cn(caixa, "text-left")} onClick={() => onAbrir(cobranca)}>
+          <Button variant="linha" size="none" className={cn(caixa, "text-left", apagada && "max-md:min-h-11 max-md:justify-center")} onClick={() => onAbrir(cobranca)}>
             {conteudo}
           </Button>
         ) : (

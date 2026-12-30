@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
  * Paginação numerada (29/10/2026, dono, nas tabelas da prospecção): "Mostrando
  * 11 a 20 de 137" à esquerda e Anterior, as páginas e Próxima à direita. As
  * páginas mostram a primeira, a última e duas em volta da atual, com "…" no
- * buraco. A página ativa usa o `chip` aceso (`aria-pressed`) e `aria-current`.
+ * buraco. No celular (abaixo de 768px) ficam só a primeira, a atual e a última,
+ * com alvos de 44px, para caber numa linha. A página ativa usa o `chip` aceso (`aria-pressed`) e `aria-current`.
  * Quem chama guarda a página e lê o pedaço dela; esta peça só desenha.
  */
 
@@ -24,6 +25,29 @@ export function paginasVisiveis(atual: number, total: number): (number | null)[]
   if (meio[meio.length - 1] < total - 1) lista.push(null);
   lista.push(total);
   return lista;
+}
+
+/**
+ * A mesma lista para o celular: `noCelular` diz o que só um dos tamanhos mostra.
+ * Cada sequência de páginas escondidas vira um único "…".
+ */
+function comCelular(atual: number, total: number) {
+  const lista = paginasVisiveis(atual, total);
+  const fica = (p: number | null) => p === 1 || p === total || p === atual;
+  const itens: { p: number | null; so?: "celular" | "largo" }[] = [];
+  for (let i = 0; i < lista.length; ) {
+    if (fica(lista[i])) {
+      itens.push({ p: lista[i++] });
+      continue;
+    }
+    let fim = i;
+    while (fim < lista.length && !fica(lista[fim])) fim++;
+    const trecho = lista.slice(i, fim);
+    if (!trecho.includes(null)) itens.push({ p: null, so: "celular" });
+    for (const p of trecho) itens.push({ p, so: p === null ? undefined : "largo" });
+    i = fim;
+  }
+  return itens;
 }
 
 function Paginacao({
@@ -58,6 +82,7 @@ function Paginacao({
           <Button
             variant="outline"
             size="icon-chrome"
+            className="max-md:size-11"
             aria-label="Página anterior"
             disabled={pagina <= 1}
             onClick={() => aoMudar(pagina - 1)}
@@ -65,9 +90,9 @@ function Paginacao({
           >
             <ChevronLeft size={14} />
           </Button>
-          {paginasVisiveis(pagina, paginas).map((p, i) =>
+          {comCelular(pagina, paginas).map(({ p, so }, i) =>
             p === null ? (
-              <span key={`v${i}`} aria-hidden className="w-6 text-center text-legenda text-ink-3">
+              <span key={`v${i}`} aria-hidden className={cn("w-6 text-center text-legenda text-ink-3", so === "celular" && "md:hidden")}>
                 …
               </span>
             ) : (
@@ -75,7 +100,10 @@ function Paginacao({
                 key={p}
                 variant="chip"
                 size="chip"
-                className="min-w-[var(--h-chrome)] justify-center tabular-nums"
+                className={cn(
+                  "min-w-[var(--h-chrome)] justify-center tabular-nums max-md:h-11 max-md:min-w-11",
+                  so === "largo" && "max-md:hidden",
+                )}
                 aria-pressed={p === pagina}
                 aria-current={p === pagina ? "page" : undefined}
                 aria-label={`Página ${p}`}
@@ -90,6 +118,7 @@ function Paginacao({
           <Button
             variant="outline"
             size="icon-chrome"
+            className="max-md:size-11"
             aria-label="Próxima página"
             disabled={pagina >= paginas}
             onClick={() => aoMudar(pagina + 1)}

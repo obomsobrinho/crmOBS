@@ -203,9 +203,10 @@ test.describe("Configurações do Financeiro: no celular", () => {
         expect(fora, onde).toBe(0);
       };
       await ir(page, q);
-      expect((await botao(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      // Rounded: a sub-pixel position can measure a 44px box as 43.9999.
+      expect(Math.round((await botao(page).boundingBox())!.height)).toBeGreaterThanOrEqual(44);
       await abrir(page);
-      expect((await chave(page, "Pix").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(Math.round((await chave(page, "Pix").boundingBox())!.height)).toBeGreaterThanOrEqual(44);
       await semSobra("formas");
       await dialogo(page).getByRole("button", { name: "Adicionar forma" }).click();
       await semSobra("nova forma");

@@ -132,6 +132,8 @@ export default function ContactTags({
           className={cn(
             CHIP,
             "border border-dashed border-line-strong text-ink-2 hover:border-ink hover:bg-transparent hover:text-ink",
+            // 44px hit area on a phone without growing the chip.
+            "max-md:relative max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2",
           )}
         >
           + etiqueta

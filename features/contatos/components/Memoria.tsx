@@ -121,6 +121,8 @@ export default function Memoria({
                 <Button
                   variant="link"
                   size="link"
+                  // The hit area grows upwards: below it is the first "Apagar".
+                  className="max-md:relative max-md:after:absolute max-md:after:inset-x-0 max-md:after:bottom-0 max-md:after:h-11"
                   onClick={() => void apagar({ memoriaId: null, todas: true })}
                 >
                   Apagar todas
@@ -131,7 +133,7 @@ export default function Memoria({
               <p className="mt-1 text-apoio text-ink-2">Nada guardado ainda.</p>
             ) : (
               <AreaRolavel className="max-h-64">
-                <ul className="space-y-2">
+                <ul className="space-y-2 max-md:pb-2">
                   {m.memorias.map((mem) => (
                     <li key={mem.id} className="flex items-start justify-between gap-2">
                       <p className="text-apoio text-ink-1">
@@ -148,6 +150,8 @@ export default function Memoria({
                         <Button
                           variant="link"
                           size="link"
+                          // Downwards, so the scroll area does not clip the first one.
+                          className="max-md:relative max-md:after:absolute max-md:after:right-0 max-md:after:w-full max-md:after:min-w-11 max-md:after:top-0 max-md:after:h-11"
                           aria-label={`Apagar lembrança: ${mem.texto}`}
                           onClick={() => void apagar({ memoriaId: mem.id, todas: false })}
                         >

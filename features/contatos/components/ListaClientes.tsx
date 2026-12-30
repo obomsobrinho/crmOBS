@@ -164,7 +164,7 @@ export default function ListaClientes({
                 size="control"
                 data-slot="clientes-novo"
                 onClick={() => abrirNovo()}
-                className="ml-auto"
+                className="ml-auto max-md:h-11"
               >
                 <Plus size={14} />
                 Novo contato
@@ -188,6 +188,7 @@ export default function ListaClientes({
             {chipsVisiveis.length > 1 && (
               <BotaoDeFiltro
                 slot="clientes-filtro"
+                className="max-md:size-11"
                 ativos={filtro === "todos" ? 0 : 1}
                 rotulo={filtro === "todos" ? "Filtrar contatos" : `Filtrar contatos: ${ROTULO_FILTRO[filtro]}`}
                 grupos={[

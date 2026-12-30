@@ -37,7 +37,7 @@ export default function SeletorDoPeriodo({
       <Tabs value={modo} onValueChange={(v) => trocarModo(v as ModoDePeriodo)}>
         <TabsList variant="painel" data-on-canvas="" aria-label="Período">
           {MODOS_DE_PERIODO.map((m) => (
-            <TabsTrigger key={m} value={m} variant="painel">
+            <TabsTrigger key={m} value={m} variant="painel" className="max-md:h-11 max-md:min-w-11 max-md:justify-center">
               {ROTULO_DO_MODO[m]}
             </TabsTrigger>
           ))}

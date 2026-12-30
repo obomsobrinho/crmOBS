@@ -23,7 +23,6 @@ Piso absoluto da interface: **12px**.
 | papel | tamanho / entrelinha | peso | uso |
 | --- | --- | --- | --- |
 | `text-pagina` | 28 / 34, `-0.025em` | 700 | **título da PÁGINA** ("Painel", "Pipeline", "Agente de IA"), sem ícone, desde 24/11/2026 |
-| `text-titulo` | 18 / 24, `-0.01em` | 600 | título de diálogo, de tela de entrada sem casca e numeral compacto (era o título de página até 24/11/2026) |
 | `text-cartao` | 16 / 22 | 600 | **título de CARTÃO ou de bloco** ("Movimento", "A operação") |
 | `text-corpo` | 15 / 22 | herda | texto de leitura, mensagem |
 | `text-apoio` | 13 / 18 | herda | o mais usado da interface |

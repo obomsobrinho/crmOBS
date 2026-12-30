@@ -11,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 
 // O BOTÃO DE FILTRO de uma lista: UM botão de ícone ao lado da busca, que abre
 // a lista de escolhas e mostra quantos filtros estão ligados. Nasceu na central
@@ -41,6 +42,7 @@ export default function BotaoDeFiltro({
   rotulo,
   slot,
   largura = "w-56",
+  className,
 }: {
   grupos: GrupoDoFiltro[];
   /** Quantos filtros estão ligados (o número no canto do botão; 0 some). */
@@ -50,6 +52,7 @@ export default function BotaoDeFiltro({
   /** O `data-slot` do botão; o número é `{slot}-contagem` e o menu `data-menu={slot}`. */
   slot: string;
   largura?: string;
+  className?: string;
 }) {
   return (
     <DropdownMenu>
@@ -57,7 +60,7 @@ export default function BotaoDeFiltro({
         <Button
           variant="outline"
           size="icon-control"
-          className="relative shrink-0"
+          className={cn("relative shrink-0", className)}
           data-slot={slot}
           data-ativo={ativos > 0 ? ativos : undefined}
           aria-label={rotulo}

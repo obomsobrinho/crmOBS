@@ -501,6 +501,29 @@ test.describe("Financeiro: regras na tela", () => {
     await filtrar(page, "Atrasadas");
     await expect(page).not.toHaveURL(/pagina=/);
   });
+
+  test("360px: a paginação cabe numa linha, com alvos de 44px", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await ir(page, "&muitos=1");
+    const nav = page.locator('[data-slot="paginacao"]');
+    const conferir = async () => {
+      await expect(nav.locator('[aria-current="page"]')).toBeVisible();
+      const caixas = await nav.getByRole("button").evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().toJSON()));
+      expect(new Set(caixas.map((c) => Math.round(c.y))).size).toBe(1);
+      for (const c of caixas) {
+        expect(Math.round(Math.min(c.width, c.height))).toBeGreaterThanOrEqual(44);
+        expect(c.right).toBeLessThanOrEqual(360);
+      }
+      expect(await nav.evaluate((n) => [n, n.parentElement!].every((e) => e.scrollWidth <= e.clientWidth))).toBe(true);
+    };
+    await conferir();
+    const ultima = Number(await nav.locator('[data-slot="paginacao-pagina"]').last().getAttribute("data-pagina"));
+    for (const p of [Math.ceil(ultima / 2), ultima]) {
+      await ir(page, `&muitos=1&pagina=${p}`);
+      await expect(nav.locator('[aria-current="page"]')).toHaveText(String(p));
+      await conferir();
+    }
+  });
 });
 
 test.describe("Financeiro: papel, vazio, bloqueio e celular", () => {

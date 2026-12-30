@@ -182,7 +182,7 @@ export function RodapeDaLista({ total, paginas, porPagina = POR_PAGINA }: { tota
   if (!total) return null;
   return (
     <Paginacao
-      className="border-t border-line-soft px-1 pt-3 max-md:[&_button]:h-11 max-md:[&_button]:min-w-10"
+      className="border-t border-line-soft px-1 pt-3"
       pagina={paginas.pagina}
       porPagina={porPagina}
       total={total}
