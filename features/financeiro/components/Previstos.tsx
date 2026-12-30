@@ -4,22 +4,24 @@ import { CalendarClock } from "lucide-react";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
-import { dinheiro } from "@/lib/financeiro";
+import { Paginacao } from "@/components/ui/paginacao";
+import { PAGINA_FINANCEIRO, dinheiro } from "@/lib/financeiro";
 import { diaMesCurtoHoraSP } from "@/lib/fuso";
 import { usePrevistos, usePrevistosTotal } from "../hooks/useFinanceiro";
 import { useFinanceiro } from "./contexto";
 import { nomeDoHorario } from "./FaltaLancar";
-import { FimDaLista } from "./pecas";
+import { useFinanceiroNaUrl } from "./na-url";
 
 /** Every future appointment, the nearest first, at the current price. Read only, and in no card. */
 export default function Previstos({ busca }: { busca: string }) {
-  const { fonte } = useFinanceiro();
-  const q = usePrevistos(fonte, busca);
+  const { fonte, hoje } = useFinanceiro();
+  const { paginas } = useFinanceiroNaUrl(hoje);
+  const q = usePrevistos(fonte, busca, paginas);
   const total = usePrevistosTotal(fonte, busca);
   if (q.isError && !q.itens.length) {
     return <ErroDoBloco frase="Não deu para carregar os previstos." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
   }
-  if (q.isPending) return <Esqueleto forma="bloco" className="h-40" />;
+  if (q.isPending || (!q.itens.length && q.total > 0)) return <Esqueleto forma="bloco" className="h-40" />;
   if (!q.itens.length) {
     return <EstadoVazio icone={CalendarClock} texto={busca ? `Nada encontrado para "${busca}".` : "Nenhum horário marcado para a frente."} />;
   }
@@ -48,7 +50,7 @@ export default function Previstos({ busca }: { busca: string }) {
           </li>
         ))}
       </ul>
-      <FimDaLista q={q} />
+      <Paginacao pagina={paginas.pagina} porPagina={PAGINA_FINANCEIRO} total={q.total} aoMudar={paginas.aoMudar} />
     </>
   );
 }

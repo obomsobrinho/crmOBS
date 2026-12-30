@@ -4,16 +4,19 @@ import { CalendarCheck } from "lucide-react";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
-import { chaveDoServico, dinheiro, type SituacaoDoHorario } from "@/lib/financeiro";
+import { Paginacao } from "@/components/ui/paginacao";
+import { PAGINA_FINANCEIRO, chaveDoServico, dinheiro, type SituacaoDoHorario } from "@/lib/financeiro";
 import { diaMesCurtoHoraSP } from "@/lib/fuso";
 import type { HorarioPendente } from "../api/fonte";
 import { useFaltaLancar, useResolverHorario } from "../hooks/useFinanceiro";
 import AcoesDoAtendimento, { RespostaDoAtendimento, fraseDoHorario } from "./AcoesDoAtendimento";
 import { useFinanceiro } from "./contexto";
 import type { InicioDaCobranca } from "./NovaCobranca";
-import { FimDaLista, nomeNaTela } from "./pecas";
+import { useFinanceiroNaUrl } from "./na-url";
+import { nomeNaTela } from "./pecas";
 
-export type Resolvidos = Record<number, { item: HorarioPendente; situacao: SituacaoDoHorario }>;
+/** `pagina`: the page the row was answered on, where it stays. */
+export type Resolvidos = Record<number, { item: HorarioPendente; situacao: SituacaoDoHorario; pagina: number }>;
 
 export const nomeDoHorario = (h: HorarioPendente) =>
   nomeNaTela(h.displayName || h.nomeDoAgendamento || h.nomeWpp, h.phone);
@@ -33,17 +36,20 @@ export default function FaltaLancar({
   setResolvidos: (f: (r: Resolvidos) => Resolvidos) => void;
   onLancar: (inicio: InicioDaCobranca) => void;
 }) {
-  const { fonte, avisar, limpar, confirmar } = useFinanceiro();
-  const q = useFaltaLancar(fonte, true, busca);
+  const { fonte, hoje, avisar, limpar, confirmar } = useFinanceiro();
+  const { paginas } = useFinanceiroNaUrl(hoje);
+  const q = useFaltaLancar(fonte, busca, paginas);
   const semO = (r: Resolvidos, id: number) => Object.fromEntries(Object.entries(r).filter(([k]) => Number(k) !== id));
   const resolver = useResolverHorario(fonte, (e, v) => {
     avisar(e);
     const item = resolvidos[v.id]?.item ?? q.itens.find((h) => h.id === v.id);
-    setResolvidos((r) => (v.antes && item ? { ...r, [v.id]: { item, situacao: v.antes } } : semO(r, v.id)));
+    const pagina = resolvidos[v.id]?.pagina ?? paginas.pagina;
+    setResolvidos((r) => (v.antes && item ? { ...r, [v.id]: { item, situacao: v.antes, pagina } } : semO(r, v.id)));
   });
   const itens = [...q.itens];
   const procurado = chaveDoServico(busca);
-  for (const { item } of Object.values(resolvidos)) {
+  for (const { item, pagina } of Object.values(resolvidos)) {
+    if (pagina !== paginas.pagina) continue;
     if (chaveDoServico(nomeDoHorario(item)).includes(procurado) && !itens.some((x) => x.id === item.id)) itens.push(item);
   }
   itens.sort((a, b) => b.inicio.localeCompare(a.inicio) || b.id - a.id);
@@ -51,14 +57,14 @@ export default function FaltaLancar({
   function mudar(item: HorarioPendente, situacao: SituacaoDoHorario | null, cobrancaId?: number) {
     limpar();
     const antes = resolvidos[item.id]?.situacao ?? null;
-    setResolvidos((r) => (situacao ? { ...semO(r, item.id), [item.id]: { item, situacao } } : semO(r, item.id)));
+    setResolvidos((r) => (situacao ? { ...semO(r, item.id), [item.id]: { item, situacao, pagina: paginas.pagina } } : semO(r, item.id)));
     resolver.mutate({ id: item.id, situacao, cobrancaId, antes }, { onSuccess: () => confirmar(fraseDoHorario(situacao)) });
   }
 
   if (q.isError && !q.itens.length) {
     return <ErroDoBloco frase="Não deu para carregar os atendimentos." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
   }
-  if (q.isPending) return <Esqueleto forma="bloco" className="h-40" />;
+  if (q.isPending || (!itens.length && q.total > 0)) return <Esqueleto forma="bloco" className="h-40" />;
   if (itens.length === 0) {
     return <EstadoVazio icone={CalendarCheck} texto={busca ? `Nada encontrado para "${busca}".` : "Nada para confirmar."} />;
   }
@@ -95,7 +101,7 @@ export default function FaltaLancar({
           );
         })}
       </ul>
-      <FimDaLista q={q} />
+      <Paginacao pagina={paginas.pagina} porPagina={PAGINA_FINANCEIRO} total={q.total} aoMudar={paginas.aoMudar} />
     </>
   );
 }

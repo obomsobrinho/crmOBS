@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/button";
 import { CampoBusca } from "@/components/ui/campo-busca";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import { Input } from "@/components/ui/input";
+import { Paginacao } from "@/components/ui/paginacao";
 import { DURACAO_MAX, DURACAO_MIN } from "@/lib/agenda";
-import { NOME_DO_ITEM_MAXIMO, dinheiro } from "@/lib/financeiro";
+import { NOME_DO_ITEM_MAXIMO, PAGINA_FINANCEIRO, dinheiro } from "@/lib/financeiro";
 import { useDebounce } from "@/lib/use-debounce";
 import type { Servico } from "../api/fonte";
 import { useAtualizarServicos, useServicos } from "../hooks/useFinanceiro";
@@ -15,19 +16,20 @@ import type { EstadoDaAba } from "./ConfiguracoesDialogo";
 import { Chave } from "./ConfiguracoesPecas";
 import { useFinanceiro } from "./contexto";
 import { useEnvio } from "./envio";
-import { AvisoSemResposta, Campo, CampoDeValor, FimDaLista } from "./pecas";
+import { AvisoSemResposta, Campo, CampoDeValor } from "./pecas";
 
 /** The company's services, the same ones of the agenda: search, create, edit, remove. 10 at a time. */
 export default function ConfiguracoesServicos({ onEstado }: { onEstado: (e: EstadoDaAba) => void }) {
   const { fonte } = useFinanceiro();
   const [busca, setBusca] = useState("");
-  const q = useServicos(fonte, useDebounce(busca.trim(), 300));
+  const [pagina, setPagina] = useState(1);
+  const q = useServicos(fonte, useDebounce(busca.trim(), 300), { pagina, aoMudar: setPagina });
   const [aberto, setAberto] = useState<number | "novo" | null>(null);
   const fechar = () => setAberto(null);
 
   return (
     <>
-      <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Buscar serviço" rotulo="Buscar serviço" className="max-md:h-11" />
+      <CampoBusca valor={busca} aoMudar={(v) => (setBusca(v), setPagina(1))} placeholder="Buscar serviço" rotulo="Buscar serviço" className="max-md:h-11" />
       {aberto === "novo" ? (
         <div className="rounded-lg border border-line-soft">
           <Edicao onEstado={onEstado} onFechar={fechar} />
@@ -66,7 +68,7 @@ export default function ConfiguracoesServicos({ onEstado }: { onEstado: (e: Esta
           )}
         </ul>
       )}
-      <FimDaLista q={q} />
+      {q.total > 0 && <Paginacao pagina={pagina} porPagina={PAGINA_FINANCEIRO} total={q.total} aoMudar={setPagina} />}
     </>
   );
 }

@@ -3466,6 +3466,7 @@ export type Database = {
         }
         Returns: {
           anonimizada_em: string
+          atendimentos: Json
           atrasado: number
           cancelada_em: string
           contato_nome: string
@@ -3560,10 +3561,9 @@ export type Database = {
         Args: {
           p_client_id: string
           p_ate?: string
-          p_cursor_data?: string
-          p_cursor_id?: number
           p_de?: string
           p_limite?: number
+          p_pular?: number
           p_situacao?: string
         }
         Returns: {
@@ -3619,10 +3619,9 @@ export type Database = {
         Args: {
           p_busca?: string
           p_client_id: string
-          p_cursor_em?: string
-          p_cursor_id?: number
           p_fora?: string[]
           p_limite?: number
+          p_pular?: number
         }
         Returns: {
           display_name: string
@@ -3642,6 +3641,7 @@ export type Database = {
           p_busca?: string
           p_client_id: string
           p_fora?: string[]
+          p_limite?: number
         }
         Returns: number
       }
@@ -3698,6 +3698,7 @@ export type Database = {
           fim: string
           id: number
           incluso_cobranca_id: number
+          incluso_descricao: string
           origem: string
           pago: number
           preco: number
@@ -3774,12 +3775,11 @@ export type Database = {
           p_ate?: string
           p_busca?: string
           p_client_id: string
-          p_cursor_data?: string
-          p_cursor_id?: number
           p_de?: string
           p_filtro?: string
           p_fora?: string[]
           p_limite?: number
+          p_pular?: number
         }
         Returns: {
           cobranca_id: number
@@ -3811,10 +3811,9 @@ export type Database = {
         Args: {
           p_busca?: string
           p_client_id: string
-          p_cursor_em?: string
-          p_cursor_id?: number
           p_fora?: string[]
           p_limite?: number
+          p_pular?: number
         }
         Returns: {
           display_name: string
@@ -3863,11 +3862,10 @@ export type Database = {
           p_busca?: string
           p_ate: string
           p_client_id: string
-          p_cursor_data?: string
-          p_cursor_id?: number
           p_de: string
           p_fora?: string[]
           p_limite?: number
+          p_pular?: number
         }
         Returns: {
           cobranca_id: number
@@ -4021,9 +4019,8 @@ export type Database = {
         Args: {
           p_busca?: string
           p_client_id: string
-          p_cursor_id?: number
-          p_cursor_nome?: string
           p_limite?: number
+          p_pular?: number
         }
         Returns: {
           duracao_min: number
@@ -4032,6 +4029,17 @@ export type Database = {
           nome: string
           preco: number
         }[]
+      }
+      financeiro_total: {
+        Args: {
+          p_ate?: string
+          p_busca?: string
+          p_client_id: string
+          p_de?: string
+          p_fora?: string[]
+          p_lista: string
+        }
+        Returns: number
       }
       financeiro_travar_contato: {
         Args: { p_client_id: string; p_phone: string }

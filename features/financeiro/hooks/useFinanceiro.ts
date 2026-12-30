@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryKey } from "@tanstack/react-query";
 import { PAGINA_FINANCEIRO, type SituacaoDoHorario } from "@/lib/financeiro";
 import { pedidoDoResumo, type Intervalo, type PeriodoDoFinanceiro } from "@/lib/financeiro-periodo";
@@ -5,18 +6,15 @@ import { chavesDaAgenda } from "@/features/agenda/api/chaves";
 import { chavesDoFinanceiro as chaves } from "../api/chaves";
 import { comChave } from "../components/envio";
 import type {
-  Despesa,
+  Atendimento,
   DonoDosPagamentos,
   FiltroDeParcelas,
   FonteFinanceiro,
-  HorarioPendente,
   Lancamento,
-  LinhaDeParcela,
   LinhaDoTempo,
   Pagamento,
-  Servico,
+  Pagina,
   Evento,
-  Recebido,
   SituacaoDeDespesa,
 } from "../api/fonte";
 
@@ -41,8 +39,35 @@ function usePaginas<T>(chave: QueryKey, ler: (depois: T | null) => Promise<T[]>,
   return { ...q, itens: q.data?.pages.flatMap((p) => p.itens) ?? [] };
 }
 
-export function useParcelas(fonte: FonteFinanceiro, filtro: FiltroDeParcelas, busca: string, ativa = true, periodo?: Intervalo) {
-  return usePaginas<LinhaDeParcela>(chaves.lista(filtro, busca, periodo), (d) => fonte.parcelas({ filtro, busca, periodo }, d), ativa);
+/** The page a table is on (from 1, `useFinanceiroNaUrl().paginas` keeps it in the URL). */
+export interface Paginas {
+  pagina: number;
+  aoMudar: (pagina: number) => void;
+}
+
+/**
+ * One numbered page of a table (`<Paginacao>`). The previous rows stay while another page or filter
+ * loads (`isPlaceholderData`). A page past the end (its last row left) goes to the last existing one.
+ */
+function usePagina<T>(chave: QueryKey, ler: () => Promise<Pagina<T>>, { pagina, aoMudar }: Paginas, ativa = true) {
+  const q = useQuery({
+    enabled: ativa,
+    queryKey: chave,
+    queryFn: ler,
+    placeholderData: keepPreviousData,
+    refetchOnWindowFocus: true,
+  });
+  // Only a fresh answer of this very page says where the end is.
+  const ultima = q.data && !q.isPlaceholderData && !q.isFetching ? Math.max(1, Math.ceil(q.data.total / PAGINA_FINANCEIRO)) : null;
+  useEffect(() => {
+    if (ativa && ultima !== null && pagina > ultima) aoMudar(ultima);
+  }, [ativa, ultima, pagina, aoMudar]);
+  return { ...q, itens: q.data?.itens ?? [], total: q.data?.total ?? 0 };
+}
+
+export function useParcelas(fonte: FonteFinanceiro, filtro: FiltroDeParcelas, busca: string, paginas: Paginas, periodo?: Intervalo, ativa = true) {
+  const n = paginas.pagina;
+  return usePagina(chaves.lista(filtro, busca, n, periodo), () => fonte.parcelas({ filtro, busca, periodo }, n), paginas, ativa);
 }
 
 /** The numbers carry the period they are of: while another one loads, the old numbers keep their own label. */
@@ -94,12 +119,12 @@ export function useBuscaDeServicos(fonte: FonteFinanceiro, busca: string, ativa 
   });
 }
 
-export function useServicos(fonte: FonteFinanceiro, busca: string) {
-  return usePaginas<Servico>(chaves.servicos(busca), (d) => fonte.servicos(busca, d));
+export function useServicos(fonte: FonteFinanceiro, busca: string, paginas: Paginas) {
+  return usePagina(chaves.servicos(busca, paginas.pagina), () => fonte.servicos(busca, paginas.pagina), paginas);
 }
 
-export function useFaltaLancar(fonte: FonteFinanceiro, ativa: boolean, busca = "") {
-  return usePaginas<HorarioPendente>(chaves.faltaLancar(busca), (d) => fonte.faltaLancar(busca, d), ativa);
+export function useFaltaLancar(fonte: FonteFinanceiro, busca: string, paginas: Paginas, ativa = true) {
+  return usePagina(chaves.faltaLancar(busca, paginas.pagina), () => fonte.faltaLancar(busca, paginas.pagina), paginas, ativa);
 }
 
 export function useFaltaLancarTotal(fonte: FonteFinanceiro, busca = "") {
@@ -111,8 +136,8 @@ export function useFaltaLancarTotal(fonte: FonteFinanceiro, busca = "") {
   });
 }
 
-export function usePrevistos(fonte: FonteFinanceiro, busca: string, ativa = true) {
-  return usePaginas<HorarioPendente>(chaves.previstos(busca), (d) => fonte.previstos(busca, d), ativa);
+export function usePrevistos(fonte: FonteFinanceiro, busca: string, paginas: Paginas, ativa = true) {
+  return usePagina(chaves.previstos(busca, paginas.pagina), () => fonte.previstos(busca, paginas.pagina), paginas, ativa);
 }
 
 export function usePrevistosTotal(fonte: FonteFinanceiro, busca: string, ativa = true) {
@@ -153,8 +178,9 @@ export function useDoHorario(fonte: FonteFinanceiro, agendamentoId: number) {
   return useQuery({ queryKey: chaves.doHorario(agendamentoId), queryFn: () => fonte.doHorario(agendamentoId) });
 }
 
-export function useDespesas(fonte: FonteFinanceiro, situacao: SituacaoDeDespesa, periodo?: Intervalo) {
-  return usePaginas<Despesa>(chaves.listaDeDespesas(situacao, periodo), (d) => fonte.despesas({ situacao, periodo }, d));
+export function useDespesas(fonte: FonteFinanceiro, situacao: SituacaoDeDespesa, paginas: Paginas, periodo?: Intervalo) {
+  const n = paginas.pagina;
+  return usePagina(chaves.listaDeDespesas(situacao, n, periodo), () => fonte.despesas({ situacao, periodo }, n), paginas);
 }
 
 /** Everything of the area gets stale after a write; only what is on screen rereads. */
@@ -163,10 +189,28 @@ export function useAtualizarFinanceiro() {
   return () => qc.invalidateQueries({ queryKey: chaves.tudo });
 }
 
+type Feed<T> = InfiniteData<{ itens: T[]; temMais: boolean }>;
+
+const noFeed = <T>(dados: Feed<T>, fazer: (x: T) => T): Feed<T> => ({
+  ...dados,
+  pages: dados.pages.map((p) => ({ ...p, itens: p.itens.map(fazer) })),
+});
+
+/** A charge in the cache after the write: the appointment leaves it, and enters the one it was put in. */
+function comAtendimento(c: Lancamento, v: PedidoDeHorario): Lancamento {
+  const resto = c.atendimentos.filter((a) => a.id !== v.id || a.proprio);
+  if (v.situacao !== "incluso" || c.id !== v.cobrancaId || !v.atendimento) {
+    return resto.length === c.atendimentos.length ? c : { ...c, atendimentos: resto };
+  }
+  const atendimentos = [...resto, v.atendimento].sort((a, b) => a.inicio.localeCompare(b.inicio) || a.id - b.id);
+  return { ...c, atendimentos };
+}
+
 /**
- * "Faltou", "Já incluso" and undoing them, optimistic: a refusal (offline included, `always` makes
- * it fail at once) puts back what was there. The list of appointments is NOT reread here: the row
- * stays with "Desfazer" until the person leaves the screen.
+ * "Faltou", "Já incluso" (also "Incluir agendamento" and "Tirar" of a service) and undoing them,
+ * optimistic: a refusal (offline included, `always` makes it fail at once) puts back what was there.
+ * The "A confirmar" page on screen is NOT reread here: the row stays with "Desfazer" until the person
+ * leaves. Charges, "Previstos" and the timeline are reread.
  */
 export function useResolverHorario(fonte: FonteFinanceiro, aoRecusar: (erro: Error, v: PedidoDeHorario) => void) {
   const qc = useQueryClient();
@@ -175,51 +219,63 @@ export function useResolverHorario(fonte: FonteFinanceiro, aoRecusar: (erro: Err
     networkMode: "always",
     mutationFn: ({ id, situacao, cobrancaId }: PedidoDeHorario) =>
       comChave(`horario:${id}:${situacao}:${cobrancaId ?? ""}`, (chave) => fonte.resolverHorario(id, { chave, situacao, cobrancaId })),
-    onMutate: async ({ id, situacao, cobrancaId }) => {
-      await qc.cancelQueries({ queryKey: chaves.doHorario(id) });
-      await qc.cancelQueries({ queryKey: chaves.linhasDoTempo() });
-      const antes = qc.getQueryData(chaves.doHorario(id));
+    onMutate: async (v) => {
+      const { id, situacao, cobrancaId } = v;
+      const afetadas = [chaves.doHorario(id), chaves.linhasDoTempo(), chaves.lancamentos(), chaves.um()];
+      await Promise.all(afetadas.map((queryKey) => qc.cancelQueries({ queryKey })));
+      // Everything this write patches, as it was, to put back on a refusal.
+      const antes = afetadas.flatMap((queryKey) => qc.getQueriesData({ queryKey }));
       qc.setQueryData(chaves.doHorario(id), { situacao, cobrancaId: null, inclusoEm: cobrancaId ?? null });
-      // The row of the contact's timeline changes at the click too.
-      const linhas = qc.getQueriesData<InfiniteData<{ itens: LinhaDoTempo[]; temMais: boolean }>>({ queryKey: chaves.linhasDoTempo() });
-      for (const [chave, dados] of linhas) {
-        if (!dados) continue;
-        qc.setQueryData(chave, {
-          ...dados,
-          pages: dados.pages.map((p) => ({
-            ...p,
-            itens: p.itens.map((l) =>
-              l.tipo === "horario" && l.id === id ? { ...l, resposta: situacao, inclusoCobrancaId: cobrancaId ?? null } : l
-            ),
-          })),
-        });
-      }
-      return { antes, linhas };
+      // The row of the contact's timeline and the service change at the click too.
+      qc.setQueriesData<Feed<LinhaDoTempo>>({ queryKey: chaves.linhasDoTempo() }, (dados) =>
+        dados &&
+        noFeed(dados, (l) =>
+          l.tipo === "horario" && l.id === id
+            ? { ...l, resposta: situacao, inclusoCobrancaId: cobrancaId ?? null, inclusoDescricao: v.descricao ?? null }
+            : l
+        )
+      );
+      qc.setQueriesData<Feed<Lancamento>>({ queryKey: chaves.lancamentos() }, (dados) => dados && noFeed(dados, (c) => comAtendimento(c, v)));
+      qc.setQueriesData<Lancamento | null>({ queryKey: chaves.um() }, (c) => c && comAtendimento(c, v));
+      return { antes };
     },
     onError: (e, v, ctx) => {
-      if (ctx) qc.setQueryData(chaves.doHorario(v.id), ctx.antes);
-      for (const [chave, dados] of ctx?.linhas ?? []) qc.setQueryData(chave, dados);
+      for (const [chave, dados] of ctx?.antes ?? []) qc.setQueryData(chave, dados);
       aoRecusar(e, v);
     },
     onSettled: (_r, _e, v) => {
-      void qc.invalidateQueries({ queryKey: chaves.faltaLancarTotais() });
-      void qc.invalidateQueries({ queryKey: chaves.linhasDoTempo() });
-      void qc.invalidateQueries({ queryKey: chaves.doHorario(v.id) });
+      for (const queryKey of [
+        chaves.doHorario(v.id),
+        chaves.linhasDoTempo(),
+        chaves.lancamentos(),
+        chaves.um(),
+        chaves.faltaLancarTotais(),
+        chaves.previstosListas(),
+        chaves.previstosTotais(),
+      ]) {
+        void qc.invalidateQueries({ queryKey });
+      }
+      // Stale only: the answered row stays on screen, another page of it rereads when opened.
+      void qc.invalidateQueries({ queryKey: chaves.faltaLancarListas(), refetchType: "none" });
     },
   });
 }
 
-/** `antes` is what the row showed, for the screen to put back on a refusal. */
 export interface PedidoDeHorario {
   id: number;
   situacao: SituacaoDoHorario | null;
   /** With `incluso`. */
   cobrancaId?: number;
+  /** What the row showed, for the screen to put back on a refusal. */
   antes?: SituacaoDoHorario | null;
+  /** With `incluso`, optimistic only: the service's description and the appointment as it will show. */
+  descricao?: string;
+  atendimento?: Atendimento;
 }
 
-export function useRecebidos(fonte: FonteFinanceiro, periodo: Intervalo, busca: string) {
-  return usePaginas<Recebido>(chaves.recebidosDe(periodo, busca), (d) => fonte.recebidos({ periodo, busca }, d));
+export function useRecebidos(fonte: FonteFinanceiro, periodo: Intervalo, busca: string, paginas: Paginas) {
+  const n = paginas.pagina;
+  return usePagina(chaves.recebidosDe(periodo, busca, n), () => fonte.recebidos({ periodo, busca }, n), paginas);
 }
 
 export function useHistorico(fonte: FonteFinanceiro, cobrancaId: number, ativa: boolean) {

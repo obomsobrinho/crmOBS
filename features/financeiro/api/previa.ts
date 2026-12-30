@@ -5,7 +5,8 @@ import type { FonteFinanceiro } from "./fonte";
  * `/design` only: failure, delay and offline over the memory source, so the screens can be proven.
  * `falha` is `kind:method` joined by `;`:
  * `offline` (the write never arrives), `perdida` (the first one is applied and its answer is lost),
- * `leitura` (the first read is refused), `pagina` (the first next page is refused).
+ * `leitura` (the first read is refused), `pagina` (the first next page is refused: page 2 on of a table,
+ * the next rows of a feed).
  * `lenta` (every read takes 1.5 s).
  * `demora` delays every write, in ms.
  */
@@ -38,7 +39,8 @@ export function comFalhas<T extends FonteFinanceiro>(fonte: T, falha = "", demor
         if (tipo === "lenta") await new Promise((ok) => setTimeout(ok, 1500));
         if (tipo === "offline") throw semRede();
         if (tipo === "leitura" && primeira(metodo)) throw recusa();
-        if (tipo === "pagina" && args[1] != null && primeira(metodo)) throw recusa();
+        // The second argument is the page number of a table or the last row of a feed.
+        if (tipo === "pagina" && args[1] != null && args[1] !== 1 && primeira(metodo)) throw recusa();
         const r = await fazer(...args);
         if (tipo === "perdida" && primeira(metodo)) throw semRede();
         return r;

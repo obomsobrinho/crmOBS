@@ -22,13 +22,32 @@ import {
 // The ONE door of the Financeiro screens to the data (docs/plano-financeiro.md, section 8). Reads go
 // to the database with the person's session (RLS plus an explicit company); writes go to
 // `app/api/financeiro/**` and throw `ErroDaApi`. Every write takes `chave`, a uuid the dialog makes
-// when it OPENS and keeps for its retries. Lists are keyset pages: pass the last row as `depois`.
+// when it OPENS and keeps for its retries. The tables (installments, receipts, "A confirmar",
+// "Previstos", bills, services) are numbered pages: pass `pagina` (from 1) and get `{ itens, total }`.
+// The feeds (sheet, timeline, history, pickers) are keyset: pass the last row as `depois`.
 // Money is cents, dates `AAAA-MM-DD`, instants ISO. The preview's memory implementation is written
 // against this interface.
 
-/** `no_periodo`: due inside the period on screen, the late ones of it included. */
-export type FiltroDeParcelas = "atrasadas" | "a_vencer" | "no_periodo";
+/** `aberto`: late and to come together. `no_periodo`: due inside the period on screen, the late ones of it included. */
+export type FiltroDeParcelas = "atrasadas" | "aberto" | "no_periodo";
 export type SituacaoDeDespesa = "a_pagar" | "no_periodo" | "pagas";
+
+/** One numbered page of a table; `total` counts every row of it, from the server. */
+export interface Pagina<T> {
+  itens: T[];
+  total: number;
+}
+
+/** One appointment of a service (charge). */
+export interface Atendimento {
+  id: number;
+  servico: string;
+  inicio: string;
+  fim: string;
+  status: "confirmado" | "cancelado";
+  /** The charge was made from it; false: included in it, and it can be taken out. */
+  proprio: boolean;
+}
 
 export interface LinhaDeParcela {
   id: number;
@@ -88,6 +107,8 @@ export interface Lancamento {
   atrasado: number;
   itens: ItemNovo[];
   parcelas: Parcela[];
+  /** Soonest first, 50 at most. */
+  atendimentos: Atendimento[];
 }
 
 /** One receipt of money (spread over installments or not). */
@@ -195,6 +216,7 @@ export interface LinhaDoTempo extends LinhaParaSituar {
   confirmadoEm: string | null;
   /** The charge an "Incluso" appointment belongs to. */
   inclusoCobrancaId: number | null;
+  inclusoDescricao: string | null;
   /** Current price of the appointment's service. */
   preco: number | null;
 }
@@ -298,10 +320,10 @@ export type MudancaDeDespesa =
 export interface FonteFinanceiro {
   /** Owner only (the database refuses anyone else). */
   resumo(p: PedidoDoResumo): Promise<Resumo>;
-  /** `periodo` is for the filter `no_periodo`. */
-  parcelas(p: { filtro: FiltroDeParcelas; busca: string; periodo?: Intervalo }, depois: LinhaDeParcela | null, n?: number): Promise<LinhaDeParcela[]>;
+  /** By due date. `periodo` is for the filter `no_periodo`. */
+  parcelas(p: { filtro: FiltroDeParcelas; busca: string; periodo?: Intervalo }, pagina: number, n?: number): Promise<Pagina<LinhaDeParcela>>;
   /** "Recebidos": every valid receipt of the period, newest first (they add up to `entrou`). */
-  recebidos(p: { periodo: Intervalo; busca: string }, depois: Recebido | null, n?: number): Promise<Recebido[]>;
+  recebidos(p: { periodo: Intervalo; busca: string }, pagina: number, n?: number): Promise<Pagina<Recebido>>;
   /** Newest first. Owner only: anyone else gets an empty list. */
   historico(cobrancaId: number, depois: Evento | null, n?: number): Promise<Evento[]>;
   lancamento(id: number): Promise<Lancamento | null>;
@@ -311,11 +333,11 @@ export interface FonteFinanceiro {
   pagamentos(de: DonoDosPagamentos, depois: Pagamento | null, n?: number): Promise<Pagamento[]>;
   resumoDoContato(phone: string): Promise<ResumoDoContato>;
   /** "A confirmar": past appointments nobody answered, newest first; `busca` is the contact's name. */
-  faltaLancar(busca: string, depois: HorarioPendente | null, n?: number): Promise<HorarioPendente[]>;
+  faltaLancar(busca: string, pagina: number, n?: number): Promise<Pagina<HorarioPendente>>;
   /** Counts up to 100 ("99+"). */
   faltaLancarTotal(busca?: string): Promise<number>;
-  /** "Previstos": the future appointments, the nearest first. */
-  previstos(busca: string, depois: HorarioPendente | null, n?: number): Promise<HorarioPendente[]>;
+  /** "Previstos": the future appointments that are in no charge, the nearest first. */
+  previstos(busca: string, pagina: number, n?: number): Promise<Pagina<HorarioPendente>>;
   previstosTotal(busca?: string): Promise<TotalDePrevistos>;
   /** Appointments and charges of one contact, newest first. */
   linhaDoTempo(phone: string, depois: LinhaDoTempo | null, n?: number): Promise<LinhaDoTempo[]>;
@@ -325,11 +347,11 @@ export interface FonteFinanceiro {
   /** Current price of an appointment's service: by id, else the active service of the same name. */
   precoDoHorario(servicoId: number | null, servicoNome: string): Promise<number | null>;
   /** `periodo` limits the paid ones by the date of payment. */
-  despesas(p: { situacao: SituacaoDeDespesa; periodo?: Intervalo }, depois: Despesa | null, n?: number): Promise<Despesa[]>;
+  despesas(p: { situacao: SituacaoDeDespesa; periodo?: Intervalo }, pagina: number, n?: number): Promise<Pagina<Despesa>>;
   /** Active services, in or out of the agenda, 10 at most. */
   buscarServicos(busca: string): Promise<SugestaoDeServico[]>;
-  /** The saved list, by name, 10 at a time. */
-  servicos(busca: string, depois: Servico | null, n?: number): Promise<Servico[]>;
+  /** The saved list, by name, 10 per page. */
+  servicos(busca: string, pagina: number, n?: number): Promise<Pagina<Servico>>;
 
   criar(c: NovaCobranca): Promise<{ cobrancaId: number; parcelaIds: number[] }>;
   /** Owner only, with no valid payment: cancels the old one and creates the new one at once. */
@@ -342,7 +364,10 @@ export interface FonteFinanceiro {
   cancelar(cobrancaId: number, p: { chave: string; motivo: string }): Promise<unknown>;
   /** `base: null` is "Encerrar sem êxito". */
   definirExito(cobrancaId: number, p: { chave: string; base: number | null; vencimento?: string }): Promise<unknown>;
-  /** `situacao: null` undoes "Faltou" or "Já incluso"; `cobrancaId` goes with `incluso`. */
+  /**
+   * `situacao: null` undoes "Faltou" or "Já incluso"; `cobrancaId` goes with `incluso`, which also
+   * takes a future appointment ("Incluir agendamento" and "Tirar").
+   */
   resolverHorario(
     agendamentoId: number,
     p: { chave: string; situacao: SituacaoDoHorario | null; cobrancaId?: number }
@@ -385,6 +410,16 @@ const formasDaEmpresa = z.object({
   personalizadas: z.array(z.object({ id: z.number(), nome: z.string(), ativa: z.boolean() })),
 });
 const listaDeItens = z.array(z.object({ nome: z.string(), valor: z.number() }));
+const listaDeAtendimentos = z.array(
+  z.object({
+    id: z.number(),
+    servico: z.string(),
+    inicio: z.string(),
+    fim: z.string(),
+    status: z.enum(["confirmado", "cancelado"]),
+    proprio: z.boolean(),
+  })
+);
 const listaDeParcelas = z.array(
   z.object({
     id: z.number(),
@@ -416,19 +451,58 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
     api<T>(`/api/financeiro${url}`, comCorpo(metodo, corpo));
   const naCobranca = <T>(id: number, acao: string, corpo: unknown) => post<T>(`/cobrancas/${id}/${acao}`, corpo);
 
-  /** "A confirmar" and "Previstos": the same columns, the same keyset (inicio, id). */
+  /** Rows to skip for a numbered page (SQL clamps it to 10000). */
+  const pular = (pagina: number, n: number) => Math.max(0, (pagina - 1) * n);
+
+  async function total(p_lista: string, p: { busca?: string; periodo?: Intervalo } = {}): Promise<number> {
+    const { data, error } = await supabase.rpc("financeiro_total", {
+      p_client_id: clientId,
+      p_lista,
+      p_busca: p.busca?.trim() || undefined,
+      p_fora: fora,
+      p_de: p.periodo?.de,
+      p_ate: p.periodo?.ate,
+    });
+    falhou(error);
+    return data ?? 0;
+  }
+
+  /** `todas`: the exact count for the numbered pages; else up to 100 (the badge's "99+"). */
+  async function faltaTotal(busca: string, todas = false): Promise<number> {
+    const { data, error } = await supabase.rpc("financeiro_falta_lancar_total", {
+      p_client_id: clientId,
+      p_fora: fora,
+      p_busca: busca.trim() || undefined,
+      // The generator types the argument non-null; SQL takes null as "count all".
+      p_limite: todas ? null! : undefined,
+    });
+    falhou(error);
+    return data ?? 0;
+  }
+
+  async function previstosTotal(busca: string) {
+    const { data, error } = await supabase.rpc("financeiro_previstos_total", {
+      p_client_id: clientId,
+      p_fora: fora,
+      p_busca: busca.trim() || undefined,
+    });
+    falhou(error);
+    const r = data?.[0];
+    return { quantidade: r?.quantidade ?? 0, soma: r?.soma ?? 0, semValor: r?.sem_valor ?? 0 };
+  }
+
+  /** "A confirmar" and "Previstos": the same columns. */
   async function horarios(
     fn: "financeiro_falta_lancar" | "financeiro_previstos",
     busca: string,
-    depois: HorarioPendente | null,
+    pagina: number,
     n: number
   ): Promise<HorarioPendente[]> {
     const { data, error } = await supabase.rpc(fn, {
       p_client_id: clientId,
       p_fora: fora,
       p_busca: busca.trim() || undefined,
-      p_cursor_em: depois?.inicio,
-      p_cursor_id: depois?.id,
+      p_pular: pular(pagina, n),
       p_limite: n,
     });
     falhou(error);
@@ -471,6 +545,7 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
       atrasado: c.atrasado,
       itens: lerJson(listaDeItens, c.itens),
       parcelas: lerJson(listaDeParcelas, c.parcelas),
+      atendimentos: lerJson(listaDeAtendimentos, c.atendimentos),
     }));
   }
 
@@ -500,20 +575,22 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
         formas: lerJson(formasDoResumo, r?.formas ?? []),
       };
     },
-    async parcelas({ filtro, busca, periodo }, depois, n = PAGINA_FINANCEIRO) {
-      const { data, error } = await supabase.rpc("financeiro_parcelas_pagina", {
-        p_client_id: clientId,
-        p_filtro: filtro,
-        p_de: periodo?.de,
-        p_ate: periodo?.ate,
-        p_busca: busca.trim() || undefined,
-        p_fora: fora,
-        p_cursor_data: depois?.vencimento,
-        p_cursor_id: depois?.id,
-        p_limite: n,
-      });
+    async parcelas({ filtro, busca, periodo }, pagina, n = PAGINA_FINANCEIRO) {
+      const [{ data, error }, quantas] = await Promise.all([
+        supabase.rpc("financeiro_parcelas_pagina", {
+          p_client_id: clientId,
+          p_filtro: filtro,
+          p_de: periodo?.de,
+          p_ate: periodo?.ate,
+          p_busca: busca.trim() || undefined,
+          p_fora: fora,
+          p_pular: pular(pagina, n),
+          p_limite: n,
+        }),
+        total(filtro, { busca, periodo }),
+      ]);
       falhou(error);
-      return (data ?? []).map((l) => ({
+      const itens = (data ?? []).map((l) => ({
         id: l.id,
         cobrancaId: l.cobranca_id,
         numero: l.numero,
@@ -530,20 +607,23 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
         descricao: l.descricao,
         referencia: l.referencia,
       }));
+      return { itens, total: quantas };
     },
-    async recebidos({ periodo, busca }, depois, n = PAGINA_FINANCEIRO) {
-      const { data, error } = await supabase.rpc("financeiro_recebidos_pagina", {
-        p_client_id: clientId,
-        p_de: periodo.de,
-        p_ate: periodo.ate,
-        p_busca: busca.trim() || undefined,
-        p_fora: fora,
-        p_cursor_data: depois?.pagoEm,
-        p_cursor_id: depois?.id,
-        p_limite: n,
-      });
+    async recebidos({ periodo, busca }, pagina, n = PAGINA_FINANCEIRO) {
+      const [{ data, error }, quantos] = await Promise.all([
+        supabase.rpc("financeiro_recebidos_pagina", {
+          p_client_id: clientId,
+          p_de: periodo.de,
+          p_ate: periodo.ate,
+          p_busca: busca.trim() || undefined,
+          p_fora: fora,
+          p_pular: pular(pagina, n),
+          p_limite: n,
+        }),
+        total("recebidos", { busca, periodo }),
+      ]);
       falhou(error);
-      return (data ?? []).map((g) => ({
+      const itens = (data ?? []).map((g) => ({
         id: g.id,
         cobrancaId: g.cobranca_id,
         descricao: g.descricao,
@@ -564,6 +644,7 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
         ordemTotal: g.ordem_total,
         comExito: g.com_exito,
       }));
+      return { itens, total: quantos };
     },
     async historico(cobrancaId, depois, n = PAGINA_FINANCEIRO) {
       let q = supabase
@@ -622,27 +703,19 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
       const r = data?.[0];
       return { total: r?.total ?? 0, pago: r?.pago ?? 0, saldo: r?.saldo ?? 0, atrasado: r?.atrasado ?? 0 };
     },
-    faltaLancar: (busca, depois, n = PAGINA_FINANCEIRO) => horarios("financeiro_falta_lancar", busca, depois, n),
-    async faltaLancarTotal(busca = "") {
-      const { data, error } = await supabase.rpc("financeiro_falta_lancar_total", {
-        p_client_id: clientId,
-        p_fora: fora,
-        p_busca: busca.trim() || undefined,
-      });
-      falhou(error);
-      return data ?? 0;
+    async faltaLancar(busca, pagina, n = PAGINA_FINANCEIRO) {
+      const [itens, quantos] = await Promise.all([
+        horarios("financeiro_falta_lancar", busca, pagina, n),
+        faltaTotal(busca, true),
+      ]);
+      return { itens, total: quantos };
     },
-    previstos: (busca, depois, n = PAGINA_FINANCEIRO) => horarios("financeiro_previstos", busca, depois, n),
-    async previstosTotal(busca = "") {
-      const { data, error } = await supabase.rpc("financeiro_previstos_total", {
-        p_client_id: clientId,
-        p_fora: fora,
-        p_busca: busca.trim() || undefined,
-      });
-      falhou(error);
-      const r = data?.[0];
-      return { quantidade: r?.quantidade ?? 0, soma: r?.soma ?? 0, semValor: r?.sem_valor ?? 0 };
+    faltaLancarTotal: (busca = "") => faltaTotal(busca),
+    async previstos(busca, pagina, n = PAGINA_FINANCEIRO) {
+      const [itens, t] = await Promise.all([horarios("financeiro_previstos", busca, pagina, n), previstosTotal(busca)]);
+      return { itens, total: t.quantidade };
     },
+    previstosTotal: (busca = "") => previstosTotal(busca),
     async linhaDoTempo(phone, depois, n = PAGINA_FINANCEIRO) {
       const { data, error } = await supabase.rpc("financeiro_linha_do_tempo", {
         p_client_id: clientId,
@@ -666,6 +739,7 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
         confirmadoEm: l.confirmado_em,
         resposta: l.resposta as SituacaoDoHorario | null,
         inclusoCobrancaId: l.incluso_cobranca_id,
+        inclusoDescricao: l.incluso_descricao,
         preco: l.preco,
         total: l.total,
         pago: l.pago,
@@ -718,40 +792,46 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
       }
       return { situacao, cobrancaId: c.data?.id ?? null, inclusoEm };
     },
-    async despesas({ situacao, periodo }, depois, n = PAGINA_FINANCEIRO) {
-      const { data, error } = await supabase.rpc("financeiro_despesas_pagina", {
-        p_client_id: clientId,
-        p_situacao: situacao,
-        p_de: periodo?.de,
-        p_ate: periodo?.ate,
-        p_cursor_data: depois ? (situacao === "pagas" ? (depois.pagoEm ?? undefined) : depois.vencimento) : undefined,
-        p_cursor_id: depois?.id,
-        p_limite: n,
-      });
+    async despesas({ situacao, periodo }, pagina, n = PAGINA_FINANCEIRO) {
+      const [{ data, error }, quantas] = await Promise.all([
+        supabase.rpc("financeiro_despesas_pagina", {
+          p_client_id: clientId,
+          p_situacao: situacao,
+          p_de: periodo?.de,
+          p_ate: periodo?.ate,
+          p_pular: pular(pagina, n),
+          p_limite: n,
+        }),
+        total(situacao === "no_periodo" ? "contas_no_periodo" : situacao, { periodo }),
+      ]);
       falhou(error);
-      return (data ?? []).map((d) => ({
+      const itens = (data ?? []).map((d) => ({
         id: d.id,
         descricao: d.descricao,
         valor: d.valor,
         vencimento: d.vencimento,
         pagoEm: d.pago_em,
       }));
+      return { itens, total: quantas };
     },
     async buscarServicos(busca) {
       const { data, error } = await supabase.rpc("financeiro_servicos_busca", { p_client_id: clientId, p_busca: busca.trim() });
       falhou(error);
       return (data ?? []).map((s) => ({ nome: s.nome, preco: s.preco }));
     },
-    async servicos(busca, depois, n = PAGINA_FINANCEIRO) {
-      const { data, error } = await supabase.rpc("financeiro_servicos_pagina", {
-        p_client_id: clientId,
-        p_busca: busca.trim(),
-        p_cursor_nome: depois?.nome,
-        p_cursor_id: depois?.id,
-        p_limite: n,
-      });
+    async servicos(busca, pagina, n = PAGINA_FINANCEIRO) {
+      const [{ data, error }, quantos] = await Promise.all([
+        supabase.rpc("financeiro_servicos_pagina", {
+          p_client_id: clientId,
+          p_busca: busca.trim(),
+          p_pular: pular(pagina, n),
+          p_limite: n,
+        }),
+        total("servicos", { busca }),
+      ]);
       falhou(error);
-      return (data ?? []).map((s) => ({ id: s.id, nome: s.nome, preco: s.preco, naAgenda: s.na_agenda, duracaoMin: s.duracao_min }));
+      const itens = (data ?? []).map((s) => ({ id: s.id, nome: s.nome, preco: s.preco, naAgenda: s.na_agenda, duracaoMin: s.duracao_min }));
+      return { itens, total: quantos };
     },
 
     criar: (c) => post("/cobrancas", c),

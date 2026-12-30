@@ -2,7 +2,8 @@
 // used by the routes and by the screens. Money is integer cents; dates are civil `AAAA-MM-DD` in Sao
 // Paulo (`diaIsoSP`, lib/fuso.ts). SQL repeats only what is marked here as "SQL": installment state
 // (generated `saldo`), the payment order (`financeiro_receber`), the
-// discount order (`financeiro_descontar`), the "n de N" count (`financeiro_parcelas_pagina`), the name
+// discount order (`financeiro_descontar`), the "n de N" count (`financeiro_parcelas_pagina`), which
+// appointments take "Faltou" or "Já incluso" (`financeiro_resolver_horario`), the name
 // match of services and method names (`sem_acento`), the payment methods (`financeiro_salvar_formas`,
 // `financeiro_salvar_forma`), the past/future line of an appointment (`fim <= now()`), the contact name (lib/inbox.ts `nomeDoContato`, `financeiro_nome_do_contato`) and the success value (`financeiro_definir_exito`). Keep the two equal.
 //
@@ -221,6 +222,8 @@ export interface LinhaParaSituar {
   fim: string | null;
   status: string | null;
   resposta: SituacaoDoHorario | null;
+  /** With `incluso`: the description of the charge the appointment is part of. */
+  inclusoDescricao?: string | null;
   /** The charge of the row (null with no charge). */
   total: number | null;
   pago: number | null;
@@ -235,7 +238,9 @@ export interface LinhaParaSituar {
 }
 
 export type SituacaoDaLinha =
-  | { tipo: "previsto" | "a_confirmar" | "cortesia" | "incluso" | "faltou" | "cancelado" }
+  | { tipo: "previsto" | "a_confirmar" | "cortesia" | "faltou" | "cancelado" }
+  /** Part of a service (`de`); `previsto`: the appointment is still to come. */
+  | { tipo: "incluso"; previsto: boolean; de: string | null }
   | { tipo: "pago"; dia: string | null }
   | { tipo: "falta" | "atrasado"; valor: number }
   /** Nothing due and nothing received, only the success fee: its own sentence. */
@@ -258,8 +263,16 @@ export function situacaoDaLinha(l: LinhaParaSituar, agora: number): SituacaoDaLi
     return { tipo: "exito", texto: exitoAguardado(exito) ?? rotuloDoExito(l.exitoPercentual, l.exitoSituacao) };
   }
   if (l.status === "cancelado") return { tipo: "cancelado" };
+  const porVir = l.fim !== null && Date.parse(l.fim) > agora;
+  if (l.resposta === "incluso") return { tipo: "incluso", previsto: porVir, de: l.inclusoDescricao ?? null };
   if (l.resposta) return { tipo: l.resposta };
-  return { tipo: l.fim !== null && Date.parse(l.fim) > agora ? "previsto" : "a_confirmar" };
+  return { tipo: porVir ? "previsto" : "a_confirmar" };
+}
+
+/** What "Incluir em um serviço" offers: a confirmed appointment in no charge and with no answer. */
+export function podeIncluirNoServico(l: Pick<LinhaParaSituar, "tipo" | "status" | "resposta" | "total" | "canceladaEm">): boolean {
+  // A canceled charge leaves the appointment free again.
+  return l.tipo === "horario" && l.status === "confirmado" && !l.resposta && (l.total === null || l.canceladaEm !== null);
 }
 
 export function rotuloDaSituacao(s: SituacaoDaLinha): string {
@@ -277,7 +290,7 @@ export function rotuloDaSituacao(s: SituacaoDaLinha): string {
     case "cortesia":
       return "Cortesia";
     case "incluso":
-      return "Incluso";
+      return s.de ? `Parte de ${s.de}` : "Incluso";
     case "faltou":
       return "Faltou";
     case "cancelado":

@@ -11,10 +11,11 @@ export const chavesDoFinanceiro = {
   resumos: () => ["financeiro", "resumo"] as const,
   resumo: (p: PedidoDoResumo) => [...chavesDoFinanceiro.resumos(), p] as const,
   parcelas: () => ["financeiro", "parcelas", "lista"] as const,
-  lista: (filtro: FiltroDeParcelas, busca: string, periodo?: Intervalo) =>
-    [...chavesDoFinanceiro.parcelas(), { filtro, busca, de: periodo?.de, ate: periodo?.ate }] as const,
+  lista: (filtro: FiltroDeParcelas, busca: string, pagina: number, periodo?: Intervalo) =>
+    [...chavesDoFinanceiro.parcelas(), { filtro, busca, de: periodo?.de, ate: periodo?.ate }, pagina] as const,
   recebidos: () => ["financeiro", "recebidos", "lista"] as const,
-  recebidosDe: ({ de, ate }: Intervalo, busca: string) => [...chavesDoFinanceiro.recebidos(), { de, ate, busca }] as const,
+  recebidosDe: ({ de, ate }: Intervalo, busca: string, pagina: number) =>
+    [...chavesDoFinanceiro.recebidos(), { de, ate, busca }, pagina] as const,
   historico: (cobrancaId: number) => ["financeiro", "historico", "lista", cobrancaId] as const,
   um: () => ["financeiro", "cobrancas", "detalhe"] as const,
   lancamento: (id: number) => [...chavesDoFinanceiro.um(), id] as const,
@@ -24,11 +25,13 @@ export const chavesDoFinanceiro = {
   resumoDoContato: (phone: string) => ["financeiro", "contato", "resumo", phone] as const,
   horarios: () => ["financeiro", "horarios"] as const,
   faltaLancarListas: () => [...chavesDoFinanceiro.horarios(), "lista"] as const,
-  faltaLancar: (busca = "") => [...chavesDoFinanceiro.faltaLancarListas(), busca] as const,
+  faltaLancar: (busca: string, pagina: number) => [...chavesDoFinanceiro.faltaLancarListas(), busca, pagina] as const,
   faltaLancarTotais: () => [...chavesDoFinanceiro.horarios(), "total"] as const,
   faltaLancarTotal: (busca = "") => [...chavesDoFinanceiro.faltaLancarTotais(), busca] as const,
-  previstos: (busca: string) => [...chavesDoFinanceiro.horarios(), "previstos", busca] as const,
-  previstosTotal: (busca: string) => [...chavesDoFinanceiro.horarios(), "previstos-total", busca] as const,
+  previstosListas: () => [...chavesDoFinanceiro.horarios(), "previstos"] as const,
+  previstos: (busca: string, pagina: number) => [...chavesDoFinanceiro.previstosListas(), busca, pagina] as const,
+  previstosTotais: () => [...chavesDoFinanceiro.horarios(), "previstos-total"] as const,
+  previstosTotal: (busca: string) => [...chavesDoFinanceiro.previstosTotais(), busca] as const,
   linhasDoTempo: () => ["financeiro", "contato", "linha"] as const,
   linhaDoTempo: (phone: string) => [...chavesDoFinanceiro.linhasDoTempo(), phone] as const,
   formas: () => ["financeiro", "formas", "detalhe"] as const,
@@ -36,10 +39,10 @@ export const chavesDoFinanceiro = {
   todosOsServicos: () => ["financeiro", "servicos"] as const,
   doHorario: (agendamentoId: number) => [...chavesDoFinanceiro.horarios(), "um", agendamentoId] as const,
   despesas: () => ["financeiro", "despesas"] as const,
-  listaDeDespesas: (situacao: SituacaoDeDespesa, periodo?: Intervalo) =>
-    [...chavesDoFinanceiro.despesas(), "lista", situacao, { de: periodo?.de, ate: periodo?.ate }] as const,
+  listaDeDespesas: (situacao: SituacaoDeDespesa, pagina: number, periodo?: Intervalo) =>
+    [...chavesDoFinanceiro.despesas(), "lista", situacao, { de: periodo?.de, ate: periodo?.ate }, pagina] as const,
   buscaDeServicos: (busca: string) => ["financeiro", "servicos", "busca", busca] as const,
-  servicos: (busca: string) => ["financeiro", "servicos", "lista", busca] as const,
+  servicos: (busca: string, pagina: number) => ["financeiro", "servicos", "lista", busca, pagina] as const,
   precoDoHorario: (servicoId: number | null, nome: string) => ["financeiro", "servicos", "preco", servicoId, nome] as const,
   buscaDeContato: (busca: string) => ["financeiro", "busca", busca] as const,
   /** Writes, `[area, entity, action]`. */

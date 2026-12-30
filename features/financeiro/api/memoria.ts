@@ -46,6 +46,7 @@ import {
 import { contem, devidaNoPeriodo, porMes } from "@/lib/financeiro-periodo";
 import type {
   AcaoDoHistorico,
+  Atendimento,
   Correcao,
   DadosDoServico,
   Despesa,
@@ -57,6 +58,7 @@ import type {
   LinhaDoTempo,
   NovaCobranca,
   Pagamento,
+  Pagina,
   Parcela,
   Recebido,
   Recebimento,
@@ -141,7 +143,7 @@ const SERVICOS: Record<EmpresaDeExemplo, [string, number | null, number | null][
 /** The company's own methods of the example: one on, one turned off. */
 const PERSONALIZADAS: [string, boolean][] = [["Convênio", true], ["Cheque", false]];
 
-type CamposDoLancamento = Omit<Lancamento, "total" | "pago" | "saldo" | "atrasado" | "parcelas">;
+type CamposDoLancamento = Omit<Lancamento, "total" | "pago" | "saldo" | "atrasado" | "parcelas" | "atendimentos">;
 interface LinhaLancamento extends CamposDoLancamento {
   agendamentoId: number | null;
   chave: string;
@@ -192,6 +194,12 @@ function pagina<T>(linhas: T[], depois: T | null, n: number, comparar: (a: T, b:
   const ordenadas = [...linhas].sort(comparar);
   const resto = depois ? ordenadas.filter((l) => comparar(l, depois) > 0) : ordenadas;
   return resto.slice(0, Math.max(1, Math.min(n, 50)));
+}
+/** One numbered page (`p_pular`, 0 to 10000) with the count of every row. */
+function numerada<T>(linhas: T[], qual: number, n: number, comparar: (a: T, b: T) => number): Pagina<T> {
+  const lim = Math.max(1, Math.min(n, 50));
+  const pular = Math.max(0, Math.min((qual - 1) * n, 10000));
+  return { itens: [...linhas].sort(comparar).slice(pular, pular + lim), total: linhas.length };
 }
 const texto = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -278,6 +286,9 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       // Already answered: one missed, one part of the treatment.
       em(908, -3, 9, 3, 2, "Retorno"),
       em(909, -12, 10, 0, 2, "Retorno"),
+      // Two more sessions of the same treatment, still to come (905 is Marina's own, in no charge).
+      em(914, 4, 9, 0, 2, "Retorno"),
+      em(915, 18, 9, 0, 2, "Retorno"),
       ...(o.historico
         ? [
             { ...em(910, -1, 16, 0, 1, "Avaliação"), origem: "ia" as const, confirmadoEm: o.agora },
@@ -519,7 +530,9 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       ]);
       pagar(tratamento, 30000, dia(-42), "pix");
       if (agendamentos.some((a) => a.id === 908)) resolvidos.set(908, { situacao: "faltou", cobrancaId: null });
-      if (agendamentos.some((a) => a.id === 909)) resolvidos.set(909, { situacao: "incluso", cobrancaId: tratamento });
+      for (const id of [909, 914, 915]) {
+        if (agendamentos.some((a) => a.id === id)) resolvidos.set(id, { situacao: "incluso", cobrancaId: tratamento });
+      }
       criar(1, [["Manutenção", 45000]], [[dia(3), 15000], [somarMeses(dia(3), 1), 15000], [somarMeses(dia(3), 2), 15000]]);
       criar(2, [["Avaliação e limpeza", 25000]], [[dia(5), 25000]]);
       const paga = criar(3, [["Ajuste", 18000]], [[dia(-2), 18000]]);
@@ -624,13 +637,26 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
   const soma = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
 
   const lancamentoDe = ({ agendamentoId, chave, emNaLinha, ...c }: LinhaLancamento): Lancamento => {
-    void agendamentoId;
     void chave;
     void emNaLinha;
     const ps = daCobranca(c.id);
     const vivas = ps.filter((p) => !p.canceladaEm);
+    // SQL `financeiro_cobrancas_do_contato`: the own appointment, then the included ones of a live charge.
+    const atendimentos: Atendimento[] = agendamentos
+      .filter((a) => a.id === agendamentoId || (!c.canceladaEm && resolvidos.get(a.id)?.cobrancaId === c.id))
+      .sort((a, b) => a.inicio - b.inicio || a.id - b.id)
+      .slice(0, 50)
+      .map((a) => ({
+        id: a.id,
+        servico: a.servicoNome,
+        inicio: new Date(a.inicio).toISOString(),
+        fim: new Date(a.fim).toISOString(),
+        status: a.status ?? "confirmado",
+        proprio: a.id === agendamentoId,
+      }));
     return {
       ...c,
+      atendimentos,
       itens: c.itens.map((i) => ({ ...i })),
       total: soma(vivas.map((p) => p.valor - p.desconto - p.renegociado)),
       pago: soma(ps.map((p) => p.pago)),
@@ -719,7 +745,9 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
   };
   const pendentes = (busca: string) =>
     horarios((a) => a.fim <= o.agora && !respostaDe(a.id) && !cobrancaDoHorario(a.id), busca);
-  const futuros = (busca: string) => horarios((a) => a.fim > o.agora && a.inicio > o.agora - 86_400_000, busca);
+  // An appointment included in a live charge is already in that charge's value.
+  const futuros = (busca: string) =>
+    horarios((a) => a.fim > o.agora && a.inicio > o.agora - 86_400_000 && respostaDe(a.id)?.situacao !== "incluso", busca);
 
   /** What the timeline says about the charge of a row (all null with no charge). */
   const dinheiroDaLinha = (c: LinhaLancamento | undefined) => {
@@ -758,6 +786,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         confirmadoEm: a.confirmadoEm ? new Date(a.confirmadoEm).toISOString() : null,
         resposta: r?.situacao ?? null,
         inclusoCobrancaId: r?.cobrancaId ?? null,
+        inclusoDescricao: cobrancas.find((c) => c.id === r?.cobrancaId)?.descricao ?? null,
         preco: precoDoHorario(a),
       };
     });
@@ -776,6 +805,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         confirmadoEm: null,
         resposta: null,
         inclusoCobrancaId: null,
+        inclusoDescricao: null,
         preco: null,
       }));
     return [...doHorario, ...soltas];
@@ -880,7 +910,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
           .sort((a, b) => b.valor - a.valor || texto(a.forma, b.forma) || (a.formaId ?? 0) - (b.formaId ?? 0)),
       };
     },
-    async parcelas({ filtro, busca, periodo }, depois, n = PAGINA_FINANCEIRO) {
+    async parcelas({ filtro, busca, periodo }, qual, n = PAGINA_FINANCEIRO) {
       const q = chaveDoServico(busca);
       const linhas = parcelas
         .filter(
@@ -888,13 +918,13 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
             p.saldo > 0 &&
             (filtro === "no_periodo"
               ? !!periodo && devidaNoPeriodo(periodo, p.vencimento, hoje)
-              : estadoDaParcela(p, hoje) === (filtro === "atrasadas" ? "atrasada" : "a_vencer"))
+              : filtro === "aberto" || estadoDaParcela(p, hoje) === "atrasada")
         )
         .map(linhaDe)
         .filter((l) => !deFora(l.phone) && chaveDoServico(`${l.contatoNome ?? ""} ${l.referencia ?? ""}`).includes(q));
-      return pagina(linhas, depois, n, (a, b) => texto(a.vencimento, b.vencimento) || a.id - b.id);
+      return numerada(linhas, qual, n, (a, b) => texto(a.vencimento, b.vencimento) || a.id - b.id);
     },
-    async recebidos({ periodo, busca }, depois, n = PAGINA_FINANCEIRO) {
+    async recebidos({ periodo, busca }, qual, n = PAGINA_FINANCEIRO) {
       const q = chaveDoServico(busca);
       const linhas = recibos((c) => !deFora(c.phone))
         .filter((g) => !g.estornadoEm && contem(periodo, g.pagoEm))
@@ -905,7 +935,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
           return { ...g, phone: c.phone, contatoNome: c.contatoNome, referencia: c.referencia };
         })
         .filter((g) => chaveDoServico([g.contatoNome, g.referencia, g.descricao].filter(Boolean).join(" ")).includes(q));
-      return pagina(linhas, depois, n, maisNovo);
+      return numerada(linhas, qual, n, maisNovo);
     },
     async historico(cobrancaId, depois, n = PAGINA_FINANCEIRO) {
       if (!ehDono()) return [];
@@ -934,14 +964,14 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         atrasado: soma(deles.map((c) => c.atrasado)),
       };
     },
-    async faltaLancar(busca, depois, n = PAGINA_FINANCEIRO) {
-      return pagina(pendentes(busca), depois, n, (a, b) => texto(b.inicio, a.inicio) || b.id - a.id);
+    async faltaLancar(busca, qual, n = PAGINA_FINANCEIRO) {
+      return numerada(pendentes(busca), qual, n, (a, b) => texto(b.inicio, a.inicio) || b.id - a.id);
     },
     async faltaLancarTotal(busca = "") {
       return Math.min(pendentes(busca).length, 100);
     },
-    async previstos(busca, depois, n = PAGINA_FINANCEIRO) {
-      return pagina(futuros(busca), depois, n, (a, b) => texto(a.inicio, b.inicio) || a.id - b.id);
+    async previstos(busca, qual, n = PAGINA_FINANCEIRO) {
+      return numerada(futuros(busca), qual, n, (a, b) => texto(a.inicio, b.inicio) || a.id - b.id);
     },
     async previstosTotal(busca = "") {
       const lista = futuros(busca);
@@ -968,13 +998,13 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         inclusoEm: r?.cobrancaId ?? null,
       };
     },
-    async despesas({ situacao, periodo }, depois, n = PAGINA_FINANCEIRO) {
-      if (!ehDono()) return [];
+    async despesas({ situacao, periodo }, qual, n = PAGINA_FINANCEIRO) {
+      if (!ehDono()) return { itens: [], total: 0 };
       const pagas = situacao === "pagas";
       const lista = despesas
         .filter((d) => !d.canceladaEm && (pagas ? d.pagoEm && (!periodo || contem(periodo, d.pagoEm)) : !d.pagoEm && (situacao !== "no_periodo" || !periodo || devidaNoPeriodo(periodo, d.vencimento, hoje))))
         .map((d) => ({ id: d.id, descricao: d.descricao, valor: d.valor, vencimento: d.vencimento, pagoEm: d.pagoEm }));
-      return pagina(lista, depois, n, (a, b) =>
+      return numerada(lista, qual, n, (a, b) =>
         pagas ? texto(b.pagoEm ?? "", a.pagoEm ?? "") || b.id - a.id : texto(a.vencimento, b.vencimento) || a.id - b.id
       );
     },
@@ -986,12 +1016,12 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         .sort((a, b) => chaveDoServico(a.nome).localeCompare(chaveDoServico(b.nome)))
         .slice(0, PAGINA_FINANCEIRO);
     },
-    async servicos(busca, depois, n = PAGINA_FINANCEIRO) {
+    async servicos(busca, qual, n = PAGINA_FINANCEIRO) {
       const q = chaveDoServico(busca);
       const lista = salvos
         .filter((s) => s.ativo && chaveDoServico(s.nome).includes(q))
         .map((s) => ({ id: s.id, nome: s.nome, preco: s.preco, naAgenda: s.naAgenda, duracaoMin: s.duracaoMin }));
-      return pagina(lista, depois, n, (a, b) => chaveDoServico(a.nome).localeCompare(chaveDoServico(b.nome)) || a.id - b.id);
+      return numerada(lista, qual, n, (a, b) => chaveDoServico(a.nome).localeCompare(chaveDoServico(b.nome)) || a.id - b.id);
     },
 
     // ----- writes ------------------------------------------------------------
@@ -1128,7 +1158,7 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       return umaVez(p.chave, ["horario", agendamentoId, p.situacao, p.cobrancaId ?? null], () => {
         if (p.situacao === null) resolvidos.delete(agendamentoId);
         else {
-          if (ag.status === "cancelado" || ag.fim > o.agora) recusar("horario_nao_cobravel");
+          if (ag.status === "cancelado" || (p.situacao === "faltou" && ag.fim > o.agora)) recusar("horario_nao_cobravel");
           if (cobrancaDoHorario(agendamentoId)) recusar("horario_ja_lancado");
           if (inclusa && (inclusa.canceladaEm || !inclusa.phone || !grafiasDe(inclusa.phone).includes(ag.phone.split("@")[0]))) {
             recusar("nao_encontrado");

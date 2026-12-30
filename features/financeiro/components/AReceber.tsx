@@ -6,7 +6,8 @@ import { CampoBusca } from "@/components/ui/campo-busca";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
-import { dinheiro, rotuloDaForma, rotuloDasPartes } from "@/lib/financeiro";
+import { Paginacao } from "@/components/ui/paginacao";
+import { PAGINA_FINANCEIRO, dinheiro, rotuloDaForma, rotuloDasPartes } from "@/lib/financeiro";
 import { noPeriodo, type PeriodoDoFinanceiro } from "@/lib/financeiro-periodo";
 import { diaBR } from "@/lib/fuso";
 import { useDebounce } from "@/lib/use-debounce";
@@ -14,7 +15,7 @@ import { useParcelas, useRecebidos } from "../hooks/useFinanceiro";
 import { useFinanceiro } from "./contexto";
 import LinhaDaParcela from "./LinhaDaParcela";
 import { useFinanceiroNaUrl, type FiltroDaLista } from "./na-url";
-import { FimDaLista, nomeNaTela } from "./pecas";
+import { nomeNaTela } from "./pecas";
 
 const VAZIO = {
   aberto: "Nada a receber por enquanto. Lance uma cobrança em Nova cobrança.",
@@ -108,31 +109,16 @@ function EmAberto({
   onPagar: (cobrancaId: number, parcelaId: number) => void;
 }) {
   const { fonte, hoje } = useFinanceiro();
-  const { setU } = useFinanceiroNaUrl(hoje);
-  // "Em aberto" is two keyset lists in a row: every late page first, then the ones to come.
-  const primeira = useParcelas(fonte, filtro ?? "atrasadas", busca, true, filtro === "no_periodo" ? periodo : undefined);
-  const acabou = filtro === null && !primeira.isPending && !primeira.hasNextPage;
-  const depois = useParcelas(fonte, "a_vencer", busca, acabou);
-  // A cached second list is not shown before the first one ends.
-  const itens = acabou ? [...primeira.itens, ...depois.itens] : primeira.itens;
-  const atual = acabou ? depois : primeira;
-  const carregando = primeira.isPending || (acabou && depois.isPending);
-  const falhou = (primeira.isError && !primeira.itens.length) || (acabou && depois.isError && !depois.itens.length);
+  const { setU, paginas } = useFinanceiroNaUrl(hoje);
+  const q = useParcelas(fonte, filtro ?? "aberto", busca, paginas, filtro === "no_periodo" ? periodo : undefined);
+  const { itens } = q;
 
-  if (falhou) {
-    return (
-      <ErroDoBloco
-        frase="Não deu para carregar as cobranças."
-        aoTentar={() => {
-          void primeira.refetch();
-          if (acabou) void depois.refetch();
-        }}
-        tentando={primeira.isFetching || depois.isFetching}
-      />
-    );
+  if (q.isError && !itens.length) {
+    return <ErroDoBloco frase="Não deu para carregar as cobranças." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
   }
   if (itens.length === 0) {
-    return carregando ? (
+    // A page past the end is on its way to the last one.
+    return q.isPending || q.total > 0 ? (
       <Esqueleto forma="bloco" className="h-40" />
     ) : (
       <EstadoVazio icone={Wallet} texto={busca ? `Nada encontrado para "${busca}".` : filtro === "no_periodo" ? `Nada a receber ${noPeriodo(periodo, hoje)}.` : VAZIO[filtro ?? "aberto"]} />
@@ -150,7 +136,7 @@ function EmAberto({
           />
         ))}
       </ul>
-      <FimDaLista q={atual} />
+      <Paginacao pagina={paginas.pagina} porPagina={PAGINA_FINANCEIRO} total={q.total} aoMudar={paginas.aoMudar} />
     </>
   );
 }
@@ -158,12 +144,12 @@ function EmAberto({
 /** Every valid receipt of the period on screen, newest first: what "Entrou" is made of. */
 function Recebidos({ periodo, busca }: { periodo: PeriodoDoFinanceiro; busca: string }) {
   const { fonte, hoje } = useFinanceiro();
-  const { setU } = useFinanceiroNaUrl(hoje);
-  const q = useRecebidos(fonte, periodo, busca);
+  const { setU, paginas } = useFinanceiroNaUrl(hoje);
+  const q = useRecebidos(fonte, periodo, busca, paginas);
   if (q.isError && !q.itens.length) {
     return <ErroDoBloco frase="Não deu para carregar os recebimentos." aoTentar={() => void q.refetch()} tentando={q.isFetching} />;
   }
-  if (q.isPending) return <Esqueleto forma="bloco" className="h-40" />;
+  if (q.isPending || (!q.itens.length && q.total > 0)) return <Esqueleto forma="bloco" className="h-40" />;
   if (!q.itens.length) {
     return (
       <EstadoVazio icone={Wallet} texto={busca ? `Nada encontrado para "${busca}".` : `Nenhum recebimento ${noPeriodo(periodo, hoje)}.`} />
@@ -187,7 +173,7 @@ function Recebidos({ periodo, busca }: { periodo: PeriodoDoFinanceiro; busca: st
           </li>
         ))}
       </ul>
-      <FimDaLista q={q} />
+      <Paginacao pagina={paginas.pagina} porPagina={PAGINA_FINANCEIRO} total={q.total} aoMudar={paginas.aoMudar} />
     </>
   );
 }

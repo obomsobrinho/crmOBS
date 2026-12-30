@@ -9,7 +9,8 @@ import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { Input } from "@/components/ui/input";
-import { dinheiro } from "@/lib/financeiro";
+import { Paginacao } from "@/components/ui/paginacao";
+import { PAGINA_FINANCEIRO, dinheiro } from "@/lib/financeiro";
 import { devidaNoPeriodo, type Intervalo } from "@/lib/financeiro-periodo";
 import { diaBR } from "@/lib/fuso";
 import { cn } from "@/lib/utils";
@@ -19,7 +20,7 @@ import { useAtualizarFinanceiro, useDespesas } from "../hooks/useFinanceiro";
 import { useFinanceiro } from "./contexto";
 import { comChave, useEnvio } from "./envio";
 import { useFinanceiroNaUrl } from "./na-url";
-import { AvisoSemResposta, Campo, CampoDeValor, Dialogo, FimDaLista, prazo } from "./pecas";
+import { AvisoSemResposta, Campo, CampoDeValor, Dialogo, prazo } from "./pecas";
 
 // "Do período" is what the "Contas a pagar" card adds up: the late ones come along in the period of today.
 const FILTROS_DAS_CONTAS: [Exclude<SituacaoDeDespesa, "a_pagar"> | null, string][] = [
@@ -31,15 +32,15 @@ const FILTROS_DAS_CONTAS: [Exclude<SituacaoDeDespesa, "a_pagar"> | null, string]
 /** The owner's bills, ordered by due date: the late ones of any month stay at the top. */
 export default function APagar({ periodo }: { periodo: Intervalo }) {
   const { fonte, leitura, hoje, avisar, limpar, confirmar } = useFinanceiro();
-  const { contas, setU } = useFinanceiroNaUrl(hoje);
+  const { contas, setU, paginas } = useFinanceiroNaUrl(hoje);
   const pagas = contas === "pagas";
-  const q = useDespesas(fonte, contas ?? "a_pagar", contas ? periodo : undefined);
+  const q = useDespesas(fonte, contas ?? "a_pagar", paginas, contas ? periodo : undefined);
   const atualizar = useAtualizarFinanceiro();
   const [conta, setConta] = useState<Despesa | "nova" | null>(null);
   const [pagando, setPagando] = useState<Despesa | null>(null);
   // Paid on this screen: the row stays where it was, with "Desfazer", until the person leaves. It is
-  // the optimistic layer over the list: a refusal just drops it.
-  const [pagasAgora, setPagasAgora] = useState<Record<number, Despesa>>({});
+  // the optimistic layer over the page it was paid on: a refusal just drops it.
+  const [pagasAgora, setPagasAgora] = useState<Record<number, Despesa & { pagina: number }>>({});
   const tirar = (id: number) => setPagasAgora((m) => Object.fromEntries(Object.entries(m).filter(([k]) => Number(k) !== id)));
 
   const pagar = useMutation({
@@ -49,7 +50,7 @@ export default function APagar({ periodo }: { periodo: Intervalo }) {
       comChave(`pagar:${d.id}`, (chave) => fonte.mudarDespesa(d.id, { acao: "pagar", chave, ...(pagoEm ? { pagoEm } : {}) })),
     onMutate: ({ d, pagoEm }) => {
       limpar();
-      setPagasAgora((m) => ({ ...m, [d.id]: { ...d, pagoEm: pagoEm ?? hoje } }));
+      setPagasAgora((m) => ({ ...m, [d.id]: { ...d, pagoEm: pagoEm ?? hoje, pagina: paginas.pagina } }));
     },
     onSuccess: () => confirmar("Conta marcada como paga"),
     onError: (e, { d }) => {
@@ -74,6 +75,7 @@ export default function APagar({ periodo }: { periodo: Intervalo }) {
   const lista = q.itens.map((d) => (pagas ? d : (pagasAgora[d.id] ?? d)));
   if (!pagas) {
     for (const d of Object.values(pagasAgora)) {
+      if (d.pagina !== paginas.pagina) continue;
       if (contas && !devidaNoPeriodo(periodo, d.vencimento, hoje)) continue;
       if (!lista.some((x) => x.id === d.id)) lista.push(d);
     }
@@ -100,7 +102,7 @@ export default function APagar({ periodo }: { periodo: Intervalo }) {
       </div>
       {q.isError && !q.itens.length ? (
         <ErroDoBloco frase="Não deu para carregar as contas." aoTentar={() => void q.refetch()} tentando={q.isFetching} />
-      ) : q.isPending || (contas && q.isPlaceholderData) ? (
+      ) : q.isPending || (contas && q.isPlaceholderData) || (!lista.length && q.total > 0) ? (
         <Esqueleto forma="bloco" className="h-40" />
       ) : lista.length === 0 ? (
         <EstadoVazio icone={Receipt} texto={pagas ? "Nenhuma conta paga neste período." : contas ? "Nenhuma conta a pagar neste período." : "Nenhuma conta em aberto."} />
@@ -138,7 +140,7 @@ export default function APagar({ periodo }: { periodo: Intervalo }) {
           })}
         </ul>
       )}
-      <FimDaLista q={q} />
+      {q.total > 0 && <Paginacao pagina={paginas.pagina} porPagina={PAGINA_FINANCEIRO} total={q.total} aoMudar={paginas.aoMudar} />}
       {conta && <DialogoDaConta conta={conta === "nova" ? null : conta} onFechar={() => setConta(null)} />}
       {pagando && (
         <DialogoDoPagamentoDaConta

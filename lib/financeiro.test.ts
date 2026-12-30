@@ -30,6 +30,7 @@ import {
   nomeDeFormaReservado,
   opcoesDeForma,
   rotuloDaSituacao,
+  podeIncluirNoServico,
   situacaoDaLinha,
   type LinhaParaSituar,
 } from "./financeiro";
@@ -269,6 +270,22 @@ describe("the one situation of a timeline row", () => {
     expect(rotulo({ ...horario, resposta: "faltou" })).toBe("Faltou");
     expect(rotulo({ ...horario, resposta: "incluso" })).toBe("Incluso");
     expect(rotulo({ ...horario, status: "cancelado", resposta: "faltou" })).toBe("Cancelado");
+  });
+  it("part of a service, to come or already past", () => {
+    const parte = { ...horario, resposta: "incluso" as const, inclusoDescricao: "Tratamento completo" };
+    expect(situacaoDaLinha(parte, agora)).toEqual({ tipo: "incluso", previsto: true, de: "Tratamento completo" });
+    expect(situacaoDaLinha({ ...parte, fim: "2027-03-10T14:00:00Z" }, agora)).toMatchObject({ tipo: "incluso", previsto: false });
+    expect(rotulo(parte)).toBe("Parte de Tratamento completo");
+    expect(rotulo({ ...parte, status: "cancelado" })).toBe("Cancelado");
+  });
+  it("only a confirmed appointment in no charge and with no answer enters a service", () => {
+    expect(podeIncluirNoServico(horario)).toBe(true);
+    expect(podeIncluirNoServico({ ...horario, fim: "2027-03-10T14:00:00Z" })).toBe(true);
+    expect(podeIncluirNoServico({ ...horario, status: "cancelado" })).toBe(false);
+    expect(podeIncluirNoServico({ ...horario, resposta: "faltou" })).toBe(false);
+    expect(podeIncluirNoServico({ ...horario, total: 100 })).toBe(false);
+    expect(podeIncluirNoServico({ ...horario, total: 0, canceladaEm: "2027-03-01T00:00:00Z" })).toBe(true);
+    expect(podeIncluirNoServico(cobranca)).toBe(false);
   });
   it("charges", () => {
     expect(rotulo(cobranca)).toBe("Falta R$ 300,00");

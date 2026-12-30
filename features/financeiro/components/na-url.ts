@@ -1,11 +1,13 @@
 "use client";
 
+import { useCallback } from "react";
 import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 import { MODOS_DE_PERIODO, periodoDe, periodoLivre, type PeriodoDoFinanceiro } from "@/lib/financeiro-periodo";
 import { parametroDeBusca } from "@/lib/url";
 
 // The Financeiro screen in the URL (docs/plano-dados-e-estado.md, 2.8): tab, filter, period, search
-// and the charge the customer sheet was opened from. With no `filtro` the list shows every open installment, the late ones first.
+// the page of the table (`pagina`, 1 omitted) and the charge the customer sheet was opened from. With no
+// `filtro` the list shows every open installment, by due date (the late ones first).
 
 export const ABAS = ["receber", "pagar"] as const;
 export type Aba = (typeof ABAS)[number];
@@ -21,7 +23,13 @@ const PARAMETROS = {
   ate: parseAsString,
   q: parametroDeBusca,
   cobranca: parseAsInteger,
+  pagina: parseAsInteger,
 };
+
+/** A change of any of these starts the table over at page 1. */
+const DA_LISTA = ["aba", "filtro", "contas", "por", "de", "ate", "q"] as const;
+/** SQL skips 10000 rows at most. */
+const ULTIMA_PAGINA = 1001;
 
 const diaValido = (d: string | null): d is string =>
   !!d && /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T12:00:00Z`).toISOString().slice(0, 10) === d;
@@ -34,7 +42,14 @@ const seguro = (d: string | null) => {
 };
 
 export function useFinanceiroNaUrl(hoje: string) {
-  const [u, setU] = useQueryStates(PARAMETROS);
+  const [u, gravar] = useQueryStates(PARAMETROS);
+  const setU = useCallback(
+    (v: Partial<{ [K in keyof typeof u]: (typeof u)[K] | null }>) =>
+      gravar(DA_LISTA.some((k) => k in v) && !("pagina" in v) ? { ...v, pagina: null } : v),
+    [gravar]
+  );
+  const pagina = Math.min(Math.max(u.pagina ?? 1, 1), ULTIMA_PAGINA);
+  const aoMudar = useCallback((p: number) => void gravar({ pagina: p > 1 ? p : null }), [gravar]);
   const cobranca = u.cobranca != null && u.cobranca > 0 ? u.cobranca : null;
   const de = seguro(u.de);
   const ate = seguro(u.ate);
@@ -46,5 +61,6 @@ export function useFinanceiroNaUrl(hoje: string) {
     const atual = p.modo !== "livre" && periodoDe(p.modo, hoje).de === p.de;
     return setU({ por: p.modo === "mes" ? null : p.modo, de: atual ? null : p.de, ate: p.modo === "livre" ? p.ate : null });
   };
-  return { aba: u.aba ?? "receber", filtro: u.filtro, contas: u.contas, q: u.q, cobranca, periodo, setPeriodo, setU };
+  const paginas = { pagina, aoMudar };
+  return { aba: u.aba ?? "receber", filtro: u.filtro, contas: u.contas, q: u.q, cobranca, periodo, setPeriodo, paginas, setU };
 }
