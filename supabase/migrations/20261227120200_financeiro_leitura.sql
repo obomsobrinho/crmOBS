@@ -1,24 +1,26 @@
 -- Financeiro reads (docs/plano-financeiro.md, section 5): security invoker (RLS of the caller),
--- p_client_id first and filtered on top of RLS (a user can belong to two companies), one keyset
--- read per filter along a partial index, 10 per page. NOT applied in production.
+-- p_client_id first and filtered on top of RLS (a user can belong to two companies), 10 per page along
+-- a partial index. The tables of the screens take numbered pages (p_pular rows skipped, 0 to 10000,
+-- their total in financeiro_total, 20261227120400); the feeds of the customer sheet stay keyset.
+-- NOT applied in production.
 -- Rollback:
---   drop function public.financeiro_parcelas_pagina(uuid, text, text, text[], date, bigint, integer, date, date),
---     public.financeiro_recebidos_pagina(uuid, date, date, text, text[], date, bigint, integer),
+--   drop function public.financeiro_parcelas_pagina(uuid, text, text, text[], integer, integer, date, date),
+--     public.financeiro_recebidos_pagina(uuid, date, date, text, text[], integer, integer),
 --     public.financeiro_partes_do_recebimento(uuid, bigint, uuid),
 --     public.financeiro_cobrancas_do_contato(uuid, text, bigint, integer, bigint),
 --     public.financeiro_pagamentos_do_contato(uuid, text, date, bigint, integer, bigint),
 --     public.financeiro_contato_resumo(uuid, text),
 --     public.financeiro_servicos_busca(uuid, text, integer),
---     public.financeiro_servicos_pagina(uuid, text, text, bigint, integer),
+--     public.financeiro_servicos_pagina(uuid, text, integer, integer),
 --     public.financeiro_formas_da_empresa(uuid);
 
--- The open installments. p_filtro: atrasadas | a_vencer | no_periodo (owed from p_de to p_ate, plus the
--- late ones when it is running today, so the list adds up to a_receber of financeiro_resumo); cursor: p_cursor_data, p_cursor_id.
+-- The open installments, by due date. p_filtro: atrasadas | aberto (late and to come together) |
+-- no_periodo (owed from p_de to p_ate, plus the late ones when it is running today, so the list adds up
+-- to a_receber of financeiro_resumo). The WHERE is repeated by financeiro_total: change both.
 -- p_fora: digit spellings of the notices number (lib/inbox-lista.ts foraDaLista).
 create function public.financeiro_parcelas_pagina(
   p_client_id uuid, p_filtro text default 'atrasadas', p_busca text default null,
-  p_fora text[] default '{}', p_cursor_data date default null,
-  p_cursor_id bigint default null, p_limite integer default 10,
+  p_fora text[] default '{}', p_pular integer default 0, p_limite integer default 10,
   p_de date default null, p_ate date default null)
 returns table (
   id bigint, cobranca_id bigint, numero integer, tipo text, ordem integer, ordem_total integer,
@@ -30,39 +32,20 @@ declare
   v_hoje date := public.financeiro_hoje();
   v_q text := nullif(public.sem_acento(btrim(coalesce(p_busca, ''))), '');
   v_lim integer := greatest(1, least(coalesce(p_limite, 10), 50));
+  v_pular integer := greatest(0, least(coalesce(p_pular, 0), 10000));
   v_fora text[] := coalesce(p_fora, '{}');
   v_ids bigint[];
-  v_de date := case when v_hoje between p_de and p_ate then null else p_de end;
+  v_de date := case when p_filtro = 'no_periodo' and not coalesce(v_hoje between p_de and p_ate, false) then p_de end;
+  v_ate date := case p_filtro when 'aberto' then 'infinity'::date when 'no_periodo' then p_ate else v_hoje - 1 end;
 begin
-  if p_filtro = 'no_periodo' then
-    select array_agg(x.id) into v_ids from (
-      select p.id from public.financeiro_parcelas p
-       where p.client_id = p_client_id and p.saldo > 0 and p.cancelada_em is null
-         and (v_de is null or p.vencimento >= v_de) and p.vencimento <= p_ate
-         and (p_cursor_id is null or (p.vencimento, p.id) > (p_cursor_data, p_cursor_id))
-         and (v_q is null or public.sem_acento(p.busca) like '%' || v_q || '%')
-         and (cardinality(v_fora) = 0 or not exists (select 1 from public.financeiro_cobrancas c
-               where c.id = p.cobranca_id and split_part(c.phone, '@', 1) = any (v_fora)))
-       order by p.vencimento, p.id limit v_lim) x;
-  elsif p_filtro = 'a_vencer' then
-    select array_agg(x.id) into v_ids from (
-      select p.id from public.financeiro_parcelas p
-       where p.client_id = p_client_id and p.saldo > 0 and p.cancelada_em is null and p.vencimento >= v_hoje
-         and (p_cursor_id is null or (p.vencimento, p.id) > (p_cursor_data, p_cursor_id))
-         and (v_q is null or public.sem_acento(p.busca) like '%' || v_q || '%')
-         and (cardinality(v_fora) = 0 or not exists (select 1 from public.financeiro_cobrancas c
-               where c.id = p.cobranca_id and split_part(c.phone, '@', 1) = any (v_fora)))
-       order by p.vencimento, p.id limit v_lim) x;
-  else
-    select array_agg(x.id) into v_ids from (
-      select p.id from public.financeiro_parcelas p
-       where p.client_id = p_client_id and p.saldo > 0 and p.cancelada_em is null and p.vencimento < v_hoje
-         and (p_cursor_id is null or (p.vencimento, p.id) > (p_cursor_data, p_cursor_id))
-         and (v_q is null or public.sem_acento(p.busca) like '%' || v_q || '%')
-         and (cardinality(v_fora) = 0 or not exists (select 1 from public.financeiro_cobrancas c
-               where c.id = p.cobranca_id and split_part(c.phone, '@', 1) = any (v_fora)))
-       order by p.vencimento, p.id limit v_lim) x;
-  end if;
+  select array_agg(x.id order by x.vencimento, x.id) into v_ids from (
+    select p.id, p.vencimento from public.financeiro_parcelas p
+     where p.client_id = p_client_id and p.saldo > 0 and p.cancelada_em is null
+       and (v_de is null or p.vencimento >= v_de) and p.vencimento <= v_ate
+       and (v_q is null or public.sem_acento(p.busca) like '%' || v_q || '%')
+       and (cardinality(v_fora) = 0 or not exists (select 1 from public.financeiro_cobrancas c
+             where c.id = p.cobranca_id and split_part(c.phone, '@', 1) = any (v_fora)))
+     order by p.vencimento, p.id limit v_lim offset v_pular) x;
 
     -- Only the page joins the charge. ordem/ordem_total: "2 de 4" among the installments with something
   -- paid or still owed, by due date then id (lib/financeiro.ts `ordemNaCobranca`). total is the lancamento's.
@@ -109,6 +92,8 @@ $$;
 
 -- The lancamentos of one contact, newest first, with their services and installments (customer sheet
 -- and contact card). With p_id, that one only, whatever the contact (a deleted one has no phone).
+-- atendimentos: the appointments of the service, soonest first, 50 at most: the charge's own one
+-- (proprio) and, while the charge is not canceled, the ones included in it. Held ones never appear.
 create function public.financeiro_cobrancas_do_contato(
   p_client_id uuid, p_phone text default null, p_cursor_id bigint default null,
   p_limite integer default 10, p_id bigint default null)
@@ -116,7 +101,8 @@ returns table (
   id bigint, phone text, contato_nome text, descricao text, referencia text, created_at timestamptz,
   valor_bruto bigint, desconto bigint, desconto_motivo text, exito_percentual numeric,
   exito_situacao text, cancelada_em timestamptz, motivo_cancelamento text, anonimizada_em timestamptz,
-  total bigint, pago bigint, saldo bigint, atrasado bigint, itens jsonb, parcelas jsonb, substituida_por bigint)
+  total bigint, pago bigint, saldo bigint, atrasado bigint, itens jsonb, parcelas jsonb, substituida_por bigint,
+  atendimentos jsonb)
 language plpgsql stable set search_path = '' set plan_cache_mode = 'force_custom_plan' as $$
 #variable_conflict use_column
 declare
@@ -148,7 +134,18 @@ begin
            c.motivo_cancelamento, c.anonimizada_em, t.total, t.pago, t.saldo, t.atrasado,
            (select coalesce(jsonb_agg(jsonb_build_object('nome', i.nome, 'valor', i.valor) order by i.ordem), '[]'::jsonb)
               from public.financeiro_itens i where i.client_id = p_client_id and i.cobranca_id = c.id),
-           t.parcelas, c.substituida_por
+           t.parcelas, c.substituida_por,
+           (select coalesce(jsonb_agg(jsonb_build_object('id', y.id, 'servico', y.servico_nome, 'inicio', y.inicio,
+                     'fim', y.fim, 'status', y.status, 'proprio', y.proprio) order by y.inicio, y.id), '[]'::jsonb)
+              from (select a.id, a.servico_nome, a.inicio, a.fim, a.status, a.id is not distinct from c.agendamento_id as proprio
+                      from public.agendamentos a
+                     where a.client_id = p_client_id and a.status <> 'segurado'
+                       and a.id in (select c.agendamento_id
+                                    union all
+                                    select h.agendamento_id from public.financeiro_horarios h
+                                     where h.client_id = p_client_id and h.cobranca_id = c.id and h.situacao = 'incluso'
+                                       and c.cancelada_em is null)
+                     order by a.inicio, a.id limit 50) y)
       from public.financeiro_cobrancas c
       cross join lateral (
         select coalesce(sum(p.valor - p.desconto - p.renegociado) filter (where p.cancelada_em is null), 0)::bigint as total,
@@ -214,10 +211,11 @@ end $$;
 -- "Recebidos": every valid receipt from p_de to p_ate, newest first, one line each, so the list
 -- adds up to "Entrou" (financeiro_resumo) except the notices number (p_fora, S12). Walks
 -- financeiro_pagamentos_do_mes inside the period and filters there: the search (contact name,
--- reference, services) never reads another period. Any member.
+-- reference, services) never reads another period. Any member. The WHERE is repeated by
+-- financeiro_total: change both.
 create function public.financeiro_recebidos_pagina(
   p_client_id uuid, p_de date, p_ate date, p_busca text default null, p_fora text[] default '{}',
-  p_cursor_data date default null, p_cursor_id bigint default null, p_limite integer default 10)
+  p_pular integer default 0, p_limite integer default 10)
 returns table (
   id bigint, cobranca_id bigint, descricao text, recebimento_id uuid, valor bigint, pago_em date,
   forma text, forma_id bigint, forma_nome text, vezes smallint, observacao text, comprovante_pagamento_id bigint,
@@ -230,18 +228,17 @@ declare
   v_fora text[] := coalesce(p_fora, '{}');
   v_ids bigint[];
 begin
-  select array_agg(x.id) into v_ids from (
-    select g.id from public.financeiro_pagamentos g
+  select array_agg(x.id order by x.pago_em desc, x.id desc) into v_ids from (
+    select g.id, g.pago_em from public.financeiro_pagamentos g
       join public.financeiro_cobrancas c on c.client_id = g.client_id and c.id = g.cobranca_id
      where g.client_id = p_client_id and g.estornado_em is null and g.pago_em >= p_de and g.pago_em <= p_ate
-       and (p_cursor_id is null or (g.pago_em, g.id) < (p_cursor_data, p_cursor_id))
        and not exists (select 1 from public.financeiro_pagamentos a where a.client_id = g.client_id
              and a.recebimento_id = g.recebimento_id and a.cobranca_id = g.cobranca_id and a.id < g.id)
        and (c.phone is null or not (split_part(c.phone, '@', 1) = any (v_fora)))
        and (v_q is null
             or public.sem_acento(concat_ws(' ', c.contato_nome, c.referencia, c.descricao)) like '%' || v_q || '%')
      order by g.pago_em desc, g.id desc
-     limit greatest(1, least(coalesce(p_limite, 10), 50))) x;
+     limit greatest(1, least(coalesce(p_limite, 10), 50)) offset greatest(0, least(coalesce(p_pular, 0), 10000))) x;
   return query
     select g.id, g.cobranca_id, c.descricao, g.recebimento_id, t.valor, g.pago_em, g.forma, g.forma_id,
            g.forma_nome, g.vezes, g.observacao, coalesce(t.com_arquivo, g.id), t.com_arquivo is not null, c.phone,
@@ -287,10 +284,9 @@ begin
      limit greatest(1, least(coalesce(p_limite, 10), 50));
 end $$;
 
--- The services themselves, for the settings dialog: keyset by name.
+-- The services themselves, by name. The WHERE is repeated by financeiro_total: change both.
 create function public.financeiro_servicos_pagina(
-  p_client_id uuid, p_busca text default null, p_cursor_nome text default null,
-  p_cursor_id bigint default null, p_limite integer default 10)
+  p_client_id uuid, p_busca text default null, p_pular integer default 0, p_limite integer default 10)
 returns table (id bigint, nome text, preco bigint, na_agenda boolean, duracao_min integer)
 language plpgsql stable set search_path = '' set plan_cache_mode = 'force_custom_plan' as $$
 #variable_conflict use_column
@@ -300,9 +296,8 @@ begin
   return query
     select s.id, s.nome, s.preco, s.na_agenda, s.duracao_min from public.agenda_servicos s
      where s.client_id = p_client_id and s.ativo and public.sem_acento(s.nome) like '%' || v_q || '%'
-       and (p_cursor_id is null or (public.sem_acento(s.nome), s.id) > (public.sem_acento(p_cursor_nome), p_cursor_id))
      order by public.sem_acento(s.nome), s.id
-     limit greatest(1, least(coalesce(p_limite, 10), 50));
+     limit greatest(1, least(coalesce(p_limite, 10), 50)) offset greatest(0, least(coalesce(p_pular, 0), 10000));
 end $$;
 
 -- The payment methods of the company, for the charge forms and the settings: the ready ones that are
@@ -322,14 +317,14 @@ do $$
 declare f text;
 begin
   foreach f in array array[
-    'financeiro_parcelas_pagina(uuid, text, text, text[], date, bigint, integer, date, date)',
-    'financeiro_recebidos_pagina(uuid, date, date, text, text[], date, bigint, integer)',
+    'financeiro_parcelas_pagina(uuid, text, text, text[], integer, integer, date, date)',
+    'financeiro_recebidos_pagina(uuid, date, date, text, text[], integer, integer)',
     'financeiro_partes_do_recebimento(uuid, bigint, uuid)',
     'financeiro_cobrancas_do_contato(uuid, text, bigint, integer, bigint)',
     'financeiro_pagamentos_do_contato(uuid, text, date, bigint, integer, bigint)',
     'financeiro_contato_resumo(uuid, text)',
     'financeiro_servicos_busca(uuid, text, integer)',
-    'financeiro_servicos_pagina(uuid, text, text, bigint, integer)',
+    'financeiro_servicos_pagina(uuid, text, integer, integer)',
     'financeiro_formas_da_empresa(uuid)']
   loop
     execute format('revoke execute on function public.%s from public, anon', f);

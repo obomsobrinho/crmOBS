@@ -47,9 +47,9 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: part numbering", () => {
     }
 
     const lista: { id: number; cobranca_id: number; ordem: number; ordem_total: number }[] = [];
-    for (const filtro of ["atrasadas", "a_vencer"]) {
+    for (const filtro of ["aberto"]) {
       const { rows } = await pool.query(
-        "select id::int, cobranca_id::int, ordem, ordem_total from public.financeiro_parcelas_pagina($1,$2,null,'{}',null,null,50)",
+        "select id::int, cobranca_id::int, ordem, ordem_total from public.financeiro_parcelas_pagina($1,$2,null,'{}',0,50)",
         [e.id, filtro],
       );
       lista.push(...rows);

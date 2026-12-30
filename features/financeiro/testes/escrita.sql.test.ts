@@ -52,7 +52,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: writes", () => {
     expect(ps.map((p) => [p.numero, p.tipo, p.valor])).toEqual([1, 2, 3, 4].map((n) => [n, "parte", 30000]));
     expect(ps.map((p) => p.saldo)).toEqual([0, 20000, 30000, 30000]);
     expect(ps[0]).toMatchObject({ pago: 30000, busca: "Ana Souza proc 1" });
-    const linhas = (await pool.query("select ordem, ordem_total, total::int from public.financeiro_parcelas_pagina($1,'a_vencer') order by ordem", [e.id])).rows;
+    const linhas = (await pool.query("select ordem, ordem_total, total::int from public.financeiro_parcelas_pagina($1,'aberto') order by ordem", [e.id])).rows;
     expect(linhas).toEqual([2, 3, 4].map((ordem) => ({ ordem, ordem_total: 4, total: 120000 })));
     expect(await f.invariante(e.id)).toBe(true);
     expect(await eventos("receber")).toBe(2);
@@ -446,7 +446,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: writes", () => {
     await f.escrever("financeiro_renegociar", e, { p_cobranca_id: c.cobrancaId, p_parcelas: linhas([16000]) });
     await f.escrever("financeiro_estornar", e, { p_cobranca_id: c.cobrancaId, p_recebimento_id: r.recebimentoId, p_motivo: "erro" });
     const { rows } = await pool.query(
-      "select numero, ordem, ordem_total, saldo::int from public.financeiro_parcelas_pagina($1,'a_vencer') order by numero",
+      "select numero, ordem, ordem_total, saldo::int from public.financeiro_parcelas_pagina($1,'aberto') order by numero",
       [e.id],
     );
     expect(rows).toEqual([

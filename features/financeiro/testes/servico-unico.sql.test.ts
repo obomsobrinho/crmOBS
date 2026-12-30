@@ -73,11 +73,11 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: one service, from the agenda to the 
     expect(t.n).toBe(l.length);
     return l.map((x) => Number(x.id));
   };
-  const previstos = (e: Empresa, extra: { busca?: string; fora?: string[]; em?: unknown; id?: unknown; limite?: number } = {}) =>
+  const previstos = (e: Empresa, extra: { busca?: string; fora?: string[]; pular?: number; limite?: number } = {}) =>
     como<{ id: string; preco: string | null; inicio: Date }>(
       e.atendente,
-      "select * from public.financeiro_previstos($1,$2,$3,$4,$5,$6)",
-      [e.id, extra.fora ?? [], extra.em ?? null, extra.id ?? null, extra.limite ?? 10, extra.busca ?? null],
+      "select * from public.financeiro_previstos($1,$2,$3,$4,$5)",
+      [e.id, extra.fora ?? [], extra.pular ?? 0, extra.limite ?? 10, extra.busca ?? null],
     );
   const totalPrevisto = async (e: Empresa, busca: string | null = null) =>
     (await como<{ quantidade: number; soma: string; sem_valor: number }>(e.atendente, "select * from public.financeiro_previstos_total($1, p_busca => $2)", [e.id, busca]))[0];
@@ -170,8 +170,8 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: one service, from the agenda to the 
     expect((await previstos(a, { busca: "ana souza" })).map((p) => Number(p.id))).toEqual([x, z]);
     expect(await totalPrevisto(a, "beatr")).toEqual({ quantidade: 1, soma: "1000", sem_valor: 0 });
     expect((await previstos(a, { fora: ["5500911110000"] })).map((p) => Number(p.id))).toEqual([y]);
-    const [p1] = await previstos(a, { limite: 1 });
-    expect((await previstos(a, { em: p1.inicio, id: p1.id })).map((p) => Number(p.id))).toEqual([y, z]);
+    expect((await previstos(a, { limite: 1 })).map((p) => Number(p.id))).toEqual([x]);
+    expect((await previstos(a, { pular: 1 })).map((p) => Number(p.id))).toEqual([y, z]);
     expect(await previstos({ ...a, atendente: b.dono })).toEqual([]);
 
     await pool.query("update public.agendamentos set status = 'cancelado', cancelado_em = now() where id = $1", [x]);
@@ -272,7 +272,8 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: one service, from the agenda to the 
     await expect(resolver(a, h, "faltou", pacote.cobrancaId)).rejects.toThrow("situacao_invalida");
     await expect(resolver(a, h, "incluso", deOutro.cobrancaId)).rejects.toThrow("nao_encontrado");
     await expect(resolver(a, h, "incluso", deFora.cobrancaId)).rejects.toThrow("nao_encontrado");
-    await expect(resolver(a, await marcar(a, 20), "incluso", pacote.cobrancaId)).rejects.toThrow("horario_nao_cobravel");
+    // A future one is refused as missed, and accepted as part of a service (paginas.sql.test.ts).
+    await expect(resolver(a, await marcar(a, 20), "faltou")).rejects.toThrow("horario_nao_cobravel");
 
     expect((await resolver(a, h, "incluso", pacote.cobrancaId)).cobrancaId).toBe(pacote.cobrancaId);
     expect(await aConfirmar(a)).toEqual([]);

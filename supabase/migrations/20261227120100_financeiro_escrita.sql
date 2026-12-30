@@ -606,7 +606,8 @@ begin
   return v_resultado;
 end $$;
 
--- "Faltou" or "Ja incluso" (p_cobranca_id, a live charge of the same contact) on a past appointment;
+-- "Faltou" (a past appointment) or "Ja incluso" (p_cobranca_id, a live charge of the same contact;
+-- past or future appointment);
 -- p_situacao null is the undo. Someone who came and was not charged is a charge worth zero, so the
 -- service is in the history. "Incluso" answers the appointment only while its charge is live.
 create function public.financeiro_resolver_horario(
@@ -649,7 +650,10 @@ begin
   if p_situacao is null then
     delete from public.financeiro_horarios h where h.client_id = p_client_id and h.agendamento_id = p_agendamento_id;
   else
-    if v_ag.status <> 'confirmado' or v_ag.fim > now() then raise exception 'horario_nao_cobravel'; end if;
+    -- "Faltou" is about a time that passed; "Ja incluso" also takes a future one.
+    if v_ag.status <> 'confirmado' or (p_situacao = 'faltou' and v_ag.fim > now()) then
+      raise exception 'horario_nao_cobravel';
+    end if;
     if exists (select 1 from public.financeiro_cobrancas c where c.client_id = p_client_id
                 and c.agendamento_id = p_agendamento_id and c.cancelada_em is null) then
       raise exception 'horario_ja_lancado';

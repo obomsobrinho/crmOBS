@@ -11,7 +11,7 @@ import { pedidoDoResumo, periodoDe, periodoLivre } from "../../../lib/financeiro
 import { diaIsoSP, somarDias } from "../../../lib/fuso";
 import { SERVICOS_NA_AGENDA_MAX } from "../../../lib/agenda";
 import { CONTATOS_DE_EXEMPLO, fonteDaMemoriaFinanceiro, type AgendamentoDeExemplo } from "../api/memoria";
-import type { Evento, FonteFinanceiro, HorarioPendente, LinhaDeParcela, NovaCobranca, Recebido, Servico } from "../api/fonte";
+import type { Evento, FonteFinanceiro, HorarioPendente, LinhaDeParcela, NovaCobranca, Pagina, Recebido, Servico } from "../api/fonte";
 import { PATCH as mudarAgendamento } from "@/app/api/agenda/agendamentos/[id]/route";
 import { ferramentas, type Empresa } from "./apoio";
 import { buscarNaRota, estado, servidorFalso, sessao, type Pessoa } from "./servidor-falso";
@@ -42,6 +42,23 @@ const recusa = async (p: Promise<unknown>) => {
   }
   throw new Error("the call was accepted");
 };
+
+/** Every numbered page of a table and the one past the end; the total is the same on all of them. */
+async function numeradas<T>(ler: (pagina: number) => Promise<Pagina<T>>): Promise<Pagina<T>> {
+  const itens: T[] = [];
+  let total: number | null = null;
+  for (let p = 1; p < 200; p++) {
+    const r = await ler(p);
+    total ??= r.total;
+    expect(r.total, `page ${p}`).toBe(total);
+    if (!r.itens.length) {
+      expect(itens).toHaveLength(total);
+      return { itens, total };
+    }
+    itens.push(...r.itens);
+  }
+  throw new Error("pages never end");
+}
 
 /** Every page of a keyset list, `n` at a time. */
 async function todas<T>(ler: (depois: T | null) => Promise<T[]>): Promise<T[]> {
@@ -112,9 +129,9 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
     expect(l).toMatchObject({ total: 5500, pago: 0, saldo: 5500, desconto: 500, substituidaPor: null });
     expect(await d.lancamentos(e.fone, null)).toEqual([l]);
     expect(await d.resumoDoContato(e.fone)).toEqual({ total: 5500, pago: 0, saldo: 5500, atrasado: 0 });
-    const abertas = await todas<LinhaDeParcela>((p) => d.parcelas({ filtro: "a_vencer", busca: "proc" }, p, 1));
+    const { itens: abertas } = await numeradas<LinhaDeParcela>((p) => d.parcelas({ filtro: "aberto", busca: "proc" }, p, 1));
     expect(abertas.map((x) => [x.ordem, x.ordemTotal, x.saldo])).toEqual([[1, 3, 1000], [2, 3, 4000], [3, 3, 500]]);
-    expect(await d.parcelas({ filtro: "atrasadas", busca: "" }, null)).toEqual([]);
+    expect(await d.parcelas({ filtro: "atrasadas", busca: "" }, 1)).toEqual({ itens: [], total: 0 });
     expect((await d.pagamentos({ phone: e.fone }, null))[0]).toMatchObject({ valor: 1500, motivoEstorno: "erro" });
     expect(await d.pagamentos({ cobrancaId: c.cobrancaId }, null)).toHaveLength(1);
     expect((await d.resumo(pedidoDoResumo(periodoLivre(hoje, somarDias(hoje, 90)), hoje))).aReceber).toBe(5500);
@@ -183,9 +200,9 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
       expect({ nome, ...(await recusa(p)) }).toMatchObject({ nome, status: 403, codigo: "sem_permissao" });
     }
     expect((await recusa(a.resumo(doMes(hoje)))).codigo).toBe("sem_permissao");
-    expect(await a.despesas({ situacao: "a_pagar" }, null)).toEqual([]);
+    expect(await a.despesas({ situacao: "a_pagar" }, 1)).toEqual({ itens: [], total: 0 });
     expect(await a.historico(c.cobrancaId, null)).toEqual([]);
-    expect(await a.recebidos({ periodo: mesDe(hoje), busca: "" }, null)).toHaveLength(1);
+    expect((await a.recebidos({ periodo: mesDe(hoje), busca: "" }, 1)).total).toBe(1);
     expect((await a.lancamento(c.cobrancaId))!.saldo).toBe(900);
   });
 
@@ -215,25 +232,25 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
     const { e, d, a } = await gente("e2e-resto");
     await d.criar(nova(e, [1000], { itens: [{ nome: "Corte", valor: 600 }, { nome: "Barba", valor: 400 }] }));
     expect(await d.buscarServicos("cor")).toEqual([{ nome: "Corte", preco: 600 }]);
-    const lista = await todas<Servico>((p) => d.servicos("", p, 1));
+    const { itens: lista } = await numeradas<Servico>((p) => d.servicos("", p, 1));
     expect(lista.map((s) => s.nome)).toEqual(["Barba", "Corte"]);
     await d.salvarServico(lista[0].id, { chave: chave(), nome: "Barba longa", preco: 500 });
     await d.removerServico(lista[1].id, { chave: chave() });
-    expect((await d.servicos("", null)).map((s) => [s.nome, s.preco])).toEqual([["Barba longa", 500]]);
+    expect((await d.servicos("", 1)).itens.map((s) => [s.nome, s.preco])).toEqual([["Barba longa", 500]]);
     expect((await recusa(d.removerServico(lista[1].id, { chave: chave() }))).codigo).toBe("nao_encontrado");
 
     const { despesaId } = await d.criarDespesa({ chave: chave(), descricao: "Aluguel", valor: 700, vencimento: hoje });
     await d.mudarDespesa(despesaId, { acao: "editar", chave: chave(), descricao: "Aluguel", valor: 800, vencimento: hoje });
     await d.mudarDespesa(despesaId, { acao: "pagar", chave: chave() });
-    expect((await d.despesas({ situacao: "pagas" }, null)).map((x) => [x.valor, x.pagoEm])).toEqual([[800, hoje]]);
+    expect((await d.despesas({ situacao: "pagas" }, 1)).itens.map((x) => [x.valor, x.pagoEm])).toEqual([[800, hoje]]);
     await d.mudarDespesa(despesaId, { acao: "desfazer", chave: chave() });
-    expect((await d.despesas({ situacao: "a_pagar" }, null)).map((x) => x.id)).toEqual([despesaId]);
+    expect((await d.despesas({ situacao: "a_pagar" }, 1)).itens.map((x) => x.id)).toEqual([despesaId]);
     await d.mudarDespesa(despesaId, { acao: "cancelar", chave: chave() });
     expect((await recusa(d.mudarDespesa(despesaId, { acao: "pagar", chave: chave() }))).codigo).toBe("despesa_cancelada");
 
     const h1 = await f.horario(e, 2);
     const h2 = await f.horario(e, 4);
-    expect((await todas<HorarioPendente>((p) => a.faltaLancar("", p, 1))).map((x) => x.id)).toEqual([h1, h2]);
+    expect((await numeradas<HorarioPendente>((p) => a.faltaLancar("", p, 1))).itens.map((x) => x.id)).toEqual([h1, h2]);
     expect(await a.faltaLancarTotal()).toBe(2);
     await a.resolverHorario(h1, { chave: chave(), situacao: "faltou" });
     expect(await a.doHorario(h1)).toEqual({ situacao: "faltou", cobrancaId: null, inclusoEm: null });
@@ -264,8 +281,8 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
     // A browser that asks for the other company's id gets nothing from RLS.
     const intruso = mundo.fonteDe({ clientId: e.id, userId: b.dono.userId, papel: "dono" });
     expect(await intruso.lancamento(c.cobrancaId)).toBeNull();
-    expect(await intruso.parcelas({ filtro: "a_vencer", busca: "" }, null)).toEqual([]);
-    expect(await intruso.recebidos({ periodo: mesDe(hoje), busca: "" }, null)).toEqual([]);
+    expect(await intruso.parcelas({ filtro: "aberto", busca: "" }, 1)).toEqual({ itens: [], total: 0 });
+    expect(await intruso.recebidos({ periodo: mesDe(hoje), busca: "" }, 1)).toEqual({ itens: [], total: 0 });
     expect(await intruso.historico(c.cobrancaId, null)).toEqual([]);
     expect((await recusa(intruso.resumo(doMes(hoje)))).status).toBe(403);
   });
@@ -281,12 +298,12 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
       await d.receber(c.cobrancaId, { chave: chave(), valor: 100 * i + 5, forma: "pix", pagoEm: i === 12 ? somarDias(`${hoje.slice(0, 7)}-01`, -1) : hoje });
     }
     const tela = mundo.fonteDe(dono, ["5500922220000"]);
-    const linhas = await todas<Recebido>((p) => tela.recebidos({ periodo: mesDe(hoje), busca: "" }, p, 5));
+    const { itens: linhas } = await numeradas<Recebido>((p) => tela.recebidos({ periodo: mesDe(hoje), busca: "" }, p, 5));
     expect(linhas).toHaveLength(11);
     const entrou = (await tela.resumo(doMes(hoje))).entrou;
     expect(linhas.reduce((s, x) => s + x.valor, 0)).toBe(entrou - 50);
-    expect((await tela.recebidos({ periodo: mesDe(hoje), busca: "claream" }, null)).map((x) => x.valor)).toEqual([305]);
-    expect((await tela.recebidos({ periodo: mesDe(hoje), busca: "ANA SOUZA" }, null))).toHaveLength(10);
+    expect((await tela.recebidos({ periodo: mesDe(hoje), busca: "claream" }, 1)).itens.map((x) => x.valor)).toEqual([305]);
+    expect((await tela.recebidos({ periodo: mesDe(hoje), busca: "ANA SOUZA" }, 1)).itens).toHaveLength(10);
   });
 
   it("the current contact name shows in lists, sheet and search; the last one stays", async () => {
@@ -299,9 +316,9 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
       await cli.query("commit");
     });
     expect((await d.lancamento(c.cobrancaId))!.contatoNome).toBe("Júlia Prado");
-    expect((await d.parcelas({ filtro: "a_vencer", busca: "julia" }, null))[0].contatoNome).toBe("Júlia Prado");
-    expect(await d.parcelas({ filtro: "a_vencer", busca: "souza" }, null)).toEqual([]);
-    expect((await d.recebidos({ periodo: mesDe(hoje), busca: "prado" }, null))[0].contatoNome).toBe("Júlia Prado");
+    expect((await d.parcelas({ filtro: "aberto", busca: "julia" }, 1)).itens[0].contatoNome).toBe("Júlia Prado");
+    expect((await d.parcelas({ filtro: "aberto", busca: "souza" }, 1)).total).toBe(0);
+    expect((await d.recebidos({ periodo: mesDe(hoje), busca: "prado" }, 1)).itens[0].contatoNome).toBe("Júlia Prado");
     await pool.query("update public.dados_cliente set display_name = ' ', nomewpp = 'Você' where client_id = $1", [e.id]);
     expect((await d.lancamento(c.cobrancaId))!.contatoNome).toBe("Júlia Prado");
   });
@@ -571,7 +588,10 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
     expect(marinaNaLinha.filter((l) => l.tipo === "cobranca" && l.agendamentoId !== null && l.canceladaEm !== null)).toHaveLength(1);
     expect(feito.get("receber convenio")).toHaveProperty("partes");
     expect((feito.get("linha marina") as unknown[]).length).toBeGreaterThan(3);
-    expect((feito.get("previstos ") as unknown[]).length).toBe(2);
+    expect((feito.get("previstos ") as { total: number }).total).toBe(2);
+    expect((feito.get("previstos total sem o incluso") as { quantidade: number }).quantidade).toBe(1);
+    expect(feito.get("faltou no futuro de novo")).toMatchObject({ erro: [409, "horario_nao_cobravel", expect.any(String)] });
+    expect((feito.get("corrigida com o atendimento") as { atendimentos: unknown[] }).atendimentos).toHaveLength(1);
   });
 });
 
@@ -620,6 +640,7 @@ async function roteiro(
     }
   }
   const paginas = <T>(nome: string, ler: (depois: T | null) => Promise<T[]>) => passo(nome, () => todas(ler));
+  const tabela = <T>(nome: string, ler: (pagina: number) => Promise<Pagina<T>>) => passo(nome, () => numeradas(ler));
   const nova = (phone: string | undefined, itens: [string, number][], partes: [number, number][], extra: Partial<NovaCobranca> = {}) => ({
     chave: k(),
     phone,
@@ -673,13 +694,13 @@ async function roteiro(
   await passo("renegociar soma errada", () => f().renegociar(c1.cobrancaId, { chave: k(), parcelas: [{ vencimento: em(3), valor: 1 }] }));
   await passo("renegociar", () => f().renegociar(c1.cobrancaId, { chave: k(), parcelas: [{ vencimento: em(3), valor: 35500 }] }));
   await passo("lancamento renegociado", () => f().lancamento(c1.cobrancaId));
-  await passo("abertas renegociado", () => f().parcelas({ filtro: "a_vencer", busca: "" }, null));
+  await passo("abertas renegociado", () => f().parcelas({ filtro: "aberto", busca: "" }, 1));
   const chaveDoEstorno = k();
   await passo("estornar", () => f().estornar(c1.cobrancaId, { chave: chaveDoEstorno, recebimentoId: r1.recebimentoId, motivo: "m" }));
   await passo("estornar de novo", () => f().estornar(c1.cobrancaId, { chave: chaveDoEstorno, recebimentoId: r1.recebimentoId, motivo: "m" }));
   await passo("ja estornado", () => f().estornar(c1.cobrancaId, { chave: k(), recebimentoId: r1.recebimentoId, motivo: "m" }));
   await passo("estorno inexistente", () => f().estornar(c1.cobrancaId, { chave: k(), recebimentoId: k(), motivo: "m" }));
-  await passo("abertas depois do estorno", () => f().parcelas({ filtro: "atrasadas", busca: "" }, null));
+  await passo("abertas depois do estorno", () => f().parcelas({ filtro: "atrasadas", busca: "" }, 1));
   await passo("exito sem percentual", () => f().definirExito(c1.cobrancaId, { chave: k(), base: 100, vencimento: hoje }));
   await passo("exito", () => f().definirExito(c3.cobrancaId, { chave: k(), base: 100001, vencimento: em(2) }));
   await passo("exito de novo", () => f().definirExito(c3.cobrancaId, { chave: k(), base: 200000, vencimento: em(4) }));
@@ -694,7 +715,7 @@ async function roteiro(
   await passo("cancelada de novo", () => f().cancelar(c4.cobrancaId, { chave: k(), motivo: "m" }));
 
   // agenda
-  await paginas("falta lancar", (d: Parameters<FonteFinanceiro["faltaLancar"]>[1]) => f().faltaLancar("", d, 1));
+  await tabela("falta lancar", (p) => f().faltaLancar("", p, 1));
   await passo("falta total", () => f().faltaLancarTotal());
   await passo("faltou", () => f().resolverHorario(ag[1], { chave: k(), situacao: "faltou" }));
   await passo("do horario", () => f().doHorario(ag[1]));
@@ -705,16 +726,16 @@ async function roteiro(
   await passo("horario ja lancado", () => f().criar({ ...doHorario, chave: k() }));
   await passo("faltou em lancado", () => f().resolverHorario(ag[0], { chave: k(), situacao: "faltou" }));
   await passo("do horario lancado", () => f().doHorario(ag[0]));
-  await paginas("falta depois", (d: Parameters<FonteFinanceiro["faltaLancar"]>[1]) => f().faltaLancar("", d, 2));
+  await tabela("falta depois", (p) => f().faltaLancar("", p, 2));
 
   // services
   await passo("buscar servicos", () => f().buscarServicos("a"));
-  const servicos = await paginas("servicos", (d: Parameters<FonteFinanceiro["servicos"]>[1]) => f().servicos("", d, 2));
+  const servicos = (await tabela("servicos", (p) => f().servicos("", p, 2))).itens;
   await passo("salvar servico", () => f().salvarServico(servicos[0].id, { chave: k(), nome: "Novo nome", preco: 10 }));
   await passo("servico repetido", () => f().salvarServico(servicos[1].id, { chave: k(), nome: "NOVO NOME", preco: 10 }));
   await passo("remover servico", () => f().removerServico(servicos[1].id, { chave: k() }));
   await passo("remover removido", () => f().removerServico(servicos[1].id, { chave: k() }));
-  await passo("servicos depois", () => f().servicos("", null));
+  await passo("servicos depois", () => f().servicos("", 1));
 
   // payment methods
   await passo("formas", () => f().formas());
@@ -744,7 +765,7 @@ async function roteiro(
     f().criar(nova(marina, [["Exame", 500]], [[0, 500]], { pagamento: { valor: 500, forma: "personalizada", formaId: convenio.formaId } })));
   await passo("renomear forma", () => f().salvarForma(convenio.formaId, { chave: k(), nome: "Convênio Vida", ativa: true }));
   await passo("pagamentos com o nome novo", () => f().pagamentos({ phone: marina }, null));
-  await passo("recebidos com o nome novo", () => f().recebidos({ periodo: mesDe(hoje), busca: "" }, null));
+  await passo("recebidos com o nome novo", () => f().recebidos({ periodo: mesDe(hoje), busca: "" }, 1));
   await passo("resumo por forma", () => f().resumo(doMes(hoje)));
   await passo("so a propria", () => f().salvarFormas({ chave: k(), formas: [], vezesMaximo: 1 }));
   await passo("desligar a ultima", () => f().salvarForma(convenio.formaId, { chave: k(), nome: "Convênio Vida", ativa: false }));
@@ -770,15 +791,15 @@ async function roteiro(
     await passo(`agenda cheia ${i}`, () => f().criarServico({ chave: k(), nome: `Aula ${i}`, preco: null, naAgenda: true, duracaoMin: 30 }));
   }
   await passo("ligar na agenda cheia", () => f().salvarServico(yoga.servicoId, { chave: k(), nome: "Yoga", preco: null, naAgenda: true, duracaoMin: 30 }));
-  await paginas("servicos com agenda", (d: Parameters<FonteFinanceiro["servicos"]>[1]) => f().servicos("", d, 3));
+  await tabela("servicos com agenda", (p) => f().servicos("", p, 3));
   await passo("buscar na agenda e fora", () => f().buscarServicos("a"));
 
   // "A confirmar", "Previstos", "Já incluso" and the timeline
   for (const busca of ["", "marina", "zzz"]) {
-    await paginas(`previstos ${busca}`, (d: Parameters<FonteFinanceiro["previstos"]>[1]) => f().previstos(busca, d, 1));
+    await tabela(`previstos ${busca}`, (p) => f().previstos(busca, p, 1));
     await passo(`previstos total ${busca}`, () => f().previstosTotal(busca));
   }
-  await paginas("a confirmar com busca", (d: Parameters<FonteFinanceiro["faltaLancar"]>[1]) => f().faltaLancar("beatriz", d, 1));
+  await tabela("a confirmar com busca", (p) => f().faltaLancar("beatriz", p, 1));
   await passo("a confirmar total com busca", () => f().faltaLancarTotal("beatriz"));
   const c6 = await passo("criar tratamento", () => f().criar(nova(beatriz, [["Pacote", 60000]], [[-5, 30000], [25, 30000]])));
   await passo("incluir sem cobranca", () => f().resolverHorario(ag[2], { chave: k(), situacao: "incluso" }));
@@ -788,6 +809,17 @@ async function roteiro(
   await passo("incluir de novo", () => f().resolverHorario(ag[2], { chave: chaveDoIncluso, situacao: "incluso", cobrancaId: c6.cobrancaId }));
   await passo("do horario incluso", () => f().doHorario(ag[2]));
   await passo("atendido depois de incluso", () => f().criar(nova(undefined, [["Corte", 100]], [[1, 100]], { agendamentoId: ag[2] })));
+  // A future appointment may be part of a service; it leaves "Previstos" and shows in the charge.
+  await passo("faltou no futuro de novo", () => f().resolverHorario(ag[6], { chave: k(), situacao: "faltou" }));
+  await passo("incluir futuro", () => f().resolverHorario(ag[6], { chave: k(), situacao: "incluso", cobrancaId: c5.cobrancaId }));
+  await tabela("previstos sem o incluso", (p) => f().previstos("", p, 1));
+  await passo("previstos total sem o incluso", () => f().previstosTotal());
+  await passo("lancamento com o futuro", () => f().lancamento(c5.cobrancaId));
+  await passo("lancamento do horario", () => f().lancamento(cancelavel.cobrancaId));
+  await passo("linha com o futuro", () => f().linhaDoTempo(marina, null));
+  await passo("tirar o futuro", () => f().resolverHorario(ag[6], { chave: k(), situacao: null }));
+  await passo("lancamento sem o futuro", () => f().lancamento(c5.cobrancaId));
+  await passo("incluir futuro de novo", () => f().resolverHorario(ag[6], { chave: k(), situacao: "incluso", cobrancaId: c5.cobrancaId }));
   await passo("cancelar a do horario", () => f().cancelar(cancelavel.cobrancaId, { chave: k(), motivo: "m" }));
   await passo("a confirmar sem o incluso", () => f().faltaLancarTotal("beatriz"));
   await passo("faltou para a linha", () => f().resolverHorario(ag[1], { chave: k(), situacao: "faltou" }));
@@ -797,6 +829,7 @@ async function roteiro(
   const c7 = await passo("corrigir o tratamento", () =>
     f().corrigir(c6.cobrancaId, { chave: k(), itens: [{ nome: "Pacote novo", valor: 100 }], parcelas: [{ vencimento: em(1), valor: 100 }] }));
   await passo("incluso segue a corrigida", () => f().doHorario(ag[2]));
+  await passo("corrigida com o atendimento", () => f().lancamento(c7.cobrancaId));
   await passo("cancelar a incluidora", () => f().cancelar(c7.cobrancaId, { chave: k(), motivo: "m" }));
   await passo("incluso some", () => f().doHorario(ag[2]));
   await paginas("linha depois do cancelamento", (d: Parameters<FonteFinanceiro["linhaDoTempo"]>[1]) => f().linhaDoTempo(beatriz, d, 2));
@@ -805,18 +838,18 @@ async function roteiro(
   const d1 = await passo("despesa", () => f().criarDespesa({ chave: k(), descricao: "Aluguel", valor: 1000, vencimento: em(-35) }));
   await passo("despesa 2", () => f().criarDespesa({ chave: k(), descricao: "Luz", valor: 200, vencimento: em(1) }));
   await passo("editar", () => f().mudarDespesa(d1.despesaId, { acao: "editar", chave: k(), descricao: "Aluguel", valor: 1100, vencimento: em(-35) }));
-  await paginas("a pagar", (d: Parameters<FonteFinanceiro["despesas"]>[1]) => f().despesas({ situacao: "a_pagar" }, d, 1));
+  await tabela("a pagar", (p) => f().despesas({ situacao: "a_pagar" }, p, 1));
   await passo("pagar futuro", () => f().mudarDespesa(d1.despesaId, { acao: "pagar", chave: k(), pagoEm: em(1) }));
   await passo("pagar", () => f().mudarDespesa(d1.despesaId, { acao: "pagar", chave: k() }));
   await passo("pagar paga", () => f().mudarDespesa(d1.despesaId, { acao: "pagar", chave: k() }));
-  await passo("pagas", () => f().despesas({ situacao: "pagas" }, null));
+  await passo("pagas", () => f().despesas({ situacao: "pagas" }, 1));
   await passo("resumo", () => f().resumo(doMes(hoje)));
   for (const p of [periodoDe("dia", hoje), periodoDe("semana", hoje), periodoDe("mes", em(-35)), periodoLivre(em(-60), em(40)), periodoLivre(em(-20), em(2))]) {
     await passo(`resumo ${p.modo}`, () => f().resumo(pedidoDoResumo(p, hoje)));
-    await paginas(`contas ${p.modo}`, (d: Parameters<FonteFinanceiro["despesas"]>[1]) => f().despesas({ situacao: "no_periodo", periodo: p }, d, 1));
-    await passo(`pagas ${p.modo}`, () => f().despesas({ situacao: "pagas", periodo: p }, null));
-    await paginas(`vencem ${p.modo}`, (d: Parameters<FonteFinanceiro["parcelas"]>[1]) => f().parcelas({ filtro: "no_periodo", busca: "", periodo: p }, d, 1));
-    await passo(`recebidos ${p.modo}`, () => f().recebidos({ periodo: p, busca: "" }, null));
+    await tabela(`contas ${p.modo}`, (q) => f().despesas({ situacao: "no_periodo", periodo: p }, q, 1));
+    await passo(`pagas ${p.modo}`, () => f().despesas({ situacao: "pagas", periodo: p }, 1));
+    await tabela(`vencem ${p.modo}`, (q) => f().parcelas({ filtro: "no_periodo", busca: "", periodo: p }, q, 1));
+    await passo(`recebidos ${p.modo}`, () => f().recebidos({ periodo: p, busca: "" }, 1));
   }
   await passo("cancelar paga", () => f().mudarDespesa(d1.despesaId, { acao: "cancelar", chave: k() }));
   await passo("desfazer cancelada", () => f().mudarDespesa(d1.despesaId, { acao: "desfazer", chave: k() }));
@@ -832,13 +865,13 @@ async function roteiro(
   await passo("anexar inexistente", () => f().anexarComprovante(999999, pdf(), k()));
 
   // reads, page by page
-  for (const filtro of ["atrasadas", "a_vencer"] as const) {
+  for (const filtro of ["atrasadas", "aberto"] as const) {
     for (const busca of ["", "marina", "PROC", "zzz"]) {
-      await paginas(`parcelas ${filtro} ${busca}`, (d: Parameters<FonteFinanceiro["parcelas"]>[1]) => f().parcelas({ filtro, busca }, d, 1));
+      await tabela(`parcelas ${filtro} ${busca}`, (p) => f().parcelas({ filtro, busca }, p, 1));
     }
   }
   for (const busca of ["", "carlos", "limpeza"]) {
-    await paginas(`recebidos ${busca}`, (d: Parameters<FonteFinanceiro["recebidos"]>[1]) => f().recebidos({ periodo: mesDe(hoje), busca }, d, 1));
+    await tabela(`recebidos ${busca}`, (p) => f().recebidos({ periodo: mesDe(hoje), busca }, p, 1));
   }
   for (const phone of [marina, carlos, beatriz]) {
     await paginas("lancamentos", (d: Parameters<FonteFinanceiro["lancamentos"]>[1]) => f().lancamentos(phone, d, 1));
@@ -854,7 +887,7 @@ async function roteiro(
   // the attendant
   virar("atendente");
   await passo("att resumo", () => f().resumo(doMes(hoje)));
-  await passo("att despesas", () => f().despesas({ situacao: "a_pagar" }, null));
+  await passo("att despesas", () => f().despesas({ situacao: "a_pagar" }, 1));
   await passo("att historico", () => f().historico(c1.cobrancaId, null));
   await passo("att desconto na criacao", () => f().criar(nova(carlos, [["A", 100]], [[1, 90]], { desconto: 10 })));
   await passo("att estornar", () => f().estornar(c1.cobrancaId, { chave: k(), recebimentoId: r1.recebimentoId, motivo: "m" }));

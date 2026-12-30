@@ -3,9 +3,9 @@
 -- "Faltou" and "Ja incluso", the "Previstos" and "A confirmar" (financeiro_falta_lancar) reads with
 -- the CURRENT price of the service, and the timeline of one contact. NOT applied in production.
 -- Rollback:
---   drop function public.financeiro_falta_lancar(uuid, text[], timestamptz, bigint, integer, text),
---     public.financeiro_falta_lancar_total(uuid, text[], text),
---     public.financeiro_previstos(uuid, text[], timestamptz, bigint, integer, text),
+--   drop function public.financeiro_falta_lancar(uuid, text[], integer, integer, text),
+--     public.financeiro_falta_lancar_total(uuid, text[], text, integer),
+--     public.financeiro_previstos(uuid, text[], integer, integer, text),
 --     public.financeiro_previstos_total(uuid, text[], text),
 --     public.financeiro_linha_do_tempo(uuid, text, timestamptz, text, bigint, integer),
 --     public.financeiro_preco_do_horario(uuid, bigint, text);
@@ -29,8 +29,9 @@ create unique index financeiro_cobrancas_horario_vivo on public.financeiro_cobra
 
 -- A charged appointment is not canceled nor moved (it would be charged twice). The team route
 -- answers 409; the AI only touches future slots, which are never charged. Deleting is not refused.
--- Moving one that was already answered ('faltou', 'incluso') drops the answer: it was about the old
--- time, and without this the appointment would never return to "A confirmar".
+-- Moving a missed one ('faltou') drops the answer: it was about the old time, and without this the
+-- appointment would never return to "A confirmar". 'incluso' survives a move: it is about the
+-- service, not the time.
 create function public.financeiro_proteger_horario()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
@@ -39,7 +40,8 @@ begin
     raise exception 'horario_ja_lancado';
   end if;
   if old.inicio is distinct from new.inicio or old.fim is distinct from new.fim then
-    delete from public.financeiro_horarios h where h.client_id = old.client_id and h.agendamento_id = old.id;
+    delete from public.financeiro_horarios h
+     where h.client_id = old.client_id and h.agendamento_id = old.id and h.situacao = 'faltou';
   end if;
   return new;
 end $$;
@@ -49,8 +51,8 @@ create trigger financeiro_horario_cobrado before update of status, inicio, fim o
     or old.fim is distinct from new.fim)
   execute function public.financeiro_proteger_horario();
 
--- The answer of a past appointment that has no charge of its own: missed, or included in a charge
--- (which answers it only while that charge is not canceled).
+-- The answer of an appointment that has no charge of its own: missed (past only), or included in a
+-- charge, past or future (which answers it only while that charge is not canceled).
 create table public.financeiro_horarios (
   id bigint generated always as identity primary key,
   client_id uuid not null references public.clients(id) on delete cascade,
@@ -90,10 +92,10 @@ $$;
 
 -- "A confirmar": past confirmed appointments with no live charge and no answer. 'segurado' and
 -- 'cancelado' never enter. Order (inicio desc, id desc) walks agendamentos_do_tenant backwards.
--- p_busca is the contact's name.
+-- p_busca is the contact's name. The WHERE is repeated by financeiro_falta_lancar_total.
 create function public.financeiro_falta_lancar(
-  p_client_id uuid, p_fora text[] default '{}', p_cursor_em timestamptz default null,
-  p_cursor_id bigint default null, p_limite integer default 10, p_busca text default null)
+  p_client_id uuid, p_fora text[] default '{}', p_pular integer default 0,
+  p_limite integer default 10, p_busca text default null)
 returns table (
   id bigint, phone text, nome text, display_name text, nomewpp text, servico_id bigint,
   servico_nome text, inicio timestamptz, fim timestamptz, preco bigint)
@@ -109,7 +111,6 @@ begin
            a.inicio, a.fim, public.financeiro_preco_do_horario(p_client_id, a.servico_id, a.servico_nome)
       from (select x.* from public.agendamentos x
              where x.client_id = p_client_id and x.status = 'confirmado' and x.fim <= v_agora
-               and (p_cursor_id is null or (x.inicio, x.id) < (p_cursor_em, p_cursor_id))
                and not (split_part(x.phone, '@', 1) = any (v_fora))
                and (v_q is null or public.sem_acento(coalesce((select public.financeiro_nome_do_contato(k.display_name, k.nomewpp)
                      from public.dados_cliente k where k.client_id = p_client_id and k.telefone = x.phone), x.nome))
@@ -120,14 +121,14 @@ begin
                      and (h.cobranca_id is null or exists (select 1 from public.financeiro_cobrancas c
                            where c.client_id = h.client_id and c.id = h.cobranca_id and c.cancelada_em is null)))
              order by x.inicio desc, x.id desc
-             limit greatest(1, least(coalesce(p_limite, 10), 50))) a
+             limit greatest(1, least(coalesce(p_limite, 10), 50)) offset greatest(0, least(coalesce(p_pular, 0), 10000))) a
       left join public.dados_cliente d on d.client_id = p_client_id and d.telefone = a.phone
      order by a.inicio desc, a.id desc;
 end $$;
 
--- Counts up to 100 ("99+").
+-- Counts up to p_limite (100 is the badge's "99+"); null counts all, for the numbered pages.
 create function public.financeiro_falta_lancar_total(
-  p_client_id uuid, p_fora text[] default '{}', p_busca text default null)
+  p_client_id uuid, p_fora text[] default '{}', p_busca text default null, p_limite integer default 100)
 returns integer language sql stable set search_path = '' as $$
   select count(*)::integer from (
     select 1 from public.agendamentos a
@@ -142,14 +143,16 @@ returns integer language sql stable set search_path = '' as $$
        and not exists (select 1 from public.financeiro_horarios h where h.agendamento_id = a.id
              and (h.cobranca_id is null or exists (select 1 from public.financeiro_cobrancas c
                    where c.client_id = h.client_id and c.id = h.cobranca_id and c.cancelada_em is null)))
-     limit 100) x
+     limit p_limite) x
 $$;
 
 -- "Previstos": confirmed appointments that have not ended, soonest first. Never summed in "A
--- receber". The inicio bound keeps the index walk out of the past (a service lasts up to 480 min).
+-- receber". One included in a live charge is left out: its value is already in that charge. The inicio
+-- bound keeps the index walk out of the past (a service lasts up to 480 min). The WHERE is repeated by
+-- financeiro_previstos_total: change both.
 create function public.financeiro_previstos(
-  p_client_id uuid, p_fora text[] default '{}', p_cursor_em timestamptz default null,
-  p_cursor_id bigint default null, p_limite integer default 10, p_busca text default null)
+  p_client_id uuid, p_fora text[] default '{}', p_pular integer default 0,
+  p_limite integer default 10, p_busca text default null)
 returns table (
   id bigint, phone text, nome text, display_name text, nomewpp text, servico_id bigint,
   servico_nome text, inicio timestamptz, fim timestamptz, preco bigint)
@@ -166,13 +169,15 @@ begin
       from (select x.* from public.agendamentos x
              where x.client_id = p_client_id and x.status = 'confirmado' and x.fim > v_agora
                and x.inicio > v_agora - interval '1 day'
-               and (p_cursor_id is null or (x.inicio, x.id) > (p_cursor_em, p_cursor_id))
+               and not exists (select 1 from public.financeiro_horarios h
+                     join public.financeiro_cobrancas c on c.client_id = h.client_id and c.id = h.cobranca_id
+                    where h.agendamento_id = x.id and h.situacao = 'incluso' and c.cancelada_em is null)
                and not (split_part(x.phone, '@', 1) = any (v_fora))
                and (v_q is null or public.sem_acento(coalesce((select public.financeiro_nome_do_contato(k.display_name, k.nomewpp)
                      from public.dados_cliente k where k.client_id = p_client_id and k.telefone = x.phone), x.nome))
                      like '%' || v_q || '%')
              order by x.inicio, x.id
-             limit greatest(1, least(coalesce(p_limite, 10), 50))) a
+             limit greatest(1, least(coalesce(p_limite, 10), 50)) offset greatest(0, least(coalesce(p_pular, 0), 10000))) a
       left join public.dados_cliente d on d.client_id = p_client_id and d.telefone = a.phone
      order by a.inicio, a.id;
 end $$;
@@ -187,6 +192,9 @@ language sql stable set search_path = '' as $$
             from public.agendamentos a
            where a.client_id = p_client_id and a.status = 'confirmado' and a.fim > now()
              and a.inicio > now() - interval '1 day'
+             and not exists (select 1 from public.financeiro_horarios h
+                     join public.financeiro_cobrancas c on c.client_id = h.client_id and c.id = h.cobranca_id
+                    where h.agendamento_id = a.id and h.situacao = 'incluso' and c.cancelada_em is null)
              and not (split_part(a.phone, '@', 1) = any (coalesce(p_fora, '{}')))
              and (nullif(btrim(p_busca), '') is null
                   or public.sem_acento(coalesce((select public.financeiro_nome_do_contato(k.display_name, k.nomewpp)
@@ -200,8 +208,8 @@ $$;
 -- creation; a charge replaced by "Corrigir" does not appear, a canceled one does. em is cut to
 -- milliseconds so the cursor survives a JS date.
 -- preco is the current price of the appointment's service; resposta is 'faltou' or 'incluso' (only
--- while the including charge is live); total to ultimo_pagamento are null with no charge. The
--- situation word is decided by lib/financeiro.ts.
+-- while the including charge is live), with that charge's description in incluso_descricao; total to
+-- ultimo_pagamento are null with no charge. The situation word is decided by lib/financeiro.ts.
 create function public.financeiro_linha_do_tempo(
   p_client_id uuid, p_phone text, p_cursor_em timestamptz default null, p_cursor_tipo text default null,
   p_cursor_id bigint default null, p_limite integer default 10)
@@ -210,7 +218,7 @@ returns table (
   fim timestamptz, status text, origem text, confirmado_em timestamptz, resposta text,
   incluso_cobranca_id bigint, preco bigint, total bigint, pago bigint, saldo bigint, atrasado bigint,
   ultimo_pagamento date, valor_bruto bigint, desconto bigint, cancelada_em timestamptz,
-  exito_percentual numeric, exito_situacao text)
+  exito_percentual numeric, exito_situacao text, incluso_descricao text)
 language plpgsql stable set search_path = '' set plan_cache_mode = 'force_custom_plan' as $$
 #variable_conflict use_column
 declare
@@ -244,7 +252,8 @@ begin
          h.situacao, h.cobranca_id,
          case when a.id is not null then public.financeiro_preco_do_horario(p_client_id, a.servico_id, a.servico_nome) end,
          t.total, t.pago, t.saldo, t.atrasado, g.ultimo, c.valor_bruto, c.desconto, c.cancelada_em,
-         c.exito_percentual, c.exito_situacao
+         c.exito_percentual, c.exito_situacao,
+         (select i.descricao from public.financeiro_cobrancas i where i.client_id = p_client_id and i.id = h.cobranca_id)
     from pagina k
     left join public.agendamentos a on k.tipo = 'horario' and a.client_id = p_client_id and a.id = k.id
     left join lateral (
@@ -272,9 +281,9 @@ declare f text;
 begin
   foreach f in array array[
     'financeiro_preco_do_horario(uuid, bigint, text)',
-    'financeiro_falta_lancar(uuid, text[], timestamptz, bigint, integer, text)',
-    'financeiro_falta_lancar_total(uuid, text[], text)',
-    'financeiro_previstos(uuid, text[], timestamptz, bigint, integer, text)',
+    'financeiro_falta_lancar(uuid, text[], integer, integer, text)',
+    'financeiro_falta_lancar_total(uuid, text[], text, integer)',
+    'financeiro_previstos(uuid, text[], integer, integer, text)',
     'financeiro_previstos_total(uuid, text[], text)',
     'financeiro_linha_do_tempo(uuid, text, timestamptz, text, bigint, integer)']
   loop

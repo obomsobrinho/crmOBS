@@ -67,7 +67,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: reads", () => {
   const pagina = (userId: string, clientId: string, filtro: string, extra: unknown[] = []) =>
     f.como(userId, async (c) => {
       const { rows } = await c.query("select * from public.financeiro_parcelas_pagina($1,$2,$3,$4,$5,$6,$7)", [
-        clientId, filtro, extra[0] ?? null, extra[1] ?? [], extra[2] ?? null, extra[3] ?? null, extra[4] ?? 10,
+        clientId, filtro, extra[0] ?? null, extra[1] ?? [], extra[2] ?? 0, extra[3] ?? 10, null,
       ]);
       return rows;
     });
@@ -156,7 +156,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: reads", () => {
     expect(numeros(await ler(periodoDe("dia", somarDias(hoje, 1))))).toMatchObject({ entrou: 0, a_receber: 0, contas_a_pagar: 0 });
     // The bills list of a period is what its number adds up.
     const contas = (de: string, ate: string) =>
-      f.como(a.dono, async (x) => (await x.query("select valor::int from public.financeiro_despesas_pagina($1,'no_periodo',null,null,10,$2,$3)", [a.id, de, ate])).rows.map((l) => l.valor));
+      f.como(a.dono, async (x) => (await x.query("select valor::int from public.financeiro_despesas_pagina($1,'no_periodo',0,10,$2,$3)", [a.id, de, ate])).rows.map((l) => l.valor));
     expect(await contas(hoje, hoje)).toEqual([70]);
     expect(await contas(somarDias(hoje, 1), somarDias(hoje, 1))).toEqual([]);
     await f.escrever("financeiro_pagar_despesa", a, { p_id: d.despesaId });
@@ -179,28 +179,27 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: reads", () => {
 
     // The list of the period adds up to its number, page by page.
     const lista = await f.como(a.dono, async (x) =>
-      (await x.query("select saldo::int from public.financeiro_parcelas_pagina($1,'no_periodo',null,'{}',null,null,10,$2,$3)", [a.id, somarDias(hoje, -7), hoje])).rows);
+      (await x.query("select saldo::int from public.financeiro_parcelas_pagina($1,'no_periodo',null,'{}',0,10,$2,$3)", [a.id, somarDias(hoje, -7), hoje])).rows);
     expect(lista.reduce((s, l) => s + l.saldo, 0)).toBe(2400);
   });
 
-  it("lists: filters, keyset pages, search without accents, the notices number left out", async () => {
+  it("lists: filters, numbered pages, search without accents, the notices number left out", async () => {
     for (let i = 0; i < 12; i++) await f.criar(a, unica(100 + i, somarDias(hoje, -20 + i)));
     const ref = await f.criar(a, { ...unica(999, hoje), p_referencia: "Ação 0001" });
     const p1 = await pagina(a.atendente, a.id, "atrasadas");
     expect(p1).toHaveLength(10);
-    const ultimo = p1[9];
-    const venc = await um<{ v: string }>(pool, "select vencimento::text v from public.financeiro_parcelas where id = $1", [ultimo.id]);
-    const p2 = await pagina(a.atendente, a.id, "atrasadas", [null, [], venc.v, ultimo.id]);
+    const p2 = await pagina(a.atendente, a.id, "atrasadas", [null, [], 10]);
     expect([...p1, ...p2].map((l) => Number(l.valor))).toEqual(Array.from({ length: 12 }, (_, i) => 100 + i));
-    expect(await pagina(a.dono, a.id, "a_vencer")).toHaveLength(1);
+    // "aberto" is both, late first by due date.
+    expect((await pagina(a.dono, a.id, "aberto", [null, [], 10])).map((l) => Number(l.valor))).toEqual([110, 111, 999]);
     expect((await pagina(a.dono, a.id, "atrasadas", ["ana souza"])).length).toBe(10);
-    expect((await pagina(a.dono, a.id, "a_vencer", ["acao"])).map((l) => l.referencia)).toEqual(["Ação 0001"]);
-    expect(await pagina(a.dono, a.id, "a_vencer", ["nada"])).toHaveLength(0);
-    expect(await pagina(a.dono, a.id, "a_vencer", [null, ["5500911110000"]])).toHaveLength(0);
+    expect((await pagina(a.dono, a.id, "aberto", ["acao"])).map((l) => l.referencia)).toEqual(["Ação 0001"]);
+    expect(await pagina(a.dono, a.id, "aberto", ["nada"])).toHaveLength(0);
+    expect(await pagina(a.dono, a.id, "aberto", [null, ["5500911110000"]])).toHaveLength(0);
 
     // A paid part leaves the list (there is no paid filter: "Recebidos" reads the payments).
     await f.receber(a, ref.cobrancaId, 999);
-    expect(await pagina(a.dono, a.id, "a_vencer")).toHaveLength(0);
+    expect(await pagina(a.dono, a.id, "aberto", ["acao"])).toHaveLength(0);
   });
 
   it("the customer sheet: totals equal to the sum of its charges, across pages, for one company only", async () => {

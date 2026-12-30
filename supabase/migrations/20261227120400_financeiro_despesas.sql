@@ -4,7 +4,8 @@
 --   drop function public.financeiro_salvar_despesa(uuid, uuid, text, uuid, text, bigint, date, bigint),
 --     public.financeiro_pagar_despesa(uuid, uuid, text, uuid, bigint, date, boolean),
 --     public.financeiro_cancelar_despesa(uuid, uuid, text, uuid, bigint),
---     public.financeiro_despesas_pagina(uuid, text, date, bigint, integer, date, date),
+--     public.financeiro_despesas_pagina(uuid, text, integer, integer, date, date),
+--     public.financeiro_total(uuid, text, text, text[], date, date),
 --     public.financeiro_resumo(uuid, date, date, date, date, date, date);
 --   drop table public.financeiro_despesas;
 
@@ -145,17 +146,17 @@ begin
   return v_resultado;
 end $$;
 
--- p_situacao: a_pagar (every open one, by vencimento) | pagas (paid from p_de to p_ate, newest first). RLS keeps it
--- to the owner. The cursor date is the vencimento or the pago_em of the last row.
+-- p_situacao: a_pagar (every open one, by vencimento) | no_periodo | pagas (paid from p_de to p_ate,
+-- newest first). RLS keeps it to the owner. The WHERE is repeated by financeiro_total: change both.
 create function public.financeiro_despesas_pagina(
-  p_client_id uuid, p_situacao text default 'a_pagar', p_cursor_data date default null,
-  p_cursor_id bigint default null, p_limite integer default 10,
-  p_de date default null, p_ate date default null)
+  p_client_id uuid, p_situacao text default 'a_pagar', p_pular integer default 0,
+  p_limite integer default 10, p_de date default null, p_ate date default null)
 returns table (id bigint, descricao text, valor bigint, vencimento date, pago_em date)
 language plpgsql stable set search_path = '' set plan_cache_mode = 'force_custom_plan' as $$
 #variable_conflict use_column
 declare
   v_lim integer := greatest(1, least(coalesce(p_limite, 10), 50));
+  v_pular integer := greatest(0, least(coalesce(p_pular, 0), 10000));
   -- 'no_periodo': the bills "Contas a pagar" adds up (the same rule as financeiro_resumo below): due in the
   -- period, plus the late ones when it is running today. 'a_pagar' is every open bill.
   v_de date := case when p_situacao = 'no_periodo' and not (public.financeiro_hoje() between p_de and p_ate) then p_de end;
@@ -166,16 +167,68 @@ begin
       select d.id, d.descricao, d.valor, d.vencimento, d.pago_em from public.financeiro_despesas d
        where d.client_id = p_client_id and d.pago_em is not null and d.cancelada_em is null
          and (p_de is null or d.pago_em >= p_de) and (p_ate is null or d.pago_em <= p_ate)
-         and (p_cursor_id is null or (d.pago_em, d.id) < (p_cursor_data, p_cursor_id))
-       order by d.pago_em desc, d.id desc limit v_lim;
+       order by d.pago_em desc, d.id desc limit v_lim offset v_pular;
   else
     return query
       select d.id, d.descricao, d.valor, d.vencimento, d.pago_em from public.financeiro_despesas d
        where d.client_id = p_client_id and d.pago_em is null and d.cancelada_em is null
          and (v_de is null or d.vencimento >= v_de) and (v_ate is null or d.vencimento <= v_ate)
-         and (p_cursor_id is null or (d.vencimento, d.id) > (p_cursor_data, p_cursor_id))
-       order by d.vencimento, d.id limit v_lim;
+       order by d.vencimento, d.id limit v_lim offset v_pular;
   end if;
+end $$;
+
+-- The total of one table of the screens, for its numbered pages. p_lista: atrasadas | aberto |
+-- no_periodo (financeiro_parcelas_pagina), recebidos (financeiro_recebidos_pagina), a_pagar |
+-- contas_no_periodo | pagas (financeiro_despesas_pagina), servicos (financeiro_servicos_pagina). Each
+-- WHERE is the one of its page: change both (testes/paginas.sql.test.ts compares them). "A confirmar"
+-- and "Previstos" count in their own functions.
+create function public.financeiro_total(
+  p_client_id uuid, p_lista text, p_busca text default null, p_fora text[] default '{}',
+  p_de date default null, p_ate date default null)
+returns integer language plpgsql stable set search_path = '' set plan_cache_mode = 'force_custom_plan' as $$
+#variable_conflict use_column
+declare
+  v_hoje date := public.financeiro_hoje();
+  v_q text := nullif(public.sem_acento(btrim(coalesce(p_busca, ''))), '');
+  v_fora text[] := coalesce(p_fora, '{}');
+  v_corrente boolean := coalesce(public.financeiro_hoje() between p_de and p_ate, false);
+  v_de date;
+  v_ate date;
+begin
+  if p_lista in ('atrasadas', 'aberto', 'no_periodo') then
+    v_de := case when p_lista = 'no_periodo' and not v_corrente then p_de end;
+    v_ate := case p_lista when 'aberto' then 'infinity'::date when 'no_periodo' then p_ate else v_hoje - 1 end;
+    return (select count(*)::integer from public.financeiro_parcelas p
+             where p.client_id = p_client_id and p.saldo > 0 and p.cancelada_em is null
+               and (v_de is null or p.vencimento >= v_de) and p.vencimento <= v_ate
+               and (v_q is null or public.sem_acento(p.busca) like '%' || v_q || '%')
+               and (cardinality(v_fora) = 0 or not exists (select 1 from public.financeiro_cobrancas c
+                     where c.id = p.cobranca_id and split_part(c.phone, '@', 1) = any (v_fora))));
+  elsif p_lista = 'recebidos' then
+    return (select count(*)::integer from public.financeiro_pagamentos g
+              join public.financeiro_cobrancas c on c.client_id = g.client_id and c.id = g.cobranca_id
+             where g.client_id = p_client_id and g.estornado_em is null and g.pago_em >= p_de and g.pago_em <= p_ate
+               and not exists (select 1 from public.financeiro_pagamentos a where a.client_id = g.client_id
+                     and a.recebimento_id = g.recebimento_id and a.cobranca_id = g.cobranca_id and a.id < g.id)
+               and (c.phone is null or not (split_part(c.phone, '@', 1) = any (v_fora)))
+               and (v_q is null
+                    or public.sem_acento(concat_ws(' ', c.contato_nome, c.referencia, c.descricao)) like '%' || v_q || '%'));
+  elsif p_lista = 'pagas' then
+    return (select count(*)::integer from public.financeiro_despesas d
+             where d.client_id = p_client_id and d.pago_em is not null and d.cancelada_em is null
+               and (p_de is null or d.pago_em >= p_de) and (p_ate is null or d.pago_em <= p_ate));
+  elsif p_lista in ('a_pagar', 'contas_no_periodo') then
+    v_de := case when p_lista = 'contas_no_periodo' and not v_corrente then p_de end;
+    v_ate := case when p_lista = 'contas_no_periodo' then p_ate end;
+    return (select count(*)::integer from public.financeiro_despesas d
+             where d.client_id = p_client_id and d.pago_em is null and d.cancelada_em is null
+               and (v_de is null or d.vencimento >= v_de) and (v_ate is null or d.vencimento <= v_ate));
+  elsif p_lista = 'servicos' then
+    return (select count(*)::integer from public.agenda_servicos s
+             where s.client_id = p_client_id and s.ativo
+               and public.sem_acento(s.nome) like '%' || coalesce(v_q, '') || '%');
+  end if;
+  raise exception 'situacao_invalida';
 end $$;
 
 -- Every number of the owner's cards, in one read so they always agree. Only the owner of THAT company.
@@ -261,7 +314,8 @@ begin
     execute format('grant execute on function public.%s to service_role', f);
   end loop;
   foreach f in array array[
-    'financeiro_despesas_pagina(uuid, text, date, bigint, integer, date, date)',
+    'financeiro_despesas_pagina(uuid, text, integer, integer, date, date)',
+    'financeiro_total(uuid, text, text, text[], date, date)',
     'financeiro_resumo(uuid, date, date, date, date, date, date)']
   loop
     execute format('revoke execute on function public.%s from public, anon', f);
