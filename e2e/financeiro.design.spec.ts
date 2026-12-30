@@ -1327,10 +1327,12 @@ test.describe("Financeiro: busca, previstos, a confirmar e formas", () => {
     const menu = page.getByRole("menu");
     const tentar = page.getByRole("menuitem", { name: /^Tentar de novo/ });
     await expect(tentar).toBeVisible({ timeout: 15_000 });
-    const altura = (await menu.boundingBox())!.height;
+    // offsetHeight: the menu enters with a scale, which boundingBox would catch halfway.
+    const alturaDoMenu = () => menu.evaluate((el: HTMLElement) => el.offsetHeight);
+    const altura = await alturaDoMenu();
     await tentar.click();
     await expect(incluir(page)).toContainText("Avaliação e limpeza");
-    expect((await menu.boundingBox())!.height).toBeCloseTo(altura, 0);
+    expect(await alturaDoMenu()).toBe(altura);
   });
 
   test("uma forma ativa já vem escolhida, e o limite 1 esconde as parcelas no cartão", async ({ page }) => {
