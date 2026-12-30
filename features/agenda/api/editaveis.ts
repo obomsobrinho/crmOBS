@@ -30,11 +30,15 @@ export function comPrecos(servicos: ServicoDaAgenda[], precos: Record<number, nu
   });
 }
 
+/** Linha nova com o valor vazio também não o envia: o nome pode ser o de um serviço que já tem preço. */
+const mudouOValor = (s: ServicoEditavel) =>
+  s.preco !== undefined && s.preco !== s.precoLido && !(s.id === null && s.preco === null);
+
 export function paraSalvar(lista: ServicoEditavel[]): { id: number | null; nome: string; duracaoMin: number; preco?: number | null }[] {
   return lista.map((s) => ({
     id: s.id,
     nome: s.nome.trim(),
     duracaoMin: Number(s.duracao),
-    ...(s.preco !== undefined && s.preco !== s.precoLido ? { preco: s.preco } : {}),
+    ...(mudouOValor(s) ? { preco: s.preco } : {}),
   }));
 }

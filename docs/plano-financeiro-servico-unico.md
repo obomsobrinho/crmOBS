@@ -17,7 +17,9 @@ Reuse the screens and pieces that exist. Small adjustments come after he uses it
 - A canceled charge of an appointment has its own muted "Cancelado" row at the day it was created (not one
   replaced by "Corrigir"); the appointment returns to "A confirmar".
 - The agenda settings save the whole list of services in one transaction (`agenda_salvar_servicos`): a list
-  made stale in another screen is refused and revives nothing; names may be swapped.
+  that still carries a service already out of the agenda is refused and revives nothing; names may be swapped.
+  Known limit: the last save wins, so an old settings tab saved after a service was turned on in the
+  Financeiro takes that service out of the agenda again.
 - The agenda offers 20 services at most (`SERVICOS_NA_AGENDA_MAX`), also when turned on in the Financeiro.
 - While an appointment is "Já incluso" in a live charge it cannot be charged: "Desfaça antes de cobrar."
 - Removing a service asks for confirmation.

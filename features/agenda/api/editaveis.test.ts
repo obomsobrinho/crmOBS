@@ -28,6 +28,8 @@ describe("o valor do serviço no corpo do salvar da agenda", () => {
     const novo = { id: null, chave: "n", nome: "Novo", duracao: "30" };
     expect(paraSalvar([novo])[0]).not.toHaveProperty("preco");
     expect(paraSalvar([{ ...novo, preco: 500 }])[0].preco).toBe(500);
+    // Digitado e apagado: um serviço de mesmo nome fora da agenda não perde o preço.
+    expect(paraSalvar([{ ...novo, preco: null }])[0]).not.toHaveProperty("preco");
   });
 
   it("salvar sem preco mantém o gravado", async () => {
