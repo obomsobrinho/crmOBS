@@ -33,7 +33,7 @@ import { useConversaNaUrl } from "./na-url";
 
 function Detalhes({ e }: { e: Execucao }) {
   return (
-    <div data-slot="execucao-detalhes" className="mt-3 flex flex-col gap-3 border-t border-line-soft pt-3">
+    <div data-slot="execucao-detalhes" className="mt-2 flex flex-col gap-3 pl-3">
       <div>
         <h3 className="text-legenda font-semibold text-ink-2">Passos</h3>
         {e.passos.length === 0 ? (
@@ -111,8 +111,12 @@ function Linha({ e, cambio, aoFiltrar }: { e: Execucao; cambio: Cambio | null; a
   const custo = custoCurto(e.custoUsd, cambio);
   const total = e.fim ? Date.parse(e.fim) - Date.parse(e.inicio) : null;
   return (
-    <li data-slot="execucao" data-execucao={e.id} data-resultado={e.resultado ?? ""}>
-      <Card variant="secao" className="p-3">
+    <li
+      data-slot="execucao"
+      data-execucao={e.id}
+      data-resultado={e.resultado ?? ""}
+      className="border-b border-line-soft py-3 last:border-b-0"
+    >
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <span data-slot="execucao-quando" className="text-apoio font-semibold tabular-nums text-ink">
             {diaMesHoraSP(e.inicio)}
@@ -138,22 +142,23 @@ function Linha({ e, cambio, aoFiltrar }: { e: Execucao; cambio: Cambio | null; a
             Motivo: {textoDoMotivoDaExecucao(e.motivo)}
           </p>
         )}
-        <p data-slot="execucao-medida" className="mt-1 text-legenda text-ink-3">
-          {custo ?? "sem custo medido"} · {textoDosTokens(e.tokens)}
-          {total !== null ? ` · ${duracaoCurta(total)} no total` : ""} · {e.motor}
-        </p>
-        <Button
-          variant="link"
-          size="link"
-          className="mt-1.5"
-          aria-expanded={aberta}
-          data-slot="execucao-abrir"
-          onClick={() => setAberta((a) => !a)}
-        >
-          {aberta ? "Ocultar detalhes" : "Ver passos e envios"}
-        </Button>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3">
+          <p data-slot="execucao-medida" className="min-w-0 text-legenda text-ink-3">
+            {custo ?? "sem custo medido"} · {textoDosTokens(e.tokens)}
+            {total !== null ? ` · ${duracaoCurta(total)} no total` : ""} · {e.motor}
+          </p>
+          <Button
+            variant="link"
+            size="link"
+            className="max-md:min-h-11"
+            aria-expanded={aberta}
+            data-slot="execucao-abrir"
+            onClick={() => setAberta((a) => !a)}
+          >
+            {aberta ? "Ocultar detalhes" : "Ver passos e envios"}
+          </Button>
+        </div>
         {aberta && <Detalhes e={e} />}
-      </Card>
     </li>
   );
 }
@@ -246,12 +251,15 @@ function AbaExecucoes({ id, fonte, cambio }: { id: string; fonte: FonteDoCliente
         />
       ) : (
         <>
-          <ul data-slot="execucoes-lista" className="flex flex-col gap-2">
-            {itens.map((e) => (
-              <Linha key={e.id} e={e} cambio={cambio} aoFiltrar={conversa ? null : () => void setConversa(e.id)} />
-            ))}
-            {hasNextPage && <li ref={fimRef} aria-hidden className="h-px" />}
-          </ul>
+          {/* One card, a hairline between runs. */}
+          <Card variant="secao" className="px-4 py-1">
+            <ul data-slot="execucoes-lista">
+              {itens.map((e) => (
+                <Linha key={e.id} e={e} cambio={cambio} aoFiltrar={conversa ? null : () => void setConversa(e.id)} />
+              ))}
+            </ul>
+            {hasNextPage && <div ref={fimRef} aria-hidden className="h-px" />}
+          </Card>
           {isFetchingNextPage && <p className="text-legenda text-ink-3">Carregando mais…</p>}
           {lista.isFetchNextPageError && (
             <ErroDoBloco frase={lista.error?.message ?? ""} aoTentar={() => void lista.fetchNextPage()} />
