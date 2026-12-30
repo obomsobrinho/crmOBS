@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import AvatarMembro from "@/components/AvatarMembro";
+import { AcoesDaLinha, Celula, Linha, NomeDaLinha, Tabela } from "@/components/tabela";
 import { createClient } from "@/lib/supabase/client";
 import {
   fetchMembers,
@@ -132,19 +133,14 @@ export default function TeamManager({
       className="flex min-h-0 min-w-0 flex-1 flex-col gap-5"
     >
       {isOwner && (
-        // `bg-bloco` e não a superfície de cartão: este formulário mora DENTRO
-        // do cartão da página, e bloco é a superfície de quem mora dentro. Com
-        // a de cartão, no tema escuro ele tinha exatamente a cor do pai e só a
-        // borda o separava do fundo.
-        <form
-          onSubmit={invite}
-          className="rounded-xl border border-line bg-bloco p-4"
-        >
+        // Sem caixa: o convite é um apoio da lista, e um fio basta para separar os
+        // dois. A largura máxima evita um campo de e-mail de tela inteira.
+        <form onSubmit={invite} className="border-b border-line pb-5">
           <div className="mb-3 flex items-center gap-2 text-apoio font-semibold">
-            <UserPlus size={16} className="text-brand-ink" />
+            <UserPlus size={16} className="text-ink-3" />
             Convidar por e-mail
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex max-w-2xl flex-col gap-2 sm:flex-row">
             <Input
               type="email"
               value={email}
@@ -183,7 +179,7 @@ export default function TeamManager({
           </p>
           {msg && (
             <p
-              className={`mt-2 text-apoio ${
+              className={`mt-2 text-apoio [overflow-wrap:anywhere] ${
                 msg.kind === "ok" ? "text-ok-ink" : "text-danger-ink"
               }`}
             >
@@ -203,86 +199,109 @@ export default function TeamManager({
             {members.length}
           </span>
         </div>
-        <ul className="overflow-hidden rounded-xl border border-line bg-bloco">
-          {members.map((m, i) => {
+        <Tabela
+          rotulo="Membros da equipe"
+          colunas={[
+            { titulo: "Membro" },
+            { titulo: "Papel", largura: "w-32" },
+            ...(isOwner ? [{ titulo: "Ação", largura: "w-14", oculto: true }] : []),
+          ]}
+        >
+          {members.map((m) => {
             const isSelf = m.userId === myUserId;
             const owner = m.role === "dono";
             return (
-              <li
+              // Estreita: avatar, nome, papel e ação em cima, o e-mail numa linha
+              // inteira embaixo. Larga: o e-mail volta para baixo do nome.
+              <Linha
                 key={m.userId}
-                className={`flex items-center gap-3 px-4 py-3 ${
-                  i > 0 ? "border-t border-line" : ""
-                }`}
+                data-slot="equipe-linha"
+                className="grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-y-1 hover:bg-transparent"
               >
-                <AvatarMembro size="md" email={m.email} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-apoio font-medium capitalize">
-                      {memberName(m.email)}
-                    </span>
-                    {isSelf && (
-                      <span className="shrink-0 rounded-full bg-[var(--active-bg)] px-1.5 py-0.5 text-legenda text-ink-2">
-                        você
+                <Celula papel="nome" className="contents @xl:table-cell">
+                  <div className="contents @xl:grid @xl:grid-cols-[auto_minmax(0,1fr)] @xl:items-center @xl:gap-x-3">
+                    <AvatarMembro
+                      size="md"
+                      email={m.email}
+                      className="col-start-1 row-start-1 @xl:row-span-2"
+                    />
+                    <div className="col-start-2 row-start-1 flex min-w-0 items-center gap-2">
+                      <span className="min-w-0 capitalize">
+                        <NomeDaLinha nome={memberName(m.email)} />
                       </span>
-                    )}
+                      {isSelf && (
+                        <span className="shrink-0 rounded-full bg-[var(--active-bg)] px-1.5 py-0.5 text-legenda text-ink-2">
+                          você
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      data-slot="equipe-email"
+                      className="col-span-4 row-start-2 text-legenda text-ink-3 [overflow-wrap:anywhere] @xl:col-span-1 @xl:col-start-2 @xl:row-start-2"
+                    >
+                      {m.email}
+                    </div>
                   </div>
-                  <div className="truncate text-legenda text-ink-3">{m.email}</div>
-                </div>
-                {/* Dono: par `surface`/`ink` da marca. Antes era um cinza neutro
-                    de fundo com o `fill` roxo de tinta, que é exatamente o que a
-                    regra dos quatro papéis proíbe. */}
-                <span
-                  className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-legenda ${
-                    owner
-                      ? "bg-brand-surface text-brand-ink"
-                      : "bg-[var(--active-bg)] text-ink-2"
-                  }`}
-                >
-                  {owner && <ShieldCheck size={12} />}
-                  {roleLabel(m.role)}
-                </span>
-                {isOwner && !isSelf && (
-                  <Button
-                    variant="danger-ghost"
-                    size="icon-chrome"
-                    onClick={() => setToRemove(m)}
-                    aria-label={`Remover ${memberName(m.email)}`}
-                    title="Remover do time"
-                    className="max-md:hidden"
+                </Celula>
+                <Celula papel="resto" className="col-start-3 row-start-1 justify-self-end">
+                  {/* Dono: par `surface`/`ink` da marca, nunca o `fill` como tinta. */}
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-legenda ${
+                      owner
+                        ? "bg-brand-surface text-brand-ink"
+                        : "bg-[var(--active-bg)] text-ink-2"
+                    }`}
                   >
-                    <Trash2 size={15} />
-                  </Button>
+                    {owner && <ShieldCheck size={12} />}
+                    {roleLabel(m.role)}
+                  </span>
+                </Celula>
+                {isOwner && (
+                  <Celula papel="acao" className="col-start-4 row-span-1 row-start-1 w-9 self-center @xl:w-auto">
+                    {!isSelf && (
+                      <AcoesDaLinha>
+                        <Button
+                          variant="danger-ghost"
+                          size="icon-chrome"
+                          onClick={() => setToRemove(m)}
+                          aria-label={`Remover ${memberName(m.email)}`}
+                          title="Remover do time"
+                          className="max-md:hidden"
+                        >
+                          <Trash2 size={15} />
+                        </Button>
+                        {/* Celular: remover mora num menu da linha (desenho do
+                            mobile), para a lixeira não ficar a um toque torto do
+                            dedo. Abre a MESMA confirmação do desktop. */}
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="none"
+                              aria-label={`Ações para ${memberName(m.email)}`}
+                              className="-mr-2 size-11 shrink-0 rounded-lg text-ink-2 md:hidden"
+                            >
+                              <EllipsisVertical size={18} />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-52">
+                            <DropdownMenuItem
+                              onSelect={() => setToRemove(m)}
+                              className="min-h-11 text-danger-ink focus:text-danger-ink"
+                            >
+                              <Trash2 size={15} />
+                              Remover do time
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </AcoesDaLinha>
+                    )}
+                  </Celula>
                 )}
-                {/* Celular: remover mora num menu da linha (desenho do mobile),
-                    para a lixeira não ficar a um toque torto do dedo. Abre a
-                    MESMA confirmação do desktop. */}
-                {isOwner && !isSelf && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="none"
-                        aria-label={`Ações para ${memberName(m.email)}`}
-                        className="-mr-2 size-11 shrink-0 rounded-lg text-ink-2 md:hidden"
-                      >
-                        <EllipsisVertical size={18} />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-52">
-                      <DropdownMenuItem
-                        onSelect={() => setToRemove(m)}
-                        className="min-h-11 text-danger-ink focus:text-danger-ink"
-                      >
-                        <Trash2 size={15} />
-                        Remover do time
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
-              </li>
+              </Linha>
             );
           })}
-        </ul>
+        </Tabela>
         {!isOwner && (
           <p className="mt-2 text-legenda text-ink-3">
             <User size={12} className="mr-1 inline" />

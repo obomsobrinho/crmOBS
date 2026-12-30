@@ -18,6 +18,17 @@ test.describe("Equipe (/design/equipe)", () => {
       page.locator("span").filter({ hasText: /^Atendente$/ }).first()
     ).toBeVisible();
   });
+
+  test("em 360px o e-mail ganha uma linha inteira e nada é cortado", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/design/equipe");
+    const linha = page.locator('[data-slot="equipe-linha"]').nth(1);
+    const email = linha.locator('[data-slot="equipe-email"]');
+    const l = (await linha.boundingBox())!;
+    const e = (await email.boundingBox())!;
+    expect(e.width).toBeGreaterThan(l.width - 16);
+    expect(await email.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  });
 });
 
 test.describe("Inbox (/design)", () => {
