@@ -10,7 +10,7 @@ export const chavesDaCentral = {
   tudo: ["central"] as const,
   empresas: ["central", "empresas"] as const,
   listas: () => [...chavesDaCentral.empresas, "lista"] as const,
-  lista: (p: ParamsEmpresas) => [...chavesDaCentral.listas(), p] as const,
+  lista: (p: ParamsEmpresas, pagina: number) => [...chavesDaCentral.listas(), p, pagina] as const,
   cliente: (id: string) => ["central", "cliente", id] as const,
   uso: (id: string) => [...chavesDaCentral.cliente(id), "uso"] as const,
   /** Um mês, "Todo o período" ou um intervalo: `consulta` é a de `descricaoDaSelecao`. */

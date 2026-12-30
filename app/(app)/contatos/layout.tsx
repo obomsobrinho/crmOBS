@@ -25,7 +25,7 @@ export default function ContatosLayout({
         <Card
           asChild
           variant="pagina"
-          className="flex w-[400px] shrink-0 flex-col overflow-hidden max-md:w-full max-md:flex-1 max-md:has-[[data-clientes-vazio]]:hidden"
+          className="flex w-[400px] shrink-0 flex-col overflow-hidden max-lg:w-full max-lg:flex-1 max-lg:has-[[data-clientes-vazio]]:hidden"
         >
           <main>{children}</main>
         </Card>

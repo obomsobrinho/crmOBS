@@ -1,14 +1,14 @@
 "use client";
 
 import { createParser, parseAsStringLiteral, useQueryState, useQueryStates } from "nuqs";
-import { parametroDeBusca } from "@/lib/url";
+import { parametroDeBusca, parametroDePagina } from "@/lib/url";
 import { ehUuid } from "@/lib/admin-acesso";
 import { FILTROS_DE_SITUACAO } from "@/lib/admin-alertas";
 import { ABAS_DO_CLIENTE, type SelecaoDeUso } from "@/lib/admin-cliente";
 import { ORDEM_PERIODOS, PERIODO_PADRAO, type PeriodoKey } from "@/lib/periodo";
 
 // A CENTRAL NA URL (passo 5 de docs/plano-dados-e-estado.md, 2.8): recarregar, voltar e
-// um link compartilhado abrem a mesma visão. Lista: `?q=` e `?situacao=` (substituem a
+// um link compartilhado abrem a mesma visão. Lista: `?q=`, `?situacao=` e `?pagina=` (substituem a
 // entrada do histórico). Detalhe: `?aba=` (substitui também: com "empilhar", voltar depois de um
 // recarregar mostrava a aba errada, o nuqs não relia a URL restaurada; testado em 16/11/2026),
 // `?conversa=` (a aba Execuções), `?uso=` (o filtro da aba Uso de IA) e `?atendimento=` (o período da aba Atendimento), que
@@ -17,8 +17,8 @@ import { ORDEM_PERIODOS, PERIODO_PADRAO, type PeriodoKey } from "@/lib/periodo";
 const SITUACOES = FILTROS_DE_SITUACAO.map((f) => f.chave);
 
 export function useListaNaUrl() {
-  const [u, setU] = useQueryStates({ q: parametroDeBusca, situacao: parseAsStringLiteral(SITUACOES) });
-  return { q: u.q, situacao: u.situacao, setU };
+  const [u, setU] = useQueryStates({ q: parametroDeBusca, situacao: parseAsStringLiteral(SITUACOES), pagina: parametroDePagina });
+  return { q: u.q, situacao: u.situacao, pagina: Math.min(u.pagina, 100_000), setU };
 }
 
 /** `?conversa=`: o filtro da aba Execuções, o id de uma execução da conversa (nunca o telefone). */

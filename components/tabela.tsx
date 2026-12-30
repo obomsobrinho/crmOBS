@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Paginacao } from "@/components/ui/paginacao";
 import { POR_PAGINA } from "@/lib/paginacao";
@@ -11,9 +12,18 @@ import { cn } from "@/lib/utils";
 // box, not of the window: with the menu beside it, a tablet is as narrow as a phone here.
 
 /** `larga`: a table with three actions needs more room before it can be a table. */
-type Corte = "normal" | "larga";
+type Corte = "normal" | "larga" | "ampla";
 
 const T = {
+  /** Six columns: a table only in a really wide box. */
+  ampla: {
+    tabela: "@4xl:table",
+    cabeca: "@4xl:table-header-group",
+    corpo: "@4xl:table-row-group",
+    linha: "@4xl:table-row @4xl:h-13",
+    celula: "@4xl:table-cell @4xl:px-2 @4xl:py-2 @4xl:first:pl-1 @4xl:last:pr-1",
+    fim: "@4xl:text-right",
+  },
   normal: {
     tabela: "@xl:table",
     cabeca: "@xl:table-header-group",
@@ -123,8 +133,20 @@ export function Celula({
   );
 }
 
-/** The name of the row: one line, and the click of the whole row. */
-export function NomeDaLinha({ nome, aoAbrir }: { nome: string; aoAbrir?: () => void }) {
+// The ::after covers the row: the click and the pointer of the whole line.
+const COBRE_A_LINHA = "max-w-full text-left text-corpo font-semibold after:absolute after:inset-0";
+
+/** The name of the row: one line, and the click of the whole row (a button, or a link with `href`). */
+export function NomeDaLinha({ nome, aoAbrir, href, atual }: { nome: string; aoAbrir?: () => void; href?: string; atual?: boolean }) {
+  if (href) {
+    return (
+      <Button asChild variant="nu" size="none" className={COBRE_A_LINHA}>
+        <Link href={href} title={nome} aria-current={atual ? "page" : undefined}>
+          <span className="truncate">{nome}</span>
+        </Link>
+      </Button>
+    );
+  }
   if (!aoAbrir) {
     return (
       <span className="block truncate text-corpo font-semibold" title={nome}>
@@ -137,8 +159,7 @@ export function NomeDaLinha({ nome, aoAbrir }: { nome: string; aoAbrir?: () => v
       variant="nu"
       size="none"
       title={nome}
-      // The ::after covers the row: the click and the pointer of the whole line.
-      className="max-w-full text-left text-corpo font-semibold after:absolute after:inset-0"
+      className={COBRE_A_LINHA}
       onClick={aoAbrir}
     >
       <span className="truncate">{nome}</span>

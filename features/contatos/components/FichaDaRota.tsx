@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import FichaContato from "@/components/FichaContato";
 import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
@@ -24,13 +24,15 @@ import ApagarContato from "./ApagarContato";
  */
 export default function FichaDaRota({ id }: { id: number }) {
   const s = useSessao();
+  // The way back keeps the page, the filter and the search of the list.
+  const busca = useSearchParams().toString();
   const q = useFichaDoContato(id, fichaDoNavegador);
   if (q.data === null) notFound();
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* No celular a ficha é a tela inteira, e este é o caminho de volta. */}
-      <div className="border-b border-line px-4 py-2 md:hidden">
-        <Link href="/contatos" className="inline-flex items-center gap-1.5 text-apoio font-semibold text-ink-2">
+      {/* No celular e no tablet a ficha é a tela inteira, e este é o caminho de volta. */}
+      <div className="border-b border-line px-4 py-2 lg:hidden">
+        <Link href={busca ? `/contatos?${busca}` : "/contatos"} className="inline-flex items-center gap-1.5 text-apoio font-semibold text-ink-2">
           <ArrowLeft size={16} />
           Contatos
         </Link>

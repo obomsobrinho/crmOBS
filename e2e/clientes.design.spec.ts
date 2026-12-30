@@ -133,24 +133,22 @@ test.describe("Contato frio (lib/clientes.ts, fatia C)", () => {
   });
 });
 
-/** Rola a lista até não haver mais página para buscar. */
-async function rolarAteOFim(page: import("@playwright/test").Page) {
-  const area = page.locator('[data-slot="clientes-lista"]').locator("xpath=..");
-  for (let i = 0; i < 5 && (await page.locator('[data-slot="clientes-mais"]').count()) > 0; i++) {
-    await area.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
-    await page.waitForTimeout(300);
-  }
-}
+// Páginas numeradas (docs/plano-financeiro-tabelas.md, 9.2): o rodapé e os botões de página.
+const rodape = (page: Page) => page.locator('[data-slot="paginacao-texto"]');
+const irPara = (page: Page, n: number) => page.locator(`[data-slot="paginacao-pagina"][data-pagina="${n}"]`).click();
 
 test.describe("Tela de Clientes (/design/contatos)", () => {
   test("lista, busca, filtros e estados vazios", async ({ page }) => {
     await page.goto("/design/contatos");
     const itens = page.locator('[data-slot="clientes-item"]');
-    // PAGINADA (01/10/2026): abre com 10, e rolar traz o resto.
+    // Uma página de 10 e o resto na segunda.
     await expect(itens).toHaveCount(10);
     await expect(page.locator('[data-slot="clientes-total"]')).toHaveText("17");
-    await rolarAteOFim(page);
-    await expect(itens).toHaveCount(17);
+    await expect(rodape(page)).toHaveText("Mostrando 1 a 10 de 17");
+    await irPara(page, 2);
+    await expect(page).toHaveURL(/pagina=2/);
+    await expect(rodape(page)).toHaveText("Mostrando 11 a 17 de 17");
+    await expect(itens).toHaveCount(7);
     await expect(page.locator("[data-clientes-vazio]")).toContainText("Escolha um contato");
 
     const busca = page.getByLabel("Buscar contatos");
@@ -171,8 +169,9 @@ test.describe("Tela de Clientes (/design/contatos)", () => {
     await abrirFiltro(page);
     await expect(opcao(page, "Cadastro incompleto")).toContainText("14");
     await page.keyboard.press("Escape");
-    await rolarAteOFim(page);
-    await expect(itens).toHaveCount(14);
+    await expect(rodape(page)).toHaveText("Mostrando 1 a 10 de 14");
+    await irPara(page, 2);
+    await expect(itens).toHaveCount(4);
 
     await page.goto("/design/contatos?cenario=vazia");
     await expect(page.locator('[data-slot="clientes-vazio"]')).toContainText("Ainda não há contatos");
@@ -194,7 +193,7 @@ test.describe("Tela de Clientes (/design/contatos)", () => {
 
     await filtrar(page, "Todos");
     await expect(itens).toHaveCount(10);
-    await rolarAteOFim(page);
+    await irPara(page, 2);
     const ana = itens.filter({ hasText: "Ana Clara" });
     await expect(ana).toContainText("Nunca escreveu");
     await expect(ana).not.toHaveAttribute("data-frio", /.*/);
@@ -257,7 +256,7 @@ test.describe("Tela de Clientes (/design/contatos)", () => {
 
     // O número de dias do contato frio cabe inteiro na linha dele.
     await filtrar(page, "Sem contato");
-    const linha = page.locator('[data-slot="clientes-contato-celular"]').last();
+    const linha = page.locator('[data-slot="clientes-contato-texto"]').last();
     await expect(linha).toHaveText("Sem contato há 150 dias");
     expect(await linha.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 
@@ -403,5 +402,52 @@ test.describe("Contatos na URL (/design/contatos)", () => {
     await expect(itens).toHaveCount(2);
     await page.reload();
     await expect(itens).toHaveCount(2);
+  });
+});
+
+// AS PÁGINAS DE CONTATOS (docs/plano-financeiro-tabelas.md, 9.2). O realtime por linha é provado em
+// features/contatos/cache.test.ts (o preview não tem canal).
+test.describe("Contatos em páginas (/design/contatos)", () => {
+  const itens = (page: Page) => page.locator('[data-slot="clientes-item"]');
+
+  test("a página fica na URL, sobrevive ao recarregar, e busca ou filtro voltam à primeira", async ({ page }) => {
+    await page.goto("/design/contatos?pagina=2");
+    await expect(rodape(page)).toHaveText("Mostrando 11 a 17 de 17");
+    await page.reload();
+    await expect(itens(page)).toHaveCount(7);
+    await filtrar(page, "Cadastro incompleto");
+    await expect(rodape(page)).toHaveText("Mostrando 1 a 10 de 14");
+    await expect(page).not.toHaveURL(/pagina=/);
+    await irPara(page, 2);
+    await page.getByLabel("Buscar contatos").fill("a");
+    await expect(page).not.toHaveURL(/pagina=/);
+    await expect(rodape(page)).toContainText("Mostrando 1 a");
+  });
+
+  test("uma página depois do fim vai para a última que existe", async ({ page }) => {
+    await page.goto("/design/contatos?pagina=9");
+    await expect(rodape(page)).toHaveText("Mostrando 11 a 17 de 17");
+    await expect(page).toHaveURL(/pagina=2/);
+  });
+
+  test("o contato aberto continua aberto ao trocar de página, e o link leva a página junto", async ({ page }) => {
+    await page.goto("/design/contatos?sel=1");
+    await expect(page.locator('[data-slot="painel-completude"]')).toBeVisible();
+    await irPara(page, 2);
+    await expect(itens(page)).toHaveCount(7);
+    await expect(page.locator('[data-slot="ficha-abrir-conversa"]')).toHaveAttribute("href", "/inbox/5535984774753");
+    await expect(itens(page).first().getByRole("link")).toHaveAttribute("href", /pagina=2/);
+  });
+
+  test("no celular cada linha é tocável e nada rola de lado", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.goto("/design/contatos");
+    await expect(itens(page)).toHaveCount(10);
+    const linha = (await itens(page).first().boundingBox())!;
+    expect(linha.height).toBeGreaterThanOrEqual(44);
+    for (const botao of await page.locator('[data-slot="paginacao"] button').all()) {
+      expect((await botao.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   });
 });

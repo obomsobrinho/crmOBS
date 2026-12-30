@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building2, CalendarX2, Megaphone, MessageCircleWarning, RefreshCw } from "lucide-react";
@@ -15,7 +15,7 @@ import { AreaRolavel, DISSOLVER_LISTA } from "@/components/ui/dissolver-rolagem"
 import { cn } from "@/lib/utils";
 import { diaMesHoraSP } from "@/lib/fuso";
 import { useDebounce } from "@/lib/use-debounce";
-import { useFimDaLista } from "@/lib/use-fim-da-lista";
+import { Celula, Linha, NomeDaLinha, RodapeDaLista, Tabela, type Coluna } from "@/components/tabela";
 import { useListaDaCentral, type PrimeiraDoServidor } from "@/features/central/hooks/useCentral";
 import { useListaNaUrl } from "./na-url";
 import { custoCurto, type Cambio } from "@/lib/cambio";
@@ -44,15 +44,15 @@ import {
 
 // LISTA DE CLIENTES DA CENTRAL DO DONO (docs/plano-central-clientes.md, entrega 1).
 //
-// 10 por vez, mais ao rolar (`useListaDaCentral`, cache de dados), busca por nome e filtro de situação
-// na URL (`?q=`, `?situacao=`) e lidos
+// Tabela com páginas numeradas, 10 por vez (`useListaDaCentral`, cache de dados); busca por nome, filtro
+// de situação e página na URL (`?q=`, `?situacao=`, `?pagina=`), lidos
 // no SERVIDOR (busca com debounce). Sem realtime (decisão do plano): a volta do foco e o botão
 // "Atualizar" revalida o que está na tela. A linha inteira abre o detalhe. O
 // limite de IA se edita no detalhe, na aba "Ações".
 //
 // A situação se filtra por UM botão de ícone ao lado da busca, que abre a lista de
 // situações e mostra um "1" quando há filtro (eram sete chips ocupando uma linha
-// inteira). A linha é um `Link`: no navegador de produção o Next já busca o esqueleto
+// inteira). A linha é aberta por um `Link`: no navegador de produção o Next já busca o esqueleto
 // do detalhe (`clientes/[id]/loading.tsx`) quando a linha aparece, e o clique mostra
 // a tela na hora.
 export default function ListaCentral({
@@ -61,8 +61,8 @@ export default function ListaCentral({
   hrefModelo = "/clientes/{id}",
   cambio: cambioDaTela = null,
 }: {
-  /** A primeira página que o servidor já buscou, e para qual recorte (a busca e o filtro da URL). */
-  inicial: PrimeiraDoServidor;
+  /** A página que o servidor já buscou, e para qual recorte; nula quando a leitura falhou. */
+  inicial: PrimeiraDoServidor | null;
   /** Preview `/design/clientes`: a lista roda sobre a memória. */
   previewTodas?: EmpresaItem[];
   /** Para onde a linha leva; o preview aponta para o detalhe de mentira. */
@@ -76,9 +76,10 @@ export default function ListaCentral({
   const { cambio, buscando: cambioBuscando } = useCambio(cambioDaTela);
   // A busca vai para a URL a cada tecla (o nuqs junta as escritas) e só a LEITURA espera o atraso:
   // escrever a URL depois do atraso cancelaria uma navegação já começada (Contatos, 15/11/2026).
-  const { q, situacao, setU } = useListaNaUrl();
-  const setQ = (v: string) => void setU({ q: v || null });
-  const setSituacao = (v: FiltroDeSituacao | null) => void setU({ situacao: v });
+  const { q, situacao, pagina, setU } = useListaNaUrl();
+  // Another search or filter starts again at page 1.
+  const setQ = (v: string) => void setU({ q: v || null, pagina: null });
+  const setSituacao = (v: FiltroDeSituacao | null) => void setU({ situacao: v, pagina: null });
   const busca = useDebounce(q.trim(), 300);
 
   const fonte = useMemo<FonteEmpresas>(
@@ -89,10 +90,20 @@ export default function ListaCentral({
   // O que o servidor leu vale só para o recorte que ele leu (e só na primeira montagem).
   const [doServidor] = useState(inicial);
 
-  const lista = useListaDaCentral(fonte, params, doServidor);
-  const { itens, hasNextPage: temMais } = lista;
+  const topo = useRef<HTMLDivElement>(null);
+  const aoMudarDePagina = useCallback(
+    (n: number) => {
+      void setU({ pagina: n > 1 ? n : null });
+      if (topo.current?.parentElement) topo.current.parentElement.scrollTop = 0;
+    },
+    [setU],
+  );
+  const paginas = { pagina, aoMudar: aoMudarDePagina };
+  // While the person is still typing, the old search is not read at page 1.
+  const lista = useListaDaCentral(fonte, params, paginas, doServidor, q.trim() === busca);
+  const { itens, total } = lista;
   const carregando = lista.isFetching;
-  const fimRef = useFimDaLista(lista.hasNextPage, lista.isFetchingNextPage, () => void lista.fetchNextPage());
+  const semNada = !lista.isFetching && !lista.isPlaceholderData && total === 0;
   const revalidar = () => lista.refetch();
 
   const temBusca = busca.length > 0;
@@ -167,20 +178,9 @@ export default function ListaCentral({
           </div>
         </div>
 
-        <div
-          aria-hidden
-          className={`${COLUNAS} border-b border-line-soft px-5 py-2 text-rotulo text-ink-3 max-xl:hidden`}
-        >
-          <span>Cliente</span>
-          <span>Situação</span>
-          <span>WhatsApp</span>
-          <span>Agente</span>
-          <span>Uso de IA no mês</span>
-          <span>Última atividade</span>
-        </div>
-
         <AreaRolavel tamanho={DISSOLVER_LISTA} className="min-h-0 flex-1">
-          {itens.length === 0 && !carregando ? (
+          <div ref={topo}>
+          {semNada ? (
             <EstadoVazio
               data-slot="central-vazio"
               icone={Building2}
@@ -199,27 +199,26 @@ export default function ListaCentral({
                     : "Quem se cadastrar no CRM aparece aqui."
               }
             />
+          ) : lista.data === undefined ? (
+            <p data-slot="central-carregando" className="px-5 py-3 text-legenda text-ink-3">
+              Carregando…
+            </p>
           ) : (
-            <ul data-slot="central-lista">
-              {itens.map((e) => (
-                <Linha key={e.id} e={e} href={hrefModelo.replace("{id}", e.id)} cambio={cambio} />
-              ))}
-              {temMais && (
-                <li
-                  ref={fimRef}
-                  data-slot="central-mais"
-                  aria-hidden
-                  className="h-px"
-                />
-              )}
-              {carregando && (
-                <li data-slot="central-carregando" className="px-5 py-3 text-legenda text-ink-3">
-                  Carregando…
-                </li>
-              )}
-            </ul>
+            <div data-slot="central-lista" className="px-3 md:px-4">
+              <Tabela rotulo="Clientes" colunas={COLUNAS} corte="ampla" esmaecida={lista.isPlaceholderData}>
+                {itens.map((e) => (
+                  <LinhaDaEmpresa key={e.id} e={e} href={hrefModelo.replace("{id}", e.id)} cambio={cambio} />
+                ))}
+              </Tabela>
+            </div>
           )}
+          </div>
         </AreaRolavel>
+        {total > 0 && (
+          <div className="px-3 pb-3 md:px-4">
+            <RodapeDaLista total={total} paginas={paginas} />
+          </div>
+        )}
       </section>
     </Card>
   );
@@ -257,7 +256,8 @@ function IconeDePedidos({ e, href }: { e: EmpresaItem; href: string }) {
             destino.hash = "pedidos";
             router.push(`${destino.pathname}${destino.search}${destino.hash}`);
           }}
-          className="flex shrink-0 items-center text-warn-ink"
+          // Above the link stretched over the row.
+          className="relative z-10 flex shrink-0 items-center text-warn-ink"
         >
           <MessageCircleWarning size={15} />
         </span>
@@ -276,7 +276,7 @@ function IconeDeLembretes({ e }: { e: EmpresaItem }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span role="img" aria-label={texto} data-slot="central-lembretes" data-falhas={e.lembretes.falhas} className="flex shrink-0 items-center text-warn-ink">
+        <span role="img" aria-label={texto} data-slot="central-lembretes" data-falhas={e.lembretes.falhas} className="relative z-10 flex shrink-0 items-center text-warn-ink">
           <CalendarX2 size={15} />
         </span>
       </TooltipTrigger>
@@ -288,30 +288,30 @@ function IconeDeLembretes({ e }: { e: EmpresaItem }) {
 }
 
 
-const COLUNAS =
-  "grid xl:grid-cols-[minmax(200px,1.3fr)_130px_120px_120px_minmax(140px,190px)_130px] xl:gap-3";
+const COLUNAS: Coluna[] = [
+  { titulo: "Cliente" },
+  { titulo: "Situação", largura: "w-32" },
+  { titulo: "WhatsApp", largura: "w-32" },
+  { titulo: "Agente", largura: "w-28" },
+  { titulo: "Uso de IA no mês", largura: "w-44" },
+  { titulo: "Última atividade", largura: "w-32" },
+];
 
-function Linha({ e, href, cambio }: { e: EmpresaItem; href: string; cambio: Cambio | null }) {
+/** Stacked, the label says which column the value is from. */
+const SO_EMPILHADA = "@4xl:hidden";
+
+function LinhaDaEmpresa({ e, href, cambio }: { e: EmpresaItem; href: string; cambio: Cambio | null }) {
   const custo = custoCurto(e.custoUsd, cambio);
   const principal = e.alertas[0];
   return (
-    <li>
-      <Link
-        href={href}
-        data-slot="central-cliente"
-        data-estado={e.estado}
-        data-alerta={principal?.chave}
-        className={cn(
-          COLUNAS,
-          "grid-cols-1 gap-2 border-b border-line-soft px-4 py-3 transition-colors duration-100 hover:bg-[var(--active-bg)] md:px-5 xl:items-center"
-        )}
-      >
+    <Linha corte="ampla" data-slot="central-cliente" data-estado={e.estado} data-alerta={principal?.chave}>
+      <Celula papel="nome" corte="ampla">
         <span className="flex min-w-0 items-center gap-2.5">
           <AvatarCliente e={e} size="md" className="max-md:hidden" />
           <span className="flex min-w-0 flex-col gap-1">
             <span className="flex min-w-0 items-center gap-1.5">
-              <span data-slot="central-nome" className="truncate text-corpo font-semibold text-ink">
-                {e.nome}
+              <span data-slot="central-nome" className="flex min-w-0">
+                <NomeDaLinha nome={e.nome} href={href} />
               </span>
               <IconeDePedidos e={e} href={href} />
               <IconeDeLembretes e={e} />
@@ -320,34 +320,44 @@ function Linha({ e, href, cambio }: { e: EmpresaItem; href: string; cambio: Camb
             {principal && <ChipAlerta alerta={principal} className="self-start" />}
           </span>
         </span>
+      </Celula>
 
-        <span className="flex min-w-0 flex-col items-start gap-0.5">
+      <Celula papel="valor" corte="ampla" className="@4xl:text-left">
+        <span className="flex min-w-0 flex-col items-end gap-0.5 @4xl:items-start">
           <SeloSituacao situacao={e.situacao} />
-          {e.situacao.detalhe && <span className="truncate text-legenda text-ink-3">{e.situacao.detalhe}</span>}
+          {e.situacao.detalhe && <span className="max-w-40 truncate text-legenda text-ink-3">{e.situacao.detalhe}</span>}
         </span>
+      </Celula>
 
+      <Celula papel="resto" corte="ampla" className="col-span-2 pt-1.5 @4xl:pt-2">
         <span data-slot="central-whatsapp" className="text-apoio text-ink-2">
-          <span className="text-legenda text-ink-3 xl:hidden">WhatsApp: </span>
+          <span className={cn("text-legenda text-ink-3", SO_EMPILHADA)}>WhatsApp: </span>
           {e.temInstancia ? "Instância criada" : "Sem WhatsApp"}
         </span>
+      </Celula>
 
+      <Celula papel="resto" corte="ampla" className="col-span-2">
         <span data-slot="central-agente" className="text-apoio text-ink-2">
-          <span className="text-legenda text-ink-3 xl:hidden">Agente: </span>
+          <span className={cn("text-legenda text-ink-3", SO_EMPILHADA)}>Agente: </span>
           {textoDoAgente(e)}
         </span>
+      </Celula>
 
+      <Celula papel="resto" corte="ampla" className="col-span-2">
         <span className="flex min-w-0 flex-col gap-1">
           <MedidorDoLimite e={e} />
           <span data-slot="central-custo" className="text-legenda tabular-nums text-ink-3">
             {custo ?? "Sem preço do modelo"}
           </span>
         </span>
+      </Celula>
 
+      <Celula papel="resto" corte="ampla" className="col-span-2">
         <span data-slot="central-atividade" className="text-legenda text-ink-3" suppressHydrationWarning>
-          <span className="xl:hidden">Última atividade: </span>
+          <span className={SO_EMPILHADA}>Última atividade: </span>
           {e.ultimaAtividade ? diaMesHoraSP(e.ultimaAtividade) : "Nenhuma"}
         </span>
-      </Link>
-    </li>
+      </Celula>
+    </Linha>
   );
 }

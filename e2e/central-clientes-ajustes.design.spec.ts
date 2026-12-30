@@ -1290,7 +1290,7 @@ test.describe("Ajustes da central: lista, rolagem e navegação", () => {
     // Na mesma linha da busca, à direita dela.
     expect(Math.abs(f.y + f.height / 2 - (c.y + c.height / 2))).toBeLessThan(12);
     expect(f.x).toBeGreaterThan(c.x + c.width - 2);
-    await expect(page.locator('[data-slot="central-cliente"]').first()).toHaveAttribute("href", /\/design\/clientes\/detalhe/);
+    await expect(page.locator('[data-slot="central-cliente"]').first().getByRole("link")).toHaveAttribute("href", /\/design\/clientes\/detalhe/);
   });
 
   test("numa janela baixa só o cartão rola: a página nunca ganha barra de rolagem", async ({ page }) => {

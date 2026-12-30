@@ -178,6 +178,8 @@ export async function paginaDeClientes(
     busca: string;
     depois: { nome: string; id: string } | null;
     n?: number;
+    /** Rows skipped (numbered pages). */
+    pular?: number;
     modelo: string | null;
     /** Filtro de situação (`subscription_status` gravado); nulo = todos. */
     situacao?: FiltroDeSituacao | null;
@@ -192,12 +194,24 @@ export async function paginaDeClientes(
     p_limite: a.n ?? PAGINA_EMPRESAS,
     p_situacao: a.situacao ?? null,
     p_id: a.id ?? null,
+    // Left out on page 1, so the detail keeps working on a database without the parameter.
+    ...(a.pular ? { p_pular: a.pular } : {}),
   });
   if (error) throw error;
   const linhas = data ?? [];
   const ids = linhas.map((l) => l.id);
   const [pedidos, lembretes] = await Promise.all([pedidosAbertosDaPagina(svc, ids), lembretesComFalhaDaPagina(svc, ids)]);
   return linhas.map((l) => paraEmpresa(l, a.modelo, a.agora, pedidos.get(l.id), lembretes.get(l.id)));
+}
+
+/** How many companies the search and the filter have (`admin_empresas_total`, same WHERE as the page). */
+export async function totalDeClientes(svc: Supa, a: { busca: string; situacao?: FiltroDeSituacao | null }): Promise<number> {
+  const { data, error } = await svc.rpc("admin_empresas_total", {
+    p_busca: a.busca.trim() || undefined,
+    p_situacao: a.situacao ?? undefined,
+  });
+  if (error) throw error;
+  return Number(data) || 0;
 }
 
 /**

@@ -9,6 +9,8 @@ import type { FiltroClientes } from "@/lib/clientes";
 export interface FiltroDaLista {
   filtro: FiltroClientes;
   busca: string;
+  /** The numbered page, from 1. */
+  pagina: number;
 }
 
 export const chavesDeContatos = {

@@ -5,6 +5,7 @@ import { inicioDeDias } from "@/lib/inbox-lista";
 import {
   LIMIAR_FRIO_DIAS,
   casaBusca,
+  montarClientes,
   passaFiltro,
   type ClienteItem,
   type FiltroClientes,
@@ -95,27 +96,82 @@ function paraCliente(l: LinhaCliente): ClienteItem {
   };
 }
 
+/** One contact, by phone (realtime) or by id (a write of this tab). */
+export type QualContato = { phone: string } | { id: number };
+
 export interface FonteClientes {
+  /** By cursor (the agenda search). */
   pagina(p: ParamsClientes, depois: ClienteItem | null, n?: number): Promise<ClienteItem[]>;
+  /** One numbered page of the table (from 1) and the total of the same filter and search. */
+  tabela(p: ParamsClientes, pagina: number): Promise<{ itens: ClienteItem[]; total: number }>;
+  total(p: ParamsClientes): Promise<number>;
+  /** The row of one contact; `null` when it does not exist. */
+  linha(qual: QualContato, fora: string[]): Promise<ClienteItem | null>;
   contagens(p: ParamsClientes): Promise<ContagensClientes>;
 }
 
 export function fonteClientesDoBanco(supabase: Supa, clientId: string): FonteClientes {
+  const filtros = (p: ParamsClientes) => ({
+    p_client: clientId,
+    p_filtro: p.filtro,
+    p_busca: p.busca.trim() || null,
+    p_fora: p.fora,
+    p_hoje: p.hoje,
+    p_frio_antes: p.frioAntes,
+  });
+  async function total(p: ParamsClientes): Promise<number> {
+    const { data, error } = await supabase.rpc("clientes_total", filtros(p));
+    if (error) throw error;
+    return Number(data) || 0;
+  }
   return {
     async pagina(p, depois, n = PAGINA_CLIENTES) {
       const { data, error } = await supabase.rpc("clientes_pagina", {
-        p_client: clientId,
-        p_filtro: p.filtro,
-        p_busca: p.busca.trim() || null,
-        p_fora: p.fora,
-        p_hoje: p.hoje,
-        p_frio_antes: p.frioAntes,
+        ...filtros(p),
         p_cursor_em: depois ? depois.ordem ?? "-infinity" : null,
         p_cursor_id: depois?.id ?? null,
         p_limite: n,
       });
       if (error) throw error;
       return (data ?? []).map(paraCliente);
+    },
+    async tabela(p, pagina) {
+      const [{ data, error }, quantos] = await Promise.all([
+        supabase.rpc("clientes_pagina", { ...filtros(p), p_limite: PAGINA_CLIENTES, p_pular: (pagina - 1) * PAGINA_CLIENTES }),
+        total(p),
+      ]);
+      if (error) throw error;
+      return { itens: (data ?? []).map(paraCliente), total: quantos };
+    },
+    total,
+    async linha(qual, fora) {
+      const consulta = supabase
+        .from("dados_cliente")
+        .select("id, telefone, nomewpp, display_name, atendimento_ia, custom_fields, email, birth_date, created_at, foto_path")
+        .eq("client_id", clientId);
+      const { data: contato, error } = await ("id" in qual ? consulta.eq("id", qual.id) : consulta.eq("telefone", qual.phone)).maybeSingle();
+      if (error) throw error;
+      if (!contato) return null;
+      const { data: conversa, error: e1 } = await supabase
+        .from("conversations")
+        .select("id, phone, last_message_at, assigned_user_id")
+        .eq("client_id", clientId)
+        .eq("phone", contato.telefone)
+        .maybeSingle();
+      if (e1) throw e1;
+      const tags = conversa
+        ? await supabase.from("conversation_tags").select("conversation_id, tags(name, color)").eq("conversation_id", conversa.id)
+        : null;
+      if (tags?.error) throw tags.error;
+      const linhas = [...(tags?.data ?? [])].sort((a, b) => (a.tags?.name ?? "").localeCompare(b.tags?.name ?? ""));
+      const item = montarClientes(
+        [{ ...contato, custom_fields: Object.fromEntries(Object.entries(contato.custom_fields ?? {})) }],
+        conversa ? [conversa] : [],
+        linhas,
+        null,
+      )[0];
+      // The notices number is never a contact of the list.
+      return item && !fora.includes(item.phone.replace(/@.*$/, "")) ? item : null;
     },
     async contagens(p) {
       const { data, error } = await supabase.rpc("clientes_contagens", {
@@ -151,9 +207,20 @@ function antes(a: ClienteItem, b: ClienteItem): number {
 
 export function fonteClientesDaMemoria(todos: ClienteItem[], agora: number): FonteClientes {
   const ordenados = [...todos].sort(antes);
+  const doRecorte = (p: ParamsClientes) => ordenados.filter((c) => passaFiltro(c, p.filtro, agora) && casaBusca(c, p.busca));
   return {
+    async tabela(p, pagina) {
+      const lista = doRecorte(p);
+      return { itens: lista.slice((pagina - 1) * PAGINA_CLIENTES, pagina * PAGINA_CLIENTES), total: lista.length };
+    },
+    async total(p) {
+      return doRecorte(p).length;
+    },
+    async linha(qual) {
+      return todos.find((c) => ("id" in qual ? c.id === qual.id : c.phone === qual.phone)) ?? null;
+    },
     async pagina(p, depois, n = PAGINA_CLIENTES) {
-      const lista = ordenados.filter((c) => passaFiltro(c, p.filtro, agora) && casaBusca(c, p.busca));
+      const lista = doRecorte(p);
       const ini = depois ? lista.findIndex((c) => antes(c, depois) > 0) : 0;
       return ini < 0 ? [] : lista.slice(ini, ini + n);
     },

@@ -15,6 +15,7 @@ import {
 import { chavesDoFinanceiro } from "@/features/financeiro/api/chaves";
 import { prettyPhone } from "@/lib/format";
 import { CabecalhoBloco } from "@/components/ContactFields";
+import { anunciarContato } from "@/lib/contato-bus";
 
 /**
  * Phase 3, T3-19 (D27): delete this contact and everything the AI kept of
@@ -53,7 +54,9 @@ export default function ApagarContato({
       }
       // What the Financeiro has cached of this person is stale now.
       void qc.invalidateQueries({ queryKey: chavesDoFinanceiro.tudo });
-      router.push("/contatos");
+      anunciarContato({ phone: null, id: contatoId, apagado: true });
+      // Same page, filter and search of the list.
+      router.push(`/contatos${window.location.search}`);
     } catch (e) {
       setErro(e instanceof Error ? e.message : "não foi possível apagar");
     } finally {

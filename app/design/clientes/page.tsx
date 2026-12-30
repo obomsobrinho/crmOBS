@@ -9,7 +9,7 @@ import { cambioDoPreview, clientesFalsos } from "./dados";
 // proxy). Sem banco e sem sessão: as linhas falsas passam pela MESMA conta da tela
 // de verdade (`paraEmpresa`). `?cenario=vazia` mostra a lista sem clientes. A
 // linha leva ao detalhe de mentira (`/design/clientes/detalhe`). `?cambio=atraso|falha`: a cotação chega depois.
-// A busca e o filtro vivem na URL (`?q=`, `?situacao=`), como na tela de verdade; o preview
+// A busca, o filtro e a página vivem na URL (`?q=`, `?situacao=`, `?pagina=`), como na tela de verdade; o preview
 // entrega a primeira página do recorte padrão e a tela lê o resto da memória.
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,7 @@ export default async function DesignClientesPage({
   const agora = agoraMs();
   const todos = cenario === "vazia" ? [] : clientesFalsos(agora);
   const params = { busca: "", situacao: null };
-  const primeira = await fonteEmpresasDaMemoria(todos).pagina(params, null);
+  const primeira = await fonteEmpresasDaMemoria(todos).pagina(params, 1);
 
   return (
     <div className="flex h-dvh flex-col bg-canvas md:flex-row md:gap-3 md:p-3">
@@ -30,7 +30,7 @@ export default async function DesignClientesPage({
       <div className="flex min-h-0 min-w-0 flex-1 flex-col md:gap-3">
         <ProvedorDeDados identidade={`design-clientes:${cenario ?? ""}`}>
           <ListaCentral
-            inicial={{ params, itens: primeira }}
+            inicial={{ params, pagina: 1, ...primeira }}
             previewTodas={todos}
             hrefModelo="/design/clientes/detalhe?cliente={id}"
             cambio={cambioDoPreview(agora, cambio)}

@@ -30,33 +30,43 @@ const detalhe = (n: number, extra = "") => `/design/clientes/detalhe?cliente=${I
 const NO_MEIO_DO_MES = `&agora=${encodeURIComponent("2026-10-16T15:00:00-03:00")}`;
 
 test.describe("Central: lista de Clientes (/design/clientes)", () => {
-  test("10 por vez, e o resto chega ao rolar", async ({ page }) => {
+  test("10 por página, a página na URL, e uma além do fim vai para a última", async ({ page }) => {
     await page.goto("/design/clientes");
     await expect(page.getByRole("heading", { name: "Clientes" })).toBeVisible();
     const itens = page.locator('[data-slot="central-cliente"]');
+    const rodape = page.locator('[data-slot="paginacao-texto"]');
     await expect(itens).toHaveCount(10);
-    await page.locator('[data-slot="central-mais"]').scrollIntoViewIfNeeded();
-    await expect(itens).toHaveCount(20);
-    // 20 é múltiplo de 10: a segunda página veio cheia, então ainda se pede uma
-    // terceira, que volta vazia e encerra a lista.
-    await page.locator('[data-slot="central-mais"]').scrollIntoViewIfNeeded();
-    await expect(page.locator('[data-slot="central-mais"]')).toHaveCount(0);
-    await expect(itens).toHaveCount(20);
+    await expect(rodape).toHaveText("Mostrando 1 a 10 de 20");
+    const primeiro = await itens.first().innerText();
+    await page.locator('[data-slot="paginacao-proxima"]').click();
+    await expect(page).toHaveURL(/pagina=2/);
+    await expect(rodape).toHaveText("Mostrando 11 a 20 de 20");
+    await expect(itens.first()).not.toHaveText(primeiro);
+    await page.getByLabel("Buscar clientes").fill("zé");
+    await expect(page).not.toHaveURL(/pagina=/);
+    await expect(rodape).toHaveText("Mostrando 1 a 1 de 1");
+    await page.goto("/design/clientes?pagina=7");
+    await expect(rodape).toHaveText("Mostrando 11 a 20 de 20");
+    await expect(page).toHaveURL(/pagina=2/);
   });
 
   test("situação, plano e alerta de cada cliente", async ({ page }) => {
     await page.goto("/design/clientes");
-    await page.locator('[data-slot="central-mais"]').scrollIntoViewIfNeeded();
-    await expect(page.locator('[data-slot="central-cliente"]')).toHaveCount(20);
 
-    const ze = cliente(page, "Barbearia do Zé");
+    // Duas páginas: a busca traz a linha de cada um.
+    const achar = async (nome: string) => {
+      await page.getByLabel("Buscar clientes").fill(nome);
+      await expect(page.locator('[data-slot="central-cliente"]')).toHaveCount(1);
+      return cliente(page, nome);
+    };
+    const ze = await achar("Barbearia do Zé");
     await expect(ze.locator('[data-slot="admin-situacao"]')).toHaveText("Ativo");
     await expect(ze).toContainText("Plano Essencial");
     await expect(ze.locator('[data-slot="admin-alerta"]')).toHaveCount(0);
     await expect(ze.locator('[data-slot="central-agente"]')).toContainText("Agente ativo");
     await expect(ze.locator('[data-slot="central-whatsapp"]')).toContainText("Instância criada");
 
-    const sorriso = cliente(page, "Clínica Sorriso");
+    const sorriso = await achar("Clínica Sorriso");
     await expect(sorriso.locator('[data-slot="admin-situacao"]')).toHaveText("Em teste");
     await expect(sorriso).toContainText("5 dias restantes");
     await expect(sorriso.locator('[data-slot="admin-alerta"]')).toHaveText("Perto do limite de IA");
@@ -64,7 +74,7 @@ test.describe("Central: lista de Clientes (/design/clientes)", () => {
     await expect(sorriso.locator('[data-slot="medidor"]')).toHaveAttribute("data-consumo", "aviso");
 
     // O alerta principal é o mais urgente: IA parada vence o resto.
-    const maria = cliente(page, "Dra Maria Jullia");
+    const maria = await achar("Dra Maria Jullia");
     await expect(maria.locator('[data-slot="admin-alerta"]')).toHaveText("IA parada no limite");
     await expect(maria).toHaveAttribute("data-estado", "parada");
     await expect(maria.locator('[data-slot="medidor"]')).toHaveAttribute("data-consumo", "parado");
@@ -72,21 +82,21 @@ test.describe("Central: lista de Clientes (/design/clientes)", () => {
     const larg = await maria.locator("[data-medidor-cheio]").evaluate((el) => (el as HTMLElement).style.width);
     expect(larg).toBe("100%");
 
-    const aurora = cliente(page, "Estúdio Aurora");
+    const aurora = await achar("Estúdio Aurora");
     await expect(aurora.locator('[data-slot="admin-situacao"]')).toHaveText("Atrasado");
     await expect(aurora.locator('[data-slot="admin-alerta"]')).toHaveText("Pagamento atrasado");
 
-    await expect(cliente(page, "Mercearia Central").locator('[data-slot="admin-situacao"]')).toHaveText("Cancelado");
-    await expect(cliente(page, "Ótica Vision").locator('[data-slot="admin-situacao"]')).toHaveText("Teste encerrado");
+    await expect((await achar("Mercearia Central")).locator('[data-slot="admin-situacao"]')).toHaveText("Cancelado");
+    await expect((await achar("Ótica Vision")).locator('[data-slot="admin-situacao"]')).toHaveText("Teste encerrado");
 
-    const pizzaria = cliente(page, "Pizzaria Bella");
+    const pizzaria = await achar("Pizzaria Bella");
     await expect(pizzaria.locator('[data-slot="admin-alerta"]')).toHaveText("Montagem não terminada");
     await expect(pizzaria.locator('[data-slot="central-whatsapp"]')).toContainText("Sem WhatsApp");
     await expect(pizzaria.locator('[data-slot="central-agente"]')).toContainText("Sem publicar");
 
-    await expect(cliente(page, "OBM").locator('[data-slot="admin-alerta"]')).toContainText("Sem atividade há 60 dias");
-    await expect(cliente(page, "Loja Teste").locator('[data-slot="central-agente"]')).toContainText("Desativado");
-    await expect(cliente(page, "Loja Teste").locator('[data-slot="admin-alerta"]')).toHaveCount(0);
+    await expect((await achar("OBM")).locator('[data-slot="admin-alerta"]')).toContainText("Sem atividade há 60 dias");
+    await expect((await achar("Loja Teste")).locator('[data-slot="central-agente"]')).toContainText("Desativado");
+    await expect((await achar("Loja Teste")).locator('[data-slot="admin-alerta"]')).toHaveCount(0);
   });
 
   test("custo estimado pela tabela, em reais pela cotação PTAX (a do preview é fixa)", async ({ page }) => {
@@ -172,9 +182,11 @@ test.describe("Central: lista de Clientes (/design/clientes)", () => {
   });
 
   test("nenhum travessão na tela", async ({ page }) => {
-    await page.goto("/design/clientes");
-    await page.locator('[data-slot="central-mais"]').scrollIntoViewIfNeeded();
-    expect(DASH.test(await page.locator("body").innerText())).toBe(false);
+    for (const rota of ["/design/clientes", "/design/clientes?pagina=2"]) {
+      await page.goto(rota);
+      await expect(page.locator('[data-slot="central-cliente"]').first()).toBeVisible();
+      expect(DASH.test(await page.locator("body").innerText())).toBe(false);
+    }
   });
 
   // A coluna do cliente nunca some: onde a tabela de seis colunas não cabe (abaixo de 1280, com o
@@ -202,7 +214,7 @@ test.describe("Central: lista de Clientes (/design/clientes)", () => {
       expect(sobrepoe(nome!, selo!), "nome x situação").toBe(false);
       if (avatar) expect(sobrepoe(avatar, selo!), "avatar x situação").toBe(false);
       // O cabeçalho das colunas só existe onde a tabela existe, e as etiquetas não se tocam.
-      const cabecalho = page.locator('[data-slot="central-lista"]').locator("xpath=preceding::div[@aria-hidden='true'][1]");
+      const cabecalho = page.locator('[data-slot="central-lista"] thead');
       if (largura >= 1280) {
         const cliente = await page.getByText("Cliente", { exact: true }).first().boundingBox();
         const situacao = await page.getByText("Situação", { exact: true }).first().boundingBox();

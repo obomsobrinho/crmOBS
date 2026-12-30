@@ -2,7 +2,9 @@
 
 import { useCallback } from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { PAGINA_EMPRESAS, type EmpresaItem, type FonteEmpresas, type ParamsEmpresas } from "@/lib/admin-empresas";
+import type { Paginas } from "@/components/tabela";
+import type { EmpresaItem, FonteEmpresas, ParamsEmpresas } from "@/lib/admin-empresas";
+import { usePagina } from "@/lib/use-pagina";
 import type { EstadoDoWhatsApp } from "@/lib/admin-alertas";
 import { PAGINA_EXECUCOES, type Consolidacao, type Execucao } from "@/lib/admin-execucoes";
 import { chavesDaCentral } from "../api/chaves";
@@ -13,38 +15,22 @@ import { chavesDaCentral } from "../api/chaves";
 // O que o servidor já leu (a primeira página da lista) entra como dado fresco só
 // para a chave que ele leu (D16).
 
-interface PaginaDeEmpresas {
-  itens: EmpresaItem[];
-  temMais: boolean;
-}
-
-/** A primeira página que o servidor leu, e para qual recorte. */
+/** A página que o servidor leu, e para qual recorte. */
 export interface PrimeiraDoServidor {
   params: ParamsEmpresas;
+  pagina: number;
   itens: EmpresaItem[];
+  total: number;
 }
 
-const mesmoRecorte = (a: ParamsEmpresas, b: ParamsEmpresas) => a.busca === b.busca && a.situacao === b.situacao;
-
-/** A lista de clientes, 10 por vez, mais ao rolar; trocar busca ou filtro mantém a anterior na tela. */
-export function useListaDaCentral(fonte: FonteEmpresas, params: ParamsEmpresas, servidor: PrimeiraDoServidor | null) {
-  const doServidor = servidor && mesmoRecorte(servidor.params, params) ? servidor.itens : null;
-  const q = useInfiniteQuery({
-    queryKey: chavesDaCentral.lista(params),
-    queryFn: async ({ pageParam }): Promise<PaginaDeEmpresas> => {
-      const itens = await fonte.pagina(params, pageParam, PAGINA_EMPRESAS);
-      return { itens, temMais: itens.length === PAGINA_EMPRESAS };
-    },
-    initialPageParam: null as EmpresaItem | null,
-    getNextPageParam: (ultima) => (ultima.temMais ? (ultima.itens[ultima.itens.length - 1] ?? undefined) : undefined),
-    initialData: doServidor
-      ? { pages: [{ itens: doServidor, temMais: doServidor.length === PAGINA_EMPRESAS }], pageParams: [null] }
-      : undefined,
-    placeholderData: keepPreviousData,
-    refetchOnWindowFocus: true,
-    retry: false,
-  });
-  return { ...q, itens: q.data ? q.data.pages.flatMap((p) => p.itens) : [] };
+/** Uma página numerada da lista de clientes; trocar busca, filtro ou página mantém a anterior na tela. */
+export function useListaDaCentral(fonte: FonteEmpresas, params: ParamsEmpresas, paginas: Paginas, servidor: PrimeiraDoServidor | null, ativa = true) {
+  const { pagina } = paginas;
+  const doServidor =
+    servidor && servidor.pagina === pagina && servidor.params.busca === params.busca && servidor.params.situacao === params.situacao
+      ? { itens: servidor.itens, total: servidor.total }
+      : undefined;
+  return usePagina(chavesDaCentral.lista(params, pagina), () => fonte.pagina(params, pagina), paginas, { ativa, inicial: doServidor, retry: false });
 }
 
 /**

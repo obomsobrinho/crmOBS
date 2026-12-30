@@ -1,15 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Plus, UsersRound } from "lucide-react";
 import AvatarContato from "@/components/AvatarContato";
 import BotaoDeFiltro from "@/components/BotaoDeFiltro";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
+import { Celula, Linha, NomeDaLinha, RodapeDaLista, Tabela, type Coluna } from "@/components/tabela";
 import { CampoBusca } from "@/components/ui/campo-busca";
 import {
   AreaRolavel,
@@ -25,7 +25,6 @@ import { useDebounce } from "@/lib/use-debounce";
 import { fonteClientesDaMemoria, type FonteClientes } from "@/features/contatos/api/fonte";
 import { fonteDeContatosDoNavegador } from "@/features/contatos/api/navegador";
 import { useContagensDeContatos, useListaDeContatos } from "@/features/contatos/hooks/useContatos";
-import { useFimDaLista } from "@/lib/use-fim-da-lista";
 import { useContatosNaUrl } from "./na-url";
 import {
   DADOS_DO_CADASTRO,
@@ -42,16 +41,10 @@ import {
 // O diálogo só pesa quando alguém clica em "Novo cliente" (R-30): chunk à parte.
 const NovoClienteDialog = dynamic(() => import("@/features/contatos/components/NovoClienteDialog"));
 
-// LISTA DE CLIENTES (30/09/2026, docs/plano-clientes.md; paginada em 01/10/2026,
-// docs/plano-carregamento.md, fase 3).
-//
-// 10 por vez, mais ao rolar. Busca (com debounce) e filtros rodam no BANCO
-// (`clientes_pagina`), com a mesma regra de `casaBusca`/`passaFiltro`; as
-// contagens dos chips também (`clientes_contagens`). Antes a tela baixava até
-// 2.000 contatos com todas as conversas e todas as tags para filtrar aqui.
-//
-// ⚠️ Sem realtime: a lista revalida ao voltar o foco (no máximo a cada 10s), a
-// mesma regra das outras telas.
+// LISTA DE CONTATOS (30/09/2026, docs/plano-clientes.md): tabela com páginas numeradas, 10 por vez
+// (docs/plano-financeiro-tabelas.md, 9.2). A página, a busca e o filtro ficam na URL e rodam no BANCO
+// (`clientes_pagina`/`clientes_total`), com a mesma regra de `casaBusca`/`passaFiltro`. O realtime
+// muda só a linha do contato (`api/ponte.ts`).
 export default function ListaClientes({
   clientId,
   previewTodos,
@@ -82,9 +75,10 @@ export default function ListaClientes({
   // (o `replaceState` da busca chegava no meio da ida para a ficha).
   const url = useContatosNaUrl();
   const filtro = url.filtro;
-  const setFiltro = (f: FiltroClientes) => void url.setU({ filtro: f === "todos" ? null : f });
+  // Another filter or search starts again at page 1.
+  const setFiltro = (f: FiltroClientes) => void url.setU({ filtro: f === "todos" ? null : f, pagina: null });
   const q = url.q;
-  const setQ = (v: string) => void url.setU({ q: v || null });
+  const setQ = (v: string) => void url.setU({ q: v || null, pagina: null });
   const busca = useDebounce(q.trim(), 300);
   const [novoAberto, setNovoAberto] = useState(false);
   // O diálogo (chunk à parte) monta na primeira abertura e fica: fechar não perde o rascunho.
@@ -106,10 +100,30 @@ export default function ListaClientes({
     [clientId, previewTodos, agora]
   );
   const { contagens: contagem, carregou: contou } = useContagensDeContatos(fonte, fora);
-  const lista = useListaDeContatos(fonte, fora, { filtro, busca });
+  const { pagina, setU } = url;
+  const topo = useRef<HTMLDivElement>(null);
+  const aoMudarDePagina = useCallback(
+    (n: number) => {
+      void setU({ pagina: n > 1 ? n : null });
+      if (topo.current?.parentElement) topo.current.parentElement.scrollTop = 0;
+    },
+    [setU],
+  );
+  const paginas = { pagina, aoMudar: aoMudarDePagina };
+  // While the person is still typing, the old search is not read at page 1.
+  const lista = useListaDeContatos(fonte, fora, { filtro, busca, pagina }, paginas, q.trim() === busca);
   const itens = lista.itens;
-  const carregando = lista.isPending || lista.isFetchingNextPage || (lista.isPlaceholderData && lista.isFetching);
-  const fimRef = useFimDaLista(lista.hasNextPage, lista.isFetchingNextPage, () => void lista.fetchNextPage());
+  const carregando = lista.isPending;
+  const semNada = !lista.isPending && !lista.isPlaceholderData && lista.total === 0;
+  // Opening a contact keeps the page, the filter and the search in the address.
+  const consulta = useSearchParams().toString();
+  const enderecoDe = (id: number) => {
+    const href = hrefModelo.replace("{id}", String(id));
+    const [caminho, fixos = ""] = href.split("?");
+    const p = new URLSearchParams(consulta);
+    new URLSearchParams(fixos).forEach((v, k) => p.set(k, v));
+    return p.size ? `${caminho}?${p}` : caminho;
+  };
 
   // Contato renomeado ou cadastrado NESTA aba (R-15): a ponte de Contatos do layout
   // (`features/contatos/api/ponte.ts`) deixa a lista velha, e esta tela relê.
@@ -119,7 +133,6 @@ export default function ListaClientes({
   const abertoPelaRota = pathname.match(/^\/contatos\/(\d+)/)?.[1];
   const ativo = selecionadoId ?? (abertoPelaRota ? Number(abertoPelaRota) : null);
 
-  const linhas = itens;
   const temBusca = busca.length > 0;
   const chipsVisiveis = (Object.keys(ROTULO_FILTRO) as FiltroClientes[]).filter(
     (k) => k === "todos" || k === filtro || contagem[k] > 0
@@ -131,7 +144,8 @@ export default function ListaClientes({
       variant="pagina"
       className={cn(
         "flex min-w-0 flex-1 flex-col overflow-hidden",
-        ativo != null && "max-md:hidden"
+        // Below lg the menu and the card leave no room for a table: one screen at a time.
+        ativo != null && "max-lg:hidden"
       )}
     >
       <section aria-label="Contatos">
@@ -193,25 +207,14 @@ export default function ListaClientes({
           </div>
         </div>
 
-        {/* Cabeçalho das colunas: só no computador. No celular cada linha é um
-            bloco só, com o último contato embaixo do nome. */}
-        <div
-          aria-hidden
-          className="grid grid-cols-[minmax(0,1fr)_150px_72px] gap-3 border-b border-line-soft px-5 py-2 text-rotulo text-ink-3 max-md:hidden xl:grid-cols-[minmax(0,1fr)_150px_minmax(0,180px)_72px]"
-        >
-          <span>Contato</span>
-          <span>Último contato</span>
-          <span className="max-xl:hidden">Tags</span>
-          <span className="text-right">Cadastro</span>
-        </div>
-
         <AreaRolavel tamanho={DISSOLVER_LISTA} className="min-h-0 flex-1">
-          {contou && contagem.todos === 0 && !carregando ? (
+          <div ref={topo}>
+          {contou && contagem.todos === 0 && semNada ? (
             <Vazio
               titulo="Ainda não há contatos"
               texto="Quem escrever para o seu WhatsApp aparece aqui sozinho, com telefone e nome."
             />
-          ) : linhas.length === 0 && !carregando ? (
+          ) : semNada ? (
             temBusca ? (
               <Vazio
                 titulo={`Nenhum contato para “${busca}”`}
@@ -251,34 +254,26 @@ export default function ListaClientes({
                 texto="Nome, nascimento e e-mail preenchidos em todos."
               />
             )
+          ) : carregando ? (
+            <p data-slot="clientes-carregando" className="px-5 py-3 text-legenda text-ink-3">
+              Carregando…
+            </p>
           ) : (
-            <ul data-slot="clientes-lista">
-              {linhas.map((it) => (
-                <Linha
-                  key={it.id}
-                  it={it}
-                  agora={agora}
-                  ativa={it.id === ativo}
-                  href={hrefModelo.replace("{id}", String(it.id))}
-                />
-              ))}
-              {/* O fim da lista: quando aparece, vem a próxima página. */}
-              {lista.hasNextPage && (
-                <li
-                  ref={fimRef}
-                  data-slot="clientes-mais"
-                  aria-hidden
-                  className="h-px"
-                />
-              )}
-              {carregando && (
-                <li data-slot="clientes-carregando" className="px-5 py-3 text-legenda text-ink-3">
-                  Carregando…
-                </li>
-              )}
-            </ul>
+            <div data-slot="clientes-lista" className="px-3 md:px-4">
+              <Tabela rotulo="Contatos" colunas={COLUNAS} esmaecida={lista.isPlaceholderData}>
+                {itens.map((it) => (
+                  <LinhaDoContato key={it.id} it={it} agora={agora} ativa={it.id === ativo} href={enderecoDe(it.id)} />
+                ))}
+              </Tabela>
+            </div>
           )}
+          </div>
         </AreaRolavel>
+        {lista.total > 0 && (
+          <div className="px-3 pb-3 md:px-4">
+            <RodapeDaLista total={lista.total} paginas={paginas} />
+          </div>
+        )}
         {novoMontado && (
           <NovoClienteDialog
             aberto={novoAberto}
@@ -292,7 +287,7 @@ export default function ListaClientes({
   );
 }
 
-function Linha({
+function LinhaDoContato({
   it,
   agora,
   ativa,
@@ -327,51 +322,30 @@ function Linha({
       : { texto: textoUltimoContato(it.lastMessageAt, agora), sub: null };
 
   return (
-    <li>
-      <Link
-        href={href}
-        data-slot="clientes-item"
-        data-frio={frio != null ? "sim" : undefined}
-        aria-current={ativa ? "page" : undefined}
-        className={cn(
-          "relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-line-soft py-2.5 pl-4 pr-4 transition-colors duration-100 md:grid-cols-[minmax(0,1fr)_150px_72px] md:pl-5 md:pr-5 xl:grid-cols-[minmax(0,1fr)_150px_minmax(0,180px)_72px]",
-          ativa ? "bg-[var(--sel-bg)]" : "hover:bg-[var(--active-bg)]"
-        )}
-      >
+    <Linha
+      data-slot="clientes-item"
+      data-frio={frio != null ? "sim" : undefined}
+      aria-current={ativa ? "page" : undefined}
+      className={cn(ativa && "bg-[var(--sel-bg)] hover:bg-[var(--sel-bg)]")}
+    >
+      <Celula papel="nome">
         <span
           aria-hidden
-          className={cn(
-            "absolute inset-y-0 left-0 w-[3px]",
-            ativa ? "bg-[var(--sel-bar)]" : "bg-transparent"
-          )}
+          className={cn("absolute inset-y-0 left-0 w-[3px]", ativa ? "bg-[var(--sel-bar)]" : "bg-transparent")}
         />
-        <span className="flex min-w-0 items-center gap-2.5">
+        <span className="flex min-w-0 items-center gap-2.5 pl-1.5">
           <AvatarContato size="md" name={it.name} fotoPath={it.fotoPath} />
-          <span className="flex min-w-0 flex-col gap-px">
-            <span data-slot="clientes-nome" className="truncate text-corpo font-semibold text-ink">
-              {titulo}
-            </span>
-            <span className="truncate text-legenda text-ink-3">
-              {it.name ? prettyPhone(it.phone) : "Sem nome"}
-            </span>
-            {/* No celular o último contato ganha LINHA PRÓPRIA: colado ao
-                telefone ele era cortado justo no número de dias, que é o que
-                o contato frio existe para dizer. */}
-            <span
-              data-slot="clientes-contato-celular"
-              className="truncate text-legenda text-ink-2 md:hidden"
-              suppressHydrationWarning
-            >
-              {contato.texto}
-            </span>
+          <span data-slot="clientes-nome" className="flex min-h-11 min-w-0 flex-col justify-center gap-px @xl:min-h-0">
+            <NomeDaLinha nome={titulo} href={href} atual={ativa} />
+            <span className="truncate text-legenda text-ink-3">{it.name ? prettyPhone(it.phone) : "Sem nome"}</span>
           </span>
         </span>
+      </Celula>
 
-        <span className="flex min-w-0 flex-col gap-px max-md:hidden">
-          <span
-            className="flex items-center gap-1.5 truncate text-apoio text-ink-2"
-            suppressHydrationWarning
-          >
+      {/* Stacked, the last contact gets its own line: next to the phone the number of days was cut. */}
+      <Celula papel="resto" className="pl-[52px] @xl:pl-2">
+        <span data-slot="clientes-contato" className="flex min-w-0 flex-col gap-px">
+          <span className="flex items-center gap-1.5 truncate text-legenda text-ink-2 @xl:text-apoio" suppressHydrationWarning>
             {hoje && (
               <span
                 aria-hidden
@@ -381,14 +355,14 @@ function Linha({
                 )}
               />
             )}
-            {contato.texto}
+            <span data-slot="clientes-contato-texto" className="truncate">{contato.texto}</span>
           </span>
-          {contato.sub && (
-            <span className="truncate text-legenda text-ink-3">{contato.sub}</span>
-          )}
+          {contato.sub && <span className="truncate text-legenda text-ink-3 max-md:hidden">{contato.sub}</span>}
         </span>
+      </Celula>
 
-        <span className="flex min-w-0 flex-wrap gap-1 max-xl:hidden">
+      <Celula papel="resto" className="hidden @xl:hidden @2xl:table-cell">
+        <span data-slot="clientes-tags" className="flex min-w-0 flex-wrap gap-1">
           {it.tags.slice(0, 3).map((t) => (
             <span
               key={t.name}
@@ -409,9 +383,11 @@ function Linha({
             <span className="text-legenda text-ink-3">+{it.tags.length - 3}</span>
           )}
         </span>
+      </Celula>
 
-        {/* O MEDIDOR DE CADASTRO: um traço por dado (Nome, Nascimento, E-mail).
-            Convida sem cobrar: cinza cheio e cinza vazio, nunca cor de aviso. */}
+      {/* O MEDIDOR DE CADASTRO: um traço por dado (Nome, Nascimento, E-mail).
+          Convida sem cobrar: cinza cheio e cinza vazio, nunca cor de aviso. */}
+      <Celula papel="valor">
         <span
           data-slot="clientes-medidor"
           title={n === 3 ? "Cadastro completo" : `${n} de 3 dados preenchidos`}
@@ -425,10 +401,18 @@ function Linha({
             />
           ))}
         </span>
-      </Link>
-    </li>
+      </Celula>
+    </Linha>
   );
 }
+
+// Same columns as before; the tags only fit a wider box.
+const COLUNAS: Coluna[] = [
+  { titulo: "Contato" },
+  { titulo: "Último contato", largura: "w-40" },
+  { titulo: "Tags", largura: "hidden w-44 @2xl:table-cell" },
+  { titulo: "Cadastro", largura: "w-24", direita: true },
+];
 
 function Vazio({
   titulo,

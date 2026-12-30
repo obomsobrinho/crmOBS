@@ -25,6 +25,10 @@ export type ContatoMudou = {
    * `undefined` = o nome não mudou (só e-mail, nascimento ou campos).
    */
   nome?: string | null;
+  /** The contact by id, when the screen knows it (create and delete). */
+  id?: number;
+  novo?: boolean;
+  apagado?: boolean;
 };
 
 export function anunciarContato(detail: ContatoMudou): void {

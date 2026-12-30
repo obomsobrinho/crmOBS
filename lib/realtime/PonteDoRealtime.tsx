@@ -23,7 +23,7 @@ import { useSessao } from "@/lib/sessao";
 export default function PonteDoRealtime() {
   const sessao = useSessao();
   usePonteDePedidos(sessao);
-  usePonteDeContatos();
+  usePonteDeContatos(sessao);
   usePonteDePipeline(sessao);
   usePonteDeConversas(sessao);
   return null;

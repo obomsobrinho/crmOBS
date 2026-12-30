@@ -20,6 +20,7 @@ export const consultaDaLista = z.object({
   depoisId: z.string().optional().refine((v) => v === undefined || ehUuid(v), "cursor inválido"),
   situacao: z.string().optional().refine((v) => v === undefined || ehFiltroDeSituacao(v), "situação inválida"),
   n: z.string().optional(),
+  pagina: z.string().optional(),
 });
 
 /** `GET .../pedidos?em=&id=`: a página seguinte dos pedidos abertos. */

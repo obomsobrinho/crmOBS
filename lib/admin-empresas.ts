@@ -33,8 +33,8 @@ import {
 //
 // Uma linha por cliente (tenant, `clients`): situação da assinatura, estado da
 // IA, tokens do mês, % do teto, custo estimado, última atividade e o alerta
-// principal. 10 por vez, em ordem de nome, busca por nome e filtro de situação no
-// SERVIDOR (`admin_empresas_pagina`, service_role, só pelas rotas do admin). O
+// principal. Páginas numeradas de 10, em ordem de nome, busca por nome e filtro de situação no
+// SERVIDOR (`admin_empresas_pagina`/`admin_empresas_total`, service_role, só pelas rotas do admin). O
 // preview `/design/clientes` roda a mesma conta sobre a memória.
 //
 // Sem realtime de propósito (decisão do plano): o dono atualiza com um botão.
@@ -200,25 +200,22 @@ export interface ParamsEmpresas {
 }
 
 export interface FonteEmpresas {
-  pagina(p: ParamsEmpresas, depois: EmpresaItem | null, n?: number): Promise<EmpresaItem[]>;
+  /** One numbered page (from 1) and the total of the same search and filter. */
+  pagina(p: ParamsEmpresas, pagina: number): Promise<{ itens: EmpresaItem[]; total: number }>;
 }
 
 /** Navegador: a rota da central (o service_role nunca sai do servidor). */
 export function fonteEmpresasDaApi(): FonteEmpresas {
   return {
-    async pagina(p, depois, n = PAGINA_EMPRESAS) {
+    async pagina(p, pagina) {
       const q = new URLSearchParams();
       if (p.busca.trim()) q.set("busca", p.busca.trim());
       if (p.situacao) q.set("situacao", p.situacao);
-      if (depois) {
-        q.set("depoisNome", depois.nome);
-        q.set("depoisId", depois.id);
-      }
-      q.set("n", String(n));
+      if (pagina > 1) q.set("pagina", String(pagina));
       const res = await fetch(`/api/admin/empresas?${q.toString()}`);
       if (!res.ok) throw new Error(`empresas: ${res.status}`);
-      const corpo = (await res.json()) as { itens?: EmpresaItem[] };
-      return corpo.itens ?? [];
+      const corpo = (await res.json()) as { itens?: EmpresaItem[]; total?: number };
+      return { itens: corpo.itens ?? [], total: corpo.total ?? 0 };
     },
   };
 }
@@ -239,12 +236,11 @@ function antes(a: EmpresaItem, b: EmpresaItem): number {
 export function fonteEmpresasDaMemoria(todas: EmpresaItem[]): FonteEmpresas {
   const ordenadas = [...todas].sort(antes);
   return {
-    async pagina(p, depois, n = PAGINA_EMPRESAS) {
+    async pagina(p, pagina) {
       const lista = ordenadas.filter(
         (e) => casaNome(e.nome, p.busca) && (!p.situacao || situacaoNoFiltro(e.situacao.chave, p.situacao))
       );
-      const ini = depois ? lista.findIndex((e) => antes(e, depois) > 0) : 0;
-      return ini < 0 ? [] : lista.slice(ini, ini + n);
+      return { itens: lista.slice((pagina - 1) * PAGINA_EMPRESAS, pagina * PAGINA_EMPRESAS), total: lista.length };
     },
   };
 }

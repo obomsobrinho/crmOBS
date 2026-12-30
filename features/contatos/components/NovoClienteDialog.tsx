@@ -95,9 +95,8 @@ export default function NovoClienteDialog({
       }
       fechar();
       router.push(`/contatos/${data.id}`);
-      // A lista de clientes (sem realtime) busca de novo as linhas que tem, em vez
-      // de refazer a página inteira (R-15, lib/contato-bus.ts).
-      anunciarContato({ phone: null });
+      // A lista encaixa só a linha deste contato (lib/contato-bus.ts).
+      anunciarContato({ phone: null, id: data.id, novo: true });
     } catch {
       setErro({ campo: null, texto: "Não deu para cadastrar agora. Tente de novo em instantes." });
     } finally {

@@ -179,13 +179,18 @@ test.describe("Clientes paginado", () => {
     // página vem do navegador, UMA leitura, a mesma que o servidor fazia antes.
     expect(chamadas.pagina, "a primeira página: uma leitura").toBe(1);
 
-    const area = page.locator('[data-slot="clientes-lista"]').locator("xpath=..");
-    for (let i = 0; i < 6 && (await page.locator('[data-slot="clientes-mais"]').count()) > 0; i++) {
-      const antes = await itens.count();
-      await area.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
-      await expect.poll(async () => (await itens.count()) > antes || (await page.locator('[data-slot="clientes-mais"]').count()) === 0, { timeout: 15_000 }).toBe(true);
+    // Páginas numeradas: a próxima é UMA leitura; percorre até a última lendo os contatos deste teste.
+    const lidos: string[] = [];
+    const proxima = page.locator('[data-slot="paginacao-proxima"]');
+    for (let i = 0; i < 8; i++) {
+      await expect(page.locator('table[aria-busy="true"]')).toHaveCount(0);
+      lidos.push(...(await itens.locator('[data-slot="clientes-nome"] a').allInnerTexts()));
+      if (!(await proxima.isEnabled())) break;
+      const antes = await itens.first().innerText();
+      await proxima.click();
+      await expect(itens.first()).not.toHaveText(antes, { timeout: 15_000 });
     }
-    const nomes = (await itens.locator('[data-slot="clientes-nome"]').allInnerTexts()).filter((n) => n.startsWith("Cliente paginado"));
+    const nomes = lidos.filter((n) => n.startsWith("Cliente paginado"));
     expect(nomes).toEqual(Array.from({ length: 25 }, (_, i) => `Cliente paginado ${String(i + 1).padStart(2, "0")}`));
 
     chamadas.pagina = 0;

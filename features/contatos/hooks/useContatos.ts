@@ -1,34 +1,20 @@
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import type { Paginas } from "@/components/tabela";
+import { usePagina } from "@/lib/use-pagina";
 import { agoraMs } from "@/lib/periodo";
-import type { ClienteItem } from "@/lib/clientes";
-import { CONTAGENS_CLIENTES_VAZIAS, PAGINA_CLIENTES, paramsClientes, type ContagensClientes, type FonteClientes } from "../api/fonte";
+import { CONTAGENS_CLIENTES_VAZIAS, paramsClientes, type ContagensClientes, type FonteClientes } from "../api/fonte";
 import { chavesDeContatos, type FiltroDaLista } from "../api/chaves";
 import type { FichaDoContato } from "../api/ficha";
 import { PAGINA_MEMORIAS, type FonteMemoria } from "../api/memoria";
 
 // AS PORTAS DA TELA DE CONTATOS PARA OS DADOS (docs/plano-dados-e-estado.md, passo 3b):
-// cada bloco lê pelo cache, direto do banco pelo RLS (D1). Contatos não tem realtime:
-// a volta do foco e o contato salvo nesta aba (`contato-bus`) passam pela ponte de
-// Contatos do layout (`api/ponte.ts`), que relê só a primeira página de cada lista.
+// cada bloco lê pelo cache, direto do banco pelo RLS (D1). O realtime e o contato
+// salvo nesta aba (`contato-bus`) passam pela ponte de Contatos do layout
+// (`api/ponte.ts`), que muda só a linha do contato.
 
-interface PaginaDeContatos {
-  itens: ClienteItem[];
-  temMais: boolean;
-}
-
-/** A lista, 10 por vez, mais ao rolar; trocar filtro ou busca mantém a anterior na tela. */
-export function useListaDeContatos(fonte: FonteClientes, fora: string[], f: FiltroDaLista) {
-  const q = useInfiniteQuery({
-    queryKey: chavesDeContatos.lista(f),
-    queryFn: async ({ pageParam }): Promise<PaginaDeContatos> => {
-      const itens = await fonte.pagina(paramsClientes(f.filtro, f.busca, fora, agoraMs()), pageParam, PAGINA_CLIENTES);
-      return { itens, temMais: itens.length === PAGINA_CLIENTES };
-    },
-    initialPageParam: null as ClienteItem | null,
-    getNextPageParam: (ultima) => (ultima.temMais ? (ultima.itens[ultima.itens.length - 1] ?? undefined) : undefined),
-    placeholderData: keepPreviousData,
-  });
-  return { ...q, itens: q.data ? q.data.pages.flatMap((p) => p.itens) : [] };
+/** One numbered page of the list; the previous rows stay while another one loads. */
+export function useListaDeContatos(fonte: FonteClientes, fora: string[], f: FiltroDaLista, paginas: Paginas, ativa = true) {
+  return usePagina(chavesDeContatos.lista(f), () => fonte.tabela(paramsClientes(f.filtro, f.busca, fora, agoraMs()), f.pagina), paginas, { ativa });
 }
 
 /** Os números do filtro (todos, em conversa, frios...). */

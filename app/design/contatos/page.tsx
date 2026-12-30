@@ -115,8 +115,8 @@ export default async function DesignContatosPage({
         <Card
           variant="pagina"
           className={
-            "flex w-[400px] shrink-0 flex-col overflow-hidden max-md:w-full max-md:flex-1 " +
-            (aberto ? "" : "max-md:hidden")
+            "flex w-[400px] shrink-0 flex-col overflow-hidden max-lg:w-full max-lg:flex-1 " +
+            (aberto ? "" : "max-lg:hidden")
           }
         >
           {aberto ? (
