@@ -3,9 +3,9 @@
 Owner's feedback of 30/12/2026 on the preview. Extends `docs/plano-financeiro-servico-unico.md`; where
 the two disagree, this file wins. Screen strings in Portuguese, no em or en dash.
 
-**Order (owner, 30/12/2026): the design is closed first on `/design`, he approves it, only then the rest (SQL, routes, tests, section 2) is implemented.** The data work already started is parked in the branch `claude/financeiro-dados-wip`.
+**State (30/12/2026): the design was approved by the owner on `/design` (commit `97f0a8d`), with the adjustments of section 9. Now everything is implemented, in the order of section 10, until section 11 is met.**
 
-**Section 8 (the design critique) wins over sections 3 to 6 where they disagree.**
+Which section wins when two disagree: 9, then 8, then 3 to 6.
 
 ## 1. What he asked
 1. The list is a TABLE with numbered pages, never an infinite scroll of cards. Same family as Contatos and Campanhas.
@@ -117,3 +117,51 @@ The focus ring of the sheet itself must not show as a purple line on its left ed
 **Timeline.** Newest first. The balance leads the block ("Em aberto R$ 1.500,00", `text-pagina`, the late part in red `text-apoio`), "Nova cobrança" outline at its right. The block comes before Arquivos in the contact card. Node 20px, 16 between events, 24 between months. Service `text-corpo` semibold, value `text-apoio` right, date `text-legenda`. Color: danger for late, amber for to confirm, brand outline for upcoming; what is done is GRAY, paid included. "Atendido" and "Faltou" are both outline `chrome`, "Mais" ghost. No "Desfazer" on an included appointment (the sheet has "Tirar"). Canceled ones: one gray line. 10 events, then "Ver mais".
 
 **Serviços.** Columns: Serviço · Valor · Na agenda (`Switch`, with "30 min" beside it when on, nothing when off) · menu. The row opens the edit dialog. "Sem valor" in gray, no other filler.
+
+## 9. The owner's adjustments after seeing it (30/12/2026, approved)
+Everything in the approved preview stays. Only this changes:
+
+1. **"4 a confirmar" next to the filter goes away.** The count stays inside the option "A confirmar" of the "Mostrar" select. Nothing beside the filter.
+2. **Contatos becomes a table with numbered pages**, like the Financeiro: `<Paginacao>`, 10 per page, page in the URL, total from the server for the filter and the search on screen, the contact card stays at the right. Same columns as today. **The product owner's list Clientes (`features/central/components/ListaCentral.tsx`) too.** Conversas, Pedidos, Pipeline, the Execuções tab and the feeds stay as they are: they are queues or history, not tables.
+   - Reuse one table piece: `features/financeiro/components/tabela.tsx` moves to `components/` (a move commit of its own) and Financeiro, Serviços, Contatos and Clientes use it.
+   - Realtime of Contatos: an event still changes only its row. On page 1 with no search the row may take its place at the top and the last one leaves; on another page it is patched where it is. Never a jump of the page under the person's hand.
+   - The open contact stays open when the page changes.
+3. **The open balance must explain itself.** "Em aberto R$ 1.500,00" leaves the timeline and becomes a block of its own in the contact card, **"Financeiro"**:
+   - lead: "Em aberto R$ 1.500,00", and when late "R$ 300,00 atrasado" in red;
+   - under it, one hairline row per service (charge) with a balance, late first, then by due date: name and "Falta R$ 900,00" at the right; second line says WHICH part and when: "Parcela 2 de 4, R$ 300,00, venceu em 18/12" (red only when late) or "Vence em 04/01". The rows always add up to the lead. Three rows, then "Ver mais N";
+   - clicking a row opens the customer sheet with that service open (parts and payments). "Ver financeiro" opens the sheet of the person; "Nova cobrança" outline. Both hidden or disabled by the same rules as today (read mode, roles);
+   - nothing open: one quiet line ("Nada em aberto") with the same two actions. No charge at all: only "Nova cobrança". 
+   - In the sheet, the badge "R$ 300,00 atrasado" says what it is about: the line under the primary button already names the installment; with more than one late installment it says how many ("2 parcelas atrasadas").
+4. **The contact card is redesigned as a whole** (`components/FichaContato.tsx`, both surfaces: Contatos and the side panel of Conversas), with one clear hierarchy. Order: who it is (avatar, name, phone, since when, messages) with "Abrir conversa" and the tags; Entendimento (where it exists today); Dados; Financeiro; Notas; Arquivos; **Linha do tempo LAST, because it grows without end** and what is under it could not be reached. Same content, same actions, same rules; no field is removed. Blocks split by hairline and spacing, not boxes; empty blocks take one line. The design skill (`impeccable`, commands `layout` and `polish`, plus `reference/craft-floor.md`) leads it, with a critique of the result before accepting.
+5. **An appointment to come says so in words**: "Agendado" on its state line in the timeline ("Agendado · Parte de Tratamento completo"), not only the calendar icon.
+6. Wording: one name per action everywhere ("Dar desconto" in the menu, in the dialog title and in its button; "Desfazer pagamento" likewise).
+
+## 10. Order of the work
+One commit (local) per step, tests of the touched area green before it. The main chat only orchestrates and checks; subagents write, with the model always explicit: haiku to read and search, sonnet to implement, test and review. Agents working at the same time never share a file.
+
+1. **Data of section 2.** The work is almost done in the branch `claude/financeiro-dados-wip`: take only `supabase/migrations/` and `features/financeiro/testes/` from it (`git checkout claude/financeiro-dados-wip -- <paths>`), check them against section 2 (they were never run to the end), finish, make `features/financeiro/testes/ponta-a-ponta.sql.test.ts` compile again. The source, hooks and memory are already in this branch and may need fixes.
+2. **Serviços for real**: route `app/(app)/servicos` (owner only on the server, `loading.tsx`, full prefetch list if it reads nothing on the server), saving the agenda no longer sends services, removal of `agenda_salvar_servicos` and what only it used, the montagem flow that still edits services keeps working (it uses the editable list: keep one path to write, decide the smallest one and record it), `e2e/campanhas.design.spec.ts` menu list, route lists of the cursor, scroll and mobile specs.
+3. **Adjustments 1, 3, 5 and 6** (Financeiro, timeline, new block).
+4. **Adjustment 4** (contact card), after 3.
+5. **Adjustment 2** (Contatos and Clientes). Both functions are live in production: a NEW migration, dated after the last one, that keeps the deployed code working (drop and recreate with the new parameter at the end, with a default, so calls by name still match; never two overloads, PostgREST would refuse both). Exact totals in new functions with the same WHERE. Time old against new on the local test database only.
+6. **Docs**: ADR `docs/adr/2026-12-30-management-tables-use-numbered-pages.md` and one for "the service holds appointments, installments and payments"; the line in `engineering.md`; `CLAUDE.md` (route `/servicos`, sources), `.claude/rules/financeiro.md`, `docs/plano-financeiro.md` section 12 (release order with the new migration), `docs/handoff.md`; memory `financeiro-modulo.md`.
+7. **Independent review** by a subagent that wrote nothing (sonnet): correctness, tenant isolation, money, the live agent's reads and reschedule, production compatibility of step 5, and the design against sections 3 to 9 at 360, 768, 1280 and 1600px, light and dark. Fix and review again until READY.
+
+A business doubt this file does not cover: the simplest path, marked provisional in this file, and go on.
+
+## 11. Done when
+- Sections 2 to 9 work in the real screens' code and in `/design` (`financeiro`, `contatos`, `servicos`, `clientes`, `agenda/configuracoes`).
+- Green: unit, SQL (financeiro and core suites) and the `sem-login` specs of every touched area; `npx tsc --noEmit --incremental false`, eslint on touched files, `npm run checar`, `npm run build`. Slow checks run in parallel parts.
+- The review says READY.
+- **Local commits only. No push, no deploy, no migration or write in production, no n8n.** This branch also carries the new visual of the whole app, which is not in `main`: publishing is the owner's decision, awake.
+- The final message says what is ready, what he tests first, every provisional decision, and what publishing takes.
+
+## 12. Usage limit and turning the machine off (the owner's order, 30/12/2026)
+- Read the plan usage with `mcp__ccd_session_mgmt__get_usage` before each step and each batch of agents, and look at BOTH windows (5 hours and weekly). On 30/12 at 01:38 both were at 86%; the 5 hour one resets at 01:50 and the weekly one at 04:00 (Sao Paulo).
+- **At 95% of either window**: start nothing new, let what is running finish or stop it, commit what is safe (a `WIP` commit if it is halfway), and write in section 13 where it stopped and the next step.
+- Then, if that window resets within 3 hours, **wait for the reset and go on** (`ScheduleWakeup`, one long wait at a time, doing nothing meanwhile). If it does not, or at 98%, turn the machine off as below.
+- **When section 11 is met, or stopped for good**: everything committed, preview and background jobs stopped, final message written here in section 13 as well (he reads it in the morning). Then look at the other sessions (`mcp__ccd_session_mgmt__list_sessions`): if one is `working`, wait for it to finish; it is not ours to kill. Then `shutdown /s /t 120`.
+- The mark files of `docs/plano-financeiro-servico-unico.md`, section 9, are of the night before and no longer count.
+
+## 13. Progress
+(empty: the session that implements writes here, one line per step with the commit)
