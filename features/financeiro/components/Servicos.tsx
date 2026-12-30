@@ -31,7 +31,7 @@ const ULTIMA_PAGINA = 1001;
 /** The form open in the panel: a new service, or one being edited. */
 type Edicao = { servico?: Servico; foco?: FocoDoServico } | null;
 
-/** The "Serviços" page (docs/plano-financeiro-tabelas.md, 6, 8 and 10): the list and, beside it, the open service. Owner only. */
+/** The "Serviços" page (docs/plano-financeiro-tabelas.md, 6, 8 and 15): the list and, beside it, the open service. Owner only. */
 export default function Servicos({ ambiente, agendaAtiva }: { ambiente: AmbienteDoFinanceiro; agendaAtiva: boolean }) {
   return (
     <ProvedorDoFinanceiro ambiente={ambiente}>

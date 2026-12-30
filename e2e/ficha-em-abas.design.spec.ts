@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// THE CONTACT CARD IN TABS and the money in the contact list (docs/plano-financeiro-tabelas.md, 10).
+// THE CONTACT CARD IN TABS and the money in the contact list (docs/plano-financeiro-tabelas.md, 15).
 // Fake data in memory, the same rules as the database (parity proven in ponta-a-ponta.sql.test.ts).
 
 const linhas = (page: Page) => page.locator('[data-slot="clientes-item"]');

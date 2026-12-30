@@ -31,9 +31,10 @@ test("o contato aparece na lista, a busca acha, e a ficha é a mesma da conversa
   const linha = page.locator('[data-slot="clientes-item"]', { hasText: NOME_TESTE });
   await expect(linha).toHaveCount(1);
   await linha.click();
-  // A primeira navegação compila a rota no dev server.
-  await expect(page).toHaveURL(/\/contatos\/\d+$/, { timeout: 30_000 });
+  // A primeira navegação compila a rota no dev server. A busca segue no endereço.
+  await expect(page).toHaveURL(/\/contatos\/\d+(\?|$)/, { timeout: 30_000 });
   await expect(page.locator('[data-slot="ficha-abrir-conversa"]')).toBeVisible();
+  await page.getByRole("tab", { name: "Dados" }).click();
 
   const email = page.getByLabel("E-mail");
   await email.fill(EMAIL);
@@ -49,6 +50,7 @@ test("o contato aparece na lista, a busca acha, e a ficha é a mesma da conversa
   expect(data?.email).toBe(EMAIL);
 
   // A outra superfície: o painel do contato dentro da conversa.
+  await page.getByRole("tab", { name: "Resumo" }).click();
   await page.locator('[data-slot="ficha-abrir-conversa"]').click();
   await expect(page).toHaveURL(new RegExp(`/inbox/${FONE_TESTE}`), { timeout: 30_000 });
   await expect(page.getByLabel("E-mail").last()).toHaveValue(EMAIL);

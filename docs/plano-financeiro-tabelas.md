@@ -230,3 +230,15 @@ Propostas, não feitas: páginas numeradas na Equipe pedem SQL novo; no históri
 - In the montagem, swapping the names of two services is refused ("já existe"): one of them is renamed first.
 - Contatos now moves a row live, on the tenant channel that already existed; before it only read again on focus.
 - "Nenhum arquivo recebido ainda." is a new sentence; with no files the three tabs of Arquivos are hidden.
+
+## 15. The contact card in tabs, who owes in Contatos, and Serviços beside its list (30/12/2026, approved: "Direção A")
+
+The reference is the prototype `docs/prototipo-ficha-e-servicos/direcao-a.html`. The owner asked for all of it, database included. This section wins over sections 5 and 6 where they differ.
+
+- **Contatos, list**: column "Em aberto" (open balance, and under it what is late), and the filters "Todos", "Em aberto" and "Com atraso" in sight; the other filters stay in the filter button. Tags and completeness only show when the list has the width. With nobody open the list takes the whole screen.
+- **Contact card** (Contatos only; the conversation keeps the stacked card, same blocks): tabs Resumo, Financeiro, Dados, Memória, Histórico, each with its address (`aba`, and `ver` inside Financeiro). A visited tab stays mounted, so typed text survives.
+- **Resumo**: what the AI understood, "Para resolver" (late payment, appointment nobody answered, what the AI left pending; hidden when empty), the money in one bar, the next appointment, notes.
+- **Financeiro**: A receber (by month, the late one on top), Por serviço, Pagamentos. Registering a payment and creating a charge open in place, not in a dialog.
+- **Serviços**: the list with description, price and agenda; the open service beside it (`servico` in the URL), read or edited there. New fields: `descricao` (300), `inclui` (600, one per line), `combinar_antes` (200). They are for the team: the AI does not read them.
+- **Out for now** (owner): the preview "Como fica no WhatsApp".
+- SQL: `financeiro_abertos` (balances of the phones of one page), `financeiro_devedores` (who owes, for the filters), texts in `financeiro_salvar_servico` (null keeps, empty clears).

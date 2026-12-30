@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 // The "Serviços" page over the memory source, /design/servicos (docs/plano-financeiro-tabelas.md,
-// sections 6, 8 and 10): the list and, beside it, the open service. The example company starts with the services of the agenda and of the charges.
+// sections 6, 8 and 15): the list and, beside it, the open service. The example company starts with the services of the agenda and of the charges.
 
 const ir = async (page: Page, q = "") => {
   await page.goto(`/design/servicos${q ? `?${q}` : ""}`);

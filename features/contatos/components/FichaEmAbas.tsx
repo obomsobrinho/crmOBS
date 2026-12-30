@@ -72,7 +72,7 @@ interface Props {
 }
 
 /**
- * THE CONTACT CARD OF CONTATOS, in tabs (owner, 30/12/2026, docs/plano-financeiro-tabelas.md, 10): "Resumo"
+ * THE CONTACT CARD OF CONTATOS, in tabs (owner, 30/12/2026, docs/plano-financeiro-tabelas.md, 15): "Resumo"
  * says what waits for a person, the other tabs hold what used to be one long column. The conversation
  * keeps the stacked card (`components/FichaContato.tsx`) with the same blocks.
  */

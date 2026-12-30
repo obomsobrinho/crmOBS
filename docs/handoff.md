@@ -39,6 +39,11 @@ global de acesso livre.
 
 ## 3. Estado em 27/09/2026
 
+### 30/12/2026: contact card in tabs, who owes in Contatos, Serviços beside its list
+
+- Prototype "Direção A" approved and built (`docs/plano-financeiro-tabelas.md`, section 15). Out for now: the WhatsApp preview of a service.
+- A rejected visual of another session is kept on the local branch `claude/financeiro-visual-reprovado`.
+
 ### 30/12/2026: tables, Serviços page and numbered pages (branch `claude/financeiro`)
 
 - Spec `docs/plano-financeiro-tabelas.md` (wins over the earlier Financeiro specs): Financeiro as a table, `/servicos`, a charge holds its appointments, "Financeiro" block on the contact card, Contatos and Clientes with numbered pages. ADRs `2026-12-30-*`.
