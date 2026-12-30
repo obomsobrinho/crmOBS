@@ -444,6 +444,32 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: one service, from the agenda to the 
     expect(await tempo(b.atendente, b.id, FONE)).toEqual([]);
   });
 
+  it("an appointment under the other ninth digit spelling sees its contact's charges and charges the contact", async () => {
+    const contato = "5500987654321@s.whatsapp.net";
+    const sem9 = "550087654321@s.whatsapp.net";
+    await pool.query("insert into public.dados_cliente (client_id, telefone, nomewpp) values ($1,$2,'Bia')", [a.id, contato]);
+    const doContato = (userId: string, clientId: string, phone: string) =>
+      como<{ id: string }>(userId, "select id from public.financeiro_cobrancas_do_contato($1,$2)", [clientId, phone]);
+    const antiga = await f.criar(a, { p_phone: contato, ...unica(100) });
+    expect((await doContato(a.atendente, a.id, sem9)).map((c) => Number(c.id))).toEqual([antiga.cobrancaId]);
+    expect(await doContato(b.dono, a.id, sem9)).toEqual([]);
+
+    // "Já incluso" with what that read offers, then "Atendido" as the route sends it (the contact's spelling).
+    const incluso = await marcar(a, -30, { phone: sem9 });
+    await resolver(a, incluso, "incluso", antiga.cobrancaId);
+    const atendido = await marcar(a, -10, { phone: sem9 });
+    const nova = await f.criar(a, { p_phone: contato, p_agendamento_id: atendido, ...unica(200) });
+    expect(await um(pool, "select phone from public.financeiro_cobrancas where id = $1", [nova.cobrancaId])).toEqual({ phone: contato });
+    const tempo = await como<{ tipo: string; id: string; cobranca_id: string | null }>(
+      a.atendente, "select tipo, id, cobranca_id from public.financeiro_linha_do_tempo($1,$2)", [a.id, contato]);
+    expect(tempo.filter((l) => l.tipo === "horario").map((l) => Number(l.id))).toEqual([atendido, incluso]);
+    expect(tempo).toHaveLength(3);
+
+    // The other spelling is a contact of its own: each one reads only its own.
+    await pool.query("insert into public.dados_cliente (client_id, telefone, nomewpp) values ($1,$2,'Outra')", [a.id, sem9]);
+    expect(await doContato(a.dono, a.id, sem9)).toEqual([]);
+  });
+
   it("the new tables and reads: no write from the browser, nothing for anon", async () => {
     const negado = /permission denied|permissão negada/;
     for (const sql of [

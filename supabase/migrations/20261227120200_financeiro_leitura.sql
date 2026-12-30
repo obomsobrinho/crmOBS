@@ -123,13 +123,22 @@ declare
   v_hoje date := public.financeiro_hoje();
   v_lim integer := greatest(1, least(coalesce(p_limite, 10), 50));
   v_ids bigint[];
+  v_fone text;
 begin
   if p_id is not null then
     v_ids := array[p_id];
   else
+    -- An appointment may carry the other ninth digit spelling of its contact ("Já incluso" asks with
+    -- the appointment's number): a number that is no contact reads the one contact it spells.
+    if not exists (select 1 from public.dados_cliente d where d.client_id = p_client_id and d.telefone = p_phone) then
+      select min(d.telefone) into v_fone from public.dados_cliente d
+       where d.client_id = p_client_id and d.telefone = any (public.financeiro_grafias(p_phone))
+      having count(*) = 1;
+    end if;
+    v_fone := coalesce(v_fone, p_phone);
     select array_agg(x.id) into v_ids from (
       select c.id from public.financeiro_cobrancas c
-       where c.client_id = p_client_id and c.phone = p_phone
+       where c.client_id = p_client_id and c.phone = v_fone
          and (p_cursor_id is null or c.id < p_cursor_id)
        order by c.id desc limit v_lim) x;
   end if;

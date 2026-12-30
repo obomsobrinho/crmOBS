@@ -322,6 +322,8 @@ export interface FonteFinanceiro {
   /** The methods and the card installments limit of the company (`opcoesDeForma`). */
   formas(): Promise<FormasDaEmpresa>;
   doHorario(agendamentoId: number): Promise<ResultadoDoHorario>;
+  /** Current price of an appointment's service: by id, else the active service of the same name. */
+  precoDoHorario(servicoId: number | null, servicoNome: string): Promise<number | null>;
   /** `periodo` limits the paid ones by the date of payment. */
   despesas(p: { situacao: SituacaoDeDespesa; periodo?: Intervalo }, depois: Despesa | null, n?: number): Promise<Despesa[]>;
   /** Active services, in or out of the agenda, 10 at most. */
@@ -681,6 +683,16 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
       const { data, error } = await supabase.rpc("financeiro_formas_da_empresa", { p_client_id: clientId });
       falhou(error);
       return lerJson(formasDaEmpresa, data);
+    },
+    async precoDoHorario(servicoId, servicoNome) {
+      const { data, error } = await supabase.rpc("financeiro_preco_do_horario", {
+        p_client_id: clientId,
+        // The generator types every argument non-null; SQL takes null as "by name".
+        p_servico_id: servicoId!,
+        p_servico_nome: servicoNome,
+      });
+      falhou(error);
+      return data ?? null;
     },
     async doHorario(agendamentoId) {
       const [h, c] = await Promise.all([

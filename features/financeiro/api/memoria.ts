@@ -107,6 +107,8 @@ export interface OpcoesDaMemoria {
   fora?: string[];
   /** The contact card preview: the first contact of the data gets this phone. */
   telefoneDoContato?: string;
+  /** The timeline preview: the first contact also gets one row of every situation (clinic only). */
+  historico?: boolean;
   /** Preview state: only these ready methods on (no custom one) and this card installments limit. */
   configuracao?: { formas: Forma[]; vezesMaximo: number };
   /** The agenda preview's appointments (past ones can be charged). */
@@ -275,6 +277,14 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       // Already answered: one missed, one part of the treatment.
       em(908, -3, 9, 3, 2, "Retorno"),
       em(909, -12, 10, 0, 2, "Retorno"),
+      ...(o.historico
+        ? [
+            { ...em(910, -1, 16, 0, 1, "Avaliação"), origem: "ia" as const, confirmadoEm: o.agora },
+            em(911, -7, 9, 0, 2, "Retorno"),
+            { ...em(912, -5, 11, 0, 1, "Avaliação"), origem: "ia" as const, status: "cancelado" as const },
+            em(913, -3, 14, 0, 2, "Retorno"),
+          ]
+        : []),
     ];
   })();
 
@@ -303,9 +313,17 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
 
   const salvoComo = (nome: string) => salvos.find((s) => s.ativo && chaveDoServico(s.nome) === chaveDoServico(nome));
   /** SQL `financeiro_preco_do_horario`: by id, else the active service of the same name. */
-  const precoDoHorario = (a: AgendamentoDeExemplo) =>
+  const precoDoHorario = (a: Pick<AgendamentoDeExemplo, "servicoId" | "servicoNome">) =>
     (a.servicoId === null ? salvoComo(a.servicoNome) : salvos.find((s) => s.id === a.servicoId))?.preco ?? null;
   const grafiasDe = (phone: string) => grafiasDeDigitos(phone.split("@")[0].replace(/\D/g, ""));
+
+  /** SQL `financeiro_cobrancas_do_contato`: a number that is no contact reads the one it spells. */
+  const donoDoFone = (phone: string) => {
+    if (contatos.some((c) => c.phone === phone)) return phone;
+    const grafias = grafiasDe(phone);
+    const achados = contatos.filter((c) => grafias.includes(c.phone.split("@")[0]));
+    return achados.length === 1 ? achados[0].phone : phone;
+  };
 
   /** SQL `financeiro_criar_cobranca`: the key first, then the appointment, then the rows. */
   const gravarCobranca = (c: NovaCobranca, phone: string | null, nomeAnterior: string | null) => {
@@ -499,6 +517,16 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       pagar(paga, 18000, hoje, "dinheiro");
       const parcial = criar(4, [["Restauração", 42000]], [[dia(-3), 42000]]);
       pagar(parcial, 10000, dia(-3), "cartao_debito");
+      if (o.historico && !o.agendamentos) {
+        resolvidos.set(911, { situacao: "faltou", cobrancaId: null });
+        const doHorario = criar(0, [["Retorno", 12000]], [[dia(-3), 12000]], { agendamentoId: 913 });
+        pagar(doHorario, 12000, dia(-3), "pix");
+        criar(0, [["Aparelho", 60000]], [[dia(20), 60000]]);
+        criar(0, [["Revisão sem custo", 0]], []);
+        const desistiu = acharCobranca(criar(0, [["Clareamento", 35000]], [[dia(8), 35000]]));
+        desistiu.canceladaEm = iso();
+        cancelarParcelas(daCobranca(desistiu.id));
+      }
     } else {
       const acao = criar(0, [["Ação trabalhista", 250000]], [[dia(-20), 150000], [dia(10), 100000]], {
         referencia: "0001234-56.2027",
@@ -882,7 +910,8 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
       return c ? lancamentoDe(c) : null;
     },
     async lancamentos(phone, depois, n = PAGINA_FINANCEIRO) {
-      return pagina(cobrancas.filter((c) => c.phone === phone).map(lancamentoDe), depois, n, (a, b) => b.id - a.id);
+      const dono = donoDoFone(phone);
+      return pagina(cobrancas.filter((c) => c.phone === dono).map(lancamentoDe), depois, n, (a, b) => b.id - a.id);
     },
     async pagamentos(de, depois, n = PAGINA_FINANCEIRO) {
       return pagina(recibos((c) => ("phone" in de ? c.phone === de.phone : c.id === de.cobrancaId)), depois, n, maisNovo);
@@ -918,6 +947,9 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
     },
     async formas() {
       return formasDaEmpresa();
+    },
+    async precoDoHorario(servicoId, servicoNome) {
+      return precoDoHorario({ servicoId, servicoNome });
     },
     async doHorario(agendamentoId) {
       const r = respostaDe(agendamentoId);

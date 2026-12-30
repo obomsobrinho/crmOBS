@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryKey } from "@tanstack/react-query";
 import { PAGINA_FINANCEIRO, type SituacaoDoHorario } from "@/lib/financeiro";
 import { pedidoDoResumo, type Intervalo, type PeriodoDoFinanceiro } from "@/lib/financeiro-periodo";
 import { chavesDaAgenda } from "@/features/agenda/api/chaves";
@@ -24,7 +24,7 @@ import type {
 // the focus return rereads.
 
 /** One infinite keyset list, 10 at a time; `depois` is the last row. */
-function usePaginas<T>(chave: QueryKey, ler: (depois: T | null) => Promise<T[]>, ativa = true) {
+function usePaginas<T>(chave: QueryKey, ler: (depois: T | null) => Promise<T[]>, ativa = true, aoMontar?: "always") {
   const q = useInfiniteQuery({
     enabled: ativa,
     queryKey: chave,
@@ -36,6 +36,7 @@ function usePaginas<T>(chave: QueryKey, ler: (depois: T | null) => Promise<T[]>,
     getNextPageParam: (u) => (u.temMais ? (u.itens[u.itens.length - 1] ?? undefined) : undefined),
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: true,
+    refetchOnMount: aoMontar,
   });
   return { ...q, itens: q.data?.pages.flatMap((p) => p.itens) ?? [] };
 }
@@ -125,7 +126,8 @@ export function usePrevistosTotal(fonte: FonteFinanceiro, busca: string, ativa =
 }
 
 export function useLinhaDoTempo(fonte: FonteFinanceiro, phone: string) {
-  return usePaginas<LinhaDoTempo>(chaves.linhaDoTempo(phone), (d) => fonte.linhaDoTempo(phone, d));
+  // No realtime here: opening the card or coming back to the tab rereads (an appointment changes elsewhere).
+  return usePaginas<LinhaDoTempo>(chaves.linhaDoTempo(phone), (d) => fonte.linhaDoTempo(phone, d), true, "always");
 }
 
 export function useFormas(fonte: FonteFinanceiro) {
@@ -137,6 +139,14 @@ export function useAtualizarServicos() {
   const qc = useQueryClient();
   return () =>
     Promise.all([qc.invalidateQueries({ queryKey: chaves.tudo }), qc.invalidateQueries({ queryKey: chavesDaAgenda.tudo })]);
+}
+
+/** The suggested value of one appointment (SQL `financeiro_preco_do_horario`). */
+export function usePrecoDoHorario(fonte: FonteFinanceiro, servicoId: number | null, servicoNome: string) {
+  return useQuery({
+    queryKey: chaves.precoDoHorario(servicoId, servicoNome),
+    queryFn: () => fonte.precoDoHorario(servicoId, servicoNome),
+  });
 }
 
 export function useDoHorario(fonte: FonteFinanceiro, agendamentoId: number) {
@@ -167,12 +177,28 @@ export function useResolverHorario(fonte: FonteFinanceiro, aoRecusar: (erro: Err
       comChave(`horario:${id}:${situacao}:${cobrancaId ?? ""}`, (chave) => fonte.resolverHorario(id, { chave, situacao, cobrancaId })),
     onMutate: async ({ id, situacao, cobrancaId }) => {
       await qc.cancelQueries({ queryKey: chaves.doHorario(id) });
+      await qc.cancelQueries({ queryKey: chaves.linhasDoTempo() });
       const antes = qc.getQueryData(chaves.doHorario(id));
       qc.setQueryData(chaves.doHorario(id), { situacao, cobrancaId: null, inclusoEm: cobrancaId ?? null });
-      return { antes };
+      // The row of the contact's timeline changes at the click too.
+      const linhas = qc.getQueriesData<InfiniteData<{ itens: LinhaDoTempo[]; temMais: boolean }>>({ queryKey: chaves.linhasDoTempo() });
+      for (const [chave, dados] of linhas) {
+        if (!dados) continue;
+        qc.setQueryData(chave, {
+          ...dados,
+          pages: dados.pages.map((p) => ({
+            ...p,
+            itens: p.itens.map((l) =>
+              l.tipo === "horario" && l.id === id ? { ...l, resposta: situacao, inclusoCobrancaId: cobrancaId ?? null } : l
+            ),
+          })),
+        });
+      }
+      return { antes, linhas };
     },
     onError: (e, v, ctx) => {
       if (ctx) qc.setQueryData(chaves.doHorario(v.id), ctx.antes);
+      for (const [chave, dados] of ctx?.linhas ?? []) qc.setQueryData(chave, dados);
       aoRecusar(e, v);
     },
     onSettled: (_r, _e, v) => {

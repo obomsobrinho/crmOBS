@@ -13,6 +13,8 @@ import { diasSemContato, montarClientes, type ContatoClienteRow, type ConversaCl
 // `?cenario=historico|nova|vazia` troca a conta; `?sel={id}` abre uma ficha
 // (sem `sel`, a coluna da ficha mostra o vazio "Escolha um contato").
 // `?ia=parada` mostra a faixa do teto de IA do mês (P1 item 6), como no app.
+// Timeline of the open contact: `?vazio=1`, `?pior=1`, `?muitos=1`, `?leitura=1`, `?papel=atendente`,
+// `?empresa=advocacia`, `?falha=leitura:linhaDoTempo` (or `pagina:linhaDoTempo`).
 export const dynamic = "force-dynamic";
 
 const D = 86_400_000;
@@ -20,9 +22,19 @@ const D = 86_400_000;
 export default async function DesignContatosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ cenario?: string; sel?: string; ia?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const { cenario = "historico", sel, ia } = await searchParams;
+  const query = await searchParams;
+  const { cenario = "historico", sel, ia } = query;
+  const opcoes = {
+    empresa: query.empresa === "advocacia" ? ("advocacia" as const) : ("clinica" as const),
+    vazio: query.vazio === "1",
+    pior: query.pior === "1",
+    muitos: query.muitos === "1",
+    leitura: query.leitura === "1",
+    dono: query.papel !== "atendente",
+    falha: query.falha,
+  };
   const agora = agoraMs();
   const iso = (ms: number) => new Date(agora - ms).toISOString();
   // Os contatos de minutos atrás continuam no dia de hoje logo depois da meia-noite, na mesma ordem.
@@ -129,15 +141,7 @@ export default async function DesignContatosPage({
                 email={aberto.email}
                 birthDate={aberto.birth_date}
                 entendimento={aberto.id === 1 ? "Quer o plano anual e prefere ser atendido na sexta à tarde." : null}
-                agendamentosPreview={
-                  aberto.id === 1
-                    ? [
-                        { id: 3, servicoNome: "Avaliação", inicio: agora + 2 * D, fim: agora + 2 * D + 1_800_000, status: "confirmado", origem: "ia" },
-                        { id: 2, servicoNome: "Avaliação", inicio: agora - 5 * D, fim: agora - 5 * D + 1_800_000, status: "cancelado", origem: "ia" },
-                        { id: 1, servicoNome: "Retorno", inicio: agora - 30 * D, fim: agora - 30 * D + 900_000, status: "confirmado", origem: "time" },
-                      ]
-                    : undefined
-                }
+                opcoes={opcoes}
                 simular
                 fotoPath={aberto.foto_path ?? null}
                 contactExists

@@ -860,6 +860,12 @@ async function roteiro(
   await passo("att salvar forma", () => f().salvarForma(convenio.formaId, { chave: k(), nome: "x", ativa: true }));
   await passo("att criar servico", () => f().criarServico({ chave: k(), nome: "x", preco: null }));
   await passo("att linha", () => f().linhaDoTempo(marina, null));
+  await passo("att preco pelo id", () => f().precoDoHorario(servicos[0].id, "outro nome"));
+  await passo("att preco pelo nome", () => f().precoDoHorario(null, servicos[0].nome.toUpperCase()));
+  await passo("att preco sem servico", () => f().precoDoHorario(null, "nada disso"));
+  // The same contact written without the ninth digit, as an appointment may carry it.
+  await paginas("lancamentos pela outra grafia", (d: Parameters<FonteFinanceiro["lancamentos"]>[1]) =>
+    f().lancamentos(marina.slice(0, 4) + marina.slice(5), d, 1));
   await passo("att previstos total", () => f().previstosTotal());
   virar("dono");
   await passo("trocar arquivo", () => f().anexarComprovante(pagamento, pdf("c.pdf", 10), k()));

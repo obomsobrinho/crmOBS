@@ -4,8 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
-import { chaveDoServico, type SituacaoDoHorario } from "@/lib/financeiro";
-import { useBuscaDeServicos, useDoHorario, useResolverHorario } from "../hooks/useFinanceiro";
+import type { SituacaoDoHorario } from "@/lib/financeiro";
+import { useDoHorario, usePrecoDoHorario, useResolverHorario } from "../hooks/useFinanceiro";
 import AcoesDoAtendimento, { RespostaDoAtendimento, fraseDoHorario } from "./AcoesDoAtendimento";
 import { FaixaDeErro, ProvedorDoFinanceiro, useFinanceiro, type AmbienteDoFinanceiro } from "./contexto";
 import NovaCobranca, { type InicioDaCobranca } from "./NovaCobranca";
@@ -30,7 +30,7 @@ export default function HorarioFinanceiro({ ambiente, horario }: { ambiente: Amb
 function Acoes({ horario }: { horario: HorarioDaAgenda }) {
   const { fonte, leitura, avisar, limpar, confirmar } = useFinanceiro();
   const q = useDoHorario(fonte, horario.id);
-  const precos = useBuscaDeServicos(fonte, horario.servicoNome);
+  const preco = usePrecoDoHorario(fonte, horario.servicoId, horario.servicoNome);
   const resolver = useResolverHorario(fonte, avisar);
   const [nova, setNova] = useState<InicioDaCobranca | null>(null);
   if (!q.data) {
@@ -41,10 +41,11 @@ function Acoes({ horario }: { horario: HorarioDaAgenda }) {
       </div>
     );
   }
+  // "Atendido" never opens before the suggested value is known (a failed read leaves it empty).
+  if (preco.isPending) return null;
   const { cobrancaId, situacao, inclusoEm } = q.data;
   // A blocked company only reads: nothing to show for an appointment nobody answered.
   if (leitura && !cobrancaId && !situacao) return null;
-  const preco = precos.data?.find((s) => chaveDoServico(s.nome) === chaveDoServico(horario.servicoNome))?.preco ?? null;
 
   function marcar(s: SituacaoDoHorario | null, inclusaEm?: number) {
     limpar();
@@ -71,7 +72,7 @@ function Acoes({ horario }: { horario: HorarioDaAgenda }) {
       ) : (
         <AcoesDoAtendimento
           largo
-          atendimento={{ id: horario.id, phone: horario.phone, nome: horario.nome, servicoNome: horario.servicoNome, preco }}
+          atendimento={{ id: horario.id, phone: horario.phone, nome: horario.nome, servicoNome: horario.servicoNome, preco: preco.data ?? null }}
           onLancar={setNova}
           onMarcar={marcar}
         />

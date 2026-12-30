@@ -2,11 +2,44 @@
 
 import { useState } from "react";
 import FichaContato from "@/components/FichaContato";
-import { fonteDaMemoriaFinanceiro } from "@/features/financeiro/api/memoria";
+import { fonteDaMemoriaFinanceiro, type EmpresaDeExemplo } from "@/features/financeiro/api/memoria";
+import { comFalhas } from "@/features/financeiro/api/previa";
 import { diaIsoSP } from "@/lib/fuso";
 
-/** The preview's contact card: the Financeiro block over the memory source, made in the browser. */
-export default function FichaDeMemoria({ agora, ...props }: React.ComponentProps<typeof FichaContato> & { agora: number }) {
-  const [fonte] = useState(() => fonteDaMemoriaFinanceiro({ agora, telefoneDoContato: props.phone }));
-  return <FichaContato {...props} financeiroPreview={{ fonte, buscarContatos: fonte.contatos, hoje: diaIsoSP(agora) }} />;
+/** The states of the timeline preview, from the page's query string. */
+export interface OpcoesDaFicha {
+  empresa: EmpresaDeExemplo;
+  vazio: boolean;
+  pior: boolean;
+  muitos: boolean;
+  leitura: boolean;
+  dono: boolean;
+  falha?: string;
+}
+
+/** The preview's contact card: the timeline over the memory source, made in the browser. */
+export default function FichaDeMemoria({
+  agora,
+  opcoes,
+  ...props
+}: React.ComponentProps<typeof FichaContato> & { agora: number; opcoes: OpcoesDaFicha }) {
+  const [{ fonte, buscarContatos }] = useState(() => {
+    const memoria = fonteDaMemoriaFinanceiro({
+      agora,
+      telefoneDoContato: props.phone,
+      historico: true,
+      empresa: opcoes.empresa,
+      vazio: opcoes.vazio,
+      pior: opcoes.pior,
+      muitos: opcoes.muitos,
+      dono: opcoes.dono,
+    });
+    return { fonte: comFalhas(memoria, opcoes.falha), buscarContatos: memoria.contatos };
+  });
+  return (
+    <FichaContato
+      {...props}
+      financeiroPreview={{ fonte, buscarContatos, hoje: diaIsoSP(agora), dono: opcoes.dono, leitura: opcoes.leitura }}
+    />
+  );
 }

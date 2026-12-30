@@ -40,6 +40,7 @@ export const chavesDoFinanceiro = {
     [...chavesDoFinanceiro.despesas(), "lista", situacao, { de: periodo?.de, ate: periodo?.ate }] as const,
   buscaDeServicos: (busca: string) => ["financeiro", "servicos", "busca", busca] as const,
   servicos: (busca: string) => ["financeiro", "servicos", "lista", busca] as const,
+  precoDoHorario: (servicoId: number | null, nome: string) => ["financeiro", "servicos", "preco", servicoId, nome] as const,
   buscaDeContato: (busca: string) => ["financeiro", "busca", busca] as const,
   /** Writes, `[area, entity, action]`. */
   escrita: (entidade: string, acao: string) => ["financeiro", entidade, acao] as const,
