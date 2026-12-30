@@ -177,6 +177,9 @@ Only after section 11 is met and committed, and only while there is usage left (
 - Step 3 (adjustments 1, 3, 5, 6): `b670107`.
 - Step 5 (Contatos and Clientes as tables): `ae9a4e3`, before step 4 because they shared no file.
 - Step 6 (docs): `387bb8f`.
+- Step 4 (contact card): `11fdf4d`.
+- Step 7 (independent review, two rounds): one blocker found and fixed, a rescheduled "Já incluso" appointment could be charged twice (`23957c0`); bursts and stale rows in Contatos and two cases of the montagem (`0b83ada`); page numbers and touch targets on the phone (`36562eb`). Verdict: READY.
+- Section 14: survey done, the improvements go one screen per commit, listed below.
 
 ### Provisional decisions
 - The montagem writes services line by line through the Serviços routes and, with Agenda unchecked, does not save typed lines.
