@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CalendarDays, Check, CircleAlert, Clock, Receipt, Sparkles, UserRound, X, type LucideIcon } from "lucide-react";
-import { CabecalhoBloco } from "@/components/ContactFields";
+import { BLOCO_DA_FICHA, CabecalhoBloco } from "@/components/ContactFields";
 import { Button } from "@/components/ui/button";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import { Esqueleto } from "@/components/ui/esqueleto";
@@ -25,15 +25,26 @@ import NovaCobranca, { type InicioDaCobranca } from "./NovaCobranca";
  * first, on one vertical line, 10 at a time (docs/plano-financeiro-tabelas.md, 5 and 8). The open
  * balance is the block "Financeiro" (`FinanceiroDoContato`).
  */
-export default function LinhaDoTempo({ phone, nome, preview }: { phone: string; nome: string | null; preview?: PreviaDoBloco }) {
+export default function LinhaDoTempo({
+  phone,
+  nome,
+  preview,
+  onAbrirCobranca,
+}: {
+  phone: string;
+  nome: string | null;
+  preview?: PreviaDoBloco;
+  /** Where the charge of a row opens; without it, in the customer sheet. */
+  onAbrirCobranca?: (cobrancaId: number) => void;
+}) {
   return (
     <AmbienteDaFicha preview={preview}>
-      <Bloco key={phone} phone={phone} nome={nome} />
+      <Bloco key={phone} phone={phone} nome={nome} onAbrirCobranca={onAbrirCobranca} />
     </AmbienteDaFicha>
   );
 }
 
-function Bloco({ phone, nome }: { phone: string; nome: string | null }) {
+function Bloco({ phone, nome, onAbrirCobranca }: { phone: string; nome: string | null; onAbrirCobranca?: (cobrancaId: number) => void }) {
   const { fonte, hoje, leitura, avisar, limpar, confirmar } = useFinanceiro();
   const q = useLinhaDoTempo(fonte, phone);
   const resolver = useResolverHorario(fonte, avisar);
@@ -47,8 +58,8 @@ function Bloco({ phone, nome }: { phone: string; nome: string | null }) {
   }
 
   return (
-    <div data-slot="linha-do-tempo" className="mt-4 px-4">
-      <div className="flex flex-col gap-2 border-t border-line-soft pt-4">
+    <div data-slot="linha-do-tempo">
+      <div className={cn("flex flex-col gap-2", BLOCO_DA_FICHA)}>
         <CabecalhoBloco
           rotulo="Linha do tempo"
           frase={!q.isPending && !q.isError && q.itens.length === 0 ? "Nada registrado ainda." : undefined}
@@ -75,7 +86,7 @@ function Bloco({ phone, nome }: { phone: string; nome: string | null }) {
                     phone={phone}
                     nome={nome}
                     leitura={leitura}
-                    onAbrir={setAberta}
+                    onAbrir={onAbrirCobranca ?? setAberta}
                     onLancar={setNova}
                     onMarcar={marcar}
                   />

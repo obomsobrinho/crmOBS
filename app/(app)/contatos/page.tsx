@@ -1,14 +1,4 @@
-import { UsersRound } from "lucide-react";
-import { EstadoVazio } from "@/components/ui/estado-vazio";
-
-// Nenhum contato aberto. No celular esta coluna some (a lista é a tela).
+// Nobody open: the layout hides this column and the list has the whole width.
 export default function ContatosPage() {
-  return (
-    <EstadoVazio
-      data-clientes-vazio
-      tamanho="detalhe"
-      icone={UsersRound}
-      texto="Escolha um contato na lista para ver e completar o cadastro."
-    />
-  );
+  return <div data-clientes-vazio />;
 }

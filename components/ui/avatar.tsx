@@ -38,6 +38,8 @@ const avatarVariants = cva(
   {
     variants: {
       size: {
+        /** 48px: the contact card in Contatos. */
+        "2xl": "h-12 w-12 text-corpo",
         /** 44px: painel do contato. */
         xl: "h-11 w-11 text-apoio",
         /** 40px: cabeçalho da conversa. */

@@ -23,12 +23,9 @@ const CHIP = "flex h-6 max-w-full shrink-0 items-center rounded-sm px-2 text-leg
 export default function ContactTags({
   conversationId,
   clientId,
-  antes = null,
 }: {
   conversationId: number | null;
   clientId: string;
-  /** The card's action, on the same row as the tags (and alone when there are no tags to show). */
-  antes?: React.ReactNode;
 }) {
   const supabase = createClient();
   const [all, setAll] = useState<Tag[]>([]);
@@ -94,7 +91,7 @@ export default function ContactTags({
     await apply(tag.id);
   }
 
-  if (!ativo) return antes ? <div className="flex flex-wrap items-center gap-1.5">{antes}</div> : null;
+  if (!ativo) return null;
 
   const appliedTags = all.filter((t) => applied.includes(t.id));
   const available = all.filter((t) => !applied.includes(t.id));
@@ -102,7 +99,6 @@ export default function ContactTags({
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        {antes}
         {appliedTags.map((t) => (
           <span
             key={t.id}

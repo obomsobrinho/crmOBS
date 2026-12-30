@@ -105,7 +105,7 @@ export default function ContactNotes({
   const restantes = notes.length - mostradas.length;
 
   return (
-    <div className={cn("mx-4 flex flex-col gap-2", BLOCO_DA_FICHA)}>
+    <div className={cn("flex flex-col gap-2", BLOCO_DA_FICHA)}>
       <CabecalhoBloco
         rotulo="Notas"
         frase={

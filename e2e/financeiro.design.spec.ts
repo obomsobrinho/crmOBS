@@ -1197,8 +1197,8 @@ test.describe("Financeiro: formulários", () => {
 });
 
 test.describe("Financeiro nas outras telas", () => {
-  test("ficha do contato: o saldo e Nova cobrança no bloco Financeiro, o horário na linha do tempo", async ({ page }) => {
-    await page.goto("/design/contatos?sel=1");
+  test("ficha da conversa: o saldo e Nova cobrança no bloco Financeiro, o horário na linha do tempo", async ({ page }) => {
+    await page.goto("/design/contatos?sel=1&superficie=conversa");
     const bloco = page.locator('[data-slot="linha-do-tempo"]');
     const financeiro = page.locator('[data-slot="ficha-financeiro"]');
     await expect(financeiro).toContainText(/Em aberto R\$\s1\.500,00\s*R\$\s300,00 atrasado/);

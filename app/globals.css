@@ -127,7 +127,7 @@
   --text-pagina--line-height: 24px;
   --text-pagina--letter-spacing: -0.01em;
   --text-pagina--font-weight: 600;
-  /* Só a saudação do painel. */
+  /* A saudação do painel e o nome da pessoa na ficha de Contatos. */
   --text-saudacao: 22px;
   --text-saudacao--line-height: 28px;
   --text-saudacao--letter-spacing: -0.02em;
@@ -1266,6 +1266,45 @@ select:focus-visible,
 }
 .painel-manchete[data-grafico="sim"] {
   grid-template-columns: 330px minmax(0, 1fr);
+}
+/* What the AI understood, on top of the contact card (Contatos): the same solid block. */
+.ficha-ia {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 14px 14px 14px 5px;
+  background: var(--headline);
+  color: #fff;
+}
+.ficha-ia-apoio {
+  color: #e2d6ff;
+}
+.ficha-ia-frase {
+  font: 500 20px/27px var(--font-display);
+  letter-spacing: -0.01em;
+}
+.ficha-ia :focus-visible {
+  outline-color: #fff;
+}
+/* How much was paid, is late and is still to come. The minimum keeps a small part visible. */
+.barra-do-dinheiro {
+  display: flex;
+  gap: 3px;
+}
+.barra-do-dinheiro > span {
+  min-width: 6px;
+  border-radius: 3px;
+}
+.marca-do-dinheiro {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  border-radius: 3px;
+}
+.a-vencer {
+  border: 1px solid var(--chart-hatch-line);
+  background: var(--chart-hatch);
 }
 .painel-manchete-apoio {
   color: var(--manchete-apoio);

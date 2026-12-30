@@ -136,14 +136,14 @@ export default function ContactArquivos({
 
   if (vazio) {
     return (
-      <div data-slot="painel-arquivos" className={cn("mx-4", BLOCO_DA_FICHA)}>
+      <div data-slot="painel-arquivos" className={BLOCO_DA_FICHA}>
         <CabecalhoBloco rotulo="Arquivos" frase="Nenhum arquivo recebido ainda." />
       </div>
     );
   }
 
   return (
-    <div data-slot="painel-arquivos" className={cn("mx-4 flex flex-col gap-2", BLOCO_DA_FICHA)}>
+    <div data-slot="painel-arquivos" className={cn("flex flex-col gap-2", BLOCO_DA_FICHA)}>
       <CabecalhoBloco rotulo="Arquivos" />
 
       <Tabs

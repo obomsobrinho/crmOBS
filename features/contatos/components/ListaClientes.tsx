@@ -3,7 +3,8 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Plus, UsersRound } from "lucide-react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Plus, Sparkles, UsersRound } from "lucide-react";
 import AvatarContato from "@/components/AvatarContato";
 import BotaoDeFiltro from "@/components/BotaoDeFiltro";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,9 @@ import {
   AreaRolavel,
   DISSOLVER_LISTA,
 } from "@/components/ui/dissolver-rolagem";
+import { chavesDoFinanceiro } from "@/features/financeiro/api/chaves";
 import { cn } from "@/lib/utils";
+import { dinheiro } from "@/lib/financeiro";
 import { formatTime, prettyPhone } from "@/lib/format";
 import { quemAtende, tagColor } from "@/lib/crm";
 import { coresDoRotulo } from "@/lib/rotulos";
@@ -25,9 +28,8 @@ import { useDebounce } from "@/lib/use-debounce";
 import { fonteClientesDaMemoria, type FonteClientes } from "@/features/contatos/api/fonte";
 import { fonteDeContatosDoNavegador } from "@/features/contatos/api/navegador";
 import { useContagensDeContatos, useListaDeContatos } from "@/features/contatos/hooks/useContatos";
-import { useContatosNaUrl } from "./na-url";
+import { semAFicha, useContatosNaUrl } from "./na-url";
 import {
-  DADOS_DO_CADASTRO,
   LIMIAR_FRIO_DIAS,
   ROTULO_FILTRO,
   diasSemContato,
@@ -114,13 +116,26 @@ export default function ListaClientes({
   const lista = useListaDeContatos(fonte, fora, { filtro, busca, pagina }, paginas, q.trim() === busca);
   const itens = lista.itens;
   const carregando = lista.isPending;
+  // How much each contact of the page owes: a read of its own, after the page.
+  const phones = itens.map((i) => i.phone);
+  const abertos = useQuery({
+    enabled: phones.length > 0,
+    queryKey: chavesDoFinanceiro.abertosDos(phones),
+    queryFn: async (): Promise<Saldos> => {
+      if (!clientId) return Object.fromEntries((previewTodos ?? []).flatMap((c) => (c.deve ? [[c.phone, c.deve]] : [])));
+      const { fonteDoFinanceiroDoNavegador } = await import("@/features/financeiro/api/navegador");
+      return fonteDoFinanceiroDoNavegador(clientId, numeroAvisos).abertos(phones);
+    },
+    placeholderData: keepPreviousData,
+    refetchOnWindowFocus: true,
+  });
   const semNada = !lista.isPending && !lista.isPlaceholderData && lista.total === 0;
   // Opening a contact keeps the page, the filter and the search in the address.
   const consulta = useSearchParams().toString();
   const enderecoDe = (id: number) => {
     const href = hrefModelo.replace("{id}", String(id));
     const [caminho, fixos = ""] = href.split("?");
-    const p = new URLSearchParams(consulta);
+    const p = new URLSearchParams(semAFicha(consulta));
     new URLSearchParams(fixos).forEach((v, k) => p.set(k, v));
     return p.size ? `${caminho}?${p}` : caminho;
   };
@@ -134,9 +149,11 @@ export default function ListaClientes({
   const ativo = selecionadoId ?? (abertoPelaRota ? Number(abertoPelaRota) : null);
 
   const temBusca = busca.length > 0;
-  const chipsVisiveis = (Object.keys(ROTULO_FILTRO) as FiltroClientes[]).filter(
-    (k) => k === "todos" || k === filtro || contagem[k] > 0
-  );
+  const comGente = (k: FiltroClientes) => k === "todos" || k === filtro || contagem[k] > 0;
+  // Money in sight, everything else in the filter button.
+  const chips = (["todos", "aberto", "atrasado"] as const).filter(comGente);
+  const noMenu = (Object.keys(ROTULO_FILTRO) as FiltroClientes[]).filter((k) => k !== "aberto" && k !== "atrasado" && comGente(k));
+  const filtroDoMenu = noMenu.includes(filtro) && filtro !== "todos";
 
   return (
     <Card
@@ -160,8 +177,8 @@ export default function ListaClientes({
             </span>
             {podeCadastrar && (
               <Button
-                variant="brand"
-                size="control"
+                variant={ativo != null ? "outline" : "brand"}
+                size="primary"
                 data-slot="clientes-novo"
                 onClick={() => abrirNovo()}
                 className="ml-auto max-md:h-11"
@@ -172,12 +189,12 @@ export default function ListaClientes({
             )}
           </div>
 
-          <div className="mt-3 flex items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <CampoBusca
-              className="min-w-0 flex-1 md:max-w-[420px]"
+              className="min-w-[200px] flex-1 md:max-w-[420px]"
               valor={q}
               aoMudar={setQ}
-              placeholder="Buscar por nome, telefone ou dado"
+              placeholder="Nome, telefone ou dado"
               rotulo="Buscar contatos"
               aoLimpar={() => setQ("")}
               mostrarLimpar={temBusca}
@@ -185,16 +202,16 @@ export default function ListaClientes({
             {/* O filtro igual ao da central (29/10/2026, dono). A MESMA regra da lista de
                 conversas (D4, 30/09/2026): opção com zero some, menos "Todos" e a ligada;
                 com uma opção só, o botão some. */}
-            {chipsVisiveis.length > 1 && (
+            {noMenu.length > 1 && (
               <BotaoDeFiltro
                 slot="clientes-filtro"
                 className="max-md:size-11"
-                ativos={filtro === "todos" ? 0 : 1}
-                rotulo={filtro === "todos" ? "Filtrar contatos" : `Filtrar contatos: ${ROTULO_FILTRO[filtro]}`}
+                ativos={filtroDoMenu ? 1 : 0}
+                rotulo={!filtroDoMenu ? "Filtrar contatos" : `Filtrar contatos: ${ROTULO_FILTRO[filtro]}`}
                 grupos={[
                   {
                     titulo: "Mostrar",
-                    opcoes: chipsVisiveis.map((k) => ({
+                    opcoes: noMenu.map((k) => ({
                       chave: k,
                       rotulo: ROTULO_FILTRO[k],
                       contagem: contagem[k],
@@ -204,6 +221,15 @@ export default function ListaClientes({
                   },
                 ]}
               />
+            )}
+            {chips.length > 1 && (
+              <div role="group" aria-label="Filtrar pelo que falta receber" className="flex flex-wrap gap-1.5 max-md:order-last max-md:basis-full" data-slot="clientes-dinheiro">
+                {chips.map((k) => (
+                  <Button key={k} variant="alternavel" size="primary" className="max-md:h-11" aria-pressed={filtro === k} onClick={() => setFiltro(k)}>
+                    {ROTULO_FILTRO[k]}
+                  </Button>
+                ))}
+              </div>
             )}
           </div>
         </div>
@@ -249,6 +275,10 @@ export default function ListaClientes({
                 titulo="Ninguém esfriou"
                 texto={`Nenhum contato passou ${LIMIAR_FRIO_DIAS} dias sem falar com você.`}
               />
+            ) : filtro === "aberto" ? (
+              <Vazio titulo="Ninguém com valor em aberto" texto="Quem tiver cobrança a receber aparece aqui." />
+            ) : filtro === "atrasado" ? (
+              <Vazio titulo="Ninguém com atraso" texto="Quem tiver parcela vencida aparece aqui." />
             ) : (
               <Vazio
                 titulo="Todos os cadastros estão completos"
@@ -263,7 +293,7 @@ export default function ListaClientes({
             <div data-slot="clientes-lista" className="px-3 md:px-4">
               <Tabela rotulo="Contatos" colunas={COLUNAS} esmaecida={lista.isPlaceholderData}>
                 {itens.map((it) => (
-                  <LinhaDoContato key={it.id} it={it} agora={agora} ativa={it.id === ativo} href={enderecoDe(it.id)} />
+                  <LinhaDoContato key={it.id} it={it} agora={agora} ativa={it.id === ativo} href={enderecoDe(it.id)} saldos={abertos.data} />
                 ))}
               </Tabela>
             </div>
@@ -293,16 +323,18 @@ function LinhaDoContato({
   agora,
   ativa,
   href,
+  saldos,
 }: {
   it: ClienteItem;
   agora: number;
   ativa: boolean;
   href: string;
+  /** Undefined while the read is on the way. */
+  saldos?: Saldos;
 }) {
   const hoje = emConversa(it.lastMessageAt, agora);
   const quem = quemAtende({ pausada: it.pausada, temAtendente: it.temAtendente });
-  const cheios = preenchidos(it);
-  const n = cheios.filter(Boolean).length;
+  const n = preenchidos(it).filter(Boolean).length;
   const titulo = it.name ?? prettyPhone(it.phone);
 
   const frio = diasSemContato(it.lastMessageAt, agora);
@@ -347,22 +379,18 @@ function LinhaDoContato({
       <Celula papel="resto" className="pl-[52px] @xl:pl-2">
         <span data-slot="clientes-contato" className="flex min-w-0 flex-col gap-px">
           <span className="flex items-center gap-1.5 truncate text-legenda text-ink-2 @xl:text-apoio" suppressHydrationWarning>
-            {hoje && (
-              <span
-                aria-hidden
-                className={cn(
-                  "h-1.5 w-1.5 shrink-0 rounded-full",
-                  quem === "ia" ? "bg-brand-ink" : quem === "pessoa" ? "bg-team-ink" : "bg-ink-faint"
-                )}
-              />
-            )}
             <span data-slot="clientes-contato-texto" className="truncate">{contato.texto}</span>
           </span>
-          {contato.sub && <span className="truncate text-legenda text-ink-3 max-md:hidden">{contato.sub}</span>}
+          {contato.sub && (
+            <span className={cn("flex items-center gap-1 truncate text-legenda max-md:hidden", quem === "ia" ? "text-brand-ink" : "text-ink-2")}>
+              {quem === "ia" ? <Sparkles size={13} aria-hidden /> : <UsersRound size={13} aria-hidden />}
+              {contato.sub}
+            </span>
+          )}
         </span>
       </Celula>
 
-      <Celula papel="resto" className="hidden @xl:hidden @2xl:table-cell">
+      <Celula papel="resto" className={SO_LARGA}>
         <span data-slot="clientes-tags" className="flex min-w-0 flex-wrap gap-1">
           {it.tags.slice(0, 3).map((t) => (
             <span
@@ -386,33 +414,45 @@ function LinhaDoContato({
         </span>
       </Celula>
 
-      {/* O MEDIDOR DE CADASTRO: um traço por dado (Nome, Nascimento, E-mail).
-          Convida sem cobrar: cinza cheio e cinza vazio, nunca cor de aviso. */}
+      {/* Invites, never charges: plain text, no warning color. */}
+      <Celula papel="resto" className={SO_LARGA}>
+        <span data-slot="clientes-medidor" className="block text-apoio text-ink-2">
+          {n === 3 ? "Completo" : `${n} de 3 preenchidos`}
+        </span>
+      </Celula>
+
       <Celula papel="valor">
-        <span
-          data-slot="clientes-medidor"
-          title={n === 3 ? "Cadastro completo" : `${n} de 3 dados preenchidos`}
-          aria-label={n === 3 ? "Cadastro completo" : `${n} de 3 dados preenchidos`}
-          className="flex items-center justify-end gap-[3px]"
-        >
-          {cheios.map((on, i) => (
-            <span
-              key={DADOS_DO_CADASTRO[i]}
-              className={cn("h-1.5 w-3 rounded-full", on ? "bg-ink-2" : "bg-[var(--line-strong)]")}
-            />
-          ))}
+        <span data-slot="clientes-aberto" className="block">
+          <EmAberto saldos={saldos} phone={it.phone} />
         </span>
       </Celula>
     </Linha>
   );
 }
 
-// Same columns as before; the tags only fit a wider box.
+type Saldos = Record<string, NonNullable<ClienteItem["deve"]>>;
+
+/** What the contact owes; how much of it is late, under it. */
+function EmAberto({ saldos, phone }: { saldos?: Saldos; phone: string }) {
+  if (!saldos) return null;
+  const s = saldos[phone];
+  if (!s?.saldo) return <span className="text-legenda text-ink-3 @xl:text-apoio">{s?.pago ? "Tudo pago" : "Sem cobrança"}</span>;
+  return (
+    <span className="flex flex-col items-end whitespace-nowrap tabular-nums">
+      <span className="text-corpo font-semibold">{dinheiro(s.saldo)}</span>
+      {s.atrasado > 0 && <span className="text-legenda text-danger-ink">{dinheiro(s.atrasado)} atrasado</span>}
+    </span>
+  );
+}
+
+// With a card open the box is narrower: the tags and the form progress leave.
+const SO_LARGA = "hidden @xl:hidden @4xl:table-cell";
 const COLUNAS: Coluna[] = [
   { titulo: "Contato" },
-  { titulo: "Último contato", largura: "w-40" },
-  { titulo: "Tags", largura: "hidden w-44 @2xl:table-cell" },
-  { titulo: "Cadastro", largura: "w-24", direita: true },
+  { titulo: "Último contato", largura: "w-[150px]" },
+  { titulo: "Etiquetas", largura: `${SO_LARGA} w-[260px]` },
+  { titulo: "Cadastro", largura: `${SO_LARGA} w-[140px]` },
+  { titulo: "Em aberto", largura: "w-[142px]", direita: true },
 ];
 
 function Vazio({

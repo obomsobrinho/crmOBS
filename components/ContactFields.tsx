@@ -121,7 +121,7 @@ export default function ContactFields({
   }
 
   return (
-    <div className={cn("mx-4 flex flex-col gap-2", BLOCO_DA_FICHA)}>
+    <div className={cn("flex flex-col gap-2", BLOCO_DA_FICHA)}>
       <CabecalhoBloco rotulo="Dados">
         {status !== "idle" ? (
           <span
@@ -211,15 +211,19 @@ export default function ContactFields({
   );
 }
 
-/** Every block of the contact card starts the same way: one hairline, 16px above and below. */
-export const BLOCO_DA_FICHA = "mt-4 border-t border-line-soft pt-4";
+/**
+ * Every block of the stacked contact card starts the same way: one hairline, 16px above and below.
+ * Inside the tabs of Contatos (`group/ficha` with `data-abas`) the panel spaces them instead.
+ */
+export const BLOCO_DA_FICHA =
+  "mx-4 mt-4 border-t border-line-soft pt-4 group-data-[abas]/ficha:mx-0 group-data-[abas]/ficha:mt-0 group-data-[abas]/ficha:border-t-0 group-data-[abas]/ficha:pt-0";
 
 /**
  * Cabeçalho de bloco da ficha: o título e, na ponta direita, uma ação ou um estado.
  * Um lugar só para todos os blocos. Com `frase`, o bloco vazio é uma linha só: título e frase.
  */
 export function CabecalhoBloco({ rotulo, frase, children }: { rotulo: string; frase?: string; children?: React.ReactNode }) {
-  const titulo = <span className="shrink-0 text-apoio font-bold text-ink">{rotulo}</span>;
+  const titulo = <span className="shrink-0 text-apoio font-bold text-ink group-data-[abas]/ficha:text-cartao">{rotulo}</span>;
   if (frase) {
     return (
       <p className="text-pretty text-apoio">
@@ -283,10 +287,10 @@ function Linha({
           onBlur={onCommit}
           placeholder="Nome do campo"
           aria-label="Nome do campo"
-          className="h-8 w-[88px] shrink-0 text-apoio text-ink-3 max-[1380px]:w-[76px] max-md:h-11"
+          className="h-8 w-[88px] shrink-0 text-apoio text-ink-3 max-[1380px]:w-[76px] max-md:h-11 group-data-[abas]/ficha:w-28 group-data-[abas]/ficha:text-ink-2"
         />
       ) : (
-        <span className="w-[88px] shrink-0 text-apoio text-ink-3 max-[1380px]:w-[76px]">{rotulo}</span>
+        <span className="w-[88px] shrink-0 text-apoio text-ink-3 max-[1380px]:w-[76px] group-data-[abas]/ficha:w-28 group-data-[abas]/ficha:text-ink-2">{rotulo}</span>
       )}
       <Input
         variant="limpo"
@@ -299,7 +303,7 @@ function Linha({
         placeholder={placeholder}
         inputMode={inputMode}
         aria-label={rotulo || "Valor do campo"}
-        className="h-8 min-w-0 flex-1 text-apoio font-semibold text-ink placeholder:font-medium placeholder:text-ink-3 max-md:h-11"
+        className="h-8 min-w-0 flex-1 text-apoio font-semibold text-ink placeholder:font-medium placeholder:text-ink-3 max-md:h-11 group-data-[abas]/ficha:placeholder:text-brand-ink"
       />
       {onRemover && (
         <Button

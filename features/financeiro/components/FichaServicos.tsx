@@ -13,6 +13,7 @@ import {
   ehCortesia,
   estadoDaParcela,
   exitoAguardado,
+  haQuantosDias,
   ordemNaCobranca,
   parcelasNaOrdem,
   rotuloDaParcela,
@@ -31,18 +32,41 @@ import { FimDaLista } from "./pecas";
 
 type Pagar = (cobrancaId: number, parcelaId: number) => void;
 
-/** The services of the contact, split by hairlines: never a card inside a card. */
-export default function Servicos({ phone, aberta, onPagar }: { phone: string; aberta: number; onPagar: Pagar }) {
+/** The payment form, opened under the installment it receives. */
+export interface PagamentoNoLugar {
+  parcelaId: number;
+  formulario: React.ReactNode;
+}
+
+/**
+ * The services of the contact, one box each. `encerrados` puts the settled, free and canceled ones in a
+ * group of their own, closed, after what is still owed (the tabbed contact card).
+ */
+export default function Servicos({
+  phone,
+  aberta,
+  onPagar,
+  pagamento,
+  encerrados: agrupa = false,
+}: {
+  phone: string;
+  /** The charge that comes open; null opens the first one. */
+  aberta: number | null;
+  onPagar: Pagar;
+  pagamento?: PagamentoNoLugar | null;
+  encerrados?: boolean;
+}) {
   const { fonte } = useFinanceiro();
   const q = useLancamentos(fonte, phone);
   const [abertos, setAbertos] = useState<Record<number, boolean>>({});
   const [corrigidas, setCorrigidas] = useState(false);
+  const [verEncerrados, setVerEncerrados] = useState(false);
   // Above the list: a reread that hides the replaced row never takes the dialog away.
   const [corrigindo, setCorrigindo] = useState<Lancamento | null>(null);
   const achado = q.itens.find((c) => c.id === aberta);
   // A replaced charge sends to the one that took its place.
   const alvo = achado?.substituidaPor ?? aberta;
-  const achada = q.itens.some((c) => c.id === alvo);
+  const achada = alvo === null || q.itens.some((c) => c.id === alvo);
   const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = q;
   // An older charge is further down: keep reading pages until its row exists.
   useEffect(() => {
@@ -62,27 +86,48 @@ export default function Servicos({ phone, aberta, onPagar }: { phone: string; ab
   }
   if (q.isPending) return <p className="text-apoio text-ink-3">Carregando…</p>;
   const substituidas = q.itens.filter((c) => c.substituidaPor !== null).length;
+  const visiveis = q.itens.filter((c) => corrigidas || c.substituidaPor === null);
+  const vivo = (c: Lancamento) => !agrupa || c.saldo > 0 || (!c.canceladaEm && exitoAguardado(c) !== null);
+  const vivos = visiveis.filter(vivo);
+  // What falls due first, first: the late one is on top.
+  const vence = (c: Lancamento) => parcelasNaOrdem(c.parcelas).find((p) => p.saldo > 0)?.vencimento ?? "9999";
+  if (agrupa) vivos.sort((a, b) => vence(a).localeCompare(vence(b)));
+  const fechados = visiveis.filter((c) => !vivo(c));
+  const mostraFechados = verEncerrados || fechados.some((c) => c.id === alvo);
+  const cartao = (c: Lancamento, primeiro: boolean) => {
+    const aberto = abertos[c.id] ?? (alvo === null ? primeiro : c.id === alvo);
+    return (
+      <CartaoDoServico
+        key={c.id}
+        ref={c.id === alvo ? trazer : undefined}
+        lancamento={c}
+        aberto={aberto}
+        alternar={() => setAbertos((a) => ({ ...a, [c.id]: !aberto }))}
+        onCorrigir={() => setCorrigindo(c)}
+        onPagar={onPagar}
+        pagamento={pagamento}
+      />
+    );
+  };
   return (
     <>
-      <ul className="flex flex-col divide-y divide-line-soft">
-        {q.itens
-          .filter((c) => corrigidas || c.substituidaPor === null)
-          .map((c) => {
-            const aberto = abertos[c.id] ?? c.id === alvo;
-            return (
-              <CartaoDoServico
-                key={c.id}
-                ref={c.id === alvo ? trazer : undefined}
-                lancamento={c}
-                aberto={aberto}
-                alternar={() => setAbertos((a) => ({ ...a, [c.id]: !aberto }))}
-                onCorrigir={() => setCorrigindo(c)}
-                onPagar={onPagar}
-              />
-            );
-          })}
-      </ul>
-      {substituidas > 0 && (
+      {vivos.length > 0 ? (
+        <ul className="flex flex-col gap-2.5">{vivos.map((c, i) => cartao(c, i === 0))}</ul>
+      ) : (
+        agrupa && !q.hasNextPage && <p className="text-apoio text-ink-2">Nenhum serviço em aberto.</p>
+      )}
+      {fechados.length > 0 && (
+        <section className="flex flex-col gap-2.5" data-financeiro="encerrados">
+          <Button variant="ghost" size="control" className="-ml-2 self-start max-md:h-11" aria-expanded={mostraFechados} onClick={() => setVerEncerrados(!mostraFechados)}>
+            <ChevronRight size={15} className={cn("transition-transform", mostraFechados && "rotate-90")} aria-hidden />
+            Encerrados ({fechados.length}
+            {q.hasNextPage ? "+" : ""})
+            <span className="font-normal text-ink-3 max-sm:hidden">quitados, cortesias e cancelados</span>
+          </Button>
+          {mostraFechados && <ul className="flex flex-col gap-2.5">{fechados.map((c) => cartao(c, false))}</ul>}
+        </section>
+      )}
+      {substituidas > 0 && (!agrupa || mostraFechados) && (
         <Button variant="link-discreto" size="link" className="self-start max-md:h-11" aria-pressed={corrigidas} onClick={() => setCorrigidas(!corrigidas)}>
           {corrigidas ? "Esconder as corrigidas" : `Mostrar corrigidas (${substituidas})`}
         </Button>
@@ -102,6 +147,7 @@ export function CartaoDoServico({
   alternar,
   onCorrigir,
   onPagar,
+  pagamento,
   ref,
 }: {
   lancamento: Lancamento;
@@ -109,9 +155,10 @@ export function CartaoDoServico({
   alternar: () => void;
   onCorrigir: () => void;
   onPagar: Pagar;
+  pagamento?: PagamentoNoLugar | null;
   ref?: React.Ref<HTMLLIElement>;
 }) {
-  const { dono, leitura } = useFinanceiro();
+  const { dono, leitura, hoje } = useFinanceiro();
   const [acao, setAcao] = useState<AcaoDaCobranca | null>(null);
   const cortesia = !c.canceladaEm && ehCortesia(c);
   const corrigida = c.substituidaPor !== null;
@@ -129,22 +176,37 @@ export function CartaoDoServico({
           : cortesia
             ? "Cortesia"
             : (exitoAguardado(c) ?? "Sem saldo");
+  const aberta = viva ? parcelasNaOrdem(c.parcelas).find((p) => p.saldo > 0) : undefined;
+  const proxima = aberta && proximaDoServico(rotuloDaParcela(aberta.tipo, ...ordemNaCobranca(c.parcelas, aberta)), aberta.vencimento, hoje);
   // Items only when they say something the name and the total do not.
   const detalha = c.itens.length > 1 || c.desconto > 0 || (c.itens.length === 1 && chaveDoServico(c.itens[0].nome) !== chaveDoServico(c.descricao));
 
   return (
-    <li ref={ref} data-financeiro="cartao" data-aberto={aberto ? "sim" : undefined}>
-      <Button variant="linha" size="linha-alta" className="w-full flex-row items-center gap-2 rounded-md px-1 py-2.5" aria-expanded={aberto} onClick={alternar}>
-        <ChevronRight size={16} className={cn("shrink-0 text-ink-3 transition-transform", aberto && "rotate-90")} aria-hidden />
-        <span className="flex min-w-0 flex-1 flex-col items-start">
-          <span className={cn("line-clamp-2 w-full whitespace-normal break-words text-left text-cartao", !viva && "text-ink-3")}>{c.descricao}</span>
-          <span className="text-legenda font-normal tabular-nums text-ink-3">{resumo}</span>
+    <li ref={ref} className="rounded-xl border border-line" data-financeiro="cartao" data-aberto={aberto ? "sim" : undefined}>
+      <Button variant="linha" size="none" className="flex w-full flex-col items-stretch gap-2.5 rounded-xl px-3.5 py-3 text-left" aria-expanded={aberto} onClick={alternar}>
+        <span className="flex w-full items-center gap-2.5">
+          <span className="flex min-w-0 flex-1 flex-col items-start">
+            <span className={cn("line-clamp-2 w-full whitespace-normal break-words text-cartao", !viva && "text-ink-3")}>{c.descricao}</span>
+            {proxima && (
+              <span className={cn("text-legenda font-normal tabular-nums", proxima.atrasada ? "text-danger-ink" : "text-ink-3")}>{proxima.texto}</span>
+            )}
+          </span>
+          <span className="flex shrink-0 flex-col items-end tabular-nums">
+            <span className={cn("text-apoio font-semibold", c.saldo === 0 && "text-ink-2")}>{resumo}</span>
+            {c.total > 0 && (
+              <span className="text-legenda font-normal text-ink-3">
+                {c.saldo > 0 && "de "}
+                {dinheiro(c.total)}
+              </span>
+            )}
+          </span>
+          <ChevronRight size={16} className={cn("shrink-0 text-ink-3 transition-transform", aberto && "rotate-90")} aria-hidden />
         </span>
-        <span className="shrink-0 text-apoio font-semibold tabular-nums">{c.total > 0 ? dinheiro(c.total) : ""}</span>
+        {c.saldo > 0 && <TracosDasParcelas lancamento={c} />}
       </Button>
 
       {aberto && (
-        <div className="flex flex-col gap-4 pb-4 pl-7 pt-1">
+        <div className="flex flex-col gap-4 px-3.5 pb-3.5 pt-1">
           {(detalha || c.referencia) && (
             <div className="flex flex-col gap-0.5 text-apoio">
               {c.referencia && <p className="text-legenda text-ink-3">Referência: {c.referencia}</p>}
@@ -193,7 +255,7 @@ export function CartaoDoServico({
             </div>
           )}
 
-          {c.parcelas.length > 0 && <Parcelas lancamento={c} onPagar={age ? onPagar : undefined} />}
+          {c.parcelas.length > 0 && <Parcelas lancamento={c} onPagar={age ? onPagar : undefined} pagamento={pagamento} />}
           <Agendamentos lancamento={c} />
           {dono && (
             <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
@@ -208,6 +270,13 @@ export function CartaoDoServico({
   );
 }
 
+/** "Próxima vence 19/01/2027", or "2 de 4 venceu há 12 dias" when it is late. */
+function proximaDoServico(rotulo: string, vencimento: string, hoje: string): { texto: string; atrasada: boolean } {
+  if (vencimento < hoje) return { atrasada: true, texto: `${rotulo ? `${rotulo} venceu` : "Venceu"} ${haQuantosDias(vencimento, hoje)}` };
+  if (vencimento === hoje) return { atrasada: false, texto: "Próxima vence hoje" };
+  return { atrasada: false, texto: `Próxima vence ${vencimento.slice(0, 4) === hoje.slice(0, 4) ? diaMes(vencimento) : diaBR(vencimento)}` };
+}
+
 function Total({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
     <div className="flex justify-between gap-3">
@@ -217,19 +286,58 @@ function Total({ rotulo, valor }: { rotulo: string; valor: string }) {
   );
 }
 
-function Parcelas({ lancamento: c, onPagar }: { lancamento: Lancamento; onPagar?: Pagar }) {
+/** One mark per live installment: paid, late or still to come. The sentence above it says the same. */
+function TracosDasParcelas({ lancamento: c }: { lancamento: Lancamento }) {
   const { hoje } = useFinanceiro();
+  const vivas = parcelasNaOrdem(c.parcelas).filter((p) => p.saldo > 0 || p.pago > 0);
+  if (vivas.length > 36) return null;
+  return (
+    <span aria-hidden className="flex gap-[3px]" data-financeiro="tracos">
+      {vivas.map((p) => {
+        const estado = estadoDaParcela(p, hoje);
+        return (
+          <span
+            key={p.id}
+            className={cn("h-2 min-w-0 flex-1 rounded-sm", estado === "paga" ? "bg-ok" : estado === "atrasada" ? "bg-danger" : "a-vencer")}
+          />
+        );
+      })}
+    </span>
+  );
+}
+
+/** More paid installments than this at the start become one line. */
+const PAGAS_A_VISTA = 2;
+
+function Parcelas({ lancamento: c, onPagar, pagamento }: { lancamento: Lancamento; onPagar?: Pagar; pagamento?: PagamentoNoLugar | null }) {
+  const { hoje } = useFinanceiro();
+  const [todas, setTodas] = useState(false);
+  const ordenadas = parcelasNaOrdem(c.parcelas);
+  const primeiraAberta = ordenadas.findIndex((p) => estadoDaParcela(p, hoje) !== "paga");
+  const pagas = primeiraAberta < 0 ? ordenadas.length : primeiraAberta;
+  const recolhe = !todas && c.saldo > 0 && pagas > PAGAS_A_VISTA;
   return (
     <section>
       <h3 className="text-rotulo text-ink-3">Parcelas</h3>
       <ul className="mt-1 flex flex-col divide-y divide-line-soft">
-        {parcelasNaOrdem(c.parcelas).map((p) => {
+        {recolhe && (
+          <li className="flex min-h-11 items-center justify-between gap-3 text-apoio text-ink-3" data-financeiro="pagas">
+            <span>
+              1 a {pagas} de {ordemNaCobranca(c.parcelas, ordenadas[0])[1]} pagas
+            </span>
+            <Button variant="ghost" size="chrome" className="max-md:h-11" onClick={() => setTodas(true)}>
+              Ver
+            </Button>
+          </li>
+        )}
+        {(recolhe ? ordenadas.slice(pagas) : ordenadas).map((p) => {
           const estado = estadoDaParcela(p, hoje);
           const rotulo = rotuloDaParcela(p.tipo, ...ordemNaCobranca(c.parcelas, p)) || "Única";
           const apagada = p.saldo === 0;
           const data = p.vencimento.slice(0, 4) === hoje.slice(0, 4) ? diaMes(p.vencimento) : diaBR(p.vencimento);
           return (
-            <li key={p.id} className={cn("flex min-h-11 items-center gap-3 py-1.5 text-apoio", apagada && "text-ink-3")} data-financeiro="parcela" data-estado={estado}>
+            <li key={p.id} data-financeiro="parcela" data-estado={estado}>
+              <div className={cn("flex min-h-11 items-center gap-3 py-1.5 text-apoio", apagada && "text-ink-3")}>
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5">
                 <span className="w-12 shrink-0">{rotulo}</span>
                 <span className="tabular-nums">{data}</span>
@@ -245,12 +353,14 @@ function Parcelas({ lancamento: c, onPagar }: { lancamento: Lancamento; onPagar?
               {onPagar && (
                 <div className="flex w-[4.5rem] shrink-0 justify-end">
                   {p.saldo > 0 && (
-                    <Button variant="ghost" size="chrome" className="max-md:h-11" onClick={() => onPagar(c.id, p.id)}>
+                    <Button variant={estado === "atrasada" ? "brand" : "outline"} size="chrome" className="max-md:h-11" onClick={() => onPagar(c.id, p.id)}>
                       Receber
                     </Button>
                   )}
                 </div>
               )}
+              </div>
+              {pagamento?.parcelaId === p.id && <div className="pb-3">{pagamento.formulario}</div>}
             </li>
           );
         })}

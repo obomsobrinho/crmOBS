@@ -32,6 +32,7 @@ const ROTAS = [
   "/design/definir-senha",
   "/design/contatos",
   "/design/contatos?sel=2",
+  "/design/contatos?sel=1&aba=financeiro",
   "/design/conexao",
   "/design/conhecimento",
   "/design/connect",

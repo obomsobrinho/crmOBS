@@ -14,3 +14,11 @@ export function useContatosNaUrl() {
   const [u, setU] = useQueryStates({ filtro: parseAsStringLiteral(FILTROS).withDefault("todos"), q: parametroDeBusca, pagina: parametroDePagina });
   return { filtro: u.filtro, q: u.q, pagina: Math.min(u.pagina, 100_000), setU };
 }
+
+/** The address of the list without what belongs to the open card (`aba`, `ver`). */
+export function semAFicha(consulta: string): string {
+  const p = new URLSearchParams(consulta);
+  p.delete("aba");
+  p.delete("ver");
+  return p.toString();
+}

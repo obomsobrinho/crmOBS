@@ -1,6 +1,7 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
@@ -10,6 +11,7 @@ import { digitarValor, lerCentavos, valorNoCampo } from "@/lib/financeiro";
 import { prettyPhone } from "@/lib/format";
 import { diaBR, diaMes } from "@/lib/fuso";
 import { useFimDaLista } from "@/lib/use-fim-da-lista";
+import { cn } from "@/lib/utils";
 import { envioSemResposta } from "./envio";
 
 // Small pieces shared by the Financeiro screens.
@@ -77,6 +79,16 @@ export function CampoDeValor({
   );
 }
 
+const Lugar = createContext<{ voltar?: string } | null>(null);
+
+/**
+ * The `Dialogo` inside opens in place, in the page (the tabbed contact card), instead of over it. With
+ * `voltar` it takes the whole tab, under a way back; without, it is a box under the row that asked.
+ */
+export function NoLugar({ voltar, children }: { voltar?: string; children: React.ReactNode }) {
+  return <Lugar.Provider value={{ voltar }}>{children}</Lugar.Provider>;
+}
+
 /**
  * A form dialog: full screen on the phone, header, scrolling body and fixed footer. While `travado`
  * (sending) nothing closes it. With `sujo` (something was filled) a click outside is ignored, and Esc
@@ -101,12 +113,64 @@ export function Dialogo({
   children: React.ReactNode;
   "data-financeiro": string;
 }) {
+  const lugar = useContext(Lugar);
+  const caixa = useRef<HTMLElement>(null);
+  useEffect(() => {
+    caixa.current?.focus({ preventScroll: true });
+    caixa.current?.scrollIntoView({ block: "nearest" });
+  }, []);
   const [perguntando, setPerguntando] = useState(false);
   const fechar = () => {
     if (travado) return;
     if (sujo) setPerguntando(true);
     else onFechar();
   };
+  const pe = (
+    <>
+      <Button variant="outline" size="field" className="mr-auto px-4 max-md:h-11" disabled={travado} onClick={fechar}>
+        Voltar
+      </Button>
+      {rodape}
+    </>
+  );
+  const pergunta = perguntando && (
+    <Dialog open onOpenChange={(v) => !v && setPerguntando(false)}>
+      <DialogContent aria-describedby={undefined} data-financeiro="descartar">
+        <DialogTitle>Descartar o que foi preenchido?</DialogTitle>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <Button variant="outline" size="field" className="px-4 max-md:h-11" onClick={() => setPerguntando(false)}>
+            Continuar editando
+          </Button>
+          <Button variant="danger" size="field" className="px-4 max-md:h-11" onClick={onFechar}>
+            Descartar
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+  if (lugar) {
+    return (
+      <section
+        ref={caixa}
+        tabIndex={-1}
+        aria-label={titulo}
+        className={cn("flex flex-col gap-3 focus-visible:outline-none!", !lugar.voltar && "rounded-lg border border-line bg-raised p-4")}
+        {...props}
+      >
+        {lugar.voltar && (
+          <Button variant="ghost" size="control" className="-ml-2.5 self-start max-md:h-11" disabled={travado} onClick={fechar}>
+            <ArrowLeft size={15} />
+            {lugar.voltar}
+          </Button>
+        )}
+        <h3 className={lugar.voltar ? "text-pagina" : "text-cartao"}>{titulo}</h3>
+        {lugar.voltar && descricao && <p className="text-apoio text-ink-2">{descricao}</p>}
+        {children}
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">{pe}</div>
+        {pergunta}
+      </section>
+    );
+  }
   return (
     <Dialog open onOpenChange={(v) => !v && fechar()}>
       <DialogContent
@@ -128,33 +192,13 @@ export function Dialogo({
         <AreaRolavel className="min-h-0 flex-1">
           <div className="flex flex-col gap-3 px-5 py-4">{children}</div>
         </AreaRolavel>
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3">
-          <Button variant="outline" size="field" className="mr-auto px-4 max-md:h-11" disabled={travado} onClick={fechar}>
-            Voltar
-          </Button>
-          {rodape}
-        </div>
-        {perguntando && (
-          <Dialog open onOpenChange={(v) => !v && setPerguntando(false)}>
-            <DialogContent aria-describedby={undefined} data-financeiro="descartar">
-              <DialogTitle>Descartar o que foi preenchido?</DialogTitle>
-              <div className="mt-4 flex flex-wrap justify-end gap-2">
-                <Button variant="outline" size="field" className="px-4 max-md:h-11" onClick={() => setPerguntando(false)}>
-                  Continuar editando
-                </Button>
-                <Button variant="danger" size="field" className="px-4 max-md:h-11" onClick={onFechar}>
-                  Descartar
-                </Button>
-              </div>
-            </DialogContent>
-          </Dialog>
-        )}
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3">{pe}</div>
+        {pergunta}
       </DialogContent>
     </Dialog>
   );
 }
 
-/** The end of an infinite list: the next page, or a retry when it failed (never a loop). */
 /** A dialog opened again while the outcome of its last send is still unknown. */
 export function AvisoSemResposta({ escopo, confira }: { escopo: string; confira: string }) {
   if (!envioSemResposta(escopo)) return null;
@@ -165,6 +209,7 @@ export function AvisoSemResposta({ escopo, confira }: { escopo: string; confira:
   );
 }
 
+/** The end of an infinite list: the next page, or a retry when it failed (never a loop). */
 export function FimDaLista({
   q,
 }: {

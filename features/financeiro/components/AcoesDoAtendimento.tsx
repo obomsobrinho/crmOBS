@@ -47,6 +47,7 @@ export default function AcoesDoAtendimento({
   onLancar,
   onMarcar,
   largo = false,
+  medio = false,
   className,
 }: {
   atendimento: AtendimentoDaAcao;
@@ -55,6 +56,8 @@ export default function AcoesDoAtendimento({
   onMarcar: (situacao: SituacaoDoHorario, cobrancaId?: number) => void;
   /** A detail panel: "Atendido" and "Faltou" share the width and "Atendido" is its primary. */
   largo?: boolean;
+  /** 32px, beside other actions of that height. */
+  medio?: boolean;
   className?: string;
 }) {
   const { leitura } = useFinanceiro();
@@ -62,7 +65,7 @@ export default function AcoesDoAtendimento({
   const [escolhendo, setEscolhendo] = useState(false);
   if (leitura) return null;
   // In the table and in the timeline the actions are quiet: the primary color is someone else's there.
-  const tamanho = largo ? "field" : "chrome";
+  const tamanho = largo ? "field" : medio ? "control" : "chrome";
   const botao = cn("justify-center max-md:h-11", largo && "flex-1");
   return (
     <div className={cn("flex flex-wrap gap-1.5", className)} data-financeiro="atendimento-acoes">

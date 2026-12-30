@@ -24,6 +24,6 @@ export const parametroDePagina = createParser({
 export const parametroDeBusca = parseAsString.withDefault("");
 
 /** Uma aba entre as possíveis da tela; outra coisa na URL cai na primeira. */
-export function parametroDeAba<const T extends readonly string[]>(abas: T) {
+export function parametroDeAba<const L extends string>(abas: readonly L[]) {
   return parseAsStringLiteral(abas).withDefault(abas[0]);
 }

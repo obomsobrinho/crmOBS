@@ -20,6 +20,8 @@ const TELAS = [
   { rota: "/design/agenda/configuracoes", nome: "configurações da agenda" },
   { rota: "/design/playground", nome: "bancada de teste" },
   { rota: "/design/contatos?sel=2", nome: "contatos" },
+  { rota: "/design/contatos?sel=1&aba=financeiro", nome: "contato, financeiro" },
+  { rota: "/design/contatos?sel=1&aba=historico", nome: "contato, histórico" },
   { rota: "/design/clientes", nome: "central, lista de clientes" },
   { rota: "/design/clientes/detalhe?aba=uso", nome: "central, uso de IA" },
   { rota: "/design/clientes/detalhe?aba=atendimento", nome: "central, atendimento" },

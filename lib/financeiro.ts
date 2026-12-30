@@ -12,7 +12,7 @@
 
 import { reais } from "./format";
 import { POR_PAGINA } from "./paginacao";
-import { diaBR, diaMes, diasDoMes, somarMes } from "./fuso";
+import { diaBR, diaMes, diasDoMes, diasEntre, somarMes } from "./fuso";
 
 export const VALOR_MAXIMO = 100_000_000_000;
 export const PARCELAS_MAXIMO = 60;
@@ -483,6 +483,18 @@ export function quandoDoAberto(l: LinhaEmAberto, hoje: string): { texto: string;
   const ordem = rotuloDaParcela(l.tipo, l.ordem, l.ordemTotal);
   const parte = !ordem ? "" : `${l.tipo === "exito" ? ordem : `Parcela ${ordem}`}, ${dinheiro(l.parcela)}, `;
   return { texto: parte ? parte + quando : quando.charAt(0).toUpperCase() + quando.slice(1), atrasada };
+}
+
+/** "Parcela 2 de 4", "Parcela única" or "Êxito": an installment named on its own. */
+export function nomeDaParcela(tipo: TipoDeParcela, ordem: number, total: number): string {
+  const r = rotuloDaParcela(tipo, ordem, total);
+  return !r ? "Parcela única" : tipo === "exito" ? r : `Parcela ${r}`;
+}
+
+/** "há 1 dia", "há 12 dias": how long ago a late installment fell due. */
+export function haQuantosDias(vencimento: string, hoje: string): string {
+  const n = diasEntre(vencimento, hoje);
+  return `há ${n} ${n === 1 ? "dia" : "dias"}`;
 }
 
 /** The late badge of the customer sheet: with more than one late installment it says how many. */

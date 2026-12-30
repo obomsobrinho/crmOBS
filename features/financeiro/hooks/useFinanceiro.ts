@@ -4,6 +4,8 @@ import type { Paginas } from "@/components/tabela";
 import { PAGINA_FINANCEIRO, type SituacaoDoHorario } from "@/lib/financeiro";
 import { pedidoDoResumo, type Intervalo, type PeriodoDoFinanceiro } from "@/lib/financeiro-periodo";
 import { chavesDaAgenda } from "@/features/agenda/api/chaves";
+import { chavesDeContatos } from "@/features/contatos/api/chaves";
+import { agoraMs } from "@/lib/periodo";
 import { chavesDoFinanceiro as chaves } from "../api/chaves";
 import { comChave } from "../components/envio";
 import type {
@@ -14,6 +16,7 @@ import type {
   Lancamento,
   LinhaDoTempo,
   Pagamento,
+  Parcela,
   Pagina,
   Evento,
   SituacaoDeDespesa,
@@ -158,6 +161,41 @@ export function usePrevistosTotal(fonte: FonteFinanceiro, busca: string, ativa =
   });
 }
 
+export interface ParcelaDaPessoa {
+  cobranca: Lancamento;
+  parcela: Parcela;
+}
+
+/**
+ * Every open installment of the contact, by due date. The charges come 10 at a time: older ones are
+ * read until the installments in hand add up to `saldo`, the contact's whole open balance.
+ */
+export function useParcelasAbertas(fonte: FonteFinanceiro, phone: string, saldo: number) {
+  const q = useLancamentos(fonte, phone);
+  const abertas: ParcelaDaPessoa[] = q.itens
+    .flatMap((cobranca) => cobranca.parcelas.filter((p) => p.saldo > 0).map((parcela) => ({ cobranca, parcela })))
+    .sort((a, b) => a.parcela.vencimento.localeCompare(b.parcela.vencimento) || a.parcela.id - b.parcela.id);
+  const falta = abertas.reduce((s, x) => s + x.parcela.saldo, 0) < saldo;
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = q;
+  useEffect(() => {
+    if (falta && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage();
+  }, [falta, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
+  return { q, abertas, completa: !q.isPending && !(falta && hasNextPage) };
+}
+
+/** The appointments of the contact, read back at least to today (the ones to come are first). */
+export function useHorariosDoContato(fonte: FonteFinanceiro, phone: string) {
+  const q = useLinhaDoTempo(fonte, phone);
+  const agora = agoraMs();
+  const ultima = q.itens[q.itens.length - 1];
+  const falta = !!ultima && Date.parse(ultima.em) > agora;
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = q;
+  useEffect(() => {
+    if (falta && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage();
+  }, [falta, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
+  return { horarios: q.itens.filter((l) => l.tipo === "horario"), agora };
+}
+
 export function useLinhaDoTempo(fonte: FonteFinanceiro, phone: string) {
   // No realtime here: opening the card or coming back to the tab rereads (an appointment changes elsewhere).
   return usePaginas<LinhaDoTempo>(chaves.linhaDoTempo(phone), (d) => fonte.linhaDoTempo(phone, d), true, "always");
@@ -194,7 +232,12 @@ export function useDespesas(fonte: FonteFinanceiro, situacao: SituacaoDeDespesa,
 /** Everything of the area gets stale after a write; only what is on screen rereads. */
 export function useAtualizarFinanceiro() {
   const qc = useQueryClient();
-  return () => qc.invalidateQueries({ queryKey: chaves.tudo });
+  return () => {
+    // "Em aberto" and "Com atraso" filter the Contatos list.
+    void qc.invalidateQueries({ queryKey: chavesDeContatos.listas() });
+    void qc.invalidateQueries({ queryKey: chavesDeContatos.contagens() });
+    return qc.invalidateQueries({ queryKey: chaves.tudo });
+  };
 }
 
 type Feed<T> = InfiniteData<{ itens: T[]; temMais: boolean }>;

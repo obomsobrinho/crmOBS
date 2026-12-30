@@ -59,6 +59,11 @@ export function somarDias(dia: string, n: number): string {
   return new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10);
 }
 
+/** Civil days from `de` to `ate` (negative when `ate` comes before). */
+export function diasEntre(de: string, ate: string): number {
+  return Math.round((Date.parse(ate) - Date.parse(de)) / 86_400_000);
+}
+
 /** "2026-08-20" vira "20/08". Sem `Date` no meio: a string já está no fuso certo. */
 export function diaMes(dia: string): string {
   const [, m, d] = dia.split("-");

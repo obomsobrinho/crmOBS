@@ -3,7 +3,7 @@ import BannerLimiteIa from "@/components/BannerLimiteIa";
 import FichaDeMemoria from "./FichaDeMemoria";
 import ListaClientes from "@/features/contatos/components/ListaClientes";
 import { Card } from "@/components/ui/card";
-import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
+import { fonteDaMemoriaFinanceiro } from "@/features/financeiro/api/memoria";
 import { diaIsoSP, inicioDoDiaSP } from "@/lib/fuso";
 import { agoraMs } from "@/lib/periodo";
 import { ProvedorDeDados } from "@/lib/query/provedor";
@@ -11,7 +11,7 @@ import { diasSemContato, montarClientes, type ContatoClienteRow, type ConversaCl
 
 // Preview da tela de CONTATOS (dev-only, liberado pelo proxy). Sem banco.
 // `?cenario=historico|nova|vazia` troca a conta; `?sel={id}` abre uma ficha
-// (sem `sel`, a coluna da ficha mostra o vazio "Escolha um contato").
+// (without `sel` the list has the whole width); `&superficie=conversa` shows the stacked card.
 // `?ia=parada` mostra a faixa do teto de IA do mês (P1 item 6), como no app.
 // Timeline of the open contact: `?vazio=1`, `?pior=1`, `?muitos=1`, `?leitura=1`, `?papel=atendente`,
 // `?empresa=advocacia`, `?falha=leitura:linhaDoTempo` (or `pagina:linhaDoTempo`).
@@ -34,6 +34,7 @@ export default async function DesignContatosPage({
     leitura: query.leitura === "1",
     dono: query.papel !== "atendente",
     falha: query.falha,
+    empilhada: query.superficie === "conversa",
   };
   const agora = agoraMs();
   const iso = (ms: number) => new Date(agora - ms).toISOString();
@@ -97,7 +98,15 @@ export default async function DesignContatosPage({
   ];
 
   const contatos = cenario === "vazia" ? [] : cenario === "nova" ? todos.filter((t) => [1, 3, 8].includes(t.id)) : todos;
-  const itens = montarClientes(contatos, conversas, tags, null);
+  // Everyone has the example's money in the card, less these, who were never charged.
+  const semCobranca = new Set([3, 4, 7, 8, 10, 12]);
+  const deve = async (phone: string) =>
+    (
+      await fonteDaMemoriaFinanceiro({ ...opcoes, agora, telefoneDoContato: phone, historico: true }).abertos([phone])
+    )[phone];
+  const itens = await Promise.all(
+    montarClientes(contatos, conversas, tags, null).map(async (i) => ({ ...i, deve: semCobranca.has(i.id) ? undefined : await deve(i.phone) }))
+  );
   // A lista lê pelo cache sobre a memória (a mesma fonte de busca e filtro que o
   // banco espelha), como a página de verdade lê do banco (passo 3b).
   const aberto = contatos.find((t) => t.id === Number(sel)) ?? null;
@@ -115,42 +124,36 @@ export default async function DesignContatosPage({
         <Card
           variant="pagina"
           className={
-            "flex w-[400px] shrink-0 flex-col overflow-hidden max-lg:w-full max-lg:flex-1 " +
-            (aberto ? "" : "max-lg:hidden")
+            "flex w-[440px] shrink-0 flex-col overflow-hidden min-[1180px]:w-[520px] max-lg:w-full max-lg:flex-1 " +
+            (aberto ? "" : "hidden")
           }
         >
           {aberto ? (
-            <AreaRolavel className="min-h-0 flex-1">
-              <FichaDeMemoria
-                agora={agora}
-                key={aberto.id}
-                superficie="clientes"
-                name={aberto.display_name ?? aberto.nomewpp}
-                phone={aberto.telefone}
-                firstMessageAt={aberto.id === 17 ? null : iso(60 * D)}
-                messageCount={aberto.id === 17 ? 0 : aberto.id * 3 + 2}
-                members={[]}
-                myUserId=""
-                conversationId={aberto.id === 17 ? null : 100 + aberto.id}
-                diasSemContato={
-                  aberto.id === 17 ? null : diasSemContato(iso(ultimos[aberto.id - 1] * D), agora)
-                }
-                clientId=""
-                editableName={aberto.display_name}
-                customFields={aberto.custom_fields}
-                email={aberto.email}
-                birthDate={aberto.birth_date}
-                entendimento={aberto.id === 1 ? "Quer o plano anual e prefere ser atendido na sexta à tarde." : null}
-                opcoes={opcoes}
-                simular
-                fotoPath={aberto.foto_path ?? null}
-                contactExists
-              />
-            </AreaRolavel>
+            <FichaDeMemoria
+              agora={agora}
+              key={aberto.id}
+              contatoId={0}
+              name={aberto.display_name ?? aberto.nomewpp}
+              phone={aberto.telefone}
+              firstMessageAt={aberto.id === 17 ? null : iso(60 * D)}
+              messageCount={aberto.id === 17 ? 0 : aberto.id * 3 + 2}
+              members={[]}
+              myUserId=""
+              conversationId={aberto.id === 17 ? null : 100 + aberto.id}
+              diasSemContato={aberto.id === 17 ? null : diasSemContato(iso(ultimos[aberto.id - 1] * D), agora)}
+              clientId=""
+              editableName={aberto.display_name}
+              customFields={aberto.custom_fields}
+              email={aberto.email}
+              birthDate={aberto.birth_date}
+              entendimento={aberto.id === 1 ? "Quer o plano anual e prefere ser atendido na sexta à tarde." : null}
+              opcoes={{ ...opcoes, vazio: opcoes.vazio || semCobranca.has(aberto.id) }}
+              podeEnviar
+              fechar={`/design/contatos?cenario=${cenario}`}
+              fotoPath={aberto.foto_path ?? null}
+            />
           ) : (
-            <div data-clientes-vazio className="flex flex-1 items-center justify-center p-6 text-center text-apoio text-ink-2">
-              Escolha um contato na lista para ver e completar o cadastro.
-            </div>
+            <div data-clientes-vazio />
           )}
         </Card>
       </div>

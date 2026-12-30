@@ -55,7 +55,7 @@ export interface ClienteItem {
   /** Foto de perfil guardada (lib/fotos.ts). */
   fotoPath?: string | null;
   /** Preview only: what the contact owes. The app reads it apart (`FonteFinanceiro.abertos`). */
-  deve?: { saldo: number; atrasado: number };
+  deve?: { saldo: number; atrasado: number; pago: number };
   /** Chave de ordem que o banco devolve (o cursor da página seguinte). */
   ordem?: string;
 }

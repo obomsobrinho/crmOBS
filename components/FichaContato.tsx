@@ -1,26 +1,21 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
-import { ExternalLink, MessagesSquare, TriangleAlert } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ExternalLink } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import dynamic from "next/dynamic";
-import { cn } from "@/lib/utils";
 import { numeroBR, phoneDigits, plural, prettyPhone } from "@/lib/format";
 import { diaMesLimpoSP } from "@/lib/fuso";
 import type { Member } from "@/lib/team";
 import ContactNotes from "./ContactNotes";
-import ContactFields, { BLOCO_DA_FICHA, CabecalhoBloco } from "./ContactFields";
+import ContactFields from "./ContactFields";
 import ContactTags from "./ContactTags";
 import ContactArquivos from "./ContactArquivos";
 import type { PreviaDoBloco } from "@/features/financeiro/components/AmbienteDaFicha";
 import type { ArquivoDoContato } from "@/lib/arquivos";
-import PrimeiraMensagemDialog from "./PrimeiraMensagemDialog";
 import AvatarContato from "./AvatarContato";
 import type { Json } from "@/lib/database.types";
 import { useNomeDoContato } from "@/lib/use-nome-contato";
@@ -30,16 +25,9 @@ import { useNomeDoContato } from "@/lib/use-nome-contato";
 const FinanceiroDoContato = dynamic(() => import("@/features/financeiro/components/FinanceiroDoContato"), { loading: () => null });
 const LinhaDoTempo = dynamic(() => import("@/features/financeiro/components/LinhaDoTempo"), { loading: () => null });
 
-// A FICHA DO CONTATO: quem é a pessoa e o que se sabe dela.
-//
-// ⚠️ UM COMPONENTE, DUAS SUPERFÍCIES (tela de Clientes, 30/09/2026, decisão do
-// dono de 31/08: edita nos dois lugares). É a coluna da direita da conversa E a
-// ficha da tela de Clientes. A diferença entre as duas é a prop `superficie` e
-// mais nada, como o `mostrarOpcionais` do agente: Tags, Dados e Notas são os
-// MESMOS blocos, então o campo que alguém acrescentar aparece nos dois lugares.
-// O que `clientes` acrescenta: o atalho para a conversa (ali a pessoa não está
-// nela) e o Entendimento (na conversa ele já é a faixa "O cliente quer").
-// Era `ContextPanel`.
+// THE STACKED CONTACT CARD: the right column of the conversation. Contatos shows the same blocks (tags,
+// fields, notes, files) in tabs (`features/contatos/components/FichaEmAbas.tsx`), so a field added to a
+// block appears in both.
 //
 // Os dois números de contexto são uma linha só ("Cliente desde 20 jul · 68 mensagens"),
 // embaixo de quem é a pessoa (23/12/2026). A ordem é cadastro antes de nota: quem abre a
@@ -49,7 +37,6 @@ const LinhaDoTempo = dynamic(() => import("@/features/financeiro/components/Linh
 // chip no cabeçalho da conversa, e ter os dois era a mesma decisão em dois
 // lugares.
 export default function FichaContato({
-  superficie = "conversa",
   name,
   nomeBase = null,
   phone,
@@ -63,37 +50,20 @@ export default function FichaContato({
   customFields,
   email = null,
   birthDate = null,
-  entendimento = null,
-  diasSemContato = null,
-  podeEnviar = true,
-  simular = false,
   fotoPath = null,
   contactExists,
   arquivosPreview,
   financeiroPreview,
-  antesDaLinha,
 }: {
-  /** Blocks of the screen that go before the timeline, which is always last. */
-  antesDaLinha?: React.ReactNode;
   /** Só o preview `/design`: as imagens e documentos, que sem banco não existem. */
   arquivosPreview?: ArquivoDoContato[];
   /** `/design` only: the Financeiro block and the timeline over memory data. */
   financeiroPreview?: PreviaDoBloco;
   /** Foto de perfil guardada (lib/fotos.ts). */
   fotoPath?: string | null;
-  /** Conta bloqueada (modo leitura) não escreve. Só em `clientes`. */
-  podeEnviar?: boolean;
-  /** Preview `/design/contatos`: o diálogo da primeira mensagem não envia. */
-  simular?: boolean;
-  /** Onde a ficha está. `clientes` acrescenta o atalho da conversa e o Entendimento. */
-  superficie?: "conversa" | "clientes";
   email?: string | null;
   /** AAAA-MM-DD. */
   birthDate?: string | null;
-  /** O último resumo da IA (`conversation_qualifications.summary`). Só em `clientes`. */
-  entendimento?: string | null;
-  /** Contato frio (60+ dias sem mensagem, `lib/clientes.ts`). Só em `clientes`. */
-  diasSemContato?: number | null;
   name: string | null;
   /** O nome SEM o apelido, para quando o apelido é apagado (R-15). */
   nomeBase?: string | null;
@@ -114,38 +84,7 @@ export default function FichaContato({
   contactExists: boolean;
 }) {
   const nome = useNomeDoContato(phone, name, nomeBase);
-  const displayName = nome || prettyPhone(phone);
   const number = prettyPhone(phone);
-  const [primeiraAberta, setPrimeiraAberta] = useState(false);
-  // Nenhuma mensagem, em nenhum sentido: o contato cadastrado à mão (fatia B).
-  const nuncaEscreveu = messageCount === 0;
-
-  // The one action of the card, on the same row as the tags. Who already wrote opens the
-  // conversation with no friction; who never did goes through the warning dialog.
-  const acao =
-    superficie !== "clientes" ? null : nuncaEscreveu ? (
-      podeEnviar && (
-        <Button
-          variant="outline"
-          size="control"
-          className="max-md:h-11"
-          data-slot="ficha-primeira-mensagem"
-          onClick={() => setPrimeiraAberta(true)}
-        >
-          <TriangleAlert size={14} className="text-warn-ink" />
-          Enviar primeira mensagem
-        </Button>
-      )
-    ) : (
-      conversationId != null && (
-        <Button asChild variant="outline" size="control" className="max-md:h-11">
-          <Link data-slot="ficha-abrir-conversa" href={`/inbox/${encodeURIComponent(phone)}`}>
-            <MessagesSquare size={14} />
-            Abrir conversa
-          </Link>
-        </Button>
-      )
-    );
 
   return (
     <div className="flex flex-col pb-4">
@@ -187,44 +126,16 @@ export default function FichaContato({
               {firstMessageAt ? `Cliente desde ${diaMesLimpoSP(firstMessageAt)} · ` : ""}
               {numeroBR(messageCount)} {plural(messageCount, "mensagem", "mensagens")}
             </p>
-            {superficie === "clientes" && nuncaEscreveu && (
-              <span data-slot="ficha-nunca">Este número nunca escreveu para você</span>
-            )}
-            {/* O CONTATO FRIO, dito sem alarme: tinta de apoio, nunca âmbar.
-                Âmbar é "alguém espera por você", e aqui ninguém espera. */}
-            {superficie === "clientes" && !nuncaEscreveu && conversationId != null && diasSemContato != null && (
-              <span data-slot="ficha-frio">Última mensagem há {diasSemContato} dias</span>
-            )}
           </div>
         </div>
 
-        <ContactTags conversationId={conversationId} clientId={clientId} antes={acao || null} />
-
-        {superficie === "clientes" && nuncaEscreveu && (
-          <PrimeiraMensagemDialog
-            aberto={primeiraAberta}
-            onFechar={() => setPrimeiraAberta(false)}
-            nome={displayName}
-            phone={phone}
-            simular={simular}
-          />
-        )}
+        <ContactTags conversationId={conversationId} clientId={clientId} />
       </div>
 
       {/* ⚠️ O "Entendimento" SAIU daqui em 18/09/2026: virou a faixa "O cliente
           quer" no topo da conversa. Ter os dois seria a mesma frase duas vezes na
           mesma tela, e a de cima é a que a pessoa lê primeiro. O componente
           continua existindo, e agora tem um lugar só. */}
-
-      {superficie === "clientes" && conversationId != null && (
-        <div data-slot="ficha-entendimento" className={cn("mx-4 flex flex-col gap-2", BLOCO_DA_FICHA)}>
-          <CabecalhoBloco
-            rotulo="Entendimento"
-            frase={entendimento ? undefined : "A IA ainda não resumiu o que a pessoa quer."}
-          />
-          {entendimento && <p className="text-pretty break-words text-apoio text-ink-2">{entendimento}</p>}
-        </div>
-      )}
 
       {!contactExists && (
         /* Este número ainda não tem linha em `dados_cliente` (quem cria é o n8n,
@@ -260,15 +171,12 @@ export default function FichaContato({
 
       <ContactNotes
         clientId={clientId}
-        foraDaConversa={superficie === "clientes"}
         conversationId={conversationId}
         myUserId={myUserId}
         members={members}
       />
 
       <ContactArquivos clientId={clientId} phone={phone} preview={arquivosPreview} />
-
-      {antesDaLinha && <div className="px-4">{antesDaLinha}</div>}
 
       {/* LAST: it grows without end, and what is under it could not be reached. */}
       <LinhaDoTempo phone={phone} nome={nome || null} preview={financeiroPreview} />

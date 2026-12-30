@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import FichaContato from "@/components/FichaContato";
+import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
 import type { FonteMemoria } from "@/features/contatos/api/memoria";
-import Memoria from "@/features/contatos/components/Memoria";
+import FichaEmAbas from "@/features/contatos/components/FichaEmAbas";
 import { fonteDaMemoriaFinanceiro, type EmpresaDeExemplo } from "@/features/financeiro/api/memoria";
 import { comFalhas } from "@/features/financeiro/api/previa";
 import { diaIsoSP } from "@/lib/fuso";
@@ -18,6 +19,8 @@ export interface OpcoesDaFicha {
   leitura: boolean;
   dono: boolean;
   falha?: string;
+  /** The stacked card of the conversation. */
+  empilhada: boolean;
 }
 
 /** What the AI keeps about the example contact; nothing with `?vazio=1`. */
@@ -31,12 +34,12 @@ function lembrancas(vazio: boolean): FonteMemoria {
   };
 }
 
-/** The preview's contact card: the timeline over the memory source, made in the browser. */
+/** The preview's contact card (with `?superficie=conversa`, the stacked one of the conversation): the timeline over the memory source, made in the browser. */
 export default function FichaDeMemoria({
   agora,
   opcoes,
   ...props
-}: React.ComponentProps<typeof FichaContato> & { agora: number; opcoes: OpcoesDaFicha }) {
+}: Omit<React.ComponentProps<typeof FichaEmAbas>, "dono" | "previa" | "memoria" | "arquivos"> & { agora: number; opcoes: OpcoesDaFicha }) {
   const [{ fonte, buscarContatos }] = useState(() => {
     const memoria = fonteDaMemoriaFinanceiro({
       agora,
@@ -51,16 +54,17 @@ export default function FichaDeMemoria({
     return { fonte: comFalhas(memoria, opcoes.falha), buscarContatos: memoria.contatos };
   });
   const [memoriaDaIa] = useState(() => lembrancas(opcoes.vazio));
-  // One data cache for the two blocks of the card, as the session has in the app.
+  const previa = { fonte, buscarContatos, hoje: diaIsoSP(agora), dono: opcoes.dono, leitura: opcoes.leitura };
+  // One data cache for the blocks of the card, as the session has in the app. No file received here.
   return (
     <ProvedorDeDados identidade={`design-ficha:${props.phone}`}>
-      <FichaContato
-        {...props}
-        antesDaLinha={<Memoria contatoId={0} clientId="" phone={props.phone} dono={opcoes.dono} fonte={memoriaDaIa} />}
-        // No database here: the card with no file received.
-        arquivosPreview={props.arquivosPreview ?? []}
-        financeiroPreview={{ fonte, buscarContatos, hoje: diaIsoSP(agora), dono: opcoes.dono, leitura: opcoes.leitura }}
-      />
+      {opcoes.empilhada ? (
+        <AreaRolavel className="min-h-0 flex-1">
+          <FichaContato {...props} contactExists arquivosPreview={[]} financeiroPreview={previa} />
+        </AreaRolavel>
+      ) : (
+        <FichaEmAbas {...props} dono={opcoes.dono} simular previa={previa} memoria={memoriaDaIa} arquivos={[]} />
+      )}
     </ProvedorDeDados>
   );
 }

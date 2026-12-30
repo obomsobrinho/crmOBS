@@ -3,10 +3,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
 import { diaMesCurtoSP } from "@/lib/fuso";
-import { BLOCO_DA_FICHA, CabecalhoBloco } from "@/components/ContactFields";
-import { cn } from "@/lib/utils";
 import { fonteMemoriaDoNavegador } from "../api/navegador";
 import { chavesDeContatos } from "../api/chaves";
 import { useMemoriaDoContato } from "../hooks/useContatos";
@@ -82,99 +79,88 @@ export default function Memoria({
     }
   }
 
-  const vazia = !m.carregando && !m.erro && !erro && !m.resumo && m.pendencias.length === 0 && m.memorias.length === 0 && !m.temMais;
-
+  if (m.carregando) return <p className="text-apoio text-ink-2">Carregando o que a IA lembra…</p>;
+  if (m.erro) {
+    return (
+      <p className="text-apoio text-ink-2" role="alert">
+        Não deu para abrir a memória deste contato.
+      </p>
+    );
+  }
   return (
-    <div className={cn("flex flex-col gap-2", BLOCO_DA_FICHA)} data-slot="contato-memoria">
-      <CabecalhoBloco rotulo="Memória" frase={vazia ? "Nada guardado ainda." : undefined} />
-      {vazia ? null : m.carregando ? (
-        <p className="text-apoio text-ink-2">Carregando o que a IA lembra…</p>
-      ) : m.erro ? (
-        <p className="text-apoio text-ink-2" role="alert">
-          Não deu para abrir a memória deste contato.
+    <div className="flex flex-col gap-7" data-slot="contato-memoria">
+      <section>
+        <h2 className="text-cartao">Resumo da conversa</h2>
+        <p className={m.resumo ? "mt-1.5 text-pretty break-words text-corpo" : "mt-1.5 text-apoio text-ink-2"}>
+          {m.resumo?.texto ?? "A IA ainda não resumiu esta conversa."}
         </p>
-      ) : (
-        <div className="space-y-4">
-          {m.resumo && (
-            <section>
-              <p className="text-rotulo text-ink-2">Resumo da conversa</p>
-              <p className="mt-1 text-apoio text-ink-1">{m.resumo.texto}</p>
-            </section>
-          )}
-          {m.pendencias.length > 0 && (
-            <section>
-              <p className="text-rotulo text-ink-2">Ficou pendente</p>
-              <ul className="mt-1 space-y-1">
-                {m.pendencias.map((p) => (
-                  <li key={p.id} className="text-apoio text-ink-1">
-                    {p.quer}
-                    {p.falta ? ` (falta: ${p.falta})` : ""}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <section>
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-rotulo text-ink-2">O que a IA lembra</p>
-              {dono && m.memorias.length > 0 && (
-                <Button
-                  variant="link"
-                  size="link"
-                  // The hit area grows upwards: below it is the first "Apagar".
-                  className="max-md:relative max-md:after:absolute max-md:after:inset-x-0 max-md:after:bottom-0 max-md:after:h-11"
-                  onClick={() => void apagar({ memoriaId: null, todas: true })}
-                >
-                  Apagar todas
-                </Button>
-              )}
-            </div>
-            {m.memorias.length === 0 ? (
-              <p className="mt-1 text-apoio text-ink-2">Nada guardado ainda.</p>
-            ) : (
-              <AreaRolavel className="max-h-64">
-                <ul className="space-y-2 max-md:pb-2">
-                  {m.memorias.map((mem) => (
-                    <li key={mem.id} className="flex items-start justify-between gap-2">
-                      <p className="text-apoio text-ink-1">
-                        <span className="text-ink-2">
-                          {ROTULO_CATEGORIA[mem.categoria] ?? "Lembrança"} ·{" "}
-                          {mem.quem_disse === "time" ? "o time disse" : "o cliente disse"}
-                          {mem.criado_em ? ` · ${quando(mem.criado_em)}` : ""}
-                          {mem.vale_ate ? ` · vale até ${quando(mem.vale_ate)}` : ""}
-                        </span>
-                        <br />
-                        {mem.texto}
-                      </p>
-                      {dono && (
-                        <Button
-                          variant="link"
-                          size="link"
-                          // Downwards, so the scroll area does not clip the first one.
-                          className="max-md:relative max-md:after:absolute max-md:after:right-0 max-md:after:w-full max-md:after:min-w-11 max-md:after:top-0 max-md:after:h-11"
-                          aria-label={`Apagar lembrança: ${mem.texto}`}
-                          onClick={() => void apagar({ memoriaId: mem.id, todas: false })}
-                        >
-                          Apagar
-                        </Button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </AreaRolavel>
-            )}
-            {m.temMais && (
-              <Button variant="link" size="link" onClick={m.buscarMais}>
-                Mostrar mais
-              </Button>
-            )}
-          </section>
-          {erro && (
-            <p className="text-apoio" role="alert">
-              {erro}
-            </p>
+      </section>
+      {m.pendencias.length > 0 && (
+        <section>
+          <h2 className="text-cartao">Ficou pendente</h2>
+          <ul className="mt-2 flex flex-col gap-2">
+            {m.pendencias.map((p) => (
+              <li key={p.id} className="rounded-lg border border-warn-line bg-warn-surface px-3 py-2.5">
+                <p className="break-words text-corpo font-semibold">{p.quer}</p>
+                {p.falta && <p className="break-words text-apoio">Falta {p.falta}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-cartao">O que a IA lembra</h2>
+          {dono && m.memorias.length > 0 && (
+            <Button variant="link-discreto" size="link" className="max-md:h-11" onClick={() => void apagar({ memoriaId: null, todas: true })}>
+              Apagar todas
+            </Button>
           )}
         </div>
+        {m.memorias.length === 0 ? (
+          <p className="mt-1.5 text-apoio text-ink-2">Nenhuma lembrança guardada.</p>
+        ) : (
+          <ul className="mt-2 flex flex-col gap-2">
+            {m.memorias.map((mem) => (
+              <li key={mem.id} className="flex items-start justify-between gap-3 rounded-xl rounded-bl-sm bg-brand-surface px-3.5 py-3">
+                <div className="min-w-0">
+                  <p className="break-words text-corpo">{mem.texto}</p>
+                  <p className="mt-0.5 text-legenda text-ink-2">
+                    {[
+                      ROTULO_CATEGORIA[mem.categoria] ?? "Lembrança",
+                      mem.quem_disse === "time" ? "o time disse" : "o cliente disse",
+                      mem.criado_em && quando(mem.criado_em),
+                      mem.vale_ate && `vale até ${quando(mem.vale_ate)}`,
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </p>
+                </div>
+                {dono && (
+                  <Button
+                    variant="link-discreto"
+                    size="link"
+                    className="shrink-0 max-md:-my-2 max-md:h-11"
+                    aria-label={`Apagar lembrança: ${mem.texto}`}
+                    onClick={() => void apagar({ memoriaId: mem.id, todas: false })}
+                  >
+                    Apagar
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {m.temMais && (
+          <Button variant="link" size="link" className="mt-2 max-md:h-11" onClick={m.buscarMais}>
+            Mostrar mais
+          </Button>
+        )}
+      </section>
+      {erro && (
+        <p className="text-apoio text-danger-ink" role="alert">
+          {erro}
+        </p>
       )}
     </div>
   );

@@ -69,6 +69,8 @@ const listaVariants = cva("flex items-center gap-1", {
         "group/lista w-fit gap-[2px]",
       /** `pagina`: abas que são PÁGINAS (Campanhas e Leads), no tamanho de título. */
       pagina: "gap-6",
+      /** `ficha`: the parts of an open record (Contatos), over the hairline of its header. */
+      ficha: "shrink-0 gap-0.5 border-b border-line px-2 max-md:justify-between max-md:gap-0 max-md:px-1.5",
       /** `filtro`: a fila de recortes da lista, sem moldura; no celular rola de lado. */
       filtro:
         "justify-between gap-1.5 max-md:justify-start max-md:gap-5 max-md:overflow-x-auto max-md:[scrollbar-width:none]",
@@ -127,6 +129,17 @@ const gatilhoVariants = cva(
           "relative items-baseline gap-2 pt-1 pb-2 text-pagina font-semibold text-ink-3 hover:text-ink-2 max-md:py-2.5",
           "data-[state=active]:text-ink",
           "after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:rounded-full data-[state=active]:after:bg-[var(--aba-cor)]",
+        ],
+        /** `ficha`: 13px, the active one in full ink with a 3px bar. */
+        ficha: [
+          "relative h-10 items-center gap-1.5 px-2.5 text-apoio font-semibold text-ink-2 hover:text-ink max-md:h-11 max-md:px-2",
+          "data-[state=active]:font-bold data-[state=active]:text-ink",
+          "after:absolute after:inset-x-2 after:-bottom-px after:h-[3px] after:rounded-t-[3px] data-[state=active]:after:bg-ink",
+        ],
+        /** `bandeja`: one segment of a `segmentos` tray; the active one is lifted. */
+        bandeja: [
+          "h-[34px] items-center justify-center rounded-md text-apoio font-semibold text-ink-2 hover:text-ink max-md:h-11",
+          "data-[state=active]:bg-raised data-[state=active]:font-bold data-[state=active]:text-ink data-[state=active]:shadow-[var(--panel-shadow)] dark:data-[state=active]:bg-[var(--line-strong)]",
         ],
         /** `chip`: a aba em pílula da faixa do celular; a ativa vira tinta cheia. */
         chip: [

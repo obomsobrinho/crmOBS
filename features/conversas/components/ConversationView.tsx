@@ -357,7 +357,6 @@ export default function ConversationView({
 
   const painelContato = (
     <FichaContato
-      superficie="conversa"
       name={nomeExibido}
       nomeBase={nomeBase}
       fotoPath={fotoPath}

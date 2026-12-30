@@ -149,7 +149,8 @@ test.describe("Tela de Clientes (/design/contatos)", () => {
     await expect(page).toHaveURL(/pagina=2/);
     await expect(rodape(page)).toHaveText("Mostrando 11 a 17 de 17");
     await expect(itens).toHaveCount(7);
-    await expect(page.locator("[data-clientes-vazio]")).toContainText("Escolha um contato");
+    // Nothing open: the list takes the whole width, with no empty column beside it.
+    await expect(page.locator('[data-slot="ficha-abas"]')).toHaveCount(0);
 
     const busca = page.getByLabel("Buscar contatos");
     await busca.fill("souza");
@@ -224,6 +225,7 @@ test.describe("Tela de Clientes (/design/contatos)", () => {
     await expect(page.locator('[data-slot="clientes-item"][aria-current="page"]')).toContainText("Franck");
     await expect(page.locator('[data-slot="ficha-abrir-conversa"]')).toHaveAttribute("href", "/inbox/5535984774753");
     await expect(page.locator('[data-slot="ficha-entendimento"]')).toContainText("plano anual");
+    await page.getByRole("tab", { name: "Dados" }).click();
     await expect(page.locator('[data-slot="painel-completude"]')).toHaveText("1 de 3 preenchidos");
     await expect(page.getByLabel("Nascimento")).toBeVisible();
     await expect(page.getByLabel("E-mail")).toBeVisible();
@@ -234,7 +236,7 @@ test.describe("Tela de Clientes (/design/contatos)", () => {
     await page.getByLabel("Nascimento").blur();
     await expect(page.locator('[data-slot="painel-dados-status"]')).toHaveText("data inválida");
 
-    await page.goto("/design/contatos?sel=2");
+    await page.goto("/design/contatos?sel=2&aba=dados");
     await expect(page.locator('[data-slot="painel-completude"]')).toHaveText("Completo");
   });
 
@@ -260,8 +262,11 @@ test.describe("Tela de Clientes (/design/contatos)", () => {
     await expect(linha).toHaveText("Sem contato há 150 dias");
     expect(await linha.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 
-    await page.goto("/design/contatos?sel=1");
-    await expect(page.locator('[data-slot="painel-completude"]')).toBeVisible();
+    for (const aba of ["", "&aba=financeiro", "&aba=financeiro&ver=servicos", "&aba=financeiro&ver=pagamentos", "&aba=dados", "&aba=memoria", "&aba=historico"]) {
+      await page.goto(`/design/contatos?sel=1${aba}`);
+      await expect(page.getByRole("tabpanel").first()).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), aba).toBeLessThanOrEqual(375);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   });
 });
@@ -432,7 +437,7 @@ test.describe("Contatos em páginas (/design/contatos)", () => {
 
   test("o contato aberto continua aberto ao trocar de página, e o link leva a página junto", async ({ page }) => {
     await page.goto("/design/contatos?sel=1");
-    await expect(page.locator('[data-slot="painel-completude"]')).toBeVisible();
+    await expect(page.locator('[data-slot="ficha-abas"]')).toBeVisible();
     await irPara(page, 2);
     await expect(itens(page)).toHaveCount(7);
     await expect(page.locator('[data-slot="ficha-abrir-conversa"]')).toHaveAttribute("href", "/inbox/5535984774753");

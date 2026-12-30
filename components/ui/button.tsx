@@ -63,6 +63,8 @@ const buttonVariants = cva(
          * e a seta no fim, que anda no hover.
          */
         premium: "botao-premium",
+        /** The action over the solid purple block (`--headline`), the same in both themes. */
+        claro: "bg-white text-[#3b0496] hover:bg-[#efe7ff]",
         /** Ação secundária com moldura. */
         outline: "border border-line-strong text-ink hover:bg-[var(--active-bg)]",
         /**
