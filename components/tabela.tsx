@@ -2,14 +2,13 @@
 
 import { Button } from "@/components/ui/button";
 import { Paginacao } from "@/components/ui/paginacao";
-import { PAGINA_FINANCEIRO } from "@/lib/financeiro";
+import { POR_PAGINA } from "@/lib/paginacao";
 import { cn } from "@/lib/utils";
-import type { Paginas } from "../hooks/useFinanceiro";
 
-// THE table of the Financeiro (docs/plano-financeiro-tabelas.md, 3 and 8): a header line and hairlines,
-// the whole row opening through a button stretched over it. In a narrow card the row becomes two or
-// three lines (name and value first). It follows the width of its own box, not of the window: with the
-// menu beside it, a tablet is as narrow as a phone here.
+// THE management table of the app (docs/plano-financeiro-tabelas.md, 3 and 8): a header line and
+// hairlines, the whole row opening through a button stretched over it, numbered pages at the foot. In a
+// narrow card the row becomes two or three lines (name and value first). It follows the width of its own
+// box, not of the window: with the menu beside it, a tablet is as narrow as a phone here.
 
 /** `larga`: a table with three actions needs more room before it can be a table. */
 type Corte = "normal" | "larga";
@@ -62,7 +61,7 @@ export function Tabela({
         aria-label={rotulo}
         aria-busy={esmaecida}
         className={cn("block w-full table-fixed border-collapse text-left transition-opacity", T[corte].tabela, esmaecida && "opacity-50")}
-        data-financeiro="lista"
+        data-tabela="lista"
       >
         <thead className={cn("hidden", T[corte].cabeca)}>
           <tr className="border-b border-line">
@@ -152,13 +151,19 @@ export function AcoesDaLinha({ className, ...props }: React.ComponentProps<"div"
   return <div {...props} className={cn("relative z-10 flex items-center justify-end gap-1.5", className)} />;
 }
 
-export function RodapeDaLista({ total, paginas }: { total: number; paginas: Paginas }) {
+/** The page a table is on (from 1). */
+export interface Paginas {
+  pagina: number;
+  aoMudar: (n: number) => void;
+}
+
+export function RodapeDaLista({ total, paginas, porPagina = POR_PAGINA }: { total: number; paginas: Paginas; porPagina?: number }) {
   if (!total) return null;
   return (
     <Paginacao
       className="border-t border-line-soft px-1 pt-3 max-md:[&_button]:h-11 max-md:[&_button]:min-w-10"
       pagina={paginas.pagina}
-      porPagina={PAGINA_FINANCEIRO}
+      porPagina={porPagina}
       total={total}
       aoMudar={paginas.aoMudar}
     />

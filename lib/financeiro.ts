@@ -10,6 +10,7 @@
 // Not the Atenda subscription (lib/billing.ts, lib/asaas.ts).
 
 import { reais } from "./format";
+import { POR_PAGINA } from "./paginacao";
 import { diaMes, diasDoMes, somarMes } from "./fuso";
 
 export const VALOR_MAXIMO = 100_000_000_000;
@@ -17,7 +18,7 @@ export const PARCELAS_MAXIMO = 60;
 export const ITENS_MAXIMO = 20;
 export const NOME_DO_ITEM_MAXIMO = 120;
 export const VEZES_MAXIMO = 24;
-export const PAGINA_FINANCEIRO = 10;
+export const PAGINA_FINANCEIRO = POR_PAGINA;
 export const BUCKET_DE_COMPROVANTES = "financeiro-comprovantes";
 export const COMPROVANTE_MAX_BYTES = 10 * 1024 * 1024;
 

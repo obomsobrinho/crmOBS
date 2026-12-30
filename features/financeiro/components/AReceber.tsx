@@ -16,7 +16,7 @@ import { useFinanceiro } from "./contexto";
 import LinhaDaParcela from "./LinhaDaParcela";
 import { useFinanceiroNaUrl, type FiltroDaLista } from "./na-url";
 import { nomeNaTela } from "./pecas";
-import { Celula, Linha, NomeDaLinha, RodapeDaLista, Tabela, type Coluna } from "./tabela";
+import { Celula, Linha, NomeDaLinha, RodapeDaLista, Tabela, type Coluna } from "@/components/tabela";
 
 const VAZIO = {
   aberto: "Nada a receber por enquanto. Lance uma cobrança em Nova cobrança.",

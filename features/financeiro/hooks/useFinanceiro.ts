@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryKey } from "@tanstack/react-query";
+import type { Paginas } from "@/components/tabela";
 import { PAGINA_FINANCEIRO, type SituacaoDoHorario } from "@/lib/financeiro";
 import { pedidoDoResumo, type Intervalo, type PeriodoDoFinanceiro } from "@/lib/financeiro-periodo";
 import { chavesDaAgenda } from "@/features/agenda/api/chaves";
@@ -39,11 +40,8 @@ function usePaginas<T>(chave: QueryKey, ler: (depois: T | null) => Promise<T[]>,
   return { ...q, itens: q.data?.pages.flatMap((p) => p.itens) ?? [] };
 }
 
-/** The page a table is on (from 1, `useFinanceiroNaUrl().paginas` keeps it in the URL). */
-export interface Paginas {
-  pagina: number;
-  aoMudar: (pagina: number) => void;
-}
+// `useFinanceiroNaUrl().paginas` keeps the page in the URL.
+export type { Paginas };
 
 /**
  * One numbered page of a table (`<Paginacao>`). The previous rows stay while another page or filter

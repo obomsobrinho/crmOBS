@@ -21,7 +21,7 @@ import { Chave } from "./ConfiguracoesPecas";
 import { FaixaDeErro, ProvedorDoFinanceiro, useFinanceiro, type AmbienteDoFinanceiro } from "./contexto";
 import DialogoDoServico, { DialogoDeRemocao } from "./DialogoDoServico";
 import { comChave, semResposta } from "./envio";
-import { AcoesDaLinha, Celula, Linha, NomeDaLinha, RodapeDaLista, Tabela } from "./tabela";
+import { AcoesDaLinha, Celula, Linha, NomeDaLinha, RodapeDaLista, Tabela } from "@/components/tabela";
 
 /** `q` and `pagina` (1 omitted) in the URL, like the other management tables. */
 const PARAMETROS = { q: parametroDeBusca, pagina: parseAsInteger };

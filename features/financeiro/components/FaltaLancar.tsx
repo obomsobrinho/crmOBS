@@ -13,7 +13,7 @@ import { useFinanceiro } from "./contexto";
 import type { InicioDaCobranca } from "./NovaCobranca";
 import { useFinanceiroNaUrl } from "./na-url";
 import { nomeNaTela } from "./pecas";
-import { AcoesDaLinha, Celula, Linha, NomeDaLinha, RodapeDaLista, Tabela, type Coluna } from "./tabela";
+import { AcoesDaLinha, Celula, Linha, NomeDaLinha, RodapeDaLista, Tabela, type Coluna } from "@/components/tabela";
 
 const COLUNAS: Coluna[] = [
   { titulo: "Cliente", largura: "w-[20%]" },

@@ -21,7 +21,7 @@ import { useFinanceiro } from "./contexto";
 import { comChave, useEnvio } from "./envio";
 import { useFinanceiroNaUrl } from "./na-url";
 import { AvisoSemResposta, Campo, CampoDeValor, Dialogo, prazo } from "./pecas";
-import { AcoesDaLinha, Celula, Linha, NomeDaLinha, RodapeDaLista, Tabela, type Coluna } from "./tabela";
+import { AcoesDaLinha, Celula, Linha, NomeDaLinha, RodapeDaLista, Tabela, type Coluna } from "@/components/tabela";
 
 // "Do período" is what the "Contas a pagar" card adds up: the late ones come along in the period of today.
 const FILTROS_DAS_CONTAS: [Exclude<SituacaoDeDespesa, "a_pagar"> | null, string][] = [

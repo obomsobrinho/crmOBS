@@ -142,7 +142,7 @@ test.describe("Configurações do Financeiro: formas de pagamento", () => {
     await descartarCobranca(page);
     await page.getByRole("combobox", { name: "Mostrar" }).click();
     await page.getByRole("option", { name: /^Recebidos/ }).click();
-    await expect(page.locator('[data-financeiro="lista"]')).toContainText("Convênio");
+    await expect(page.locator('[data-tabela="lista"]')).toContainText("Convênio");
   });
 
   test("o máximo de parcelas limita a cobrança; 1x esconde o campo; some com o crédito desligado", async ({ page }) => {

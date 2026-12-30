@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import type { LinhaDeParcela } from "../api/fonte";
 import { useFinanceiro } from "./contexto";
 import { nomeNaTela, prazo } from "./pecas";
-import { AcoesDaLinha, Celula, Linha, NomeDaLinha } from "./tabela";
+import { AcoesDaLinha, Celula, Linha, NomeDaLinha } from "@/components/tabela";
 
 /** One installment of the list: who, what, when, how much is left. A click opens the customer. */
 export default function LinhaDaParcela({

@@ -1291,7 +1291,7 @@ test.describe("Financeiro: busca, previstos, a confirmar e formas", () => {
   test("conta bloqueada vê os horários a confirmar e não age", async ({ page }) => {
     await ir(page, "&filtro=a_confirmar&leitura=1");
     await expect(horario(page, "Beatriz Lima")).toBeVisible();
-    await expect(page.locator('[data-financeiro="lista"]').getByRole("button")).toHaveCount(0);
+    await expect(page.locator('[data-tabela="lista"]').getByRole("button")).toHaveCount(0);
   });
 
   test("Atendido dá uma cobrança só", async ({ page }) => {

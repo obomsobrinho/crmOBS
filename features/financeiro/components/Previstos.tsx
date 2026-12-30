@@ -10,7 +10,7 @@ import { usePrevistos, usePrevistosTotal } from "../hooks/useFinanceiro";
 import { useFinanceiro } from "./contexto";
 import { nomeDoHorario } from "./FaltaLancar";
 import { useFinanceiroNaUrl } from "./na-url";
-import { Celula, Linha, NomeDaLinha, RodapeDaLista, Tabela, type Coluna } from "./tabela";
+import { Celula, Linha, NomeDaLinha, RodapeDaLista, Tabela, type Coluna } from "@/components/tabela";
 
 const COLUNAS: Coluna[] = [
   { titulo: "Cliente", largura: "w-[26%]" },
