@@ -18,7 +18,7 @@ const T = {
   /** Six columns: a table only in a really wide box. */
   ampla: {
     tabela: "@4xl:table",
-    cabeca: "@4xl:table-header-group",
+    cabeca: "@4xl:not-sr-only @4xl:table-header-group",
     corpo: "@4xl:table-row-group",
     linha: "@4xl:table-row @4xl:h-13",
     celula: "@4xl:table-cell @4xl:px-2 @4xl:py-2 @4xl:first:pl-1 @4xl:last:pr-1",
@@ -26,7 +26,7 @@ const T = {
   },
   normal: {
     tabela: "@xl:table",
-    cabeca: "@xl:table-header-group",
+    cabeca: "@xl:not-sr-only @xl:table-header-group",
     corpo: "@xl:table-row-group",
     linha: "@xl:table-row @xl:h-13",
     celula: "@xl:table-cell @xl:px-2 @xl:py-2 @xl:first:pl-1 @xl:last:pr-1",
@@ -34,7 +34,7 @@ const T = {
   },
   larga: {
     tabela: "@3xl:table",
-    cabeca: "@3xl:table-header-group",
+    cabeca: "@3xl:not-sr-only @3xl:table-header-group",
     corpo: "@3xl:table-row-group",
     linha: "@3xl:table-row @3xl:h-13",
     celula: "@3xl:table-cell @3xl:px-2 @3xl:py-2 @3xl:first:pl-1 @3xl:last:pr-1",
@@ -73,7 +73,7 @@ export function Tabela({
         className={cn("block w-full table-fixed border-collapse text-left transition-opacity", T[corte].tabela, esmaecida && "opacity-50")}
         data-tabela="lista"
       >
-        <thead className={cn("hidden", T[corte].cabeca)}>
+        <thead className={cn("sr-only", T[corte].cabeca)}>
           <tr className="border-b border-line">
             {colunas.map((c) => (
               <th key={c.titulo} scope="col" className={cn("px-2 py-2 text-rotulo text-ink-3 first:pl-1 last:pr-1", c.largura, c.direita && "text-right")}>

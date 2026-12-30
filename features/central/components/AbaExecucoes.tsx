@@ -122,7 +122,7 @@ function Linha({ e, cambio, aoFiltrar }: { e: Execucao; cambio: Cambio | null; a
             {diaMesHoraSP(e.inicio)}
           </span>
           {aoFiltrar ? (
-            <Button variant="link" size="link" data-slot="execucao-conversa" title="Ver só esta conversa" onClick={aoFiltrar}>
+            <Button variant="link" size="link" className="max-md:min-h-11" data-slot="execucao-conversa" title="Ver só esta conversa" onClick={aoFiltrar}>
               {prettyPhone(e.phone)}
             </Button>
           ) : (

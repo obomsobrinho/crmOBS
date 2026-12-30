@@ -220,7 +220,8 @@ test.describe("Central: lista de Clientes (/design/clientes)", () => {
         const situacao = await page.getByText("Situação", { exact: true }).first().boundingBox();
         expect(cliente && situacao && !sobrepoe(cliente, situacao)).toBe(true);
       } else {
-        await expect(cabecalho).toBeHidden();
+        // Stacked, the header is only for screen readers (sr-only): a 1px box.
+        expect((await cabecalho.boundingBox())!.width).toBeLessThanOrEqual(1);
       }
     });
   }
