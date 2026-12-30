@@ -41,22 +41,20 @@ global de acesso livre.
 
 ### 30/12/2026: contact card in tabs, who owes in Contatos, Serviços beside its list
 
+- **Published on 30/12/2026** with the whole Financeiro module and the new visual: 8 migrations applied to production before the code (`20261230221854` to `20261230222529`), each one byte for byte equal to its file.
 - Prototype "Direção A" approved and built (`docs/plano-financeiro-tabelas.md`, section 15). Out for now: the WhatsApp preview of a service.
 - A rejected visual of another session is kept on the local branch `claude/financeiro-visual-reprovado`.
 
 ### 30/12/2026: tables, Serviços page and numbered pages (branch `claude/financeiro`)
 
 - Spec `docs/plano-financeiro-tabelas.md` (wins over the earlier Financeiro specs): Financeiro as a table, `/servicos`, a charge holds its appointments, "Financeiro" block on the contact card, Contatos and Clientes with numbered pages. ADRs `2026-12-30-*`.
-- **Nothing pushed, deployed or applied.** All steps done and independently reviewed (READY), plus the visual of six other lists. Next: the owner looks at the previews; the final message is in section 13 of the spec.
-- Publishing takes the migrations BEFORE the code, `20261230120000_listas_em_paginas.sql` included (`docs/plano-financeiro.md`, section 12), and carries the new visual of the whole app, which is the owner's decision.
+- Published on 30/12/2026 (entry above), independently reviewed.
 
-### 27/12/2026 a 29/12/2026: Financeiro numa branch, nada no ar
+### 27/12/2026 a 29/12/2026: construção do Financeiro (no ar desde 30/12/2026)
 
-- **Sexta rodada construída em 29/12/2026** (`docs/plano-financeiro-servico-unico.md`, decisões da construção no topo): serviço único da agenda à cobrança (`agenda_servicos` com `preco` e `na_agenda`), Previsto e A confirmar, Já incluso, formas de pagamento configuráveis, Configurações do Financeiro, valor nas configurações da agenda e "Linha do tempo" na ficha do contato. Só commits locais na branch.
-- **Próximo passo: o dono experimentar os previews** `/design/financeiro`, `/design/agenda` e `/design/contatos`.
-- **Armadilhas:** as migrations vão ANTES do código (sem `na_agenda` o agente no ar perde a agenda); antes de aplicar, listar os serviços ativos com nome repetido (`docs/plano-financeiro.md`, seção 12); as migrations alteram `agenda_servicos` e `agendamentos`, que estão em produção (trava por um instante); nunca pôr `preco` em `lerAgendaDoTenant`; a linha do tempo da ficha depende do banco do Financeiro.
-- **Não provado:** login real, envio de comprovante e as migrations sobre o schema de produção.
-- Branch `claude/financeiro`: banco (migrations `20261227120000` a `20261227120600`, **não aplicadas**), rotas e telas. Sem merge e sem deploy. Spec e pontos provisórios: `docs/plano-financeiro.md`. As telas só foram provadas com dados em memória.
+- **Sexta rodada construída em 29/12/2026** (`docs/plano-financeiro-servico-unico.md`, decisões da construção no topo): serviço único da agenda à cobrança (`agenda_servicos` com `preco` e `na_agenda`), Previsto e A confirmar, Já incluso, formas de pagamento configuráveis, Configurações do Financeiro, valor nas configurações da agenda e "Linha do tempo" na ficha do contato.
+- **Armadilhas:** nunca pôr `preco` em `lerAgendaDoTenant`; a linha do tempo da ficha depende do banco do Financeiro.
+- Branch `claude/financeiro`: banco (migrations `20261230221854` a `20261230222430`), rotas e telas. Spec e pontos provisórios: `docs/plano-financeiro.md`.
 - 28/12/2026, segunda rodada (seção 0 da spec, decidida pelo dono): serviços com itens, desconto no total, cobranças simples "1 de 4", "Registrar pagamento", cartão em vezes num pagamento só, ficha do cliente, máscara de dinheiro; mensalidade e preço nos serviços da agenda saíram.
 
 ### 23/12/2026: O VISUAL NOVO EM TODAS AS TELAS (duas subidas)

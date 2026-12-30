@@ -29,7 +29,7 @@ Reuse the screens and pieces that exist. Small adjustments come after he uses it
 ## 0. Where the work happens
 
 - Worktree `C:\Users\franck\Desktop\Desk\projetos\crm\.claude\worktrees\financeiro`, branch `claude/financeiro`,
-  local commits only. The financeiro migrations `20261227120000` to `20261227120600` were NEVER applied in
+  local commits only. The financeiro migrations `20261230221854` to `20261230222430` were NEVER applied in
   production, so they are edited in place. The tables `agenda_servicos` and `agendamentos` ARE in
   production and used by the live agent: change them only by addition, in a financeiro migration.
 - No push, merge, deploy, production migration or n8n change. Production is SELECT only.
@@ -60,7 +60,7 @@ Reuse the screens and pieces that exist. Small adjustments come after he uses it
 `agenda_servicos` becomes the single table, because `agendamentos.servico_id` and the live core functions already
 point at it. `financeiro_servicos` is removed from the migrations (never applied, no data to move).
 
-In `20261227120000_financeiro_base.sql`, in place of `financeiro_servicos`:
+In `20261230221854_financeiro_base.sql`, in place of `financeiro_servicos`:
 - `agenda_servicos` gains `preco bigint` null (0 to 100000000000, cents) and `na_agenda boolean not null default true`.
 - `duracao_min` becomes nullable, with the check `not na_agenda or duracao_min is not null`. The range 5 to 480 stays.
 - The name check goes from 80 to 120 characters, with 80 kept when `na_agenda` (the agenda form's limit).
@@ -69,7 +69,7 @@ In `20261227120000_financeiro_base.sql`, in place of `financeiro_servicos`:
   release steps a SELECT that lists such duplicates; the owner solves them by hand. Do not merge them by code.
 - Update the rollback header and `scripts/sql-teste/preparo.sql` only if the base table there differs from production.
 
-Functions (`20261227120100`, `20261227120200`, `20261227120300`): `financeiro_criar_cobranca` (saves the typed
+Functions (`20261230222135`, `20261230222238`, `20261230222327`): `financeiro_criar_cobranca` (saves the typed
 service), `financeiro_salvar_servico`, `financeiro_remover_servico`, `financeiro_servicos_busca`,
 `financeiro_servicos_pagina` and `financeiro_falta_lancar` read and write `agenda_servicos`.
 - A service typed in Nova cobrança is saved with `na_agenda = false` and no duration: it never appears in the
@@ -142,7 +142,7 @@ per page, name search) and its total: the sum of the values and how many have no
 
 ## 4. Payment methods
 
-Data (`20261227120000`):
+Data (`20261230221854`):
 - `financeiro_config`: `client_id` primary key, `formas text[]` (subset of the four ready ones), `vezes_maximo smallint`
   between 1 and 24. No row means the four on and 24, today's limit. Never seed another value.
 - `financeiro_formas`: `id`, `client_id`, `nome` (1 to 40), `ativa`, unique active name by `sem_acento`. Same RLS and

@@ -1,6 +1,6 @@
 # The service holds appointments, installments and payments
 
-Date: 2026-12-30. Status: accepted, built on branch `claude/financeiro`, NOT released (migrations not applied).
+Date: 2026-12-30. Status: accepted, built, released on 2026-12-30.
 
 ## Context
 A charge already held items, installments and payments, but an appointment could only be attached after it

@@ -1194,6 +1194,13 @@ export type Database = {
             referencedRelation: "agendamentos"
             referencedColumns: ["client_id", "id"]
           },
+          {
+            foreignKeyName: "financeiro_cobrancas_substituta"
+            columns: ["client_id", "substituida_por"]
+            isOneToOne: false
+            referencedRelation: "financeiro_cobrancas"
+            referencedColumns: ["client_id", "id"]
+          },
         ]
       }
       financeiro_config: {
@@ -1277,7 +1284,7 @@ export type Database = {
           chave: string | null
           client_id: string
           created_at: string
-          detalhe: Json
+          detalhe: NonNullable<Json>
           entidade: string
           entidade_id: number
           id: number
@@ -1290,7 +1297,7 @@ export type Database = {
           chave?: string | null
           client_id: string
           created_at?: string
-          detalhe?: Json
+          detalhe?: NonNullable<Json>
           entidade: string
           entidade_id: number
           id?: never
@@ -1302,7 +1309,7 @@ export type Database = {
           chave?: string | null
           client_id?: string
           created_at?: string
-          detalhe?: Json
+          detalhe?: NonNullable<Json>
           entidade?: string
           entidade_id?: number
           id?: never
@@ -1704,7 +1711,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          busca?: unknown
+          busca?: never
           chunk_index: number
           client_id: string
           content: string
@@ -1715,7 +1722,7 @@ export type Database = {
           token_count?: number | null
         }
         Update: {
-          busca?: unknown
+          busca?: never
           chunk_index?: number
           client_id?: string
           content?: string
@@ -3175,13 +3182,6 @@ export type Database = {
         Args: { p_ate: string; p_client: string; p_de: string }
         Returns: Json
       }
-      admin_empresas_total: {
-        Args: {
-          p_busca?: string
-          p_situacao?: string
-        }
-        Returns: number
-      }
       admin_empresas_pagina: {
         Args: {
           p_busca?: string
@@ -3214,6 +3214,10 @@ export type Database = {
           ultima_atividade: string
           vitalicio_desde: string
         }[]
+      }
+      admin_empresas_total: {
+        Args: { p_busca?: string; p_situacao?: string }
+        Returns: number
       }
       admin_exportar_lote: {
         Args: {
@@ -3355,21 +3359,11 @@ export type Database = {
           todos: number
         }[]
       }
-      clientes_total: {
-        Args: {
-          p_busca?: string
-          p_client: string
-          p_filtro?: string
-          p_fora?: string[]
-          p_frio_antes?: string
-          p_hoje?: string
-        }
-        Returns: number
-      }
       clientes_pagina: {
         Args: {
           p_busca?: string
           p_client: string
+          p_cursor_em?: string
           p_cursor_id?: number
           p_filtro?: string
           p_fora?: string[]
@@ -3396,6 +3390,17 @@ export type Database = {
           telefone: string
         }[]
       }
+      clientes_total: {
+        Args: {
+          p_busca?: string
+          p_client: string
+          p_filtro?: string
+          p_fora?: string[]
+          p_frio_antes?: string
+          p_hoje?: string
+        }
+        Returns: number
+      }
       definir_acesso_por_agente: {
         Args: {
           p_agentes: string[]
@@ -3412,6 +3417,15 @@ export type Database = {
           empresa: string
           etapa: string
           n: number
+        }[]
+      }
+      financeiro_abertos: {
+        Args: { p_client_id: string; p_phones: string[] }
+        Returns: {
+          atrasado: number
+          pago: number
+          phone: string
+          saldo: number
         }[]
       }
       financeiro_anexar_comprovante: {
@@ -3590,8 +3604,8 @@ export type Database = {
       }
       financeiro_despesas_pagina: {
         Args: {
-          p_client_id: string
           p_ate?: string
+          p_client_id: string
           p_de?: string
           p_limite?: number
           p_pular?: number
@@ -3605,10 +3619,11 @@ export type Database = {
           vencimento: string
         }[]
       }
-      financeiro_dia_sp: {
-        Args: { p_instante: string }
-        Returns: string
+      financeiro_devedores: {
+        Args: { p_atrasados: boolean; p_client_id: string }
+        Returns: string[]
       }
+      financeiro_dia_sp: { Args: { p_instante: string }; Returns: string }
       financeiro_estornar: {
         Args: {
           p_chave: string
@@ -3635,11 +3650,7 @@ export type Database = {
         Returns: undefined
       }
       financeiro_exigir_outro_servico: {
-        Args: {
-          p_agenda_config: Json
-          p_client_id: string
-          p_id: number
-        }
+        Args: { p_agenda_config: Json; p_client_id: string; p_id: number }
         Returns: undefined
       }
       financeiro_exigir_viva: {
@@ -3677,24 +3688,15 @@ export type Database = {
         Returns: number
       }
       financeiro_fones_do_contato: {
-        Args: {
-          p_client_id: string
-          p_phone: string
-        }
+        Args: { p_client_id: string; p_phone: string }
         Returns: string[]
       }
       financeiro_formas_da_empresa: {
         Args: { p_client_id: string }
         Returns: Json
       }
-      financeiro_grafias: {
-        Args: { p_phone: string }
-        Returns: string[]
-      }
-      financeiro_hoje: {
-        Args: never
-        Returns: string
-      }
+      financeiro_grafias: { Args: { p_phone: string }; Returns: string[] }
+      financeiro_hoje: { Args: Record<PropertyKey, never>; Returns: string }
       financeiro_inserir_parcela: {
         Args: {
           p_busca: string
@@ -3743,17 +3745,9 @@ export type Database = {
           valor_bruto: number
         }[]
       }
-      financeiro_partes_do_recebimento: {
-        Args: {
-          p_client_id: string
-          p_cobranca_id: number
-          p_recebimento_id: string
-        }
-        Returns: {
-          com_exito: boolean
-          ordem_total: number
-          ordens: number[]
-        }[]
+      financeiro_nome_do_contato: {
+        Args: { p_display_name: string; p_nomewpp: string }
+        Returns: string
       }
       financeiro_pagamentos_do_contato: {
         Args: {
@@ -3784,10 +3778,6 @@ export type Database = {
           valor: number
           vezes: number
         }[]
-      }
-      financeiro_nome_do_contato: {
-        Args: { p_display_name: string; p_nomewpp: string }
-        Returns: string
       }
       financeiro_pagar_despesa: {
         Args: {
@@ -3830,6 +3820,18 @@ export type Database = {
           vencimento: string
         }[]
       }
+      financeiro_partes_do_recebimento: {
+        Args: {
+          p_client_id: string
+          p_cobranca_id: number
+          p_recebimento_id: string
+        }
+        Returns: {
+          com_exito: boolean
+          ordem_total: number
+          ordens: number[]
+        }[]
+      }
       financeiro_preco_do_horario: {
         Args: {
           p_client_id: string
@@ -3860,11 +3862,7 @@ export type Database = {
         }[]
       }
       financeiro_previstos_total: {
-        Args: {
-          p_busca?: string
-          p_client_id: string
-          p_fora?: string[]
-        }
+        Args: { p_busca?: string; p_client_id: string; p_fora?: string[] }
         Returns: {
           quantidade: number
           sem_valor: number
@@ -3890,8 +3888,8 @@ export type Database = {
       }
       financeiro_recebidos_pagina: {
         Args: {
-          p_busca?: string
           p_ate: string
+          p_busca?: string
           p_client_id: string
           p_de: string
           p_fora?: string[]
@@ -3977,8 +3975,8 @@ export type Database = {
           a_receber: number
           atrasado: number
           contas_a_pagar: number
-          contas_pagas: number
           contas_atrasadas: number
+          contas_pagas: number
           entrou: number
           entrou_antes: number
           formas: Json
@@ -4021,19 +4019,6 @@ export type Database = {
         }
         Returns: Json
       }
-      financeiro_abertos: {
-        Args: { p_client_id: string; p_phones: string[] }
-        Returns: {
-          atrasado: number
-          pago: number
-          phone: string
-          saldo: number
-        }[]
-      }
-      financeiro_devedores: {
-        Args: { p_atrasados: boolean; p_client_id: string }
-        Returns: string[]
-      }
       financeiro_salvar_servico: {
         Args: {
           p_chave: string
@@ -4049,10 +4034,6 @@ export type Database = {
           p_por_nome: string
           p_preco?: number
         }
-        Returns: Json
-      }
-      financeiro_travar_empresa: {
-        Args: { p_client_id: string }
         Returns: Json
       }
       financeiro_servicos_busca: {
@@ -4094,6 +4075,10 @@ export type Database = {
       financeiro_travar_contato: {
         Args: { p_client_id: string; p_phone: string }
         Returns: undefined
+      }
+      financeiro_travar_empresa: {
+        Args: { p_client_id: string }
+        Returns: Json
       }
       inbox_contagens: {
         Args: {

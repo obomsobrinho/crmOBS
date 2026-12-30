@@ -247,7 +247,7 @@ describe("payment methods", () => {
     expect(rotuloDaForma("personalizada", null, "Convênio")).toBe("Convênio");
     for (const nome of ["PIX", " cartao de credito ", "Cartão de Débito", "dinheiro"]) expect(nomeDeFormaReservado(nome)).toBe(true);
     expect(nomeDeFormaReservado("Convênio")).toBe(false);
-    const sql = readFileSync("supabase/migrations/20261227120100_financeiro_escrita.sql", "utf8");
+    const sql = readFileSync("supabase/migrations/20261230222135_financeiro_escrita.sql", "utf8");
     expect(sql).toContain(`in (${FORMAS.map((f) => `'${chaveDoServico(ROTULO_DA_FORMA[f])}'`).join(", ")})`);
   });
 });

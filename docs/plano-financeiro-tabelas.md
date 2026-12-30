@@ -211,7 +211,7 @@ Propostas, não feitas: páginas numeradas na Equipe pedem SQL novo; no históri
 **Para publicar** (a ordem completa está em `docs/plano-financeiro.md`, seção 12):
 1. Decidir se o visual novo do app inteiro vai junto: ele está nesta branch e não está na `main`.
 2. Procurar serviços ativos com nome repetido na mesma empresa e resolver à mão; se houver, a migration falha.
-3. Fora do horário de atendimento, aplicar todas as migrations ANTES do código, inclusive `20261230120000_listas_em_paginas.sql`, e publicar logo em seguida. Se o código subir antes, o agente no ar perde a agenda.
+3. Fora do horário de atendimento, aplicar todas as migrations ANTES do código, inclusive `20261230222529_listas_em_paginas.sql`, e publicar logo em seguida. Se o código subir antes, o agente no ar perde a agenda.
 4. Fechar as abas abertas nas configurações da agenda antes de publicar: a aba antiga dá erro ao salvar.
 5. Rodar os testes logados, que usam o banco real e não rodaram nesta noite.
 

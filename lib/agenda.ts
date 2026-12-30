@@ -68,7 +68,7 @@ export const AGENDA_PADRAO: AgendaConfig = {
 export const OFERTAS_DE_UMA_VEZ = 3;
 /** Antecedência aceita (minutos): até 7 dias. */
 export const ANTECEDENCIA_MAX = 7 * 24 * 60;
-/** Quantos serviços a agenda aceita. Igual ao 20 do SQL (a gravação de um serviço na migração 20261227120100). */
+/** Quantos serviços a agenda aceita. Igual ao 20 do SQL (a gravação de um serviço na migração 20261230222135). */
 export const SERVICOS_NA_AGENDA_MAX = 20;
 export const LIMITE_DE_SERVICOS_NA_AGENDA = `A agenda aceita até ${SERVICOS_NA_AGENDA_MAX} serviços.`;
 /** Duração aceita para um serviço, em minutos. Igual ao check da migration. */

@@ -205,7 +205,7 @@ describe.skipIf(!URL_DE_TESTE)("Contatos and Clientes: numbered pages", () => {
       returns text[] language sql stable set search_path = '' as $$
         select coalesce(array_agg(telefone), '{}') from public.dados_cliente
          where client_id = p_client_id and id % (case when p_atrasados then 50 else 10 end) = 0 $$`);
-    await db.query(ler("supabase/migrations/20261230120000_listas_em_paginas.sql"));
+    await db.query(ler("supabase/migrations/20261230222529_listas_em_paginas.sql"));
     await db.query("analyze");
   }, 180_000);
 

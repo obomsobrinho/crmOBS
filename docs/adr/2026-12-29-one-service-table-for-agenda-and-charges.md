@@ -1,6 +1,6 @@
 # One service table for the agenda and the charges
 
-Date: 2026-12-29. Status: accepted, built, NOT released (migrations not applied).
+Date: 2026-12-29. Status: accepted, built, released on 2026-12-30.
 
 ## Context
 The agenda had its services (`agenda_servicos`) and the Financeiro had a second list

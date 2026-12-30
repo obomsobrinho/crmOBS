@@ -1,6 +1,6 @@
 # Management tables use numbered pages
 
-Date: 2026-12-30. Status: accepted, built on branch `claude/financeiro`, NOT released (migrations not applied).
+Date: 2026-12-30. Status: accepted, built, released on 2026-12-30.
 
 ## Context
 The Financeiro list was cards with infinite scroll. The owner asked for a table with numbered pages, the same
@@ -16,7 +16,7 @@ family as Campanhas, and then the same for Contatos and for his Clientes list
   `clientes_total`, `admin_empresas_total`). Change both together.
 - The live `clientes_pagina` and `admin_empresas_pagina` are dropped and recreated with `p_pular` LAST and
   with a default, so the deployed calls by name (cursor included) still match and there is never a second
-  overload, which PostgREST would refuse (`20261230120000_listas_em_paginas.sql`).
+  overload, which PostgREST would refuse (`20261230222529_listas_em_paginas.sql`).
 - Realtime of Contatos (`features/contatos/api/ponte.ts`): an event reads and moves only that contact's row.
   Only on page 1 with no search and no filter may a row take its place at the top; elsewhere it is patched
   where it is. The totals are read again for a new or deleted contact.
