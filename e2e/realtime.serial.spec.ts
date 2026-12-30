@@ -123,8 +123,9 @@ test("rolar até o fim traz de 10 em 10, sem repetir nem pular", async ({ page }
   const nomes = await itens(page).locator("span.truncate.text-apoio").allInnerTexts();
   expect(nomes).toEqual(Array.from({ length: 25 }, (_, i) => NOME(i + 1)));
   const total = await page.locator('[data-slot="inbox-item"]').count();
-  // Uma busca a cada 10, e nenhuma repetida.
-  expect(c.pagina).toBe(Math.ceil(total / 10) - 1);
+  // Uma busca a cada 10, e nenhuma repetida. Com um total múltiplo de 10 a última página vem cheia,
+  // e só mais uma busca (vazia) diz que acabou.
+  expect(c.pagina).toBe(Math.floor(total / 10));
 });
 
 test("mensagem nova atualiza SÓ a linha dela, que sobe para o topo", async ({ page }) => {

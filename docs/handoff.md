@@ -42,6 +42,7 @@ global de acesso livre.
 ### 30/12/2026: contact card in tabs, who owes in Contatos, Serviços beside its list
 
 - **Published on 30/12/2026** with the whole Financeiro module and the new visual: 8 migrations applied to production before the code (`20261230221854` to `20261230222529`), each one byte for byte equal to its file.
+- Proved on the production database with DDD 00 contacts, rows removed afterwards: charge with payment, card in 3 times, receipt file, undo, discount, service texts, deleting a contact that has a charge (the money stays, the name goes). Logged suites: `logado` 49 passed; `logado-serial` 46 of 48, the other two (`agentes`, `regras-salvas`) need room for one more rule and the OBS prompt is at 16,994 of 17,000 characters.
 - Prototype "Direção A" approved and built (`docs/plano-financeiro-tabelas.md`, section 15). Out for now: the WhatsApp preview of a service.
 - A rejected visual of another session is kept on the local branch `claude/financeiro-visual-reprovado`.
 
