@@ -306,8 +306,8 @@ function LinhaDaEmpresa({ e, href, cambio }: { e: EmpresaItem; href: string; cam
   const custo = custoCurto(e.custoUsd, cambio);
   const principal = e.alertas[0];
   return (
-    <Linha corte="ampla" data-slot="central-cliente" data-estado={e.estado} data-alerta={principal?.chave}>
-      <Celula papel="nome" corte="ampla">
+    <Linha corte="ampla" className="grid-cols-[auto_minmax(0,1fr)_auto]" data-slot="central-cliente" data-estado={e.estado} data-alerta={principal?.chave}>
+      <Celula papel="nome" corte="ampla" className="col-span-2">
         <span className="flex min-w-0 items-center gap-2.5">
           <AvatarCliente e={e} size="md" className="max-md:hidden" />
           <span className="flex min-w-0 flex-col gap-1">
@@ -324,28 +324,29 @@ function LinhaDaEmpresa({ e, href, cambio }: { e: EmpresaItem; href: string; cam
         </span>
       </Celula>
 
-      <Celula papel="valor" corte="ampla" className="@4xl:text-left">
+      <Celula papel="valor" corte="ampla" className="col-start-3 @4xl:text-left">
         <span className="flex min-w-0 flex-col items-end gap-0.5 @4xl:items-start">
           <SeloSituacao situacao={e.situacao} />
           {e.situacao.detalhe && <span className="max-w-40 truncate text-legenda text-ink-3">{e.situacao.detalhe}</span>}
         </span>
       </Celula>
 
-      <Celula papel="resto" corte="ampla" className="col-span-2 pt-1.5 @4xl:pt-2">
+      {/* Stacked: WhatsApp and Agente share a line, and so do the cost (under the meter) and the last activity. */}
+      <Celula papel="resto" corte="ampla" className="row-start-2 pt-1.5 @4xl:pt-2">
         <span data-slot="central-whatsapp" className="text-apoio text-ink-2">
           <span className={cn("text-legenda text-ink-3", SO_EMPILHADA)}>WhatsApp: </span>
           {e.temInstancia ? "Instância criada" : "Sem WhatsApp"}
         </span>
       </Celula>
 
-      <Celula papel="resto" corte="ampla" className="col-span-2">
+      <Celula papel="resto" corte="ampla" className="col-span-2 col-start-2 row-start-2 pt-1.5 @4xl:pt-2">
         <span data-slot="central-agente" className="text-apoio text-ink-2">
           <span className={cn("text-legenda text-ink-3", SO_EMPILHADA)}>Agente: </span>
           {textoDoAgente(e)}
         </span>
       </Celula>
 
-      <Celula papel="resto" corte="ampla" className="col-span-2">
+      <Celula papel="resto" corte="ampla" className="col-span-3 row-start-3 pt-1">
         <span className="flex min-w-0 flex-col gap-1">
           <MedidorDoLimite e={e} />
           <span data-slot="central-custo" className="text-legenda tabular-nums text-ink-3">
@@ -354,8 +355,8 @@ function LinhaDaEmpresa({ e, href, cambio }: { e: EmpresaItem; href: string; cam
         </span>
       </Celula>
 
-      <Celula papel="resto" corte="ampla" className="col-span-2">
-        <span data-slot="central-atividade" className="text-legenda text-ink-3" suppressHydrationWarning>
+      <Celula papel="resto" corte="ampla" className="col-span-3 row-start-3 self-end justify-self-end whitespace-nowrap">
+        <span data-slot="central-atividade" className="block text-legenda text-ink-3" suppressHydrationWarning>
           <span className={SO_EMPILHADA}>Última atividade: </span>
           {e.ultimaAtividade ? diaMesHoraSP(e.ultimaAtividade) : "Nenhuma"}
         </span>
