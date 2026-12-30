@@ -172,13 +172,12 @@ test.describe("Bloco Arquivos na ficha da conversa (/design)", () => {
     await expect(previa.locator('[data-arquivo-acao="baixar"]')).toHaveAttribute("download", "proposta-assinada.docx");
   });
 
-  test("sem arquivos, cada aba diz isso e as contagens são zero", async ({ page }) => {
+  test("sem arquivos, o bloco é uma linha só, sem abas", async ({ page }) => {
     await page.goto("/design?arquivos=nenhum");
-    await expect(aba(page, "image")).toContainText("Imagens0");
-    await expect(bloco(page)).toContainText("Nenhuma imagem recebida ainda.");
-    await aba(page, "document").click();
-    await expect(bloco(page)).toContainText("Nenhum documento recebido ainda.");
+    await expect(bloco(page)).toContainText("Nenhum arquivo recebido ainda.");
+    await expect(bloco(page).getByRole("tab")).toHaveCount(0);
     await expect(bloco(page).locator("[data-arquivo]")).toHaveCount(0);
+    expect((await bloco(page).locator("p").boundingBox())!.height).toBeLessThanOrEqual(40);
   });
 
   test("cabe em 390px sem rolar a página de lado", async ({ page }) => {

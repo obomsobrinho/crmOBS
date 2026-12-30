@@ -18,6 +18,7 @@ import {
   mascaraData,
   telaParaIso,
 } from "@/lib/clientes";
+import { cn } from "@/lib/utils";
 
 // "Dados": nome de exibição (display_name, precede o pushName do WhatsApp) e
 // campos personalizados (custom_fields jsonb). Escrita direta na dados_cliente
@@ -120,7 +121,7 @@ export default function ContactFields({
   }
 
   return (
-    <div className="mx-4 mt-[18px] flex flex-col gap-1.5 border-t border-line-soft pt-4">
+    <div className={cn("mx-4 flex flex-col gap-2", BLOCO_DA_FICHA)}>
       <CabecalhoBloco rotulo="Dados">
         {status !== "idle" ? (
           <span
@@ -210,14 +211,26 @@ export default function ContactFields({
   );
 }
 
+/** Every block of the contact card starts the same way: one hairline, 16px above and below. */
+export const BLOCO_DA_FICHA = "mt-4 border-t border-line-soft pt-4";
+
 /**
  * Cabeçalho de bloco da ficha: o título e, na ponta direita, uma ação ou um estado.
- * Um lugar só para Dados, Arquivos, Agendamentos e Notas.
+ * Um lugar só para todos os blocos. Com `frase`, o bloco vazio é uma linha só: título e frase.
  */
-export function CabecalhoBloco({ rotulo, children }: { rotulo: string; children?: React.ReactNode }) {
+export function CabecalhoBloco({ rotulo, frase, children }: { rotulo: string; frase?: string; children?: React.ReactNode }) {
+  const titulo = <span className="shrink-0 text-apoio font-bold text-ink">{rotulo}</span>;
+  if (frase) {
+    return (
+      <p className="text-pretty text-apoio">
+        <span className="mr-2">{titulo}</span>
+        <span className="text-ink-3">{frase}</span>
+      </p>
+    );
+  }
   return (
     <span className="flex items-center justify-between gap-2">
-      <span className="shrink-0 text-apoio font-bold text-ink">{rotulo}</span>
+      {titulo}
       {children}
     </span>
   );

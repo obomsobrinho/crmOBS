@@ -47,17 +47,18 @@ function Bloco({ phone, nome }: { phone: string; nome: string | null }) {
   }
 
   return (
-    <div data-slot="linha-do-tempo" className="mt-[18px] px-4">
-      <div className="flex flex-col gap-3 border-t border-line-soft pt-4">
-        <CabecalhoBloco rotulo="Linha do tempo" />
+    <div data-slot="linha-do-tempo" className="mt-4 px-4">
+      <div className="flex flex-col gap-2 border-t border-line-soft pt-4">
+        <CabecalhoBloco
+          rotulo="Linha do tempo"
+          frase={!q.isPending && !q.isError && q.itens.length === 0 ? "Nada registrado ainda." : undefined}
+        />
         <FaixaDeErro />
         {q.isError && !q.itens.length ? (
           <ErroDoBloco frase="Não deu para carregar a linha do tempo." aoTentar={() => void q.refetch()} tentando={q.isFetching} />
         ) : q.isPending ? (
           <Esqueleto forma="bloco" className="h-24" />
-        ) : q.itens.length === 0 ? (
-          <p className="text-legenda text-ink-3">Nada registrado ainda.</p>
-        ) : (
+        ) : q.itens.length === 0 ? null : (
           <ol className="flex flex-col">
             {marcos(q.itens, hoje).map((m, indice, todos) => {
               // The line runs from the first node to the last one, and stops there.

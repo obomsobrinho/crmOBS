@@ -2,15 +2,15 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
 import { diaMesCurtoSP } from "@/lib/fuso";
-import { CabecalhoBloco } from "@/components/ContactFields";
+import { BLOCO_DA_FICHA, CabecalhoBloco } from "@/components/ContactFields";
+import { cn } from "@/lib/utils";
 import { fonteMemoriaDoNavegador } from "../api/navegador";
 import { chavesDeContatos } from "../api/chaves";
 import { useMemoriaDoContato } from "../hooks/useContatos";
-import type { MemoriaDoContato } from "../api/memoria";
+import type { FonteMemoria, MemoriaDoContato } from "../api/memoria";
 
 const ROTULO_CATEGORIA: Record<string, string> = {
   preferencia: "Preferência",
@@ -35,14 +35,17 @@ export default function Memoria({
   clientId,
   phone,
   dono,
+  fonte: fonteDaTela,
 }: {
   contatoId: number;
   clientId: string;
   phone: string;
   dono: boolean;
+  /** `/design` only: memory data instead of the database. */
+  fonte?: FonteMemoria;
 }) {
   const queryClient = useQueryClient();
-  const fonte = fonteMemoriaDoNavegador();
+  const fonte = fonteDaTela ?? fonteMemoriaDoNavegador();
   const m = useMemoriaDoContato(fonte, clientId, phone);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -79,10 +82,12 @@ export default function Memoria({
     }
   }
 
+  const vazia = !m.carregando && !m.erro && !erro && !m.resumo && m.pendencias.length === 0 && m.memorias.length === 0 && !m.temMais;
+
   return (
-    <Card className="mt-3 px-[18px] py-4" data-slot="contato-memoria">
-      <CabecalhoBloco rotulo="Memória" />
-      {m.carregando ? (
+    <div className={cn("flex flex-col gap-2", BLOCO_DA_FICHA)} data-slot="contato-memoria">
+      <CabecalhoBloco rotulo="Memória" frase={vazia ? "Nada guardado ainda." : undefined} />
+      {vazia ? null : m.carregando ? (
         <p className="text-apoio text-ink-2">Carregando o que a IA lembra…</p>
       ) : m.erro ? (
         <p className="text-apoio text-ink-2" role="alert">
@@ -167,6 +172,6 @@ export default function Memoria({
           )}
         </div>
       )}
-    </Card>
+    </div>
   );
 }

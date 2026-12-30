@@ -36,7 +36,7 @@ import {
   contarArquivos,
   type ParamsArquivos,
 } from "@/lib/arquivos-fonte";
-import { CabecalhoBloco } from "./ContactFields";
+import { BLOCO_DA_FICHA, CabecalhoBloco } from "./ContactFields";
 
 // ARQUIVOS DO CONTATO (27/10/2026, pedido do dono): as imagens, os vídeos e os
 // documentos que a pessoa mandou, para ninguém precisar rolar a conversa atrás
@@ -131,9 +131,19 @@ export default function ContactArquivos({
   });
 
   const aba = escolhida ?? abaInicial(contagem);
+  // Nothing received: one line. A file that arrives brings the tabs.
+  const vazio = contagem !== null && TIPOS_DE_ARQUIVO.every((t) => contagem[t] === 0);
+
+  if (vazio) {
+    return (
+      <div data-slot="painel-arquivos" className={cn("mx-4", BLOCO_DA_FICHA)}>
+        <CabecalhoBloco rotulo="Arquivos" frase="Nenhum arquivo recebido ainda." />
+      </div>
+    );
+  }
 
   return (
-    <div data-slot="painel-arquivos" className="mx-4 mt-[18px] flex flex-col gap-2 border-t border-line-soft pt-4">
+    <div data-slot="painel-arquivos" className={cn("mx-4 flex flex-col gap-2", BLOCO_DA_FICHA)}>
       <CabecalhoBloco rotulo="Arquivos" />
 
       <Tabs

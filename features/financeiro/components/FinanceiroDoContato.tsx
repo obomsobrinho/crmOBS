@@ -42,11 +42,22 @@ function Bloco({ phone, nome }: { phone: string; nome: string | null }) {
   const atrasado = linhas.reduce((s, l) => s + l.atrasado, 0);
   const daPessoa = linhas[0]?.cobrancaId ?? q.data?.ultima ?? null;
   const escondidas = todas ? 0 : Math.max(0, linhas.length - LINHAS_A_VISTA);
+  // Empty block in one line: the sentence beside the title, or the only action there is.
+  const semSaldo = !q.data || linhas.length > 0 ? undefined : daPessoa !== null ? "Nada em aberto" : leitura ? "Nenhuma cobrança" : undefined;
+  const semCobranca = !!q.data && linhas.length === 0 && daPessoa === null;
+  const novaCobranca = (
+    <Button variant="outline" size="chrome" className="max-md:h-11" onClick={() => setNova(true)}>
+      <Plus size={14} />
+      Nova cobrança
+    </Button>
+  );
 
   return (
-    <div data-slot="ficha-financeiro" className="mt-[18px] px-4">
+    <div data-slot="ficha-financeiro" className="mt-4 px-4">
       <div className="flex flex-col gap-2 border-t border-line-soft pt-4">
-        <CabecalhoBloco rotulo="Financeiro" />
+        <CabecalhoBloco rotulo="Financeiro" frase={semSaldo}>
+          {semCobranca && !leitura && novaCobranca}
+        </CabecalhoBloco>
         {!q.data ? (
           q.isError ? (
             <ErroDoBloco frase="Não deu para carregar o financeiro." aoTentar={() => void q.refetch()} tentando={q.isFetching} />
@@ -74,19 +85,10 @@ function Bloco({ phone, nome }: { phone: string; nome: string | null }) {
                   </Button>
                 )}
               </>
-            ) : (
-              (daPessoa !== null || leitura) && (
-                <p className="text-apoio text-ink-3">{daPessoa !== null ? "Nada em aberto" : "Nenhuma cobrança"}</p>
-              )
-            )}
-            {(daPessoa !== null || !leitura) && (
+            ) : null}
+            {!semCobranca && (daPessoa !== null || !leitura) && (
               <div className="flex flex-wrap items-center gap-2">
-                {!leitura && (
-                  <Button variant="outline" size="chrome" className="max-md:h-11" onClick={() => setNova(true)}>
-                    <Plus size={14} />
-                    Nova cobrança
-                  </Button>
-                )}
+                {!leitura && novaCobranca}
                 {daPessoa !== null && (
                   <Button variant="ghost" size="chrome" className="max-md:h-11" onClick={() => setAberta(daPessoa)}>
                     Ver financeiro

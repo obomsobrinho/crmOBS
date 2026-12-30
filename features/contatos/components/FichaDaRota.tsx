@@ -69,23 +69,23 @@ export default function FichaDaRota({ id }: { id: number }) {
             podeEnviar={!s.access.blocked}
             fotoPath={q.data.contato.foto_path ?? null}
             contactExists
+            antesDaLinha={
+              <Memoria
+                contatoId={q.data.contato.id}
+                clientId={s.clientId}
+                phone={q.data.contato.telefone}
+                dono={s.papel === "dono"}
+              />
+            }
           />
         )}
-        {q.data && (
+        {q.data && s.papel === "dono" && (
           <div className="px-4 pb-6">
-            <Memoria
+            <ApagarContato
               contatoId={q.data.contato.id}
-              clientId={s.clientId}
+              nome={nomeDoContato(q.data.contato)}
               phone={q.data.contato.telefone}
-              dono={s.papel === "dono"}
             />
-            {s.papel === "dono" && (
-              <ApagarContato
-                contatoId={q.data.contato.id}
-                nome={nomeDoContato(q.data.contato)}
-                phone={q.data.contato.telefone}
-              />
-            )}
           </div>
         )}
       </AreaRolavel>

@@ -9,7 +9,8 @@ import { useCanalTenant } from "@/lib/use-canal-ao-vivo";
 import { aplicarEventoDeNota } from "@/lib/notas-ao-vivo";
 import { memberName, type Member } from "@/lib/team";
 import type { ConversationNote } from "@/lib/crm";
-import { CabecalhoBloco } from "./ContactFields";
+import { BLOCO_DA_FICHA, CabecalhoBloco } from "./ContactFields";
+import { cn } from "@/lib/utils";
 
 const VISIVEIS = 3;
 
@@ -104,8 +105,17 @@ export default function ContactNotes({
   const restantes = notes.length - mostradas.length;
 
   return (
-    <div className="mx-4 mt-[18px] flex flex-col gap-1.5 border-t border-line-soft pt-4">
-      <CabecalhoBloco rotulo="Notas" />
+    <div className={cn("mx-4 flex flex-col gap-2", BLOCO_DA_FICHA)}>
+      <CabecalhoBloco
+        rotulo="Notas"
+        frase={
+          notes.length > 0
+            ? undefined
+            : foraDaConversa
+              ? "Nenhuma nota ainda. Notas se escrevem na conversa, pela aba Nota interna."
+              : "Nenhuma nota ainda. Use Nota interna na caixa de escrita."
+        }
+      />
 
       {mostradas.map((n) => (
         <div
@@ -132,14 +142,6 @@ export default function ContactNotes({
           </span>
         </div>
       ))}
-
-      {notes.length === 0 && (
-        <span className="text-apoio text-ink-3" style={{ textWrap: "pretty" }}>
-          {foraDaConversa
-            ? "Nenhuma nota ainda. Notas se escrevem na conversa, pela aba Nota interna."
-            : "Nenhuma nota ainda. Use Nota interna na caixa de escrita."}
-        </span>
-      )}
 
       {restantes > 0 && (
         <Button

@@ -398,6 +398,9 @@ test.describe("Bloco Financeiro do contato", () => {
       return { ultimo: filhos[filhos.length - 1].getAttribute("data-slot"), antesDaLinha: filhos.indexOf(f) < filhos.length - 1 };
     });
     expect(depois).toEqual({ ultimo: "linha-do-tempo", antesDaLinha: true });
+    const blocos = '[data-slot="ficha-entendimento"], [data-slot="painel-completude"], [data-slot="ficha-financeiro"], [data-slot="painel-arquivos"], [data-slot="linha-do-tempo"]';
+    const ordem = await page.locator(blocos).evaluateAll((els) => els.map((e) => e.getAttribute("data-slot")));
+    expect(ordem).toEqual(["ficha-entendimento", "painel-completude", "ficha-financeiro", "painel-arquivos", "linha-do-tempo"]);
   });
 
   test("erro tem Tentar de novo", async ({ page }) => {
