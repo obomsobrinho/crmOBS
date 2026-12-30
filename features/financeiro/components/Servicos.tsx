@@ -2,12 +2,11 @@
 
 import { useCallback, useRef, useState } from "react";
 import { parseAsInteger, useQueryStates } from "nuqs";
-import { Ellipsis, Plus, Tags, Trash2, Pencil } from "lucide-react";
+import { CalendarCheck, Plus, Tags } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CampoBusca } from "@/components/ui/campo-busca";
 import { Card } from "@/components/ui/card";
 import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { textoDeDuracao } from "@/lib/agenda";
@@ -17,20 +16,22 @@ import { useDebounce } from "@/lib/use-debounce";
 import { cn } from "@/lib/utils";
 import type { Servico } from "../api/fonte";
 import { useAtualizarServicos, useServicos } from "../hooks/useFinanceiro";
-import { Chave } from "./ConfiguracoesPecas";
-import { FaixaDeErro, ProvedorDoFinanceiro, useFinanceiro, type AmbienteDoFinanceiro } from "./contexto";
-import DialogoDoServico, { DialogoDeRemocao } from "./DialogoDoServico";
+import { ProvedorDoFinanceiro, useFinanceiro, type AmbienteDoFinanceiro } from "./contexto";
+import DetalheDoServico from "./DetalheDoServico";
+import EdicaoDoServico, { DialogoDeRemocao, type FocoDoServico } from "./EdicaoDoServico";
 import { comChave, semResposta } from "./envio";
-import { AcoesDaLinha, Celula, Linha, NomeDaLinha, RodapeDaLista, Tabela } from "@/components/tabela";
+import { NoLugar, PerguntaDeDescarte } from "./pecas";
+import { RodapeDaLista } from "@/components/tabela";
 
-/** `q` and `pagina` (1 omitted) in the URL, like the other management tables. */
-const PARAMETROS = { q: parametroDeBusca, pagina: parseAsInteger };
+/** `q`, `pagina` (1 omitted) and the open `servico` in the URL, like the other management screens. */
+const PARAMETROS = { q: parametroDeBusca, pagina: parseAsInteger, servico: parseAsInteger };
 /** SQL skips 10000 rows at most. */
 const ULTIMA_PAGINA = 1001;
 
-type Aberto = { tipo: "novo" } | { tipo: "editar"; servico: Servico; ligarAgenda?: boolean } | { tipo: "remover"; servico: Servico } | null;
+/** The form open in the panel: a new service, or one being edited. */
+type Edicao = { servico?: Servico; foco?: FocoDoServico } | null;
 
-/** The "Serviços" page (docs/plano-financeiro-tabelas.md, sections 6 and 8). Owner only. */
+/** The "Serviços" page (docs/plano-financeiro-tabelas.md, 6, 8 and 10): the list and, beside it, the open service. Owner only. */
 export default function Servicos({ ambiente, agendaAtiva }: { ambiente: AmbienteDoFinanceiro; agendaAtiva: boolean }) {
   return (
     <ProvedorDoFinanceiro ambiente={ambiente}>
@@ -48,8 +49,26 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
   const buscar = (q: string) => void gravar({ q: q || null, pagina: null });
   const busca = useDebounce(u.q.trim(), 300);
   const q = useServicos(fonte, busca, { pagina, aoMudar });
-  const [aberto, setAberto] = useState<Aberto>(null);
-  const fechar = () => setAberto(null);
+
+  // The open service stays open when the page or the search changes: the last one seen is kept.
+  const [visto, setVisto] = useState<Servico | null>(null);
+  const naLista = q.itens.find((s) => s.id === u.servico);
+  if (naLista && naLista !== visto) setVisto(naLista);
+  const aberto = naLista ?? (visto?.id === u.servico ? visto : null);
+  const abrir = (id: number | null) => void gravar({ servico: id }, { history: "push" });
+
+  const [edicao, setEdicao] = useState<Edicao>(null);
+  const [removendo, setRemovendo] = useState<Servico | null>(null);
+  // What is typed in the form is asked about before another service takes its place.
+  const sujo = useRef(false);
+  const aoSujar = useCallback((v: boolean) => void (sujo.current = v), []);
+  const [depois, setDepois] = useState<{ ir: () => void } | null>(null);
+  const seguir = (ir: () => void) => (sujo.current ? setDepois({ ir }) : ir());
+  const escolher = (s: Servico) =>
+    seguir(() => {
+      setEdicao(null);
+      if (s.id !== u.servico) abrir(s.id);
+    });
   // The switches on their way, by service id, with the position asked for.
   const [mudando, setMudando] = useState<Record<number, boolean>>({});
   const emVoo = useRef(new Set<number>());
@@ -60,8 +79,8 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
   const comAgenda = agendaAtiva || viuNaAgenda;
 
   async function mudarAgenda(s: Servico, ligar: boolean) {
-    // Turning on with no duration yet: the dialog asks for it.
-    if (ligar && !s.duracaoMin) return setAberto({ tipo: "editar", servico: s, ligarAgenda: true });
+    // Turning on with no duration yet: the form asks for it.
+    if (ligar && !s.duracaoMin) return setEdicao({ servico: s, foco: "duracao" });
     if (emVoo.current.has(s.id)) return;
     emVoo.current.add(s.id);
     limpar();
@@ -87,134 +106,204 @@ function Tela({ agendaAtiva }: { agendaAtiva: boolean }) {
     }
   }
 
+  const comPainel = !!edicao || !!aberto;
   const vazio = !q.isPending && !q.isError && q.itens.length === 0 && !q.isPlaceholderData;
 
   return (
-    <Card variant="pagina" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" data-servicos="tela">
-      <header className="flex items-center gap-3 px-5 pb-3 pt-4 max-md:px-4">
-        <h1 className="min-w-0 flex-1 text-pagina">Serviços</h1>
-        {!leitura && (
-          <Button size="field" className="px-4 max-md:h-11" onClick={() => setAberto({ tipo: "novo" })}>
-            <Plus size={15} />
-            Novo serviço
-          </Button>
-        )}
-      </header>
-      <div className="border-b border-line px-5 pb-3 max-md:px-4">
-        <CampoBusca
-          className="max-md:h-11 sm:w-80"
-          valor={u.q}
-          aoMudar={buscar}
-          placeholder="Buscar serviço"
-          rotulo="Buscar serviço"
-          aoLimpar={() => buscar("")}
-          mostrarLimpar={u.q !== ""}
-        />
-        {leitura && <p className="mt-2 text-apoio text-ink-2">Conta em modo de leitura: nada muda até regularizar.</p>}
-      </div>
-      <FaixaDeErro className="mx-5 mt-3 max-md:mx-4" />
-      <AreaRolavel className="min-h-0 flex-1">
-        {q.isError && !q.itens.length ? (
-          <div className="p-5 max-md:p-4">
-            <ErroDoBloco frase="Não deu para carregar os serviços." aoTentar={() => void q.refetch()} tentando={q.isFetching} />
-          </div>
-        ) : q.isPending ? (
-          <EstadoVazio tamanho="compacto" texto="Carregando…" />
-        ) : vazio ? (
-          busca ? (
-            <EstadoVazio data-servicos="sem-resultado" titulo={`Nenhum serviço para “${busca}”`} texto="A busca olha o nome do serviço." className="break-words">
-              <Button variant="outline" size="control" className="mt-2 max-md:h-11" onClick={() => buscar("")}>
-                Limpar busca
-              </Button>
-            </EstadoVazio>
-          ) : (
-            <EstadoVazio
-              data-servicos="vazio"
-              icone={Tags}
-              titulo="Nenhum serviço ainda"
-              texto="Cadastre o que você oferece, com o valor. Ele aparece pronto na hora de cobrar e, se quiser, na agenda."
-            />
-          )
-        ) : (
-          <div className={cn("px-4 max-md:px-3", leitura && "[&_tr:hover]:bg-transparent")}>
-            <Tabela
-              rotulo="Serviços"
-              esmaecida={q.isPlaceholderData}
-              colunas={[
-                { titulo: "Serviço" },
-                { titulo: "Valor", largura: "w-36", direita: true },
-                ...(comAgenda ? [{ titulo: "Na agenda", largura: "w-44 pl-8" }] : []),
-                { titulo: "Ações", largura: "w-14", oculto: true },
-              ]}
-            >
-              {q.itens.map((s) => {
-                const ligada = mudando[s.id] ?? s.naAgenda;
-                return (
-                  <Linha key={s.id} data-servicos="linha">
-                    <Celula papel="nome">
-                      <NomeDaLinha nome={s.nome} aoAbrir={leitura ? undefined : () => setAberto({ tipo: "editar", servico: s })} />
-                    </Celula>
-                    <Celula
-                      papel="valor"
-                      data-servicos="valor"
-                      className={cn("whitespace-nowrap text-apoio tabular-nums", s.preco === null && "text-ink-3")}
-                    >
-                      {s.preco === null ? "Sem valor" : dinheiro(s.preco)}
-                    </Celula>
-                    {comAgenda && (
-                      <Celula papel="resto" data-servicos="agenda" className="@xl:pl-8 @max-xl:min-h-11 @max-xl:content-center">
-                        <div className="flex items-center gap-2">
-                          {!leitura && (
-                            <span className="relative z-10 flex @max-xl:-ml-2" aria-busy={s.id in mudando || undefined}>
-                              <Chave ligada={ligada} rotulo={`${s.nome} na agenda`} aoMudar={(v) => void mudarAgenda(s, v)} />
-                            </span>
-                          )}
-                          {/* Stacked, there is no column header, so the switch is named beside it. */}
-                          {!leitura && <span className="text-legenda text-ink-3 @xl:hidden">Na agenda</span>}
-                          {ligada && s.duracaoMin ? (
-                            <span className="text-apoio tabular-nums text-ink-2">{textoDeDuracao(s.duracaoMin)}</span>
-                          ) : null}
-                        </div>
-                      </Celula>
-                    )}
-                    <Celula papel="acao" className="row-span-1 self-center">
-                      {!leitura && (
-                        <AcoesDaLinha>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon-control" className="max-md:h-11 max-md:w-11" aria-label={`Ações de ${s.nome}`}>
-                                <Ellipsis size={16} />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem className="max-md:h-11" onSelect={() => setAberto({ tipo: "editar", servico: s })}>
-                                <Pencil size={14} />
-                                Editar
-                              </DropdownMenuItem>
-                              <DropdownMenuItem variant="perigo" className="max-md:h-11" onSelect={() => setAberto({ tipo: "remover", servico: s })}>
-                                <Trash2 size={14} />
-                                Remover
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </AcoesDaLinha>
-                      )}
-                    </Celula>
-                  </Linha>
-                );
-              })}
-            </Tabela>
-          </div>
-        )}
-      </AreaRolavel>
-      {q.total > 0 && (
-        <div className="px-4 pb-3 max-md:px-3">
-          <RodapeDaLista total={q.total} paginas={{ pagina, aoMudar }} />
+    <div className="flex min-h-0 min-w-0 flex-1 md:gap-3">
+      <Card
+        variant="pagina"
+        // Below lg there is no room for the two: one at a time.
+        className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", comPainel && "max-lg:hidden")}
+        data-servicos="tela"
+      >
+        <header className="flex items-center gap-2 px-5 pb-3 pt-4 max-md:px-4">
+          <h1 className="text-pagina">Serviços</h1>
+          {!busca && q.total > 0 && <span className="text-apoio font-semibold tabular-nums text-ink-3">{q.total}</span>}
+          {!leitura && (
+            <Button variant={comPainel ? "outline" : "brand"} size="primary" className="ml-auto max-md:h-11" onClick={() => seguir(() => setEdicao({}))}>
+              <Plus size={15} />
+              Novo serviço
+            </Button>
+          )}
+        </header>
+        <div className="border-b border-line px-5 pb-3 max-md:px-4">
+          <CampoBusca
+            className="max-md:h-11 md:max-w-[420px]"
+            valor={u.q}
+            aoMudar={buscar}
+            placeholder="Buscar serviço"
+            rotulo="Buscar serviço"
+            aoLimpar={() => buscar("")}
+            mostrarLimpar={u.q !== ""}
+          />
+          {leitura && <p className="mt-2 text-apoio text-ink-2">Conta em modo de leitura: nada muda até regularizar.</p>}
         </div>
+        <AreaRolavel className="min-h-0 flex-1">
+          {q.isError && !q.itens.length ? (
+            <div className="p-5 max-md:p-4">
+              <ErroDoBloco frase="Não deu para carregar os serviços." aoTentar={() => void q.refetch()} tentando={q.isFetching} />
+            </div>
+          ) : q.isPending ? (
+            <EstadoVazio tamanho="compacto" texto="Carregando…" />
+          ) : vazio ? (
+            busca ? (
+              <EstadoVazio data-servicos="sem-resultado" titulo={`Nenhum serviço para “${busca}”`} texto="A busca olha o nome do serviço." className="break-words">
+                <Button variant="outline" size="control" className="mt-2 max-md:h-11" onClick={() => buscar("")}>
+                  Limpar busca
+                </Button>
+              </EstadoVazio>
+            ) : (
+              <EstadoVazio
+                data-servicos="vazio"
+                icone={Tags}
+                titulo="Nenhum serviço ainda"
+                texto="Cadastre o que você oferece, com o valor. Ele aparece pronto na hora de cobrar e, se quiser, na agenda."
+              />
+            )
+          ) : (
+            <ul aria-label="Serviços" className={cn("transition-opacity", q.isPlaceholderData && "opacity-60")}>
+              {q.itens.map((s) => (
+                <LinhaDoServico
+                  key={s.id}
+                  servico={s}
+                  naAgenda={mudando[s.id] ?? s.naAgenda}
+                  comAgenda={comAgenda}
+                  convida={!leitura}
+                  ativo={!(edicao && !edicao.servico) && s.id === aberto?.id}
+                  onAbrir={() => escolher(s)}
+                />
+              ))}
+            </ul>
+          )}
+        </AreaRolavel>
+        {q.total > 0 && (
+          <div className="px-4 pb-3 max-md:px-3">
+            <RodapeDaLista total={q.total} paginas={{ pagina, aoMudar }} />
+          </div>
+        )}
+      </Card>
+      {comPainel && (
+        <Card
+          variant="pagina"
+          className="flex w-[440px] shrink-0 flex-col overflow-hidden min-[1180px]:w-[520px] max-lg:w-full max-lg:flex-1"
+          data-servicos="painel"
+        >
+          {edicao ? (
+            <NoLugar painel>
+              <EdicaoDoServico
+                key={edicao.servico?.id ?? "novo"}
+                servico={edicao.servico}
+                foco={edicao.foco}
+                onSujo={aoSujar}
+                onSalvo={(s) => {
+                  setVisto(s);
+                  setEdicao(null);
+                  if (s.id !== u.servico) abrir(s.id);
+                }}
+                onFechar={() => setEdicao(null)}
+              />
+            </NoLugar>
+          ) : (
+            aberto && (
+              <DetalheDoServico
+                key={aberto.id}
+                servico={aberto}
+                comAgenda={comAgenda}
+                leitura={leitura}
+                ligada={mudando[aberto.id] ?? aberto.naAgenda}
+                mudando={aberto.id in mudando}
+                aoMudarAgenda={(v) => void mudarAgenda(aberto, v)}
+                onEditar={(foco) => setEdicao({ servico: aberto, foco })}
+                onRemover={() => setRemovendo(aberto)}
+                onFechar={() => abrir(null)}
+              />
+            )
+          )}
+        </Card>
       )}
-      {aberto?.tipo === "novo" && <DialogoDoServico onFechar={fechar} />}
-      {aberto?.tipo === "editar" && <DialogoDoServico servico={aberto.servico} ligarAgenda={aberto.ligarAgenda} onFechar={fechar} />}
-      {aberto?.tipo === "remover" && <DialogoDeRemocao servico={aberto.servico} onFechar={fechar} />}
-    </Card>
+      {removendo && (
+        <DialogoDeRemocao
+          servico={removendo}
+          onFechar={() => setRemovendo(null)}
+          onRemovido={() => {
+            setRemovendo(null);
+            setVisto(null);
+            abrir(null);
+          }}
+        />
+      )}
+      {depois && (
+        <PerguntaDeDescarte
+          onFicar={() => setDepois(null)}
+          onDescartar={() => {
+            setDepois(null);
+            depois.ir();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function LinhaDoServico({
+  servico: s,
+  naAgenda,
+  comAgenda,
+  convida,
+  ativo,
+  onAbrir,
+}: {
+  servico: Servico;
+  naAgenda: boolean;
+  comAgenda: boolean;
+  /** Says that a service with no description can get one. */
+  convida: boolean;
+  ativo: boolean;
+  onAbrir: () => void;
+}) {
+  return (
+    <li
+      data-servicos="linha"
+      className={cn("relative border-b border-line-soft transition-colors last:border-b-0", ativo ? "bg-brand-surface" : "hover:bg-[var(--active-bg)]")}
+    >
+      <div className="flex flex-col gap-1 px-5 py-3.5 max-md:px-4">
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 className="min-w-0 text-cartao">
+            {/* The whole row opens the service. */}
+            <Button
+              variant="nu"
+              size="none"
+              className="block max-w-full whitespace-normal break-words text-left font-[inherit] after:absolute after:inset-0"
+              aria-current={ativo ? "true" : undefined}
+              onClick={onAbrir}
+            >
+              {s.nome}
+            </Button>
+          </h2>
+          <span className="shrink-0 whitespace-nowrap text-apoio tabular-nums text-ink-2" data-servicos="valor">
+            {s.preco === null ? "Sem valor" : dinheiro(s.preco)}
+          </span>
+        </div>
+        <p className="line-clamp-2 max-w-[62ch] break-words text-apoio text-ink-2">
+          {s.descricao ?? (
+            <>
+              Sem descrição.{convida && <span className="font-semibold text-brand-ink"> Escrever o que é</span>}
+            </>
+          )}
+        </p>
+        {comAgenda &&
+          (naAgenda ? (
+            <p className="flex items-center gap-1.5 text-legenda font-semibold text-brand-ink" data-servicos="agenda">
+              <CalendarCheck size={14} aria-hidden />
+              Na agenda{s.duracaoMin ? `, ${textoDeDuracao(s.duracaoMin)}` : ""}
+            </p>
+          ) : (
+            <p className="text-legenda text-ink-3" data-servicos="agenda">
+              Fora da agenda
+            </p>
+          ))}
+      </div>
+    </li>
   );
 }

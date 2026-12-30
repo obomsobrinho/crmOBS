@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
@@ -79,14 +79,15 @@ export function CampoDeValor({
   );
 }
 
-const Lugar = createContext<{ voltar?: string } | null>(null);
+const Lugar = createContext<{ voltar?: string; painel?: boolean } | null>(null);
 
 /**
  * The `Dialogo` inside opens in place, in the page (the tabbed contact card), instead of over it. With
- * `voltar` it takes the whole tab, under a way back; without, it is a box under the row that asked.
+ * `voltar` it takes the whole tab, under a way back; with `painel`, a whole side panel, with its own
+ * scroll and footer; with neither, it is a box under the row that asked.
  */
-export function NoLugar({ voltar, children }: { voltar?: string; children: React.ReactNode }) {
-  return <Lugar.Provider value={{ voltar }}>{children}</Lugar.Provider>;
+export function NoLugar({ voltar, painel, children }: { voltar?: string; painel?: boolean; children: React.ReactNode }) {
+  return <Lugar.Provider value={{ voltar, painel }}>{children}</Lugar.Provider>;
 }
 
 /**
@@ -116,8 +117,10 @@ export function Dialogo({
   const lugar = useContext(Lugar);
   const caixa = useRef<HTMLElement>(null);
   useEffect(() => {
-    caixa.current?.focus({ preventScroll: true });
-    caixa.current?.scrollIntoView({ block: "nearest" });
+    // A field with `autoFocus` already has it.
+    if (!caixa.current || caixa.current.contains(document.activeElement)) return;
+    caixa.current.focus({ preventScroll: true });
+    caixa.current.scrollIntoView({ block: "nearest" });
   }, []);
   const [perguntando, setPerguntando] = useState(false);
   const fechar = () => {
@@ -133,21 +136,29 @@ export function Dialogo({
       {rodape}
     </>
   );
-  const pergunta = perguntando && (
-    <Dialog open onOpenChange={(v) => !v && setPerguntando(false)}>
-      <DialogContent aria-describedby={undefined} data-financeiro="descartar">
-        <DialogTitle>Descartar o que foi preenchido?</DialogTitle>
-        <div className="mt-4 flex flex-wrap justify-end gap-2">
-          <Button variant="outline" size="field" className="px-4 max-md:h-11" onClick={() => setPerguntando(false)}>
-            Continuar editando
+  const pergunta = perguntando && <PerguntaDeDescarte onFicar={() => setPerguntando(false)} onDescartar={onFechar} />;
+  if (lugar?.painel) {
+    return (
+      <section ref={caixa} tabIndex={-1} aria-label={titulo} className="flex min-h-0 flex-1 flex-col focus-visible:outline-none!" {...props}>
+        <header className="flex shrink-0 items-start gap-3 px-4 pb-2 pt-4">
+          <h2 className="min-w-0 flex-1 text-saudacao">{titulo}</h2>
+          <Button variant="ghost" size="icon-control" className="-mr-1.5 max-md:size-11" disabled={travado} onClick={fechar} aria-label="Fechar edição">
+            <X size={18} />
           </Button>
-          <Button variant="danger" size="field" className="px-4 max-md:h-11" onClick={onFechar}>
-            Descartar
+        </header>
+        <AreaRolavel className="min-h-0 flex-1">
+          <div className="flex flex-col gap-3 px-4 pb-6 pt-2">{children}</div>
+        </AreaRolavel>
+        <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-4 py-3">
+          {rodape}
+          <Button variant="ghost" size="field" className="px-4 max-md:h-11" disabled={travado} onClick={fechar}>
+            Voltar sem salvar
           </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
+        </footer>
+        {pergunta}
+      </section>
+    );
+  }
   if (lugar) {
     return (
       <section
@@ -194,6 +205,25 @@ export function Dialogo({
         </AreaRolavel>
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3">{pe}</div>
         {pergunta}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Asked before something typed is thrown away. */
+export function PerguntaDeDescarte({ onFicar, onDescartar }: { onFicar: () => void; onDescartar: () => void }) {
+  return (
+    <Dialog open onOpenChange={(v) => !v && onFicar()}>
+      <DialogContent aria-describedby={undefined} data-financeiro="descartar">
+        <DialogTitle>Descartar o que foi preenchido?</DialogTitle>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <Button variant="outline" size="field" className="px-4 max-md:h-11" onClick={onFicar}>
+            Continuar editando
+          </Button>
+          <Button variant="danger" size="field" className="px-4 max-md:h-11" onClick={onDescartar}>
+            Descartar
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
   );

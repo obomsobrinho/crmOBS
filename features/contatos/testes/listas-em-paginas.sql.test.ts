@@ -254,7 +254,7 @@ describe.skipIf(!URL_DE_TESTE)("Contatos and Clientes: numbered pages", () => {
         const [t] = await rpc<{ clientes_total: string }>("clientes_total", args(filtro, busca));
         expect(Number(t.clientes_total)).toBe(esperado.length);
         if (busca) return;
-        const { p_filtro: _f, p_busca: _b, ...soDatas } = args(filtro, null);
+        const soDatas = Object.fromEntries(Object.entries(args(filtro, null)).filter(([k]) => k !== "p_filtro" && k !== "p_busca"));
         const [c] = await rpc("clientes_contagens", soDatas);
         expect(Number(c[filtro])).toBe(esperado.length);
         expect(Number(c.todos)).toBe(3000);
