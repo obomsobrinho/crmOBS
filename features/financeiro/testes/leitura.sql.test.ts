@@ -225,6 +225,42 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: reads", () => {
     expect(deFora).toHaveLength(0);
   });
 
+  it("the open balance of a contact: one row per charge with a balance, late first, adding up", async () => {
+    const aberto = async (userId: string, clientId: string) =>
+      (await f.como(userId, async (c) => (await c.query("select public.financeiro_contato_aberto($1,$2) as r", [clientId, FONE])).rows[0])).r;
+    expect(await aberto(a.dono, a.id)).toEqual({ ultima: null, linhas: [] });
+    // Twelve charges: more than a page, all of them in the rows.
+    for (let i = 1; i <= 12; i++) await f.criar(a, unica(100, somarDias(hoje, i)));
+    // Only one installment of this one is late, after a paid one.
+    const parte = await f.criar(a, { p_parcelas: [-40, -10, 20, 50].map((n) => ({ vencimento: somarDias(hoje, n), valor: 300 })) });
+    await f.receber(a, parte.cobrancaId, 300);
+    const duas = await f.criar(a, { p_parcelas: [-30, -5].map((n) => ({ vencimento: somarDias(hoje, n), valor: 50 })) });
+    const quitada = await f.criar(a, unica(700, hoje));
+    await f.receber(a, quitada.cobrancaId, 700);
+    await f.criar(b, unica(5000));
+
+    const r = await aberto(a.atendente, a.id);
+    expect(r.ultima).toBe(quitada.cobrancaId);
+    expect(r.linhas).toHaveLength(14);
+    expect(r.linhas[0]).toMatchObject({ cobrancaId: duas.cobrancaId, saldo: 100, atrasado: 100, atrasadas: 2, ordem: 1, ordemTotal: 2, parcela: 50 });
+    expect(r.linhas[1]).toMatchObject({
+      cobrancaId: parte.cobrancaId, saldo: 900, atrasado: 300, atrasadas: 1, tipo: "parte", ordem: 2, ordemTotal: 4,
+      vencimento: somarDias(hoje, -10), parcela: 300,
+    });
+    expect(r.linhas.slice(2).map((l: { vencimento: string }) => l.vencimento)).toEqual(Array.from({ length: 12 }, (_, i) => somarDias(hoje, i + 1)));
+    const resumoDele = await f.como(a.dono, async (c) => (await c.query("select * from public.financeiro_contato_resumo($1,$2)", [a.id, FONE])).rows[0]);
+    const soma = (k: "saldo" | "atrasado") => r.linhas.reduce((t: number, l: Record<string, number>) => t + l[k], 0);
+    expect(numeros(resumoDele)).toMatchObject({ saldo: soma("saldo"), atrasado: soma("atrasado") });
+    // Another company reads nothing, and anon is refused.
+    expect(await aberto(b.dono, a.id)).toEqual({ ultima: null, linhas: [] });
+    await expect(
+      f.como(a.dono, async (c) => {
+        await c.query("set local role anon");
+        await c.query("select public.financeiro_contato_aberto($1,$2)", [a.id, FONE]);
+      }),
+    ).rejects.toThrow(NEGADO);
+  });
+
   it("the payments of a contact: newest first, one line per receipt, keyset pages", async () => {
     const c = await f.criar(a, { p_parcelas: [{ vencimento: hoje, valor: 600 }, { vencimento: somarMeses(hoje, 1), valor: 600 }] });
     await f.receber(a, c.cobrancaId, 700, { p_pago_em: somarDias(hoje, -2) }); // spread over two parts

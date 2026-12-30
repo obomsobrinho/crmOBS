@@ -153,7 +153,7 @@ function Formulario({
               disabled={!!porque || falta !== null || futura}
               onClick={() => void registrar()}
             >
-              Confirmar pagamento
+              {TITULO}
             </Button>
           </>
         )

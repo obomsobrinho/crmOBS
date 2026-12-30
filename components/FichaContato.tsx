@@ -17,15 +17,16 @@ import ContactNotes from "./ContactNotes";
 import ContactFields, { CabecalhoBloco } from "./ContactFields";
 import ContactTags from "./ContactTags";
 import ContactArquivos from "./ContactArquivos";
-import type { PreviaDoBloco } from "@/features/financeiro/components/LinhaDoTempo";
+import type { PreviaDoBloco } from "@/features/financeiro/components/AmbienteDaFicha";
 import type { ArquivoDoContato } from "@/lib/arquivos";
 import PrimeiraMensagemDialog from "./PrimeiraMensagemDialog";
 import AvatarContato from "./AvatarContato";
 import type { Json } from "@/lib/database.types";
 import { useNomeDoContato } from "@/lib/use-nome-contato";
 
-// The timeline (appointments and charges) only loads when a contact card is open.
-// `loading` gives it its own Suspense boundary: without it the lazy chunk suspends the whole card.
+// The open balance and the timeline (appointments and charges) only load when a contact card is open.
+// `loading` gives each its own Suspense boundary: without it the lazy chunk suspends the whole card.
+const FinanceiroDoContato = dynamic(() => import("@/features/financeiro/components/FinanceiroDoContato"), { loading: () => null });
 const LinhaDoTempo = dynamic(() => import("@/features/financeiro/components/LinhaDoTempo"), { loading: () => null });
 
 // A FICHA DO CONTATO: quem é a pessoa e o que se sabe dela.
@@ -72,7 +73,7 @@ export default function FichaContato({
 }: {
   /** Só o preview `/design`: as imagens e documentos, que sem banco não existem. */
   arquivosPreview?: ArquivoDoContato[];
-  /** `/design` only: the timeline over memory data. */
+  /** `/design` only: the Financeiro block and the timeline over memory data. */
   financeiroPreview?: PreviaDoBloco;
   /** Foto de perfil guardada (lib/fotos.ts). */
   fotoPath?: string | null;
@@ -259,8 +260,7 @@ export default function FichaContato({
         editable={contactExists}
       />
 
-      {/* Appointments and charges in one place, before the files (docs/plano-financeiro-tabelas.md, 8). */}
-      <LinhaDoTempo phone={phone} nome={nome || null} preview={financeiroPreview} />
+      <FinanceiroDoContato phone={phone} nome={nome || null} preview={financeiroPreview} />
 
       {/* Depois dos Dados e antes das Notas (27/10/2026): o papel que a pessoa
           mandou é cadastro, e é o que se procura depois de "quem é". */}
@@ -273,6 +273,9 @@ export default function FichaContato({
         myUserId={myUserId}
         members={members}
       />
+
+      {/* LAST: it grows without end, and what is under it could not be reached. */}
+      <LinhaDoTempo phone={phone} nome={nome || null} preview={financeiroPreview} />
     </div>
   );
 }

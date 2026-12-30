@@ -2,7 +2,8 @@
 // used by the routes and by the screens. Money is integer cents; dates are civil `AAAA-MM-DD` in Sao
 // Paulo (`diaIsoSP`, lib/fuso.ts). SQL repeats only what is marked here as "SQL": installment state
 // (generated `saldo`), the payment order (`financeiro_receber`), the
-// discount order (`financeiro_descontar`), the "n de N" count (`financeiro_parcelas_pagina`), which
+// discount order (`financeiro_descontar`), the "n de N" count (`financeiro_parcelas_pagina`,
+// `financeiro_contato_aberto`), which
 // appointments take "Faltou" or "Já incluso" (`financeiro_resolver_horario`), the name
 // match of services and method names (`sem_acento`), the payment methods (`financeiro_salvar_formas`,
 // `financeiro_salvar_forma`), the past/future line of an appointment (`fim <= now()`), the contact name (lib/inbox.ts `nomeDoContato`, `financeiro_nome_do_contato`) and the success value (`financeiro_definir_exito`). Keep the two equal.
@@ -11,7 +12,7 @@
 
 import { reais } from "./format";
 import { POR_PAGINA } from "./paginacao";
-import { diaMes, diasDoMes, somarMes } from "./fuso";
+import { diaBR, diaMes, diasDoMes, somarMes } from "./fuso";
 
 export const VALOR_MAXIMO = 100_000_000_000;
 export const PARCELAS_MAXIMO = 60;
@@ -270,6 +271,11 @@ export function situacaoDaLinha(l: LinhaParaSituar, agora: number): SituacaoDaLi
   return { tipo: porVir ? "previsto" : "a_confirmar" };
 }
 
+/** An appointment to come says so in words on its state line (a canceled one is its own line). */
+export function agendadoNaLinha(s: SituacaoDaLinha, porVir: boolean): string | null {
+  return porVir && s.tipo !== "cancelado" && s.tipo !== "faltou" ? "Agendado" : null;
+}
+
 /** What "Incluir em um serviço" offers: a confirmed appointment in no charge and with no answer. */
 export function podeIncluirNoServico(l: Pick<LinhaParaSituar, "tipo" | "status" | "resposta" | "total" | "canceladaEm">): boolean {
   // A canceled charge leaves the appointment free again.
@@ -441,6 +447,45 @@ export function rotuloDasPartes(ordens: number[], total: number, comExito: boole
   }
   if (!comExito) return partes;
   return partes ? `${partes} e êxito` : "Êxito";
+}
+
+// ---------------------------------------------------------------------------
+// The open balance of a contact
+// ---------------------------------------------------------------------------
+
+/** One charge with a balance, with its oldest open installment (SQL: `financeiro_contato_aberto`). */
+export interface LinhaEmAberto {
+  cobrancaId: number;
+  descricao: string;
+  /** Of the whole charge. */
+  saldo: number;
+  atrasado: number;
+  /** How many of its installments are late. */
+  atrasadas: number;
+  tipo: TipoDeParcela;
+  ordem: number;
+  ordemTotal: number;
+  vencimento: string;
+  /** What is still owed on that installment. */
+  parcela: number;
+}
+
+/**
+ * WHICH part of the charge is owed and when: "Parcela 2 de 4, R$ 300,00, venceu em 18/12", or only
+ * "Vence em 04/01" when the charge has a single installment (its value is the row's).
+ */
+export function quandoDoAberto(l: LinhaEmAberto, hoje: string): { texto: string; atrasada: boolean } {
+  const data = l.vencimento.slice(0, 4) === hoje.slice(0, 4) ? diaMes(l.vencimento) : diaBR(l.vencimento);
+  const atrasada = l.vencimento < hoje;
+  const quando = atrasada ? `venceu em ${data}` : l.vencimento === hoje ? "vence hoje" : `vence em ${data}`;
+  const ordem = rotuloDaParcela(l.tipo, l.ordem, l.ordemTotal);
+  const parte = !ordem ? "" : `${l.tipo === "exito" ? ordem : `Parcela ${ordem}`}, ${dinheiro(l.parcela)}, `;
+  return { texto: parte ? parte + quando : quando.charAt(0).toUpperCase() + quando.slice(1), atrasada };
+}
+
+/** The late badge of the customer sheet: with more than one late installment it says how many. */
+export function rotuloDoAtraso(atrasado: number, parcelas: number): string {
+  return parcelas > 1 ? `${dinheiro(atrasado)} em ${parcelas} parcelas atrasadas` : `${dinheiro(atrasado)} atrasado`;
 }
 
 export interface ParcelaAberta {

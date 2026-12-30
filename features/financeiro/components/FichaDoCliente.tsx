@@ -9,11 +9,11 @@ import { AreaRolavel } from "@/components/ui/dissolver-rolagem";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { dinheiro, ordemNaCobranca, parcelasNaOrdem, rotuloDaParcela } from "@/lib/financeiro";
+import { dinheiro, estadoDaParcela, ordemNaCobranca, parcelasNaOrdem, rotuloDaParcela, rotuloDoAtraso } from "@/lib/financeiro";
 import { diaBR, diaMes } from "@/lib/fuso";
 import { prettyPhone } from "@/lib/format";
 import type { Lancamento, Parcela } from "../api/fonte";
-import { useLancamento, useLancamentos, useResumoDoContato } from "../hooks/useFinanceiro";
+import { useAbertoDoContato, useLancamento, useLancamentos, useResumoDoContato } from "../hooks/useFinanceiro";
 import { FaixaDeErro, useFinanceiro } from "./contexto";
 import Pagamentos from "./FichaPagamentos";
 import Servicos, { CartaoDoServico } from "./FichaServicos";
@@ -80,8 +80,10 @@ function Conteudo({ id }: { id: number }) {
 /** A deleted contact has no history to group: only this charge, with nothing left to change. */
 function SemContato({ lancamento }: { lancamento: Lancamento }) {
   const [aba, setAba] = useState("servicos");
+  const { hoje } = useFinanceiro();
+  const atrasadas = lancamento.parcelas.filter((p) => estadoDaParcela(p, hoje) === "atrasada").length;
   return (
-    <Ficha nome={nomeNaTela(lancamento.contatoNome, null)} phone={null} numeros={lancamento} aba={aba} setAba={setAba}>
+    <Ficha atrasadas={atrasadas} nome={nomeNaTela(lancamento.contatoNome, null)} phone={null} numeros={lancamento} aba={aba} setAba={setAba}>
       {aba === "servicos" ? (
         <ul className="flex flex-col">
           {/* A deleted contact's charge: nothing to correct. */}
@@ -97,6 +99,8 @@ function SemContato({ lancamento }: { lancamento: Lancamento }) {
 function DoCliente({ phone, aberta }: { phone: string; aberta: Lancamento }) {
   const { fonte, leitura } = useFinanceiro();
   const resumo = useResumoDoContato(fonte, phone);
+  const aberto = useAbertoDoContato(fonte, phone);
+  const atrasadas = aberto.data?.linhas.reduce((s, l) => s + l.atrasadas, 0) ?? 0;
   const [aba, setAba] = useState("servicos");
   const [pagando, setPagando] = useState<{ cobrancaId: number; parcelaId: number } | null>(null);
   return (
@@ -104,6 +108,7 @@ function DoCliente({ phone, aberta }: { phone: string; aberta: Lancamento }) {
       nome={nomeNaTela(aberta.contatoNome, phone)}
       phone={phone}
       numeros={resumo.data}
+      atrasadas={atrasadas}
       aba={aba}
       setAba={setAba}
       principal={
@@ -176,6 +181,7 @@ function Ficha({
   nome,
   phone,
   numeros,
+  atrasadas,
   aba,
   setAba,
   principal,
@@ -184,6 +190,8 @@ function Ficha({
   nome: string;
   phone: string | null;
   numeros?: { total: number; pago: number; saldo: number; atrasado: number };
+  /** Late installments behind `numeros.atrasado`. */
+  atrasadas: number;
   aba: string;
   setAba: (v: string) => void;
   principal?: React.ReactNode;
@@ -211,7 +219,7 @@ function Ficha({
         </header>
 
         <div className="flex flex-col gap-4">
-          <Saldo numeros={numeros} />
+          <Saldo numeros={numeros} atrasadas={atrasadas} />
           {principal}
           {leitura && <p className="text-apoio text-ink-2">Conta em modo de leitura: nada muda até regularizar.</p>}
           <FaixaDeErro />
@@ -236,7 +244,7 @@ function Ficha({
 }
 
 /** ONE leading number: what is missing. No box, no bar. */
-function Saldo({ numeros }: { numeros?: { total: number; pago: number; saldo: number; atrasado: number } }) {
+function Saldo({ numeros, atrasadas }: { numeros?: { total: number; pago: number; saldo: number; atrasado: number }; atrasadas: number }) {
   if (!numeros) return <p className="h-[76px] text-apoio text-ink-3" data-financeiro="numeros">Carregando…</p>;
   const { total, pago, saldo, atrasado } = numeros;
   if (saldo === 0) {
@@ -252,7 +260,7 @@ function Saldo({ numeros }: { numeros?: { total: number; pago: number; saldo: nu
       <p className="text-rotulo text-ink-3">Falta</p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="break-words text-numero tabular-nums">{dinheiro(saldo)}</p>
-        {atrasado > 0 && <Badge variant="estado-perigo">{dinheiro(atrasado)} atrasado</Badge>}
+        {atrasado > 0 && <Badge variant="estado-perigo">{rotuloDoAtraso(atrasado, atrasadas)}</Badge>}
       </div>
       <p className="text-apoio tabular-nums text-ink-3">
         {dinheiro(pago)} pagos de {dinheiro(total)}

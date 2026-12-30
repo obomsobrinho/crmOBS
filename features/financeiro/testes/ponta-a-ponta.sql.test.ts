@@ -596,6 +596,7 @@ describe.skipIf(!URL_DE_TESTE)("Financeiro: end to end", () => {
 });
 
 const IDS = new Set([
+  "ultima",
   "id", "cobrancaId", "parcelaId", "parcelaIds", "pagamentoId", "despesaId", "comprovanteDe", "agendamentoId",
   "servicoId", "substituidaPor", "recebimentoId", "formaId", "inclusoEm", "inclusoCobrancaId",
 ]);
@@ -877,6 +878,7 @@ async function roteiro(
     await paginas("lancamentos", (d: Parameters<FonteFinanceiro["lancamentos"]>[1]) => f().lancamentos(phone, d, 1));
     await paginas("pagamentos", (d: Parameters<FonteFinanceiro["pagamentos"]>[1]) => f().pagamentos({ phone }, d, 1));
     await passo("resumo do contato", () => f().resumoDoContato(phone));
+    await passo("aberto do contato", () => f().abertoDoContato(phone));
   }
   await passo("pagamentos de um", () => f().pagamentos({ cobrancaId: c1.cobrancaId }, null));
   await passo("lancamento inexistente", () => f().lancamento(999999));

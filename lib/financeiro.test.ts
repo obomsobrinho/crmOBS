@@ -33,6 +33,9 @@ import {
   podeIncluirNoServico,
   situacaoDaLinha,
   type LinhaParaSituar,
+  agendadoNaLinha,
+  quandoDoAberto,
+  rotuloDoAtraso,
 } from "./financeiro";
 
 describe("money", () => {
@@ -309,5 +312,36 @@ describe("the one situation of a timeline row", () => {
     const comCobranca = { ...cobranca, tipo: "horario" as const, fim: "2027-03-10T16:00:00Z", status: "cancelado" };
     expect(rotulo(comCobranca)).toBe("Falta R$ 300,00");
     expect(rotulo({ ...comCobranca, status: "confirmado" })).toBe("Falta R$ 300,00");
+  });
+});
+
+describe("open balance of a contact", () => {
+  const linha = { cobrancaId: 1, descricao: "x", saldo: 90000, atrasado: 30000, atrasadas: 1, tipo: "parte" as const, ordem: 2, ordemTotal: 4, vencimento: "2026-12-18", parcela: 30000 };
+  const hoje = "2026-12-30";
+  const texto = (mudar: Partial<typeof linha>) => quandoDoAberto({ ...linha, ...mudar }, hoje).texto.replace(/\s/g, " ");
+
+  it("says which installment and when", () => {
+    expect(texto({})).toBe("Parcela 2 de 4, R$ 300,00, venceu em 18/12");
+    expect(texto({ vencimento: "2027-01-04" })).toBe("Parcela 2 de 4, R$ 300,00, vence em 04/01/2027");
+    expect(texto({ vencimento: hoje })).toBe("Parcela 2 de 4, R$ 300,00, vence hoje");
+    expect(texto({ ordem: 1, ordemTotal: 1 })).toBe("Venceu em 18/12");
+    expect(texto({ ordem: 0, ordemTotal: 0, tipo: "exito" as never })).toBe("Êxito, R$ 300,00, venceu em 18/12");
+  });
+
+  it("is late only before today", () => {
+    expect(quandoDoAberto(linha, hoje).atrasada).toBe(true);
+    expect(quandoDoAberto({ ...linha, vencimento: hoje }, hoje).atrasada).toBe(false);
+  });
+
+  it("the late badge says how many only when more than one", () => {
+    expect(rotuloDoAtraso(30000, 1).replace(/\s/g, " ")).toBe("R$ 300,00 atrasado");
+    expect(rotuloDoAtraso(60000, 2).replace(/\s/g, " ")).toBe("R$ 600,00 em 2 parcelas atrasadas");
+  });
+
+  it("an appointment to come says Agendado, never a canceled or missed one", () => {
+    expect(agendadoNaLinha({ tipo: "previsto" }, true)).toBe("Agendado");
+    expect(agendadoNaLinha({ tipo: "incluso", previsto: true, de: "x" }, true)).toBe("Agendado");
+    expect(agendadoNaLinha({ tipo: "previsto" }, false)).toBeNull();
+    expect(agendadoNaLinha({ tipo: "cancelado" }, true)).toBeNull();
   });
 });

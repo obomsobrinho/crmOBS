@@ -5,6 +5,7 @@ import FichaContato from "@/components/FichaContato";
 import { fonteDaMemoriaFinanceiro, type EmpresaDeExemplo } from "@/features/financeiro/api/memoria";
 import { comFalhas } from "@/features/financeiro/api/previa";
 import { diaIsoSP } from "@/lib/fuso";
+import { ProvedorDeDados } from "@/lib/query/provedor";
 
 /** The states of the timeline preview, from the page's query string. */
 export interface OpcoesDaFicha {
@@ -36,10 +37,13 @@ export default function FichaDeMemoria({
     });
     return { fonte: comFalhas(memoria, opcoes.falha), buscarContatos: memoria.contatos };
   });
+  // One data cache for the two blocks of the card, as the session has in the app.
   return (
-    <FichaContato
-      {...props}
-      financeiroPreview={{ fonte, buscarContatos, hoje: diaIsoSP(agora), dono: opcoes.dono, leitura: opcoes.leitura }}
-    />
+    <ProvedorDeDados identidade={`design-ficha:${props.phone}`}>
+      <FichaContato
+        {...props}
+        financeiroPreview={{ fonte, buscarContatos, hoje: diaIsoSP(agora), dono: opcoes.dono, leitura: opcoes.leitura }}
+      />
+    </ProvedorDeDados>
   );
 }

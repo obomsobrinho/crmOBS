@@ -10,6 +10,7 @@
 --     public.financeiro_cobrancas_do_contato(uuid, text, bigint, integer, bigint),
 --     public.financeiro_pagamentos_do_contato(uuid, text, date, bigint, integer, bigint),
 --     public.financeiro_contato_resumo(uuid, text),
+--     public.financeiro_contato_aberto(uuid, text),
 --     public.financeiro_servicos_busca(uuid, text, integer),
 --     public.financeiro_servicos_pagina(uuid, text, integer, integer),
 --     public.financeiro_formas_da_empresa(uuid);
@@ -268,6 +269,46 @@ language sql stable set search_path = '' as $$
    where c.client_id = p_client_id and c.phone = p_phone
 $$;
 
+-- The "Financeiro" block of the contact card: every charge of the contact with a balance, late first
+-- then by due date (its oldest open installment), so the rows add up to the lead whatever their number.
+-- parcela* is that installment, numbered like financeiro_parcelas_pagina (lib/financeiro.ts
+-- `ordemNaCobranca`). ultima: the newest charge, null when the contact has none.
+create function public.financeiro_contato_aberto(p_client_id uuid, p_phone text)
+returns jsonb language sql stable set search_path = '' as $$
+  with cobranca as (
+    select c.id, c.descricao from public.financeiro_cobrancas c
+     where c.client_id = p_client_id and c.phone = p_phone),
+  parcela as (
+    select p.id, p.cobranca_id, p.tipo, p.vencimento, p.saldo,
+           p.tipo = 'parte' and p.cancelada_em is null and not (p.pago = 0 and p.saldo = 0) as conta
+      from public.financeiro_parcelas p
+      join cobranca c on c.id = p.cobranca_id
+     where p.client_id = p_client_id),
+  numerada as (
+    select x.*,
+           count(*) filter (where x.conta) over (partition by x.cobranca_id order by x.vencimento, x.id) as ordem,
+           count(*) filter (where x.conta) over (partition by x.cobranca_id) as ordem_total,
+           sum(x.saldo) over (partition by x.cobranca_id) as falta,
+           coalesce(sum(x.saldo) filter (where x.vencimento < public.financeiro_hoje())
+             over (partition by x.cobranca_id), 0) as atrasado,
+           count(*) filter (where x.saldo > 0 and x.vencimento < public.financeiro_hoje())
+             over (partition by x.cobranca_id) as atrasadas
+      from parcela x),
+  primeira as (
+    select distinct on (n.cobranca_id) n.* from numerada n
+     where n.saldo > 0
+     order by n.cobranca_id, n.vencimento, n.id)
+  select jsonb_build_object(
+    'ultima', (select max(c.id) from cobranca c),
+    'linhas', coalesce((
+      select jsonb_agg(jsonb_build_object(
+          'cobrancaId', x.cobranca_id, 'descricao', c.descricao, 'saldo', x.falta, 'atrasado', x.atrasado,
+          'atrasadas', x.atrasadas, 'tipo', x.tipo, 'ordem', case when x.conta then x.ordem else 0 end,
+          'ordemTotal', x.ordem_total, 'vencimento', x.vencimento, 'parcela', x.saldo)
+        order by x.vencimento, x.cobranca_id)
+        from primeira x join cobranca c on c.id = x.cobranca_id), '[]'::jsonb))
+$$;
+
 -- The search of "Nova cobranca": the active services, in or out of the agenda.
 create function public.financeiro_servicos_busca(
   p_client_id uuid, p_busca text default null, p_limite integer default 10)
@@ -323,6 +364,7 @@ begin
     'financeiro_cobrancas_do_contato(uuid, text, bigint, integer, bigint)',
     'financeiro_pagamentos_do_contato(uuid, text, date, bigint, integer, bigint)',
     'financeiro_contato_resumo(uuid, text)',
+    'financeiro_contato_aberto(uuid, text)',
     'financeiro_servicos_busca(uuid, text, integer)',
     'financeiro_servicos_pagina(uuid, text, integer, integer)',
     'financeiro_formas_da_empresa(uuid)']

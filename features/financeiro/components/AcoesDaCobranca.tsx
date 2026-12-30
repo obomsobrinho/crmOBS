@@ -29,7 +29,7 @@ export type AcaoDaCobranca =
 
 const TITULO: Record<AcaoDaCobranca["tipo"], string> = {
   estornar: "Desfazer pagamento",
-  descontar: "Desconto no total",
+  descontar: "Dar desconto",
   cancelar: "Cancelar cobrança",
   renegociar: "Dividir de novo o que falta",
   exito: "Definir êxito",
@@ -122,7 +122,7 @@ export default function AcoesDaCobranca({
           disabled={falta}
           onClick={() => void confirmar()}
         >
-          {acao.tipo === "exito" ? "Salvar" : TITULO[acao.tipo]}
+          {TITULO[acao.tipo]}
         </Button>
       }
     >

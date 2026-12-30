@@ -107,6 +107,16 @@ export function useResumoDoContato(fonte: FonteFinanceiro, phone: string | null)
   });
 }
 
+/** The "Financeiro" block of the contact card; also how many installments are late, for the sheet. */
+export function useAbertoDoContato(fonte: FonteFinanceiro, phone: string) {
+  return useQuery({
+    queryKey: chaves.abertoDoContato(phone),
+    queryFn: () => fonte.abertoDoContato(phone),
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+  });
+}
+
 /** Saved and agenda services for a name being typed. */
 export function useBuscaDeServicos(fonte: FonteFinanceiro, busca: string, ativa = true) {
   return useQuery({

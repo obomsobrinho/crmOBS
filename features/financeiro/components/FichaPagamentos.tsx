@@ -132,7 +132,7 @@ function LinhaDoPagamento({ p, podeAgir, onDesfazer }: { p: Pagamento; podeAgir:
         )}
         {onDesfazer && (
           <Button variant="link-discreto" size="link" className="max-md:h-11" onClick={onDesfazer}>
-            Desfazer
+            Desfazer pagamento
           </Button>
         )}
       </div>

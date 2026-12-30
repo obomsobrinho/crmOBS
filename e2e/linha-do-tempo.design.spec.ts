@@ -10,12 +10,23 @@ const item = (page: Page, servico: string, situacao: string) =>
 const marco = (page: Page, tipo: "mes" | "hoje") => bloco(page).locator(`[data-slot="linha-do-tempo-${tipo}"]`);
 const ficha = (page: Page) => page.locator('[data-financeiro="ficha"]');
 const nova = (page: Page) => page.locator('[data-financeiro="nova"]');
-const emAberto = (page: Page) => bloco(page).locator('[data-financeiro="aberto"]');
-const novaCobranca = (page: Page) => bloco(page).getByRole("button", { name: "Nova cobrança" });
+const fin = (page: Page) => page.locator('[data-slot="ficha-financeiro"]');
+const emAberto = (page: Page) => fin(page).locator('[data-financeiro="aberto"]');
+const linhas = (page: Page) => fin(page).locator('[data-financeiro="em-aberto"]');
+const novaCobranca = (page: Page) => fin(page).getByRole("button", { name: "Nova cobrança" });
+const verFinanceiro = (page: Page) => fin(page).getByRole("button", { name: "Ver financeiro" });
+const centavos = (t: string) => Number(t.replace(/\D/g, ""));
+/** The lead and the sum of the rows, in cents. */
+async function somaDasLinhas(page: Page) {
+  const lider = (await emAberto(page).locator("span").first().innerText()).replace("Em aberto", "");
+  const faltas = await linhas(page).locator('[data-financeiro="falta"]').allInnerTexts();
+  return [centavos(lider), faltas.reduce((s, t) => s + centavos(t), 0)];
+}
 
 async function ir(page: Page, q = "") {
   await page.goto(`/design/contatos?sel=1${q}`);
   await expect(bloco(page)).toBeVisible();
+  await expect(fin(page)).toBeVisible();
 }
 
 const verMais = (page: Page) => bloco(page).getByRole("button", { name: "Ver mais" });
@@ -65,6 +76,9 @@ test.describe("Linha do tempo do contato", () => {
     await ateOFim(page, 14);
     // The ordinary state says nothing; the icon has its own text.
     await expect(item(page, "Avaliação", "previsto")).not.toContainText("Previsto");
+    await expect(item(page, "Avaliação", "previsto")).toContainText("Agendado");
+    await expect(item(page, "Retorno", "incluso").first()).toContainText("Agendado · Parte de Tratamento completo");
+    await expect(item(page, "Avaliação", "a_confirmar")).not.toContainText("Agendado");
     await expect(item(page, "Avaliação", "previsto").getByRole("img", { name: "Agendamento por vir" })).toBeVisible();
     await expect(item(page, "Avaliação", "previsto")).toContainText("R$ 250,00");
     await expect(item(page, "Avaliação", "previsto")).toContainText("Confirmou presença");
@@ -123,10 +137,10 @@ test.describe("Linha do tempo do contato", () => {
     await expect(ficha(page).locator('[data-financeiro="cartao"][data-aberto]').first()).toContainText("Raio-X");
   });
 
-  test("no topo só o que é devido; o clique abre a cobrança certa", async ({ page }) => {
+  test("o clique no evento abre a cobrança certa; o saldo saiu da linha do tempo", async ({ page }) => {
     await ir(page);
-    await expect(emAberto(page)).toContainText("Em aberto R$ 1.500,00");
-    await expect(emAberto(page)).toContainText("R$ 300,00 atrasado");
+    await expect(bloco(page)).not.toContainText("Em aberto");
+    await expect(bloco(page).getByRole("button", { name: "Nova cobrança" })).toHaveCount(0);
     const aberta = ficha(page).locator('[data-financeiro="cartao"][data-aberto]').first();
     for (const [linha, nome] of [
       [item(page, "Aparelho", "falta"), "Aparelho"],
@@ -227,14 +241,22 @@ test.describe("Linha do tempo do contato", () => {
   test("vazio", async ({ page }) => {
     await ir(page, "&vazio=1");
     await expect(bloco(page)).toContainText("Nada registrado ainda.");
-    await expect(emAberto(page)).toHaveCount(0);
+    // No charge at all: only "Nova cobrança".
     await expect(novaCobranca(page)).toBeVisible();
+    await expect(emAberto(page)).toHaveCount(0);
+    await expect(verFinanceiro(page)).toHaveCount(0);
+    await expect(fin(page)).not.toContainText("Nada em aberto");
   });
 
   test("empresa bloqueada só lê", async ({ page }) => {
     await ir(page, "&leitura=1");
     await expect(item(page, "Avaliação", "a_confirmar")).toBeVisible();
-    await expect(bloco(page).getByRole("button", { name: /^(Atendido|Faltou|Desfazer|Mais|Nova cobrança|Incluir em um serviço)$/ })).toHaveCount(0);
+    await expect(bloco(page).getByRole("button", { name: /^(Atendido|Faltou|Desfazer|Mais|Incluir em um serviço)$/ })).toHaveCount(0);
+    await expect(novaCobranca(page)).toHaveCount(0);
+    await expect(emAberto(page)).toContainText("R$ 1.500,00");
+    await verFinanceiro(page).click();
+    await expect(ficha(page)).toContainText("modo de leitura");
+    await expect(ficha(page).getByRole("button", { name: /^(Receber|Registrar pagamento)$/ })).toHaveCount(0);
   });
 
   test("o atendente tem as mesmas ações de horário e a Nova cobrança", async ({ page }) => {
@@ -257,6 +279,11 @@ test.describe("Linha do tempo do contato", () => {
     // The narrowest column the sheet lives in: the conversation's side panel.
     await bloco(page).evaluate((b) => ((b.parentElement as HTMLElement).style.width = "256px"));
     expect(await passaDoBloco(page)).toBe(0);
+    const sobra = await fin(page).evaluate((b) => {
+      const limite = b.getBoundingClientRect().right + 1;
+      return [...b.querySelectorAll("*")].filter((e) => e.getBoundingClientRect().right > limite).length;
+    });
+    expect(sobra).toBe(0);
   });
 
   for (const largura of [320, 375]) {
@@ -267,10 +294,116 @@ test.describe("Linha do tempo do contato", () => {
       expect(await passaDoBloco(page)).toBe(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
       const alturas = await bloco(page)
-        .getByRole("button", { name: /^(Atendido|Faltou|Desfazer|Mais|Nova cobrança|Incluir em um serviço|Ver mais)$/ })
+        .getByRole("button", { name: /^(Atendido|Faltou|Desfazer|Mais|Incluir em um serviço|Ver mais)$/ })
         .evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
       expect(alturas.length).toBeGreaterThan(0);
       expect(Math.min(...alturas)).toBeGreaterThanOrEqual(44);
+      expect(await fin(page).getByRole("button").evaluateAll((bs) => Math.min(...bs.map((b) => b.getBoundingClientRect().height)))).toBeGreaterThanOrEqual(44);
     });
   }
+});
+
+test.describe("Bloco Financeiro do contato", () => {
+  test("atrasado primeiro, qual parcela e quando, e as linhas somam o total", async ({ page }) => {
+    await ir(page);
+    await expect(emAberto(page)).toContainText("Em aberto R$ 1.500,00");
+    await expect(emAberto(page)).toContainText("R$ 300,00 atrasado");
+    await expect(linhas(page).first()).toContainText("Tratamento completo");
+    await expect(linhas(page).first().locator('[data-financeiro="quando"]')).toHaveText(/^Parcela \d de \d, R\$\s300,00, venceu em \d{2}\/\d{2}/);
+    await expect(linhas(page).nth(1).locator('[data-financeiro="quando"]')).toHaveText(/vence( em|u hoje| hoje)/i);
+    const [lider, soma] = await somaDasLinhas(page);
+    expect(soma).toBe(lider);
+  });
+
+  test("com muitas cobranças: três linhas, Ver mais N, e a soma fecha", async ({ page }) => {
+    await ir(page, "&muitos=1");
+    await expect(linhas(page)).toHaveCount(3);
+    const mais = fin(page).getByRole("button", { name: /^Ver mais \d+$/ });
+    const n = Number((await mais.innerText()).replace(/\D/g, ""));
+    await mais.click();
+    await expect(linhas(page)).toHaveCount(3 + n);
+    await expect(mais).toHaveCount(0);
+    const [lider, soma] = await somaDasLinhas(page);
+    expect(soma).toBe(lider);
+  });
+
+  test("a linha abre a ficha com aquele serviço aberto; Ver financeiro abre a ficha da pessoa", async ({ page }) => {
+    await ir(page);
+    const aberta = ficha(page).locator('[data-financeiro="cartao"][data-aberto]');
+    for (const i of [1, 0]) {
+      const nome = (await linhas(page).nth(i).locator("button > span > span").first().innerText()).trim();
+      await linhas(page).nth(i).getByRole("button").click();
+      await expect(aberta).toContainText(nome);
+      await ficha(page).getByRole("button", { name: "Fechar", exact: true }).first().click();
+      await expect(ficha(page)).toHaveCount(0);
+    }
+    await verFinanceiro(page).click();
+    await expect(aberta).toContainText("Tratamento completo");
+  });
+
+  test("receber tudo: o bloco fica sem nada em aberto, com as duas ações, sem recarregar", async ({ page }) => {
+    await ir(page);
+    await expect(linhas(page).first()).toBeVisible();
+    // One installment at a time, from the sheet's primary button, until nothing is left.
+    for (let i = 0; i < 12 && (await linhas(page).count()); i++) {
+      const antes = await emAberto(page).locator("span").first().innerText();
+      await linhas(page).first().getByRole("button").click();
+      await ficha(page).locator('[data-financeiro="principal"]').getByRole("button").click();
+      const d = page.locator('[data-financeiro="receber"]');
+      await d.getByLabel("Forma de pagamento").click();
+      await page.getByRole("option", { name: "Pix" }).click();
+      await d.getByRole("button", { name: "Registrar pagamento" }).click();
+      await expect(d).toHaveCount(0);
+      await ficha(page).getByRole("button", { name: "Fechar", exact: true }).first().click();
+      await expect(ficha(page)).toHaveCount(0);
+      await expect(fin(page)).not.toContainText(antes);
+    }
+    await expect(fin(page)).toContainText("Nada em aberto");
+    await expect(novaCobranca(page)).toBeVisible();
+    await expect(verFinanceiro(page)).toBeVisible();
+    // The timeline, the other block, shows the new numbers too.
+    await ateOFim(page, 14);
+    await expect(item(page, "Tratamento completo", "pago")).toHaveCount(1);
+    await expect(bloco(page).locator('[data-situacao="atrasado"], [data-situacao="falta"]')).toHaveCount(0);
+  });
+
+  test("o atendente vê o bloco e lança cobrança; o saldo novo entra no total", async ({ page }) => {
+    await ir(page, "&papel=atendente");
+    await expect(emAberto(page)).toContainText("R$ 1.500,00");
+    await expect(novaCobranca(page)).toBeVisible();
+    await expect(verFinanceiro(page)).toBeVisible();
+  });
+
+  test("Dar desconto e Desfazer pagamento: o mesmo nome no menu, no título e no botão", async ({ page }) => {
+    await ir(page);
+    await linhas(page).first().getByRole("button").click();
+    await ficha(page).getByRole("button", { name: "Alterar cobrança" }).click();
+    await page.getByRole("menuitem", { name: "Dar desconto" }).click();
+    const d = page.locator('[data-financeiro="acao-descontar"]');
+    await expect(d.getByRole("heading", { name: "Dar desconto" })).toBeVisible();
+    await expect(d.getByRole("button", { name: "Dar desconto" })).toBeVisible();
+    await d.getByRole("button", { name: "Voltar" }).click();
+    await ficha(page).getByRole("tab", { name: "Pagamentos" }).click();
+    await ficha(page).getByRole("button", { name: "Desfazer pagamento" }).first().click();
+    const u = page.locator('[data-financeiro="acao-estornar"]');
+    await expect(u.getByRole("heading", { name: "Desfazer pagamento" })).toBeVisible();
+    await expect(u.getByRole("button", { name: "Desfazer pagamento" })).toBeVisible();
+  });
+
+  test("ordem na ficha: Financeiro depois dos Dados e a linha do tempo por último", async ({ page }) => {
+    await ir(page);
+    const depois = await fin(page).evaluate((f) => {
+      const pai = f.parentElement!;
+      const filhos = [...pai.children];
+      return { ultimo: filhos[filhos.length - 1].getAttribute("data-slot"), antesDaLinha: filhos.indexOf(f) < filhos.length - 1 };
+    });
+    expect(depois).toEqual({ ultimo: "linha-do-tempo", antesDaLinha: true });
+  });
+
+  test("erro tem Tentar de novo", async ({ page }) => {
+    await ir(page, "&falha=leitura:abertoDoContato");
+    await expect(fin(page)).toContainText("Não deu para carregar o financeiro.");
+    await fin(page).getByRole("button", { name: "Tentar de novo" }).click();
+    await expect(emAberto(page)).toBeVisible();
+  });
 });

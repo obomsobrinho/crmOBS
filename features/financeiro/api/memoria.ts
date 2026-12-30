@@ -969,6 +969,33 @@ export function fonteDaMemoriaFinanceiro(o: OpcoesDaMemoria): FonteFinanceiro & 
         atrasado: soma(deles.map((c) => c.atrasado)),
       };
     },
+    async abertoDoContato(phone) {
+      const deles = cobrancas.filter((c) => c.phone === phone);
+      const linhas = deles.flatMap((c) => {
+        const ps = daCobranca(c.id);
+        const abertas = ps.filter((p) => p.saldo > 0).sort((a, b) => texto(a.vencimento, b.vencimento) || a.id - b.id);
+        if (!abertas.length) return [];
+        const primeira = abertas[0];
+        const [ordem, ordemTotal] = ordemNaCobranca(ps, primeira);
+        const atrasadas = abertas.filter((p) => p.vencimento < hoje);
+        return [
+          {
+            cobrancaId: c.id,
+            descricao: c.descricao,
+            saldo: soma(abertas.map((p) => p.saldo)),
+            atrasado: soma(atrasadas.map((p) => p.saldo)),
+            atrasadas: atrasadas.length,
+            tipo: primeira.tipo,
+            ordem,
+            ordemTotal,
+            vencimento: primeira.vencimento,
+            parcela: primeira.saldo,
+          },
+        ];
+      });
+      linhas.sort((a, b) => texto(a.vencimento, b.vencimento) || a.cobrancaId - b.cobrancaId);
+      return { ultima: deles.length ? Math.max(...deles.map((c) => c.id)) : null, linhas };
+    },
     async faltaLancar(busca, qual, n = PAGINA_FINANCEIRO) {
       return numerada(pendentes(busca), qual, n, (a, b) => texto(b.inicio, a.inicio) || b.id - a.id);
     },

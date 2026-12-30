@@ -1,7 +1,6 @@
 "use client";
 
 import { Wallet } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { CampoBusca } from "@/components/ui/campo-busca";
 import { ErroDoBloco } from "@/components/ui/erro-do-bloco";
 import { Esqueleto } from "@/components/ui/esqueleto";
@@ -113,11 +112,6 @@ export default function AReceber({
             ))}
           </SelectContent>
         </Select>
-        {contagem && filtro !== "a_confirmar" && (
-          <Button variant="brand-ghost" size="control" className="max-md:h-11" onClick={() => void setU({ filtro: "a_confirmar" })}>
-            {contagem} a confirmar
-          </Button>
-        )}
       </BarraDaLista>
       {filtro === "a_confirmar" ? (
         listaAConfirmar(busca)

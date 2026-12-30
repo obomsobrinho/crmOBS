@@ -11,6 +11,7 @@ import {
   type FormaDoPagamento,
   type FormasDaEmpresa,
   type ItemNovo,
+  type LinhaEmAberto,
   type LinhaParaSituar,
   type ParcelaNova,
   type SituacaoDoExito,
@@ -178,6 +179,13 @@ export interface ResumoDoContato {
   atrasado: number;
 }
 
+/** The open balance of a contact, charge by charge (late first, then by due date). */
+export interface AbertoDoContato {
+  /** The newest charge of the contact; null when there is none. */
+  ultima: number | null;
+  linhas: LinhaEmAberto[];
+}
+
 /** A name the search offers, with its suggested price. */
 export interface SugestaoDeServico {
   nome: string;
@@ -332,6 +340,7 @@ export interface FonteFinanceiro {
   /** Newest first, one line per receipt of money. */
   pagamentos(de: DonoDosPagamentos, depois: Pagamento | null, n?: number): Promise<Pagamento[]>;
   resumoDoContato(phone: string): Promise<ResumoDoContato>;
+  abertoDoContato(phone: string): Promise<AbertoDoContato>;
   /** "A confirmar": past appointments nobody answered, newest first; `busca` is the contact's name. */
   faltaLancar(busca: string, pagina: number, n?: number): Promise<Pagina<HorarioPendente>>;
   /** Counts up to 100 ("99+"). */
@@ -408,6 +417,23 @@ const formasDaEmpresa = z.object({
   formas: z.array(z.enum(FORMAS)),
   vezesMaximo: z.number(),
   personalizadas: z.array(z.object({ id: z.number(), nome: z.string(), ativa: z.boolean() })),
+});
+const abertoDoContato = z.object({
+  ultima: z.number().nullable(),
+  linhas: z.array(
+    z.object({
+      cobrancaId: z.number(),
+      descricao: z.string(),
+      saldo: z.number(),
+      atrasado: z.number(),
+      atrasadas: z.number(),
+      tipo: z.enum(TIPOS_DE_PARCELA),
+      ordem: z.number(),
+      ordemTotal: z.number(),
+      vencimento: z.string(),
+      parcela: z.number(),
+    })
+  ),
 });
 const listaDeItens = z.array(z.object({ nome: z.string(), valor: z.number() }));
 const listaDeAtendimentos = z.array(
@@ -702,6 +728,11 @@ export function fonteDoBancoFinanceiro(supabase: Supa, clientId: string, fora: s
       falhou(error);
       const r = data?.[0];
       return { total: r?.total ?? 0, pago: r?.pago ?? 0, saldo: r?.saldo ?? 0, atrasado: r?.atrasado ?? 0 };
+    },
+    async abertoDoContato(phone) {
+      const { data, error } = await supabase.rpc("financeiro_contato_aberto", { p_client_id: clientId, p_phone: phone });
+      falhou(error);
+      return lerJson(abertoDoContato, data);
     },
     async faltaLancar(busca, pagina, n = PAGINA_FINANCEIRO) {
       const [itens, quantos] = await Promise.all([
