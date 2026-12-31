@@ -2,7 +2,7 @@ import { ehLembrete, ehManual, ehMidiaDaIa, respostaHumana } from "@/lib/mensage
 import { formatTime } from "@/lib/format";
 import { dataLongaSP } from "@/lib/fuso";
 import { diaSP } from "@/lib/inbox";
-import type { Bubble, ChatRow } from "@/lib/types";
+import type { Bubble, ChatRow, EnvioDeCampanha } from "@/lib/types";
 import type { Handoff } from "@/components/HandoffCard";
 
 export function rowsToBubbles(rows: ChatRow[]): Bubble[] {
@@ -87,6 +87,31 @@ export function rowsToBubbles(rows: ChatRow[]): Bubble[] {
   return bubbles;
 }
 
+/**
+ * Os envios de campanha no lugar deles na conversa (31/12/2026). Eles não são linha de
+ * `chat_messages`. Com mensagens antigas ainda por carregar, um envio anterior à primeira da
+ * tela espera por elas: aparecer antes o poria colado a uma mensagem de outra época.
+ */
+export function comCampanhas(bubbles: Bubble[], envios: EnvioDeCampanha[], temAntigas: boolean): Bubble[] {
+  const result = [...bubbles];
+  const inicio = Date.parse(bubbles[0]?.created_at ?? "");
+  for (const e of envios) {
+    const em = Date.parse(e.enviado_em);
+    if (temAntigas && !(em >= inicio)) continue;
+    const i = result.findIndex((b) => Date.parse(b.created_at) > em);
+    const bolha: Bubble = {
+      key: `c${e.campanha_id}`,
+      side: "out",
+      author: "voce",
+      campanha: true,
+      content: e.texto,
+      created_at: e.enviado_em,
+    };
+    result.splice(i === -1 ? result.length : i, 0, bolha);
+  }
+  return result;
+}
+
 export function dayLabel(iso: string): string {
   const t = Date.parse(iso);
   const agora = Date.now();
@@ -156,7 +181,8 @@ export function montarItens(bubbles: Bubble[], handoffs: Handoff[]): ItemDaConve
       // responsável ATUAL da conversa seria inventar, porque ele pode ter
       // assumido meses depois, ou ser outra pessoa. Enquanto não houver autor
       // por mensagem, o marco diz o que é verdade: o time assumiu, e quando.
-      if (b.author === "voce" && ultimaResposta === "ia") {
+      // A campanha saiu sozinha: não é o time assumindo.
+      if (b.author === "voce" && !b.campanha && ultimaResposta === "ia") {
         lastAuthor = "";
         result.push({
           kind: "marco",
@@ -164,16 +190,18 @@ export function montarItens(bubbles: Bubble[], handoffs: Handoff[]): ItemDaConve
           key: `m-${b.key}`,
         });
       }
-      if (b.author === "voce" || b.author === "ia") ultimaResposta = b.author;
+      if (!b.campanha && (b.author === "voce" || b.author === "ia")) ultimaResposta = b.author;
+      // A campanha não se junta às mensagens que alguém do time escreveu.
+      const autor = b.campanha ? "campanha" : b.author;
       const anterior = result[result.length - 1];
-      if (b.author === lastAuthor && anterior?.kind === "bubble") anterior.fim = false;
+      if (autor === lastAuthor && anterior?.kind === "bubble") anterior.fim = false;
       result.push({
         kind: "bubble",
         bubble: b,
-        inicio: b.author !== lastAuthor,
+        inicio: autor !== lastAuthor,
         fim: true,
       });
-      lastAuthor = b.author;
+      lastAuthor = autor;
     }
     soltarAte(Infinity);
     return result;

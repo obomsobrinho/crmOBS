@@ -44,4 +44,21 @@ describe("O9 what arrives without opening a turn", () => {
       expect(receber?.args.p_abre_turno).toBe(false);
     });
   }
+
+  it("a message with buttons is saved with its text and opens no turn", async () => {
+    const { rpc, chamadas } = falso();
+    const message = { templateMessage: { hydratedTemplate: { hydratedContentText: "Seu pedido saiu." } } };
+    const r = await receberEntrada(rpc, { ...corpo("other"), message });
+    expect(r.acordar).toBeNull();
+    const receber = chamadas.find((c) => c.fn === "nucleo_receber");
+    expect(receber?.args.p_texto).toBe("Seu pedido saiu.");
+    expect(receber?.args.p_tipo_da_mensagem).toBe("other");
+    expect(receber?.args.p_abre_turno).toBe(false);
+  });
+
+  it("an unknown message keeps the label", async () => {
+    const { rpc, chamadas } = falso();
+    await receberEntrada(rpc, { ...corpo("other"), message: { pollCreationMessage: {} } });
+    expect(chamadas.find((c) => c.fn === "nucleo_receber")?.args.p_texto).toBe(ROTULO_SEM_TURNO.other);
+  });
 });

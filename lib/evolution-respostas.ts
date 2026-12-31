@@ -49,6 +49,48 @@ export function tipoNoWhatsApp(messageType: string | null | undefined): TipoNoWh
   return TIPOS[messageType ?? ""] ?? "other";
 }
 
+const lista = (x: unknown): Obj[] => (Array.isArray(x) ? x.map(obj) : []);
+
+/** The label of one button, whatever its kind; a link shows where it goes. */
+function rotuloDoBotao(b: Obj): string | null {
+  const url = obj(b.urlButton);
+  const nome =
+    str(obj(b.quickReplyButton).displayText) ??
+    str(url.displayText) ??
+    str(obj(b.callButton).displayText) ??
+    str(obj(b.buttonText).displayText);
+  if (nome) return str(url.url) ? `${nome}: ${url.url}` : nome;
+  try {
+    const p = obj(JSON.parse(str(b.buttonParamsJson) ?? "null"));
+    const rotulo = str(p.display_text);
+    return rotulo && str(p.url) ? `${rotulo}: ${p.url}` : rotulo;
+  } catch {
+    return null;
+  }
+}
+
+/** A message with buttons (company template, interactive, buttons, list): title, body, footer and buttons. */
+function textoComBotoes(m: Obj): string {
+  const t = obj(m.templateMessage);
+  const h = obj(t.hydratedTemplate ?? t.hydratedFourRowTemplate);
+  const i = obj(m.interactiveMessage ?? t.interactiveMessageTemplate);
+  const b = obj(m.buttonsMessage);
+  const l = obj(m.listMessage);
+  const partes = [
+    str(h.hydratedTitleText) ?? str(obj(i.header).title) ?? str(b.text) ?? str(l.title),
+    str(h.hydratedContentText) ?? str(obj(i.body).text) ?? str(b.contentText) ?? str(l.description),
+    str(h.hydratedFooterText) ?? str(obj(i.footer).text) ?? str(b.footerText) ?? str(l.footerText),
+  ].flatMap((p) => (p?.trim() ? [p.trim()] : []));
+  if (partes.length === 0) return "";
+  const botoes = [...lista(h.hydratedButtons), ...lista(obj(i.nativeFlowMessage).buttons), ...lista(b.buttons)]
+    .map(rotuloDoBotao)
+    .concat(str(l.buttonText))
+    .filter((r) => r !== null);
+  return [...partes, ...(botoes.length > 0 ? [botoes.map((r) => `[${r}]`).join(" ")] : [])]
+    .join("\n\n")
+    .replace(/\u000b/g, "\n"); // Company templates break lines with a vertical tab.
+}
+
 /** The customer's words inside a message object: plain text or the caption of a media. */
 export function textoDaMensagem(message: unknown): string {
   const m = obj(message);
@@ -60,7 +102,7 @@ export function textoDaMensagem(message: unknown): string {
     str(obj(m.videoMessage).caption) ??
     str(obj(m.documentMessage).caption) ??
     str(doc.caption) ??
-    ""
+    textoComBotoes(m)
   );
 }
 

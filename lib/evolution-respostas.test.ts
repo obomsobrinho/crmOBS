@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classificarEnvio, lerMensagens, tipoNoWhatsApp } from "./evolution-respostas";
+import { classificarEnvio, lerMensagens, textoDaMensagem, tipoNoWhatsApp } from "./evolution-respostas";
 
 describe("Evolution answers", () => {
   it("tells accepted, refused and unknown apart", () => {
@@ -23,5 +23,41 @@ describe("Evolution answers", () => {
     expect(r.mensagens).toEqual([{ id: "A", remoteJid: "55@s.whatsapp.net", fromMe: false, nome: "Ana", tipo: "text", texto: "oi", emMs: 10_000 }]);
     expect(tipoNoWhatsApp("stickerMessage")).toBe("sticker");
     expect(tipoNoWhatsApp("whatever")).toBe("other");
+  });
+});
+
+describe("messages with buttons", () => {
+  it("reads title, body, footer and buttons of a company template", () => {
+    expect(
+      textoDaMensagem({
+        templateMessage: {
+          hydratedTemplate: {
+            hydratedTitleText: "Consulta",
+            hydratedContentText: "Sua consulta é amanhã.",
+            hydratedFooterText: "Clínica",
+            hydratedButtons: [
+              { quickReplyButton: { displayText: "Confirmar", id: "1" }, index: 0 },
+              { urlButton: { displayText: "Ver mapa", url: "https://exemplo.com" }, index: 1 },
+            ],
+          },
+        },
+      }),
+    ).toBe("Consulta\n\nSua consulta é amanhã.\n\nClínica\n\n[Confirmar] [Ver mapa: https://exemplo.com]");
+  });
+  it("reads the interactive, buttons and list shapes", () => {
+    expect(
+      textoDaMensagem({
+        interactiveMessage: {
+          body: { text: "Escolha" },
+          nativeFlowMessage: { buttons: [{ name: "quick_reply", buttonParamsJson: '{"display_text":"Sim"}' }, { buttonParamsJson: "quebrado" }] },
+        },
+      }),
+    ).toBe("Escolha\n\n[Sim]");
+    expect(textoDaMensagem({ buttonsMessage: { contentText: "Oi", buttons: [{ buttonText: { displayText: "Ok" } }] } })).toBe("Oi\n\n[Ok]");
+    expect(textoDaMensagem({ listMessage: { title: "Menu", description: "Opções\u000bdo dia", buttonText: "Abrir" } })).toBe("Menu\n\nOpções\ndo dia\n\n[Abrir]");
+  });
+  it("answers empty for what it does not know, so the label stays", () => {
+    expect(textoDaMensagem({ pollCreationMessage: {} })).toBe("");
+    expect(textoDaMensagem(undefined)).toBe("");
   });
 });

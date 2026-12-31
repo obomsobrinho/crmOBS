@@ -4,9 +4,9 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, useEffect, typ
 import { clienteDoNavegador as createClient } from "@/features/conversas/api/navegador";
 import { useCanalConversa } from "@/lib/use-canal-ao-vivo";
 import { ehManual, PAGINA_MENSAGENS } from "@/lib/mensagem";
-import type { Bubble, ChatRow } from "@/lib/types";
+import type { Bubble, ChatRow, EnvioDeCampanha } from "@/lib/types";
 import type { OutgoingMedia } from "../MessageComposer";
-import { ordemDasLinhas, rowsToBubbles } from "./bolhas";
+import { comCampanhas, ordemDasLinhas, rowsToBubbles } from "./bolhas";
 
 // As colunas de `ChatRow` (lib/types.ts), sem `select("*")` em leitura de lista.
 const COLUNAS_MENSAGEM =
@@ -28,6 +28,7 @@ type Pending = {
 export function useMensagensDaConversa({
   phone,
   initialRows,
+  campanhas,
   temAntigasInicial,
   viewportRef,
   pedidoAtualId,
@@ -35,6 +36,7 @@ export function useMensagensDaConversa({
 }: {
   phone: string;
   initialRows: ChatRow[];
+  campanhas?: EnvioDeCampanha[];
   /** A conversa tem mensagens mais antigas que as que vieram do servidor. */
   temAntigasInicial: boolean;
   /** O elemento que rola de verdade, dentro do ScrollArea. */
@@ -205,7 +207,7 @@ export function useMensagensDaConversa({
   });
 
   const bubbles = useMemo(() => {
-    const base = rowsToBubbles(rows);
+    const base = comCampanhas(rowsToBubbles(rows), campanhas ?? [], temAntigas);
     const pend: Bubble[] = pending.map((p) => ({
       key: p.tempId,
       side: "out",
@@ -215,7 +217,7 @@ export function useMensagensDaConversa({
       status: p.status,
     }));
     return [...base, ...pend];
-  }, [rows, pending]);
+  }, [rows, pending, campanhas, temAntigas]);
 
   const handleSend = useCallback(
     async (text: string) => {

@@ -8,7 +8,7 @@ import { DISSOLVER_BALAO } from "@/components/ui/dissolver-rolagem";
 import AiSummary from "@/components/AiSummary";
 import { quemAtende, type Qualification } from "@/lib/crm";
 import { prettyPhone } from "@/lib/format";
-import type { ChatRow } from "@/lib/types";
+import type { ChatRow, EnvioDeCampanha } from "@/lib/types";
 import HandoffCard, { type Handoff } from "@/components/HandoffCard";
 import MessageComposer from "./MessageComposer";
 import { memberInitials, memberName, type Member } from "@/lib/team";
@@ -26,6 +26,7 @@ export default function Thread({
   iaState,
   onToggleIa,
   initialRows,
+  campanhas,
   temAntigasInicial = false,
   onToggleContext,
   contextOpen,
@@ -53,6 +54,8 @@ export default function Thread({
   iaState: string | null;
   onToggleIa: () => void;
   initialRows: ChatRow[];
+  /** O que as campanhas mandaram a este contato (fora de `chat_messages`). */
+  campanhas?: EnvioDeCampanha[];
   /** A conversa tem mensagens mais antigas que as que vieram do servidor. */
   temAntigasInicial?: boolean;
   onToggleContext?: () => void;
@@ -109,6 +112,7 @@ export default function Thread({
     useMensagensDaConversa({
       phone,
       initialRows,
+      campanhas,
       temAntigasInicial,
       viewportRef,
       pedidoAtualId: pedidoAtual?.id,

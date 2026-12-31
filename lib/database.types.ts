@@ -3335,6 +3335,14 @@ export type Database = {
         }
         Returns: Json
       }
+      campanhas_da_conversa: {
+        Args: { p_fones: string[] }
+        Returns: {
+          campanha_id: string
+          enviado_em: string
+          texto: string
+        }[]
+      }
       chat_resumo_conversa: {
         Args: { p_phone: string }
         Returns: {

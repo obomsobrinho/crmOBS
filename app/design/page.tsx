@@ -129,14 +129,14 @@ const ARQUIVOS_PREVIEW: ArquivoDoContato[] = [
 export default async function DesignPreview({
   searchParams,
 }: {
-  searchParams: Promise<{ entendimento?: string; lista?: string; handoff?: string; mensagens?: string; paginada?: string; arquivos?: string; atende?: string }>;
+  searchParams: Promise<{ entendimento?: string; lista?: string; handoff?: string; mensagens?: string; paginada?: string; arquivos?: string; atende?: string; campanha?: string }>;
 }) {
   // ⚠️ DOIS ESTADOS DA FAIXA "O cliente quer", e o preview mostra os dois
   // (21/09/2026). Desde que ela some quando a IA ainda não entendeu nada, o
   // estado ausente é tão parte do desenho quanto o presente, e sem uma porta
   // para ele não há como conferir nenhum dos dois: o preview não tem banco.
   // `?entendimento=nao` abre a conversa sem qualificação nenhuma.
-  const { entendimento, lista, handoff, mensagens, paginada, arquivos, atende } = await searchParams;
+  const { entendimento, lista, handoff, mensagens, paginada, arquivos, atende, campanha } = await searchParams;
   // `?atende=ninguem` (23/12/2026): IA pausada e ninguém assumiu, a faixa com as duas saídas.
   const ninguem = atende === "ninguem";
   // `?arquivos=nenhum` (27/10/2026): a ficha sem imagem nem documento.
@@ -249,6 +249,8 @@ export default async function DesignPreview({
               // pausada" (ver `initialIa` acima).
               atendimentoIa="pause"
               initialRows={linhasConversa}
+              // `?campanha=1`: o que uma campanha mandou, antes da primeira mensagem do contato.
+              campanhas={campanha ? [{ campanha_id: "c1", enviado_em: T(9, 0, 28), texto: "Bom dia, Clínica Exemplo! Tudo bem?\n\nQueria falar com quem cuida do WhatsApp aí. É com você?" }] : undefined}
               temAntigas={!!paginada && extras > 30}
               firstMessageAt={T(9, 0, 20)}
               messageCount={68}

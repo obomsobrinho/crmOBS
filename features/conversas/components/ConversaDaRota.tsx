@@ -28,7 +28,7 @@ export default function ConversaDaRota({ phone }: { phone: string }) {
     );
   }
   if (!q.data) return <MolduraDaConversa />;
-  const { linhas, contato, conversa, membros, resumo } = q.data;
+  const { linhas, contato, conversa, membros, resumo, campanhas } = q.data;
   return (
     <ConversationView
       key={phone}
@@ -39,6 +39,7 @@ export default function ConversaDaRota({ phone }: { phone: string }) {
       fotoPath={contato?.foto_path ?? null}
       atendimentoIa={contato?.atendimento_ia ?? null}
       initialRows={linhas}
+      campanhas={campanhas}
       firstMessageAt={resumo.primeira ?? linhas[0]?.created_at ?? null}
       messageCount={resumo.total || linhas.length}
       temAntigas={resumo.total > linhas.length}

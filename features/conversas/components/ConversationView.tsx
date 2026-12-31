@@ -16,7 +16,7 @@ import { useNomeDoContato } from "@/lib/use-nome-contato";
 import type { Member } from "@/lib/team";
 import type { Qualification } from "@/lib/crm";
 import type { Json } from "@/lib/database.types";
-import type { ChatRow } from "@/lib/types";
+import type { ChatRow, EnvioDeCampanha } from "@/lib/types";
 import type { ArquivoDoContato } from "@/lib/arquivos";
 import { TEXTO_ORIENTAR_NO_LIMITE } from "@/lib/custo-ia";
 import { TEXTO_ORIENTACAO_NA_FILA } from "@/features/pedidos/regras";
@@ -31,6 +31,7 @@ export default function ConversationView({
   fotoPath = null,
   atendimentoIa,
   initialRows,
+  campanhas,
   temAntigas = false,
   firstMessageAt,
   messageCount,
@@ -59,6 +60,8 @@ export default function ConversationView({
   fotoPath?: string | null;
   atendimentoIa: string | null;
   initialRows: ChatRow[];
+  /** O que as campanhas mandaram a este contato (fora de `chat_messages`). */
+  campanhas?: EnvioDeCampanha[];
   /** Há mensagens mais antigas que as que vieram (a conversa é paginada). */
   temAntigas?: boolean;
   firstMessageAt: string | null;
@@ -413,6 +416,7 @@ export default function ConversationView({
           iaState={iaState}
           onToggleIa={toggleIa}
           initialRows={initialRows}
+          campanhas={campanhas}
           temAntigasInicial={temAntigas}
           onToggleContext={() => setShowContext((v) => !v)}
           onOpenContato={() => setContatoFolha(true)}

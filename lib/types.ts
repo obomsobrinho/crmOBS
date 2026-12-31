@@ -67,4 +67,13 @@ export interface Bubble {
   mediaType?: string | null; // image | audio | video | document
   /** Lembrete automático da agenda (nem IA nem time): rótulo próprio no balão. */
   lembrete?: boolean;
+  /** Mensagem de campanha (`campanhas_da_conversa`): rótulo próprio, não é linha de `chat_messages`. */
+  campanha?: boolean;
+}
+
+/** O que uma campanha da empresa mandou a este contato: o texto que saiu e quando. */
+export interface EnvioDeCampanha {
+  campanha_id: string;
+  enviado_em: string;
+  texto: string;
 }

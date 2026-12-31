@@ -1,6 +1,7 @@
 // What n8n hands over (spec 4.4): the body contract and what each mode does with it (spec 18).
 import { z } from "zod";
 import { ehNumeroDeAvisos } from "@/lib/avisos";
+import { textoDaMensagem } from "@/lib/evolution-respostas";
 import { MANUAL } from "@/lib/mensagem";
 import { chaveDoEvento } from "../regras/chave-do-evento";
 import { abreTurno, ehGrupo } from "../regras/entrada";
@@ -16,6 +17,8 @@ export const corpoDaEntrada = z.object({
   timestamp: z.union([z.number(), z.string()]),
   type: z.enum(["text", "audio", "image", "video", "document", "sticker", "location", "contact", "reaction", "other"]),
   text: z.string().nullish(),
+  /** The raw WhatsApp message, sent by n8n only for type `other`: the app reads the text of its buttons. */
+  message: z.unknown().optional(),
   push_name: z.string().nullish(),
   quoted: z.object({ text: z.string().nullish(), id: z.string().nullish() }).nullish(),
   media_ref: z.string().nullish(),
@@ -43,7 +46,7 @@ export async function receberEntrada(rpc: Rpc, c: CorpoDaEntrada): Promise<Resul
   // A media path is only accepted inside the company's own folder (data.md).
   const mediaPath = c.media_path && c.media_path.startsWith(`${empresa.id}/`) ? c.media_path : null;
   const e = { clientId: empresa.id, phone: c.from };
-  const texto = c.text ?? "";
+  const texto = c.text || (c.type === "other" ? textoDaMensagem(c.message) : "");
   const chave = chaveDoEvento({
     whatsappId: c.message_id,
     instancia: c.instance,

@@ -34,6 +34,7 @@ import {
 } from "../regras";
 import { partesDaLinha } from "@/lib/resposta-automatica";
 import type { Supa } from "@/lib/supabase/tipos";
+import { ROTULO_SEM_TURNO } from "@/features/nucleo/regras/textos";
 import { envDoServidor } from "@/lib/env";
 
 // O CRON DA PROSPECÇÃO (docs/plano-campanhas.md, seção 5.2): `GET
@@ -438,6 +439,15 @@ export async function turnosDoAgente(svc: Supa, clientId: string, fones: string[
 }
 
 /**
+ * O texto que diz se a pessoa respondeu ou pediu para parar. Uma mensagem com botões
+ * (`other`) é disparo de outra empresa e costuma trazer "digite SAIR" no rodapé: lida como
+ * texto, tiraria o lead da campanha sem ninguém ter pedido.
+ */
+function textoParaJulgar(m: { user_message: string | null; message_type: string | null }): string {
+  return m.message_type === "other" && m.user_message ? (ROTULO_SEM_TURNO.other ?? "") : (m.user_message ?? "");
+}
+
+/**
  * As mensagens de uma empresa com alguns celulares, depois de `desde`: de página
  * em página na ordem (`created_at`, `id`), a mesma do índice da tabela por
  * empresa, telefone e data, até o fim, para um "SAIR" depois de uma conversa longa
@@ -467,7 +477,7 @@ export async function mensagensRecebidas(svc: Supa, clientId: string, fones: str
       // A nossa só serve à janela rápida: o texto não é lido.
       if (m.bot_message?.trim()) recebidas.push({ telefone: m.phone, texto: "", em, nossa: true, partes: partesDaLinha(m.bot_message) });
       else if (m.user_message || m.message_type === "audio")
-        recebidas.push({ telefone: m.phone, texto: m.user_message ?? "", em, audio: m.message_type === "audio" });
+        recebidas.push({ telefone: m.phone, texto: textoParaJulgar(m), em, audio: m.message_type === "audio" });
     }
     const ultima = data?.[data.length - 1];
     if (!data || data.length < MENSAGENS_POR_PAGINA || !ultima?.created_at) return recebidas;
